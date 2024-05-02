@@ -10,11 +10,11 @@ let
     hostname = "${name}.heimat.dev";
     key = "/home/pschmitt/.ssh/id_ed25519";
     passphraseFile = config.age.secrets.${"passphrase-" + name}.path;
-    sleep_interval = 30;
+    sleepInterval = 30;
 
     healthcheck = {
       enable = true;
-      remote_cmd = "mount | grep encrypted";
+      command = "mount | grep encrypted";
     };
   };
 
