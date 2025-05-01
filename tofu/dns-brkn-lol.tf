@@ -140,3 +140,9 @@ resource "cloudflare_record" "to-brkn-lol" {
   ttl     = 3600
   content = openstack_networking_floatingip_v2.rofl_07_fip.address
 }
+
+  zone_id = cloudflare_zone.brkn_lol.id
+  type    = "A"
+  ttl     = 3600
+  content = openstack_networking_floatingip_v2.rofl_07_fip.address
+}
