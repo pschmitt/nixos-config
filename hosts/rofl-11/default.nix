@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, pkgs, ... }:
 {
   imports = [
     ./hardware-configuration.nix
@@ -22,7 +22,7 @@
     ./restic.nix
   ];
 
-  custom.cattle = true;
+  custom.cattle = false;
 
   # Enable networking
   networking = {
@@ -35,5 +35,5 @@
     };
   };
 
-  # environment.systemPackages = with pkgs; [ ];
+  environment.systemPackages = with pkgs; [ yt-dlp ];
 }
