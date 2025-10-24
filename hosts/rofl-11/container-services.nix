@@ -16,6 +16,11 @@ in
   custom.containerServices = {
     enable = true;
     services = {
+      ***REMOVED*** = {
+        port = 29223;
+        hosts = [ (mkHost "***REMOVED***") ];
+        credentialsFile = config.sops.secrets."htpasswd".path;
+      };
         port = 8096;
         hosts = [
           (mkHost "tv")
@@ -26,9 +31,7 @@ in
       };
       lazylibrarian = {
         port = 5299;
-        hosts = [
-          (mkHost "ll")
-        ];
+        hosts = [ (mkHost "ll") ];
       };
       pp = {
         port = 7827;
