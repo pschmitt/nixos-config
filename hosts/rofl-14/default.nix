@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 {
   imports = [
     ./disk-config.nix
@@ -10,7 +10,12 @@
     ../../services/harmonia.nix
     ../../services/http.nix
     ../../services/nfs/nfs-client-rofl-11.nix
-    ../../services/***REMOVED***/***REMOVED***.nix
+    # ../../services/***REMOVED***/***REMOVED***.nix
+    (import ../../services/***REMOVED***/***REMOVED***.nix {
+      inherit config lib;
+      useProxy = true;
+      cpuUsage = 50;
+    })
 
     # ../../services/github-runner.nix
   ];
