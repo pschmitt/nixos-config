@@ -46,6 +46,7 @@ in
         ];
         monitoring = {
           composeYaml = "piracy";
+          restartAll = false;
         };
       };
       ***REMOVED*** = {
@@ -58,6 +59,7 @@ in
         ];
         monitoring = {
           composeYaml = "piracy";
+          restartAll = false;
         };
       };
         port = 8265;
@@ -72,6 +74,7 @@ in
         monitoring = {
           composeYaml = "piracy";
           expectedHttpStatusCode = 401;
+          restartAll = false;
         };
       };
     };
