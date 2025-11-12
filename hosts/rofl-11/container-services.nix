@@ -44,7 +44,9 @@ in
           (mkHostWithNode "rdr")
           (mkHostWithNode "***REMOVED***")
         ];
-        compose_yaml = "piracy";
+        monitoring = {
+          composeYaml = "piracy";
+        };
       };
       ***REMOVED*** = {
         port = 8989;
@@ -54,7 +56,9 @@ in
           (mkHostWithNode "snr")
           (mkHostWithNode "***REMOVED***")
         ];
-        compose_yaml = "piracy";
+        monitoring = {
+          composeYaml = "piracy";
+        };
       };
         port = 8265;
         hosts = [
@@ -65,8 +69,10 @@ in
           (mkHost "to")
           (mkHostWithNode "to")
         ];
-        http_status_code = 401;
-        compose_yaml = "piracy";
+        monitoring = {
+          composeYaml = "piracy";
+          expectedHttpStatusCode = 401;
+        };
       };
     };
   };
