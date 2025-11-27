@@ -22,6 +22,12 @@ in
           enable = true;
           # htpasswdFile = config.sops.secrets."htpasswd".path; # for type = "basic"
         };
+        monitoring = {
+          composeYaml = "piracy";
+          restartAll = false;
+          dependsOn = "gluetun";
+          group = "piracy";
+        };
       };
         port = 8096;
         hosts = [
@@ -34,6 +40,10 @@ in
       pp = {
         port = 7827;
         hosts = [ (mkHost "pp") ];
+        monitoring = {
+          composeYaml = "stash";
+          group = "piracy";
+        };
       };
       ***REMOVED*** = {
         port = 7878;
@@ -46,6 +56,8 @@ in
         monitoring = {
           composeYaml = "piracy";
           restartAll = false;
+          dependsOn = "gluetun";
+          group = "piracy";
         };
       };
       ***REMOVED*** = {
@@ -59,6 +71,8 @@ in
         monitoring = {
           composeYaml = "piracy";
           restartAll = false;
+          dependsOn = "gluetun";
+          group = "piracy";
         };
       };
         port = 8265;
@@ -74,6 +88,8 @@ in
           composeYaml = "piracy";
           expectedHttpStatusCode = 401;
           restartAll = false;
+          dependsOn = "gluetun";
+          group = "piracy";
         };
       };
     };
