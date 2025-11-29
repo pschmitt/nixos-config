@@ -9,8 +9,6 @@
   ];
 
   xdg.configFile."zsh/custom/os/nixos/system.zsh".text = lib.mkAfter ''
-    [[ -o interactive ]] || return
-
     # zoxide
     source ${
       (pkgs.runCommand "zoxide-init" { } ''
