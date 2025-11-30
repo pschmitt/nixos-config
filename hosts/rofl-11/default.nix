@@ -26,7 +26,7 @@
     ../../services/http.nix
     ../../services/stash.nix
     ../../services/tor.nix
-    ../../services/***REMOVED***.nix
+    ../../services/***REMOVED***
 
     ./container-services.nix
     ./monit.nix
