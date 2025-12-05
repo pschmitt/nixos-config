@@ -30,6 +30,8 @@ in
         ];
         monitoring = {
         };
+
+        auth.type = "sso";
       };
       pp = {
         port = 7827;
