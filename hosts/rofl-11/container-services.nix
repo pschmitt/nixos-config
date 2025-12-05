@@ -22,6 +22,14 @@ in
           (mkHost "jelly")
           (mkHost "media")
         ];
+        monitoring = {
+        };
+      };
+        port = 5055;
+        hosts = [
+        ];
+        monitoring = {
+        };
       };
       pp = {
         port = 7827;
