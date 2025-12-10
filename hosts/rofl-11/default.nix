@@ -32,7 +32,7 @@
     ./restic.nix
   ];
 
-  custom.cattle = false;
+  hardware.cattle = false;
 
   # Enable networking
   networking = {
