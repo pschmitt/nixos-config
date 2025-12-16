@@ -32,8 +32,10 @@
     ./restic.nix
   ];
 
-  hardware.cattle = false;
-  hardware.serverType = "openstack";
+  hardware = {
+    cattle = false;
+    serverType = "openstack";
+  };
 
   # Enable networking
   networking = {
