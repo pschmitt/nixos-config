@@ -33,6 +33,7 @@
   ];
 
   hardware.cattle = false;
+  hardware.serverType = "openstack";
 
   # Enable networking
   networking = {
