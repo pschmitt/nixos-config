@@ -15,24 +15,6 @@ in
   custom.containerServices = {
     enable = true;
     services = {
-        port = 8096;
-        hosts = [
-          (mkHost "tv")
-          (mkHostWithNode "jelly")
-          (mkHost "jelly")
-          (mkHost "media")
-        ];
-        monitoring = {
-        };
-      };
-        port = 5055;
-        hosts = [
-        ];
-        monitoring = {
-        };
-
-        auth.type = "sso";
-      };
       pp = {
         port = 7827;
         hosts = [ (mkHost "pp") ];
