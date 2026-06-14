@@ -1,5 +1,5 @@
 Name = "emoji"
-NamePretty = "Emoji"
+NamePretty = "Emoji selector"
 Icon = "face-smile"
 Terminal = false
 Cache = false
