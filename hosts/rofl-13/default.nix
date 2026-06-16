@@ -4,6 +4,7 @@
     ./hardware-configuration.nix
 
     ../../profiles/server
+    ../../services/esphome.nix
   ];
 
   hardware = {
