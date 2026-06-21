@@ -79,6 +79,16 @@ let
           domain = [ autheliaDomain ];
         }
         {
+          # so it must be authenticated even on trusted networks — otherwise the
+          # network bypass below would skip auth and Authelia would have no user
+          # to identify for SSO. Placed before the bypass so it takes precedence.
+          # (HA-app access is unaffected: nginx short-circuits Authelia via the
+          # ingress Bearer token before any rule is evaluated.)
+          policy = "one_factor";
+          domain = [
+          ];
+        }
+        {
           policy = "bypass";
           networks = [
             "local"
