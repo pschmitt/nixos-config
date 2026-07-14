@@ -19,7 +19,7 @@ in
         port = 7827;
         hosts = [ (mkHost "pp") ];
         monitoring = {
-          composeYaml = "stash";
+          restart.composePath = "stash";
           group = "piracy";
         };
       };
