@@ -10,15 +10,7 @@
 
     ../../profiles/server
 
-    (import ../../services/nfs/nfs-server.nix {
-      inherit lib;
-      exports = [
-        "audiobooks"
-        "books"
-        "srv"
-        "videos"
-      ];
-    })
+    ../../services/nfs/nfs-server.nix
     ../../profiles/***REMOVED***.nix
 
     ../../services/audiobookshelf.nix
@@ -35,6 +27,16 @@
   hardware = {
     cattle = false;
     serverType = "openstack";
+  };
+
+  services.nfsExports = {
+    enable = true;
+    exports = [
+      "audiobooks"
+      "books"
+      "srv"
+      "videos"
+    ];
   };
 
   # Enable networking
