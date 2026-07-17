@@ -11,9 +11,9 @@
     ../../profiles/server
 
     ../../services/nfs/nfs-server.nix
-    ../../profiles/***REMOVED***.nix
 
     ../../services/audiobookshelf.nix
+    ../../services/authelia-nginx-bypass.nix
     # ../../services/calibre.nix  # superseded by ***REMOVED***
     ../../services/http.nix
     ../../services/stash.nix
