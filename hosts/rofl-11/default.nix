@@ -16,7 +16,6 @@
     ../../services/authelia-nginx-bypass.nix
     # ../../services/calibre.nix  # superseded by a service in the private repo
     ../../services/http.nix
-    ../../services/stash.nix
     ../../services/tor.nix
 
     ./container-services.nix
