@@ -6,6 +6,7 @@
     ../../profiles/server
     ../../profiles/network/roflnet.nix
     ../../services/esphome.nix
+    ../../services/browser-mcp-chromium-container.nix
   ];
 
   hardware = {
