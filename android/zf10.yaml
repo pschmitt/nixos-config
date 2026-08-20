@@ -26,7 +26,7 @@ imports:
   - imports/base.yaml
   - imports/chat.yaml
   - imports/fitness.yaml
-  - imports/gapps-over-aosp.yaml
+  - imports/lineageos.yaml
   - imports/obtainium.yaml
   - imports/shopping.yaml
   - imports/tasker.yaml
@@ -44,12 +44,12 @@ root:
 
 apps:
   # Chat & Messaging -- Outlook stays device-local (mail, not chat).
-  - name: "com.microsoft.office.outlook"
+  - name: "Outlook"
     pkg: com.microsoft.office.outlook
     profile: island
 
   # Insurance & Health
-  - name: "TK"
+  - name: "TK-App"
     pkg: de.tk.tkapp
 
   - name: "TK-Ident"
@@ -67,7 +67,7 @@ apps:
     pkg: fr.lcl.android.customerarea
 
   # System
-  - name: "hyperion"
+  - name: "Hyperion Launcher"
     pkg: projekt.launcher
 
   - name: "hyperion dock"
