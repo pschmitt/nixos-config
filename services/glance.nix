@@ -494,8 +494,13 @@ in
     secrets = {
       "opsgenie/edge-stack/api-key" = config.custom.mkSecret { mode = "0400"; };
       "opsgenie/gksv3-on-call/api-key" = config.custom.mkSecret { mode = "0400"; };
-      "n8n/webhook/calendar-feed-url" = config.custom.mkSecret { mode = "0400"; };
-      "n8n/webhook/gh-notification-action-url" = config.custom.mkSecret { mode = "0400"; };
+      # Named "glance/webhook/..." rather than "n8n/webhook/..." because
+      # secrets.sops.yaml already has a real nested "n8n:" mapping (from
+      # n8n/runners/authToken); sops-install-secrets resolves that as a
+      # nested path once the first segment already exists as a mapping,
+      # which broke lookup for a flat "n8n/webhook/..." key.
+      "glance/webhook/calendar-feed-url" = config.custom.mkSecret { mode = "0400"; };
+      "glance/webhook/gh-notification-action-url" = config.custom.mkSecret { mode = "0400"; };
     };
     templates."glance.env" = {
       content = ''
@@ -503,8 +508,8 @@ in
         OPSGENIE_EDGE_STACK_API_KEY=${config.sops.placeholder."opsgenie/edge-stack/api-key"}
         OPSGENIE_GKSV3_ONCALL_API_KEY=${config.sops.placeholder."opsgenie/gksv3-on-call/api-key"}
         GITHUB_TOKEN=${config.sops.placeholder."hermes/github/pschmitt/token"}
-        CALENDAR_FEED_URL=${config.sops.placeholder."n8n/webhook/calendar-feed-url"}
-        GH_NOTIFICATION_ACTION_URL=${config.sops.placeholder."n8n/webhook/gh-notification-action-url"}
+        CALENDAR_FEED_URL=${config.sops.placeholder."glance/webhook/calendar-feed-url"}
+        GH_NOTIFICATION_ACTION_URL=${config.sops.placeholder."glance/webhook/gh-notification-action-url"}
       '';
       mode = "0400";
       restartUnits = [ "glance.service" ];
