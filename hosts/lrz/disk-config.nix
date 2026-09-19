@@ -79,7 +79,7 @@
           esp = {
             label = "EFI";
             name = "ESP";
-            size = "512M";
+            size = "10G";
             type = "EF00";
             content = {
               type = "filesystem";
