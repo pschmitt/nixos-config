@@ -84,10 +84,10 @@ Custom options are defined under `modules/` (`custom.nix`, `sops.nix`,
 
 - Hosts import `common/<category>` snippets plus the services they run.
 - When **two or more hosts share a service grouping**, extract it into
-  `profiles/<role>.nix` (top-level) and have those hosts import the profile (e.g.
-  shared by ge2/gk4/x13). A profile is a pure `imports` aggregator with a
-  one-line header comment. Don't create a profile for a single-host stack — that
-  is just indirection.
+  `profiles/roles/<role>.nix` and have those hosts import the role (e.g.
+  `profiles/roles/workstation.nix` shared by ge2/gk4/x13). A role is a pure
+  `imports` aggregator with a one-line header comment. Don't create a profile
+  for a single-host stack — that is just indirection.
 
 ## Home Manager
 
