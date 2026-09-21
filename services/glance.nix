@@ -609,6 +609,10 @@ let
     {{ end }}
   '';
 
+  # VPN-confinement exposes the Arr API ports on rofl-11's NetBird address.
+  # Use that mesh path for server-side widget requests instead of traversing
+  # the public Authelia-protected vhosts. Keep the public hosts above for
+  # links opened in the browser.
 
   # Both start/end dates are computed at render time (now/offsetNow inside
   # the template itself, not baked into a static `parameters` value
