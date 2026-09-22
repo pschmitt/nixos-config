@@ -1,12 +1,19 @@
-_:
+{ lib, ... }:
 let
-  tfVars = builtins.fromJSON (builtins.readFile ./tf-vars.json);
+  tfVars =
+    if builtins.pathExists ./tf-vars.json then
+      builtins.fromJSON (builtins.readFile ./tf-vars.json)
+    else
+      null;
 in
 {
   disko.devices.disk = {
     system = {
-      # device = lib.mkDefault "/dev/sda";
-      device = "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_${tfVars.disks.root.id}";
+      device =
+        if tfVars != null && tfVars ? disks.root.id then
+          "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_${tfVars.disks.root.id}"
+        else
+          lib.mkDefault "/dev/sda";
       type = "disk";
       content = {
         type = "gpt";
