@@ -4,7 +4,6 @@
     ../../features/network/roflnet.nix
     ../server
 
-    ../../../services/browser-mcp-chromium-container.nix
     ../../../services/esphome.nix
     ../../../services/forgejo-runner.nix
   ];
