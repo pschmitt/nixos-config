@@ -6,7 +6,6 @@
     ../../services/http.nix
     ../../services/tor.nix
 
-    ./monit.nix
     ./restic.nix
   ];
 
