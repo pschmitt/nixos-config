@@ -18,6 +18,7 @@
     ./noctalia.nix
     ./initrd-network.nix
     ./initrd-wifi.nix
+    ./helixnotes.nix
     ./noisetorch.nix
     ./network.nix
     ./power-profiles-daemon.nix
