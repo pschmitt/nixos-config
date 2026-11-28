@@ -33,6 +33,19 @@ in
     "alles/hermesApiKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/key"; });
     # The restricted `anika` Hermes profile's key (services/hermes.nix).
     "alles/hermesAnikaKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/anikaKey"; });
+    # The TV tab's media stack on rofl-11. Jellyfin's is an admin key (same
+    # as glance's), so alles can act for each user; Seerr's acts for a user
+    # with X-Api-User.
+    "alles/jellyfinApiKey" = config.sops.mkHostSecret (owned // { key = "jellyfin/api-key"; });
+    "alles/seerrApiKey" = config.sops.mkHostSecret (owned // { key = "seerr/api-key"; });
+    "alles/sonarrApiKey" = config.sops.mkHostSecret (owned // { key = "sonarr/api-key"; });
+    "alles/radarrApiKey" = config.sops.mkHostSecret (owned // { key = "radarr/api-key"; });
+    "alles/transmissionUsername" = config.sops.mkHostSecret (
+      owned // { key = "transmission/username"; }
+    );
+    "alles/transmissionPassword" = config.sops.mkHostSecret (
+      owned // { key = "transmission/password"; }
+    );
     # Shared Home Assistant and Todoist tokens (default SOPS file).
     "alles/homeAssistantToken" = owned // {
       key = "home-assistant/token";
@@ -40,6 +53,15 @@ in
     "alles/todoistToken" = owned // {
       key = "todoist/api_token";
     };
+  };
+
+  # Server-to-server calls to the Authelia-protected media services on
+  # rofl-11 carry the shared bypass header (services/authelia-nginx-bypass.nix).
+  sops.templates."alles/mediaHeaders" = owned // {
+    content = ''
+      X-Authelia-Bypass: ${config.sops.placeholder."authelia/forceBypassHeader"}
+    '';
+    restartUnits = [ "alles.service" ];
   };
 
   services.alles = {
@@ -78,6 +100,33 @@ in
           api_key_file = secret "alles/hermesAnikaKey";
           model = "hermes-agent";
           briefing = true;
+        };
+      };
+
+      # The TV tab (rofl-11). The users file maps users to it; their
+      # Jellyfin and Seerr accounts share their Alles username.
+      media.home = {
+        headers_file = config.sops.templates."alles/mediaHeaders".path;
+        jellyfin = {
+          url = "https://tv.${config.domains.main}";
+          api_key_file = secret "alles/jellyfinApiKey";
+        };
+        seerr = {
+          url = "https://seerr.arr.${config.domains.main}";
+          api_key_file = secret "alles/seerrApiKey";
+        };
+        sonarr = {
+          url = "https://son.arr.${config.domains.main}";
+          api_key_file = secret "alles/sonarrApiKey";
+        };
+        radarr = {
+          url = "https://rad.arr.${config.domains.main}";
+          api_key_file = secret "alles/radarrApiKey";
+        };
+        transmission = {
+          url = "https://to.arr.${config.domains.main}/transmission/rpc";
+          username_file = secret "alles/transmissionUsername";
+          password_file = secret "alles/transmissionPassword";
         };
       };
 
