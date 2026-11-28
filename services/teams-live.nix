@@ -58,6 +58,7 @@ in
     "teams-live/jira-url" = hostSecret;
     "teams-live/jira-token" = hostSecret;
     "teams-live/jira-board-id" = hostSecret;
+    "teams-live/jira-helpdesk-jql" = hostSecret;
     "teams-live/confluence-token" = hostSecret;
     "teams-live/troll-user" = hostSecret;
     "teams-live/tv-webhook" = hostSecret;
@@ -166,6 +167,8 @@ in
           url = secretValue "teams-live/jira-url";
           token_file = secrets."teams-live/jira-token".path;
           board_id = secretValue "teams-live/jira-board-id";
+          # The dashboard's Helpdesk card: the helpdesk swimlane of the team's all-in-one board.
+          helpdesk_jql = secretValue "teams-live/jira-helpdesk-jql";
         };
 
         confluence = {
