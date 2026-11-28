@@ -32,9 +32,21 @@ notify_result() {
     content="Exit $status."
   fi
   content+=" Log: $log_file"
+  # The actions run in the guest (--action-context guest): a tap or "Show log"
+  # opens the log in a new session, "Copy log" copies its end (the clipboard
+  # has a size limit), "Retry" runs the update again.
+  local log show copy
+  printf -v log '%q' "$log_file"
+  show="tpp session new --name nightly-log -- less +G $log"
+  copy="tail -n 200 $log | tpp clipboard set && tpp toast 'Copied the end of the nightly log'"
   if ! timeout 15 tpp notification send --id "$NOTIFICATION_ID" \
     --title 'TermuxPP nightly update failed' --content "$content" \
-    --icon error --priority high </dev/null >/dev/null 2>&1
+    --icon error --priority high --action-context guest \
+    --action "$show" \
+    --button1 'Show log' --button1-action "$show" \
+    --button2 'Copy log' --button2-action "$copy" \
+    --button3 'Retry' --button3-action 'termuxpp-nightly-update' \
+    </dev/null >/dev/null 2>&1
   then
     log 'Could not show the failure notification (tpp notification send).'
   fi
