@@ -69,6 +69,7 @@ let
       "        pkce_challenge_method: 'S256'"
       "        redirect_uris:"
       "          - 'https://build.${config.domains.main}/api/v1/auth/oidc/authelia/callback'"
+      "          - 'https://circus.${config.domains.main}/api/v1/auth/oidc/authelia-dashboard/callback'"
       "        scopes:"
       "          - 'openid'"
       "          - 'profile'"
