@@ -60,4 +60,4 @@ Use this file as lightweight shared context for AI tooling in this repository.
 
 - Do not open pull requests unless explicitly requested. Work directly on `main` (or the default branch) without feature branches.
 - Once a change is done and verified, commit it, push it to the default branch and deploy it to the affected hosts without asking. Leave unrelated modified or untracked files out of the commit.
-- After pushing to `nixos-config-private`, update the public repo's `flake.lock` (`nix flake lock --update-input nixos-config-private`, on a remote build host), copy it back, and commit it as `bump my privates`.
+- After pushing to `nixos-config-private`, update the public repo's `flake.lock` (`nix flake lock --update-input nixos-config-private`; lock updates may run locally) and commit it as `bump my privates`.
