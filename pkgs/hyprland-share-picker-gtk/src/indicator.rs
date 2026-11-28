@@ -3,6 +3,10 @@
 //! The portal starts a detached copy of this binary (`--indicator <target>`)
 //! before creating the stream, including when a remembered share skips the
 //! picker. It watches PipeWire for that stream and exits when its node disappears.
+//!
+//! Screen recorders such as wf-recorder use the same overlay through
+//! `--indicator geometry:<slurp geometry> --watch-pid <pid>`: it follows the
+//! process instead of a stream, and the stop badge sends it SIGINT.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -86,6 +90,8 @@ pub fn spawn(target: &str, session_handle: Option<&str>) {
 }
 
 enum Target {
+    /// Global rectangle in slurp's default `X,Y WxH` format.
+    Rect(Rect),
     Region(String),
     Client(String),
     Screen(String),
@@ -104,8 +110,36 @@ struct Outline {
     outputs: Vec<String>,
 }
 
-pub fn run(raw_target: &str, session_handle: Option<String>) -> ! {
-    let target = if raw_target.starts_with("region:") {
+/// What the badge does when clicked.
+#[derive(Clone)]
+enum StopAction {
+    /// Ask the portal to end the share session at this D-Bus path.
+    Portal(String),
+    /// Send SIGINT to a recorder so it finalizes its file.
+    Signal(i32),
+}
+
+/// Parses slurp's default output, `X,Y WxH`.
+fn parse_geometry(raw: &str) -> Option<Rect> {
+    let (pos, size) = raw.trim().split_once(' ')?;
+    let (x, y) = pos.split_once(',')?;
+    let (w, h) = size.trim().split_once('x')?;
+    let rect = Rect {
+        x: x.trim().parse().ok()?,
+        y: y.trim().parse().ok()?,
+        width: w.trim().parse().ok()?,
+        height: h.trim().parse().ok()?,
+    };
+    (rect.width > 0 && rect.height > 0).then_some(rect)
+}
+
+pub fn run(raw_target: &str, session_handle: Option<String>, watch_pid: Option<i32>) -> ! {
+    let target = if let Some(geometry) = raw_target.strip_prefix("geometry:") {
+        match parse_geometry(geometry) {
+            Some(rect) => Target::Rect(rect),
+            None => process::exit(2),
+        }
+    } else if raw_target.starts_with("region:") {
         Target::Region(raw_target.to_string())
     } else if let Some(address) = raw_target.strip_prefix("client:") {
         Target::Client(address.to_string())
@@ -115,24 +149,13 @@ pub fn run(raw_target: &str, session_handle: Option<String>) -> ! {
         process::exit(2);
     };
 
-    let stream_rx = spawn_stream_watcher();
-    let ready = matches!(
-        stream_rx.recv_timeout(READY_TIMEOUT),
-        Ok(StreamEvent::Ready)
-    );
-    // Release the picker either way, then drop the pipe for good.
-    let _ = std::io::stdout().write_all(b"ready\n");
-    let _ = std::io::stdout().flush();
-    if let Ok(null) = std::fs::OpenOptions::new().write(true).open("/dev/null") {
-        // SAFETY: replaces fd 1 with /dev/null; nothing else holds it.
-        unsafe {
-            libc::dup2(null.as_raw_fd(), 1);
-        }
-    }
-    if !ready {
-        eprintln!("hyprland-share-indicator: PipeWire snapshot unavailable");
-        process::exit(1);
-    }
+    let (stream_rx, stop) = match watch_pid {
+        Some(pid) => (spawn_pid_watcher(pid), Some(StopAction::Signal(pid))),
+        None => (
+            portal_stream_watcher(),
+            session_handle.map(StopAction::Portal),
+        ),
+    };
 
     // A shared window gets its border from Hyprland, which keeps up with
     // resizes; the overlay only adds the badge. Regions have no window.
@@ -143,7 +166,7 @@ pub fn run(raw_target: &str, session_handle: Option<String>) -> ! {
             decoration::decorate(address, &props);
             true
         }
-        Target::Region(_) | Target::Screen(_) => false,
+        Target::Rect(_) | Target::Region(_) | Target::Screen(_) => false,
     };
 
     let outline_rx = spawn_outline_watcher(target);
@@ -160,7 +183,7 @@ pub fn run(raw_target: &str, session_handle: Option<String>) -> ! {
             stream_rx.clone(),
             outline_rx.clone(),
             native_border,
-            session_handle.clone(),
+            stop.clone(),
         );
     });
     let status = app.run_with_args::<&str>(&[]);
@@ -211,7 +234,7 @@ fn build(
     stream_rx: Rc<Receiver<StreamEvent>>,
     outline_rx: Rc<Receiver<Outline>>,
     native_border: bool,
-    session_handle: Option<String>,
+    stop: Option<StopAction>,
 ) {
     let Some(display) = gdk::Display::default() else {
         decoration::restore();
@@ -237,14 +260,7 @@ fn build(
         };
         borders.insert(
             connector.to_string(),
-            create_border(
-                app,
-                &mon,
-                (r, g, b),
-                width,
-                native_border,
-                session_handle.clone(),
-            ),
+            create_border(app, &mon, (r, g, b), width, native_border, stop.clone()),
         );
     }
 
@@ -320,7 +336,7 @@ fn create_border(
     (r, g, b): (f64, f64, f64),
     width: f64,
     native_border: bool,
-    session_handle: Option<String>,
+    stop: Option<StopAction>,
 ) -> MonitorBorder {
     let window = Window::new();
     window.set_application(Some(app));
@@ -345,7 +361,7 @@ fn create_border(
     let area = DrawingArea::new();
     let rect_draw = rect.clone();
     let animation_draw = animation.clone();
-    let clickable = session_handle.is_some();
+    let clickable = stop.is_some();
     area.set_draw_func(move |area, cr, _w, h| {
         let _ = cr.save();
         cr.set_operator(cairo::Operator::Clear);
@@ -374,9 +390,12 @@ fn create_border(
             }
         }
     });
-    if let Some(handle) = session_handle {
+    if let Some(stop) = stop {
         area.set_cursor_from_name(Some("pointer"));
-        area.set_tooltip_text(Some("Stop sharing"));
+        area.set_tooltip_text(Some(match stop {
+            StopAction::Portal(_) => "Stop sharing",
+            StopAction::Signal(_) => "Stop recording",
+        }));
         let motion = gtk4::EventControllerMotion::new();
         let enter = hovered.clone();
         motion.connect_enter(move |_, _, _| enter.set(true));
@@ -401,7 +420,15 @@ fn create_border(
             let region = badge_input_region(rect, width, area.height() as f64);
             if region.contains_point(x.floor() as i32, y.floor() as i32) && !stopping.replace(true)
             {
-                stop_share(handle.clone(), stopping.clone());
+                match &stop {
+                    StopAction::Portal(handle) => stop_share(handle.clone(), stopping.clone()),
+                    StopAction::Signal(pid) => {
+                        // SAFETY: sends a signal; the pid watcher ends the overlay.
+                        if unsafe { libc::kill(*pid, libc::SIGINT) } != 0 {
+                            stopping.set(false);
+                        }
+                    }
+                }
             }
         });
         area.add_controller(click);
@@ -600,6 +627,10 @@ fn spawn_outline_watcher(target: Target) -> Receiver<Outline> {
             let monitors = query_monitors();
             if !monitors.is_empty() {
                 let outline = match &target {
+                    Target::Rect(rect) => Some(Outline {
+                        rect: Some(*rect),
+                        outputs: monitors.iter().map(|m| m.name.clone()).collect(),
+                    }),
                     Target::Region(sel) => region_outline(sel, &monitors),
                     Target::Client(address) => {
                         let clients = query_clients();
@@ -621,7 +652,7 @@ fn spawn_outline_watcher(target: Target) -> Receiver<Outline> {
                 }
             }
             thread::sleep(match target {
-                Target::Region(_) | Target::Screen(_) => REGION_POLL,
+                Target::Rect(_) | Target::Region(_) | Target::Screen(_) => REGION_POLL,
                 Target::Client(_) => WINDOW_POLL,
             });
         }
@@ -667,6 +698,65 @@ fn client_outline(address: &str, clients: &[Client], monitors: &[Monitor]) -> Ou
             outputs: Vec::new(),
         },
     }
+}
+
+/// Snapshots the portal's existing streams, then releases the picker that
+/// spawned this indicator and drops its pipe for good.
+fn portal_stream_watcher() -> Receiver<StreamEvent> {
+    let stream_rx = spawn_stream_watcher();
+    let ready = matches!(
+        stream_rx.recv_timeout(READY_TIMEOUT),
+        Ok(StreamEvent::Ready)
+    );
+    // Release the picker either way.
+    let _ = std::io::stdout().write_all(b"ready\n");
+    let _ = std::io::stdout().flush();
+    if let Ok(null) = std::fs::OpenOptions::new().write(true).open("/dev/null") {
+        // SAFETY: replaces fd 1 with /dev/null; nothing else holds it.
+        unsafe {
+            libc::dup2(null.as_raw_fd(), 1);
+        }
+    }
+    if !ready {
+        eprintln!("hyprland-share-indicator: PipeWire snapshot unavailable");
+        process::exit(1);
+    }
+    stream_rx
+}
+
+/// Reports the process as a running stream until it exits.
+fn spawn_pid_watcher(pid: i32) -> Receiver<StreamEvent> {
+    let (tx, rx) = channel();
+    let _ = tx.send(StreamEvent::Started);
+    thread::spawn(move || {
+        // SAFETY: pidfd_open only takes a pid and flags.
+        let pidfd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) } as i32;
+        if pidfd >= 0 {
+            let mut pfd = libc::pollfd {
+                fd: pidfd,
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            loop {
+                // SAFETY: waits on the pidfd opened above.
+                let ready = unsafe { libc::poll(&mut pfd, 1, -1) };
+                if ready >= 0
+                    || std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted
+                {
+                    break;
+                }
+            }
+            // SAFETY: closes the pidfd opened above.
+            unsafe { libc::close(pidfd) };
+        } else {
+            // SAFETY: signal 0 only checks that the process exists.
+            while unsafe { libc::kill(pid, 0) } == 0 {
+                thread::sleep(Duration::from_millis(200));
+            }
+        }
+        let _ = tx.send(StreamEvent::Ended);
+    });
+    rx
 }
 
 /// Follows `pw-dump --monitor`: the first batch is the full graph, later
@@ -783,6 +873,25 @@ fn watch_streams(tx: &Sender<StreamEvent>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_slurp_geometry() {
+        assert_eq!(
+            parse_geometry("2048,120 640x480\n"),
+            Some(Rect {
+                x: 2048,
+                y: 120,
+                width: 640,
+                height: 480,
+            })
+        );
+        assert_eq!(
+            parse_geometry("-10,5 3x4").map(|r| (r.x, r.y)),
+            Some((-10, 5))
+        );
+        assert_eq!(parse_geometry("1,2 0x4"), None);
+        assert_eq!(parse_geometry("garbage"), None);
+    }
 
     #[test]
     fn stop_fades_out_and_finishes_after_two_hundred_milliseconds() {

@@ -44,6 +44,11 @@ struct Args {
     #[arg(long, value_name = "PATH", hide = true)]
     session_handle: Option<String>,
 
+    /// With --indicator: follow this process (e.g. wf-recorder) instead of a
+    /// portal stream. The stop badge sends it SIGINT.
+    #[arg(long, value_name = "PID", requires = "indicator")]
+    watch_pid: Option<i32>,
+
     #[arg(index = 1)]
     window_list: Option<String>,
 }
@@ -134,7 +139,7 @@ fn main() {
     }
 
     if let Some(target) = args.indicator {
-        indicator::run(&target, args.session_handle);
+        indicator::run(&target, args.session_handle, args.watch_pid);
     }
 
     if args.runtime_check {
