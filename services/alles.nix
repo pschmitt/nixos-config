@@ -33,6 +33,9 @@ in
     "alles/hermesApiKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/key"; });
     # The restricted `anika` Hermes profile's key (services/hermes.nix).
     "alles/hermesAnikaKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/anikaKey"; });
+    # with X-Api-User.
+    );
+    );
     # Shared Home Assistant and Todoist tokens (default SOPS file).
     "alles/homeAssistantToken" = owned // {
       key = "home-assistant/token";
@@ -40,6 +43,15 @@ in
     "alles/todoistToken" = owned // {
       key = "todoist/api_token";
     };
+  };
+
+  # Server-to-server calls to the Authelia-protected media services on
+  # rofl-11 carry the shared bypass header (services/authelia-nginx-bypass.nix).
+  sops.templates."alles/mediaHeaders" = owned // {
+    content = ''
+      X-Authelia-Bypass: ${config.sops.placeholder."authelia/forceBypassHeader"}
+    '';
+    restartUnits = [ "alles.service" ];
   };
 
   services.alles = {
@@ -78,6 +90,17 @@ in
           api_key_file = secret "alles/hermesAnikaKey";
           model = "hermes-agent";
           briefing = true;
+        };
+      };
+
+      # The TV tab (rofl-11). The users file maps users to it; their
+      media.home = {
+        headers_file = config.sops.templates."alles/mediaHeaders".path;
+          url = "https://tv.${config.domains.main}";
+        };
+        };
+        };
+        };
         };
       };
 
