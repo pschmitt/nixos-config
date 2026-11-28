@@ -1789,11 +1789,11 @@
         "stash-nixpkgs": "stash-nixpkgs"
       },
       "locked": {
-        "lastModified": 1795891858,
-        "narHash": "sha256-NwHB9t0vQICrearlVnGzhTkrwJpC/rFjlxr3bIpgb/Q=",
+        "lastModified": 1795893566,
+        "narHash": "sha256-X56E6zYVOKFv6MUzJ0QuNXYMUPnVd2ilZmlQW/tJ5WA=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "92d5fab6df39cd634fcbfffed826edfe69fd884a",
+        "rev": "80f71f9599ee00b7f2d409baa85ab28c72f2daa0",
         "type": "github"
       },
       "original": {
@@ -2939,11 +2939,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795893255,
-        "narHash": "sha256-Hrj+wFNFG1O37gPLhWpRDkbx7CN4smXEY7YqwCGunN0=",
+        "lastModified": 1795893555,
+        "narHash": "sha256-o7rXmQVSOhSgY9D3/fyOfBR1RcNHCMT2CPKnKq0YG0k=",
         "owner": "pschmitt",
         "repo": "teams-live",
-        "rev": "7a401efade62d7df195cc5f681b01b342c9aa724",
+        "rev": "8726b6559a5bd726c9e724ad328df959b14d5d53",
         "type": "github"
       },
       "original": {
