@@ -1,35 +1,13 @@
 local output=~/Pictures/Screenshots/$(date -Iseconds).mp4
 local region
 
-# No job-control noise for the background recorder.
-setopt local_options no_monitor
-
 if ! region=$(slurp)
 then
   echo_error "slurp aborted. No screen region selected."
   return 1
 fi
 
-wf-recorder --geometry "$region" \
- --file="$output" &
-local pid=$!
-
-# Same border + stop badge as the xdph share picker; clicking the badge
-# sends SIGINT to wf-recorder, and the overlay exits with it.
-if (( ${+commands[hyprland-share-picker-gtk]} ))
-then
-  hyprland-share-picker-gtk --indicator "geometry:$region" \
-    --watch-pid "$pid" &>/dev/null &!
-fi
-
-# Ctrl-C does not reach the background job: forward it so wf-recorder
-# finalizes the file.
-trap "kill -INT $pid 2>/dev/null" INT
-while kill -0 "$pid" 2>/dev/null
-do
-  wait "$pid"
-done
-trap - INT
+screenrecord::record "$region" "$output"
 
 echo_info "Recorded $output"
 
