@@ -678,21 +678,21 @@ in
               proxyWebsockets = true;
             };
           }
-          // lib.optionalAttrs ((cfg.settings.oauth.oidc or { }) ? authelia-dashboard) {
+          // lib.optionalAttrs ((cfg.settings.oauth.oidc or { }) ? authelia-main) {
             "= /login" = {
               proxyPass = "http://127.0.0.1:${toString serverPort}";
               extraConfig = ''
                 set $circus_login_mode "$request_method:$arg_error:$arg_local";
                 if ($circus_login_mode = "GET::") {
-                  return 302 /api/v1/auth/oidc/authelia-dashboard$is_args$args;
+                  return 302 /api/v1/auth/oidc/authelia-main$is_args$args;
                 }
               '';
             };
-            "= /api/v1/auth/oidc/authelia-dashboard" = {
+            "= /api/v1/auth/oidc/authelia-main" = {
               proxyPass = "http://127.0.0.1:${toString serverPort}";
               authelia = false;
             };
-            "= /api/v1/auth/oidc/authelia-dashboard/callback" = {
+            "= /api/v1/auth/oidc/authelia-main/callback" = {
               proxyPass = "http://127.0.0.1:${toString serverPort}";
               authelia = false;
               extraConfig = "access_log off;\n";
