@@ -1,0 +1,25 @@
+# Usage: screenrecord::record REGION FILE [WF-RECORDER-ARGS...]
+# Records REGION (slurp geometry) with the share-picker border and stop badge.
+local region=$1 output=$2
+shift 2
+
+# --no-damage: wf-recorder only notices SIGINT once the next frame arrives,
+# and with damage tracking a static region never delivers one, so neither
+# the stop badge nor Ctrl-C would end the recording.
+local -a cmd=(wf-recorder --no-damage --geometry "$region" --file="$output" "$@")
+
+if (( ! ${+commands[hyprland-share-picker-gtk]} ))
+then
+  "${cmd[@]}"
+  return
+fi
+
+# The overlay watches the pid wf-recorder gets through exec, so wf-recorder
+# stays a plain foreground process and Ctrl-C works as usual. Clicking the
+# badge sends it SIGINT; the overlay exits with it.
+sh -c 'hyprland-share-picker-gtk --indicator "geometry:$1" --watch-pid "$$" \
+  >/dev/null 2>&1 &
+shift
+exec "$@"' sh "$region" "${cmd[@]}"
+
+# vim: set ft=zsh et ts=2 sw=2 :
