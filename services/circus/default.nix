@@ -704,6 +704,10 @@ in
               lib.mapAttrs (_: location: location // lib.optionalAttrs oidc { authelia = false; }) (
                 dashboardLocations false
                 // {
+                  # The restricted build view also explains builds without logs.
+                  "~ \"^/build/(?<circus_build_id>[0-9a-f-]{36})$\"".return =
+                    "302 /build/$circus_build_id/log$is_args$args";
+
                   # Topcoat opens its WebSocket on the origin root.
                   "= /" =
                     let
