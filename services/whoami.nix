@@ -3,22 +3,21 @@
   ...
 }:
 let
-  # renovate: datasource=docker depName=traefik/whoami depType=automerge
-  whoamiVersion = "v1.12.0";
   listenPort = 19462;
   hostName = "whoami.${config.domains.main}";
 in
 {
-  virtualisation.oci-containers.containers.whoami = {
-    autoStart = true;
-    image = "traefik/whoami:${whoamiVersion}";
-    pull = "always";
-    cmd = [ "--verbose" ];
-    ports = [
-      "127.0.0.1:${toString listenPort}:80"
-    ];
-    environment = {
-      HOSTNAME = config.networking.hostName;
+  services.whoami = {
+    enable = true;
+    port = listenPort;
+    extraArgs = [ "--verbose" ];
+  };
+
+  systemd.services.whoami = {
+    environment.HOSTNAME = config.networking.hostName;
+    serviceConfig = {
+      IPAddressDeny = "any";
+      IPAddressAllow = "localhost";
     };
   };
 
@@ -26,7 +25,7 @@ in
     port = listenPort;
     hosts = [ hostName ];
     monitoring = {
-      restart.systemdUnit = "${config.virtualisation.oci-containers.backend}-whoami.service";
+      restart.systemdUnit = "whoami.service";
       timeout = 15;
       failCycles = 3;
       restartLimit = {

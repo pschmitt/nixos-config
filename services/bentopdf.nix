@@ -1,29 +1,27 @@
 { config, ... }:
 let
-  # renovate: datasource=docker depName=ghcr.io/alam00000/bentopdf depType=automerge
-  bentopdfVersion = "2.8.12";
   bentopdfHost = "pdf.${config.domains.main}";
-  bentopdfPort = 23686;
 in
 {
-  virtualisation.oci-containers.containers.bentopdf = {
-    image = "ghcr.io/alam00000/bentopdf:${bentopdfVersion}";
-    autoStart = true;
-    ports = [
-      "127.0.0.1:${toString bentopdfPort}:8080"
-    ];
-  };
+  services = {
+    bentopdf = {
+      enable = true;
+      domain = bentopdfHost;
+      nginx.enable = true;
+    };
 
-  services.containerServices.services.bentopdf = {
-    port = bentopdfPort;
-    hosts = [ bentopdfHost ];
-    monitoring = {
-      restart.systemdUnit = "${config.virtualisation.oci-containers.backend}-bentopdf.service";
-      failCycles = 3;
-      restartLimit = {
-        restarts = 3;
-        cycles = 15;
-      };
+    nginx.virtualHosts.${bentopdfHost} = {
+      enableACME = true;
+      forceSSL = true;
+    };
+
+    monit.checks.bentopdf = {
+      type = "host";
+      address = bentopdfHost;
+      group = "services";
+      conditions = ''
+        if failed port 443 protocol https with timeout 15 seconds for 3 cycles then alert
+      '';
     };
   };
 
