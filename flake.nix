@@ -327,6 +327,12 @@
       };
     };
 
+    console = {
+      url = "github:pschmitt/console";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-utils.follows = "flake-utils";
+    };
+
     luks-ssh-unlock = {
       url = "github:pschmitt/luks-ssh-unlock";
       inputs = {
@@ -910,12 +916,14 @@
       nixosConfigurations =
         (
           let
+            consoleModule = inputs.nixos-config-private.nixosModules.console;
             hostConfigs = {
               # laptops
               ge2 = {
                 system = "x86_64-linux";
                 deviceType = "laptop";
                 homeManager = true;
+                extraModules = [ consoleModule ];
               };
               falcon-sensor-vm = {
                 system = "x86_64-linux";
@@ -925,11 +933,13 @@
                 system = "x86_64-linux";
                 deviceType = "laptop";
                 homeManager = true;
+                extraModules = [ consoleModule ];
               };
               x13 = {
                 system = "x86_64-linux";
                 deviceType = "laptop";
                 homeManager = true;
+                extraModules = [ consoleModule ];
               };
 
               # servers
@@ -937,11 +947,13 @@
                 system = "x86_64-linux";
                 deviceType = "server";
                 homeManager = true;
+                extraModules = [ consoleModule ];
               };
               fnuc = {
                 system = "x86_64-linux";
                 deviceType = "server";
                 homeManager = true;
+                extraModules = [ consoleModule ];
                 hostModule = ./hosts/fnuc;
               };
               rofl-10 = {
