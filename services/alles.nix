@@ -69,6 +69,12 @@ in
     restartUnits = [ "alles.service" ];
   };
 
+  systemd.services.alles.serviceConfig.LoadCredential = [
+    "sentry-server:/var/lib/alles/sentry/server.dsn"
+    "sentry-web:/var/lib/alles/sentry/web.dsn"
+    "sentry-android:/var/lib/alles/sentry/android.dsn"
+  ];
+
   services.alles = {
     enable = true;
     nginx = {
@@ -79,6 +85,12 @@ in
       public_url = "https://${host}";
       timezone = "Europe/Berlin";
       users_file = secret "alles/users";
+
+      sentry = {
+        server_dsn_file = "/run/credentials/alles.service/sentry-server";
+        web_dsn_file = "/run/credentials/alles.service/sentry-web";
+        android_dsn_file = "/run/credentials/alles.service/sentry-android";
+      };
 
       oidc = {
         issuer = "https://auth.${config.domains.main}";
