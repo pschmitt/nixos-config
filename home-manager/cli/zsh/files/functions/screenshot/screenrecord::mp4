@@ -9,6 +9,7 @@ fi
 
 screenrecord::record "$region" "$output"
 
+printf '%s' "$output" | xcp
 echo_info "Recorded $output"
 
 # vim: set ft=zsh et ts=2 sw=2 :

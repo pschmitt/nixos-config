@@ -16,6 +16,7 @@ trap "rm -f \"${output}.mp4\"" EXIT
 ffmpeg::video2gif "$output.mp4" 10 "$width" &>/dev/null
 mv "$output.mp4.gif" "$output"
 
+printf '%s' "$output" | xcp
 # FIXME Below is simpler since it doesn't require conversion but the
 # resulting GIF looks weird
 # wf-recorder --geometry "$region" \
