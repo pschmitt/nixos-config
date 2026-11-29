@@ -15,6 +15,17 @@ agent's commit, and theirs in yours.
 - Commit by explicit path: `git commit -m "..." -- <path>...`. With paths,
   git commits exactly those paths as they are in the working tree and leaves
   everything else in the index alone, staged or not.
+- A path is only yours if nobody else had changed it before you did: the
+  commit takes the whole file as it is in the working tree, other agents'
+  edits included. Check `git status --short` before you start editing, and
+  again before committing; if a path you are about to change (typically
+  `flake.lock`, which every lock bump rewrites) already shows as modified,
+  ask its owner through Concord first, or build the commit from `HEAD`'s
+  version of the file plus only your change (for a lock bump: `jq` the one
+  input's node into `git show --no-textconv HEAD:flake.lock`) and commit it
+  through a temporary index (`GIT_INDEX_FILE`, `git commit-tree -S`), leaving
+  their working copy alone. On 2026-11-29 a `bump my privates` commit by path
+  pushed another agent's half-finished lock edits.
 - Name deleted and renamed files too: `git rm <path>` followed by
   `git commit -- <path>`, or for a rename both the old and the new path.
 - A new file must be known to git first: `git add <file>` (or `git add -N`),
