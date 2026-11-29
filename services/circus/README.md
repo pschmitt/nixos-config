@@ -123,8 +123,9 @@ Each needs its secret first; a missing SOPS key fails activation.
     workflow checks the `#sha256=` fragment before running it. Cut a new
     tag and update both options whenever the `circus` input moves.
   - Network: runners join NetBird with `NB_SETUP_KEY` (setup key "GitHub
-    Actions", auto-group `🐙 github-actions`); policy `github-actions →
-    circus` allows TCP 443 and 8443 to rofl-15.
+    Actions", auto-groups `🐙 github-actions` and `🤖 ci`); policy
+    `github-actions → circus` allows TCP 443 and 8443 to rofl-15, and
+    `CI WIIT GitLab Policy` TCP 443 to WIIT for the GitLab flake inputs.
   - Substitution: `.github/actions/nix-setup` with the read-only niks3
     secrets `NIKS3_S3_*`.
   - The main pool builds trusted branch commits. A separate workflow and OIDC
