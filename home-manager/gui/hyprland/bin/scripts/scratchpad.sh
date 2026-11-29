@@ -249,8 +249,6 @@ toggle_scratchpad() {
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
 then
-  # HACK Below forces natilus to use the default gtk theme, for some unknown
-  # reason nautilus just doesn't it by default on ge2 (nixos)
   DEFAULT_GTK_THEME="${GTK_THEME:-$(gtk_theme)}"
   GTK_APP_CMD=(env GTK_THEME="$DEFAULT_GTK_THEME")
 
@@ -261,9 +259,9 @@ then
   fi
 
   case "$1" in
-    files|nautilus)
-      CMD=("${GTK_APP_CMD[@]}" nautilus)
-      CLASS=org.gnome.Nautilus
+    files|luciole)
+      CMD=(luciole)
+      CLASS=dev.noctalia.luciole
 
       toggle_scratchpad \
         --class "$CLASS" \
