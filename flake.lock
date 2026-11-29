@@ -52,11 +52,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795971530,
-        "narHash": "sha256-6YV2ddnrnTaz6uqx4KpbPXFjMwtWNXNTySeNfCLY8y0=",
+        "lastModified": 1795972308,
+        "narHash": "sha256-60OJf5yurlTZAdgk7fVO4Wt/aQEunDwUe38OOaN0qa8=",
         "owner": "pschmitt",
         "repo": "alles",
-        "rev": "196345bc639b2a6368e2121d59891ed69b9bcd88",
+        "rev": "7dea9aa2c6a6c86efe0769d98611eced72f9abcb",
         "type": "github"
       },
       "original": {
