@@ -80,9 +80,94 @@ def load_agents():
     return agents
 
 
-def records(agents, progress=None):
-    progress = progress or (lambda _: None)
+def codex_session_titles(root):
+    codex_titles = {}
+    index = root / 'session_index.jsonl'
+    try:
+        with index.open(encoding='utf-8') as stream:
+            for line in stream:
+                try:
+                    entry = json.loads(line)
+                    if entry.get('id') and entry.get('thread_name'):
+                        codex_titles[entry['id']] = entry['thread_name']
+                except (ValueError, AttributeError):
+                    continue
+    except (OSError, UnicodeError):
+        pass
+    return codex_titles
+
+
+def agy_records(agent, root):
+    db = root / 'conversation_summaries.db'
+    if not db.exists():
+        return
+    try:
+        with sqlite3.connect(f'file:{db}?mode=ro', uri=True) as conn:
+            for sid, title, preview, modified, uris in conn.execute(
+                'SELECT conversation_id,title,preview,last_modified_time,workspace_uris FROM conversation_summaries'
+            ):
+                try:
+                    values = json.loads(uris)
+                    uri = values[0] if isinstance(values, list) and values else ''
+                    cwd = unquote(urlparse(uri).path) if uri.startswith('file:') else ''
+                    stamp = dt.datetime.fromisoformat(modified.replace('Z', '+00:00')).timestamp()
+                    if cwd and stamp > 0:
+                        dt.datetime.fromtimestamp(stamp)
+                        yield (stamp, agent, sid, cwd, title or preview, str(db))
+                except (ValueError, TypeError, IndexError, OverflowError, OSError):
+                    continue
+    except sqlite3.Error as exc:
+        print(f'resume: {exc}', file=sys.stderr)
+
+
+def transcript_record(stamp, agent, kind, path, codex_titles):
+    try:
+        cwd, title, session_id = '', '', path.stem
+        with path.open() as stream:
+            for line in itertools.islice(stream, 100):
+                if kind == 'codex':
+                    if '"session_meta"' not in line and '"user_message"' not in line and not USER_RECORD.search(line):
+                        continue
+                elif (cwd or '"cwd"' not in line) and not USER_RECORD.search(line):
+                    continue
+                try:
+                    obj = json.loads(line)
+                except (ValueError, UnicodeDecodeError):
+                    continue
+                payload = obj.get('payload', {})
+                if kind == 'codex':
+                    if obj.get('type') == 'session_meta':
+                        cwd = payload.get('cwd', '')
+                        session_id = payload.get('id', session_id)
+                        title = codex_titles.get(session_id, title)
+                    if payload.get('type') == 'user_message':
+                        title = payload.get('message', '')
+                    elif payload.get('type') == 'message' and payload.get('role') == 'user':
+                        parts = payload.get('content', [])
+                        candidate = ' '.join(part.get('text', '') for part in parts if isinstance(part, dict))
+                        if not candidate.startswith(('# AGENTS.md', '<', '# Developer')):
+                            title = candidate
+                else:
+                    cwd = obj.get('cwd') or cwd
+                    session_id = obj.get('sessionId') or session_id
+                    if obj.get('type') == 'user':
+                        content = obj.get('message', {}).get('content', '')
+                        if isinstance(content, str) and not content.startswith('<'):
+                            title = content
+                if cwd and title:
+                    break
+        if cwd:
+            if kind == 'codex':
+                title = codex_titles.get(session_id, title)
+            return (stamp, agent, session_id, cwd, title, str(path))
+    except (OSError, UnicodeError):
+        return None
+
+
+def records(agents):
     scanned_roots = set()
+    candidates = []
+    codex_titles = {}
     for agent, settings in agents.items():
         kind = settings['kind']
         root = Path(settings['configDir'])
@@ -90,90 +175,30 @@ def records(agents, progress=None):
         if root_key in scanned_roots:
             continue
         scanned_roots.add(root_key)
-        progress(f'Scanning {agent} sessions')
-        codex_titles = {}
+        if kind == 'agy':
+            candidates.extend((row[0], agent, row) for row in agy_records(agent, root))
+            continue
         if kind == 'codex':
-            index = root / 'session_index.jsonl'
-            try:
-                with index.open(encoding='utf-8') as stream:
-                    for line in stream:
-                        try:
-                            entry = json.loads(line)
-                            if entry.get('id') and entry.get('thread_name'):
-                                codex_titles[entry['id']] = entry['thread_name']
-                        except (ValueError, AttributeError):
-                            continue
-            except (OSError, UnicodeError):
-                pass
+            codex_titles[agent] = codex_session_titles(root)
             pattern = 'sessions/*/*/*/*.jsonl'
-        elif kind == 'agy':
-            pattern = None
         else:
             pattern = 'projects/*/*.jsonl'
-        if kind == 'agy':
-            db = root / 'conversation_summaries.db'
-            if not db.exists():
-                continue
-            try:
-                with sqlite3.connect(f'file:{db}?mode=ro', uri=True) as conn:
-                    for sid, title, preview, modified, uris in conn.execute(
-                        'SELECT conversation_id,title,preview,last_modified_time,workspace_uris FROM conversation_summaries'
-                    ):
-                        try:
-                            values = json.loads(uris)
-                            uri = values[0] if isinstance(values, list) and values else ''
-                            cwd = unquote(urlparse(uri).path) if uri.startswith('file:') else ''
-                            stamp = dt.datetime.fromisoformat(modified.replace('Z', '+00:00')).timestamp()
-                            if cwd and stamp > 0:
-                                dt.datetime.fromtimestamp(stamp)
-                                yield (stamp, agent, sid, cwd, title or preview, str(db))
-                        except (ValueError, TypeError, IndexError, OverflowError, OSError):
-                            continue
-            except sqlite3.Error as exc:
-                print(f'resume: {exc}', file=sys.stderr)
-            continue
         for path in root.glob(pattern):
             try:
-                cwd, title, session_id = '', '', path.stem
-                with path.open() as stream:
-                    for line in itertools.islice(stream, 100):
-                        if kind == 'codex':
-                            if '"session_meta"' not in line and '"user_message"' not in line and not USER_RECORD.search(line):
-                                continue
-                        elif (cwd or '"cwd"' not in line) and not USER_RECORD.search(line):
-                            continue
-                        try:
-                            obj = json.loads(line)
-                        except (ValueError, UnicodeDecodeError):
-                            continue
-                        payload = obj.get('payload', {})
-                        if kind == 'codex':
-                            if obj.get('type') == 'session_meta':
-                                cwd = payload.get('cwd', '')
-                                session_id = payload.get('id', session_id)
-                                title = codex_titles.get(session_id, title)
-                            if payload.get('type') == 'user_message':
-                                title = payload.get('message', '')
-                            elif payload.get('type') == 'message' and payload.get('role') == 'user':
-                                parts = payload.get('content', [])
-                                candidate = ' '.join(part.get('text', '') for part in parts if isinstance(part, dict))
-                                if not candidate.startswith(('# AGENTS.md', '<', '# Developer')):
-                                    title = candidate
-                        else:
-                            cwd = obj.get('cwd') or cwd
-                            session_id = obj.get('sessionId') or session_id
-                            if obj.get('type') == 'user':
-                                content = obj.get('message', {}).get('content', '')
-                                if isinstance(content, str) and not content.startswith('<'):
-                                    title = content
-                        if cwd and title:
-                            break
-                if cwd:
-                    if kind == 'codex':
-                        title = codex_titles.get(session_id, title)
-                    yield (path.stat().st_mtime, agent, session_id, cwd, title, str(path))
-            except (OSError, UnicodeError):
+                candidates.append((path.stat().st_mtime, agent, path))
+            except OSError:
                 continue
+
+    # Order candidates before opening transcripts so the picker can append rows in place.
+    candidates.sort(key=lambda candidate: candidate[0], reverse=True)
+    for stamp, agent, source in candidates:
+        kind = agents[agent]['kind']
+        if kind == 'agy':
+            yield source
+        else:
+            row = transcript_record(stamp, agent, kind, source, codex_titles.get(agent))
+            if row is not None:
+                yield row
 
 
 class StartupSpinner:
@@ -600,14 +625,15 @@ def main():
                 claims_by_owner.update(concord_claims())
             except RuntimeError:
                 pass
-            sessions.extend(sorted(records(agents), key=lambda row: row[0], reverse=True))
+            for row in records(agents):
+                sessions.append(row)
         finally:
             discovery_done.set()
 
     if streaming:
         threading.Thread(target=discover, daemon=True).start()
     else:
-        sessions = sorted(records(agents), key=lambda row: row[0], reverse=True)
+        sessions = list(records(agents))
         active = active_sessions(agents)
         discovery_done.set()
     agent_filter = args.agent
@@ -665,8 +691,8 @@ def main():
         return (f'\033[38;5;245m{when:8}{reset} {status} {provider} '
                 f'\033[38;5;109m{folder:{width}}{reset} {topic} \033[38;5;245m{ids}{reset}')
 
-    def filtered():
-        return [row for row in sessions
+    def filtered(rows=None):
+        return [row for row in (sessions if rows is None else rows)
                 if (selection_candidates is None or row in selection_candidates)
                 and (not agent_filter or row[1] == agent_filter) and (not cwd_filter or (row[3] == cwd_filter if cwd_filter.startswith('/') else cwd_filter.casefold() in row[3].casefold()))]
 
@@ -682,12 +708,12 @@ def main():
             suffix = f' \033[38;5;109m{" ".join(names)}\033[0m' if names else ''
             return display(0, row, styled=True) + suffix
 
-        def picker_input():
+        def picker_input(rows):
             return '\n'.join('\t'.join([picker_display(row), row[1], row[5], row[3],
                                         ' '.join(str(row[4]).split()), row[2],
                                         dt.datetime.fromtimestamp(row[0]).strftime('%Y-%m-%d %H:%M:%S %Z'),
                                         '1' if agents[row[1]]['kind'] == 'agy' or (row[1], row[2]) in active else '0'])
-                             for row in filtered())
+                             for row in filtered(rows))
 
         paging = 'pgup:page-up,pgdn:page-down,alt-u:preview-page-up,alt-d:preview-page-down'
         env = os.environ.copy()
@@ -719,12 +745,20 @@ def main():
                     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
 
                     def feed_picker(process, done):
-                        discovery_done.wait()
-                        if done.is_set():
-                            return
                         try:
                             with process.stdin as stream:
-                                stream.write(picker_input())
+                                offset = 0
+                                while not done.is_set():
+                                    finished = discovery_done.is_set()
+                                    batch = sessions[offset:]
+                                    lines = picker_input(batch)
+                                    if lines:
+                                        stream.write(lines + '\n')
+                                        stream.flush()
+                                    offset += len(batch)
+                                    if finished:
+                                        break
+                                    discovery_done.wait(0.025)
                         except (BrokenPipeError, ValueError):
                             pass
 
@@ -734,7 +768,7 @@ def main():
                     result = subprocess.CompletedProcess(command, process.wait(), output)
                     picker_done.set()
                 else:
-                    result = subprocess.run(command, input=picker_input(), text=True, stdout=subprocess.PIPE, env=env)
+                    result = subprocess.run(command, input=picker_input(sessions), text=True, stdout=subprocess.PIPE, env=env)
                 if result.returncode:
                     return
                 picker_query, _, output = result.stdout.partition('\n')
