@@ -382,6 +382,8 @@ in
       swipe.two-finger.right.action = "open-sidebar";
     };
     integrations.allow-external-apps = true;
+    # Enable the app's opt-in crash reporting in this managed TermuxPP config.
+    integrations.sentry.enabled = true;
   };
   # The scripts the app runs for shared files and URLs (formerly in yadm), and a
   # README. The app reads ~/.config/termuxpp outside the guest, so install real
