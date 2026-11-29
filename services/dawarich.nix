@@ -1,24 +1,28 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
-  backend = config.virtualisation.oci-containers.backend;
-  redisUnit = "${backend}-dawarich-redis.service";
   dawarichUnits = [
     "dawarich-web.service"
     "dawarich-sidekiq-all.service"
   ];
-  # Keep the existing Redis until nixpkgs catches up with its running version.
-  # renovate: datasource=docker depName=redis
-  redisVersion = "8.12.0-alpine";
-  redisPort = 16379;
   dawarichPort = 32927;
 in
 {
   fileSystems."/var/lib/dawarich" = {
     device = "/mnt/data/srv/dawarich/data/storage";
+    fsType = "none";
+    options = [
+      "bind"
+      "x-systemd.requires-mounts-for=/mnt/data"
+    ];
+  };
+
+  fileSystems."/var/lib/redis-dawarich" = {
+    device = "/mnt/data/srv/dawarich/data/shared";
     fsType = "none";
     options = [
       "bind"
@@ -58,11 +62,6 @@ in
       secretKeyBaseFile = "/var/lib/dawarich/secrets/secret-key-base";
       extraEnvFiles = [ config.sops.templates."dawarich.env".path ];
       database.createLocally = false;
-      redis = {
-        createLocally = false;
-        host = "127.0.0.1";
-        port = redisPort;
-      };
       environment = {
         APPLICATION_HOSTS = "dawarich.${config.domains.main},location.${config.domains.main},127.0.0.1,::1";
         DATABASE_USERNAME = "dawarich";
@@ -101,48 +100,13 @@ in
     };
   };
 
-  virtualisation.oci-containers.ensureNetworks.dawarich_dawarich = { };
-  virtualisation.oci-containers.containers.dawarich-redis = {
-    image = "redis:${redisVersion}";
-    autoStart = true;
-    cmd = [ "redis-server" ];
-    extraOptions = [
-      "--network-alias=dawarich_redis"
-      "--health-cmd=redis-cli --raw incr ping"
-      "--health-interval=10s"
-      "--health-timeout=10s"
-      "--health-retries=5"
-      "--health-start-period=30s"
-    ];
-    networks = [ "dawarich_dawarich" ];
-    ports = [ "127.0.0.1:${toString redisPort}:6379" ];
-    volumes = [ "/srv/dawarich/data/shared:/data" ];
-  };
-
   systemd.services = {
-    "${backend}-dawarich-redis" = {
-      requires = [ config.virtualisation.oci-containers.ensureNetworks.dawarich_dawarich.unit ];
-      after = [ config.virtualisation.oci-containers.ensureNetworks.dawarich_dawarich.unit ];
-      restartIfChanged = true;
-      restartTriggers = [ redisVersion ];
-    };
+    # The NixOS Redis module selects one package globally. Override only this
+    # instance so the other Redis services on the host retain their versions.
+    redis-dawarich.serviceConfig.ExecStart = lib.mkForce "${pkgs.redis-dawarich}/bin/redis-server /var/lib/redis-dawarich/redis.conf";
     dawarich-init-db = {
-      requires = [
-        "postgresql.service"
-        redisUnit
-      ];
-      after = [
-        "postgresql.service"
-        redisUnit
-      ];
-    };
-    dawarich-web = {
-      requires = [ redisUnit ];
-      after = [ redisUnit ];
-    };
-    dawarich-sidekiq-all = {
-      requires = [ redisUnit ];
-      after = [ redisUnit ];
+      requires = [ "postgresql.service" ];
+      after = [ "postgresql.service" ];
     };
   };
 }
