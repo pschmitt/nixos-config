@@ -3,6 +3,7 @@
 # kitty.nix applies to pkgs.master (home-manager uses pkgs.master.kitty), via ../default.nix.
 let
   packageOverrides = [
+    (import ./dawarich.nix { inherit prev; })
     (import ./home-assistant-cli.nix { inherit prev; })
     (import ./matrix-synapse.nix { inherit final prev; })
     (import ./onnxruntime.nix { inherit prev; })
