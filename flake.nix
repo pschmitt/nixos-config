@@ -161,6 +161,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    luciole = {
+      url = "github:noctalia-dev/luciole";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     noctalia-plugins = {
       url = "github:pschmitt/noctalia-plugins";
       inputs.nixpkgs.follows = "nixpkgs";

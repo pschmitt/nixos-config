@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   pkgs,
   ...
 }:
@@ -12,6 +13,7 @@
   xdg.portal = {
     enable = true;
     extraPortals = [
+      inputs.luciole.packages.${pkgs.stdenv.hostPlatform.system}.default
       pkgs.xdg-desktop-portal-gtk
       pkgs.xdg-desktop-portal-hyprland
     ];
@@ -20,7 +22,7 @@
         "hyprland"
         "gtk"
       ];
-      "org.freedesktop.impl.portal.FileChooser" = [ "gtk" ];
+      "org.freedesktop.impl.portal.FileChooser" = [ "luciole" ];
       "org.freedesktop.impl.portal.Secret" = [
         (if config.host.oo7 then "oo7-portal" else "gnome-keyring")
       ];

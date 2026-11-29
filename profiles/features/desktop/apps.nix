@@ -19,14 +19,11 @@
 
     # files and docs
     evince
-    ffmpegthumbnailer # for video thumbnails in nautilus
     file-roller
     gnome-font-viewer
     imv # image viewer
     loupe
-    nautilus
-    nautilus-python
-    sushi # file previewer for gnome
+    inputs.luciole.packages.${pkgs.stdenv.hostPlatform.system}.default
 
     # wayland
     wayvnc
