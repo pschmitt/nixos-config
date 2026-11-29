@@ -17,9 +17,6 @@
       outputs.overlays.llm-agents-hotfixes
       inputs.fenix.overlays.default # rust-nightly
 
-      # You can also add overlays exported from other flakes:
-      # neovim-nightly.overlays.default
-
       # Or define it inline, for example:
       # (final: prev: {
       #   hi = final.hello.overrideAttrs (oldAttrs: {

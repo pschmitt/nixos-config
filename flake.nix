@@ -368,14 +368,6 @@
       };
     };
 
-    neovim-nightly = {
-      url = "github:nix-community/neovim-nightly-overlay";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        flake-parts.follows = "flake-parts";
-      };
-    };
-
     nixvim = {
       url = "github:nix-community/nixvim";
       inputs = {

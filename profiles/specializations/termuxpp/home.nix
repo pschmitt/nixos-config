@@ -437,7 +437,6 @@ in
       # rbw falls back to pinentry before it has a local vault database.
       pinentry.command = lib.mkForce (lib.getExe' pkgs.pinentry-tty "pinentry-tty");
     };
-    neovim.nightly.enable = false;
     nixvim = {
       clipboard.providers.wl-copy.enable = false;
       lsp.servers = {
