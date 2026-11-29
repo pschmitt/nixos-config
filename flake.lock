@@ -1769,11 +1769,11 @@
         "stash-nixpkgs": "stash-nixpkgs"
       },
       "locked": {
-        "lastModified": 1795950656,
-        "narHash": "sha256-h6sZlsNy5kymbnc5HM+c5yGUVtNkBLSyErZPKtipTtY=",
+        "lastModified": 1795950862,
+        "narHash": "sha256-JzmmClxYnxJ1eCGqLg190jowS3KwBHg3NyuEmmUToGQ=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "4500cb1282e487706e638b5ea882c6f3fd73f19e",
+        "rev": "cdb90d91878ee88029eb9d456f1582caea286354",
         "type": "github"
       },
       "original": {
