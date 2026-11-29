@@ -247,7 +247,7 @@ let
       (pubkeySecret target "initrd_host_keys" "rsa")
     ]
     # The PiKVM password, for the dashboard, which runs as the main user.
-    ++ lib.optional (target ? pikvmPort) {
+    ++ lib.optional (!sharedConsoles && target ? pikvmPort) {
       name = "luks-ssh-unlock/${target.name}/pikvm-password";
       value = {
         sopsFile = luksSecretsFile target;
@@ -293,13 +293,19 @@ let
       }
     ];
 
+  sharedConsoles = config.programs.console.enable or false;
+
   createInstance = target: {
     type = "systemd";
     inherit (target) hostname;
     tuiCommands = target.tuiCommands or [ ];
-    serialConsole = target.serialConsole or null;
+    consoleName =
+      if sharedConsoles && (target ? pikvmPort || target ? console) then target.name else null;
+    serialConsole = if sharedConsoles then null else target.serialConsole or null;
     console =
-      if target ? pikvmPort then
+      if sharedConsoles then
+        null
+      else if target ? pikvmPort then
         {
           type = "pikvm";
           url = "https://pikvm.${config.domains.tailscale}";

@@ -304,7 +304,46 @@
         "type": "github"
       }
     },
+    "console": {
+      "inputs": {
+        "crane": "crane_5",
+        "flake-utils": [
+          "flake-utils"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795950394,
+        "narHash": "sha256-B4GsH/h1rlDo8BG2DRTEDz94qJTX8qEeRHBJ5Uv0uHk=",
+        "owner": "pschmitt",
+        "repo": "console",
+        "rev": "f2206967d585e54dadd3d93437796cea8f5e8381",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pschmitt",
+        "repo": "console",
+        "type": "github"
+      }
+    },
     "crane": {
+      "locked": {
+        "lastModified": 1794962885,
+        "narHash": "sha256-zrweT2tXbcWiJMACOhOr2eYFJKVa6g59ouRaZ3BS5Do=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "95e62def851e9d650f0eab63cb4f59a3306e20bd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "crane_10": {
       "locked": {
         "lastModified": 1794962885,
         "narHash": "sha256-zrweT2tXbcWiJMACOhOr2eYFJKVa6g59ouRaZ3BS5Do=",
@@ -381,11 +420,11 @@
     },
     "crane_6": {
       "locked": {
-        "lastModified": 1793836618,
-        "narHash": "sha256-TREenflwEjxOSq292FYwbc3kEm7TDRtXCZRNWEdjBmg=",
+        "lastModified": 1794962885,
+        "narHash": "sha256-zrweT2tXbcWiJMACOhOr2eYFJKVa6g59ouRaZ3BS5Do=",
         "owner": "ipetkov",
         "repo": "crane",
-        "rev": "79fd63528501446749c09f08cad486a58c7d173e",
+        "rev": "95e62def851e9d650f0eab63cb4f59a3306e20bd",
         "type": "github"
       },
       "original": {
@@ -396,11 +435,11 @@
     },
     "crane_7": {
       "locked": {
-        "lastModified": 1794962885,
-        "narHash": "sha256-zrweT2tXbcWiJMACOhOr2eYFJKVa6g59ouRaZ3BS5Do=",
+        "lastModified": 1793836618,
+        "narHash": "sha256-TREenflwEjxOSq292FYwbc3kEm7TDRtXCZRNWEdjBmg=",
         "owner": "ipetkov",
         "repo": "crane",
-        "rev": "95e62def851e9d650f0eab63cb4f59a3306e20bd",
+        "rev": "79fd63528501446749c09f08cad486a58c7d173e",
         "type": "github"
       },
       "original": {
@@ -1458,7 +1497,7 @@
     },
     "luks-ssh-unlock": {
       "inputs": {
-        "crane": "crane_5",
+        "crane": "crane_6",
         "flake-utils": [
           "flake-utils"
         ],
@@ -1467,11 +1506,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795947912,
-        "narHash": "sha256-tSa0pqwHOppXTDtVWlHRXqqh2WnER2HeRuDLjj0Y6/s=",
+        "lastModified": 1795950972,
+        "narHash": "sha256-9cc4Im9m/XvZE/rP9v+DIrNLmNXhrUmfKcrnkxZaHT0=",
         "owner": "pschmitt",
         "repo": "luks-ssh-unlock",
-        "rev": "f9c23a9c0c7ceb415210dbb4828beee9e4a0b57c",
+        "rev": "fc1021c481fbfcca70ce31931fc3daa71e4472e4",
         "type": "github"
       },
       "original": {
@@ -1482,7 +1521,7 @@
     },
     "monarch": {
       "inputs": {
-        "crane": "crane_6",
+        "crane": "crane_7",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -2394,7 +2433,7 @@
     },
     "rbw": {
       "inputs": {
-        "crane": "crane_7",
+        "crane": "crane_8",
         "home-manager": [
           "home-manager"
         ],
@@ -2442,6 +2481,7 @@
         "circus": "circus",
         "codex-ha-bridge": "codex-ha-bridge",
         "colors-jq": "colors-jq",
+        "console": "console",
         "declaroid": "declaroid",
         "disko": "disko",
         "falcon-sensor": "falcon-sensor",
@@ -2579,7 +2619,7 @@
     },
     "rworker": {
       "inputs": {
-        "crane": "crane_8",
+        "crane": "crane_9",
         "flake-utils": [
           "flake-utils"
         ],
@@ -2726,7 +2766,7 @@
     },
     "stricknani": {
       "inputs": {
-        "crane": "crane_9",
+        "crane": "crane_10",
         "flake-utils": [
           "flake-utils"
         ],
