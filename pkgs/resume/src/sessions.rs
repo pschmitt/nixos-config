@@ -4,7 +4,7 @@ use std::{
     env,
     fs::{self, File},
     io::{BufRead, BufReader, Seek, SeekFrom},
-    os::unix::fs::MetadataExt,
+    os::unix::fs::{FileExt as PositionedRead, MetadataExt},
     path::{Path, PathBuf},
     process::Command,
     time::{SystemTime, UNIX_EPOCH},
@@ -717,41 +717,116 @@ pub fn search_body(
     prefilter: Option<&regex::bytes::Regex>,
     cancelled: impl Fn() -> bool,
 ) -> Option<Message> {
-    let mut reader = BufReader::new(File::open(session.transcript()?).ok()?);
-    let mut raw = Vec::new();
-    let mut hit = None;
-    while !cancelled() {
-        raw.clear();
-        if reader.read_until(b'\n', &mut raw).ok()? == 0 {
-            break;
+    let file = File::open(session.transcript()?).ok()?;
+    find_from_end(&file, cancelled, |raw| {
+        if !may_contain_message(raw, session.kind)
+            || prefilter.is_some_and(|pattern| {
+                !pattern.is_match(raw) && memchr::memmem::find(raw, b"\\u").is_none()
+            })
+        {
+            return None;
         }
-        if prefilter.is_some_and(|pattern| !pattern.is_match(&raw)) {
-            continue;
-        }
-        let Some(message) = serde_json::from_slice(&raw)
-            .ok()
-            .and_then(|value| extract(session.kind, &value))
-        else {
-            continue;
-        };
+        let message = extract(session.kind, &serde_json::from_slice(raw).ok()?)?;
         let text = plain(&message.text);
-        if let Some(found) = pattern.find(&text) {
-            let start = text[..found.start()]
-                .char_indices()
-                .rev()
-                .nth(49)
-                .map_or(0, |(start, _)| start);
-            let end = text[found.end()..]
-                .char_indices()
-                .nth(89)
-                .map_or(text.len(), |(end, _)| found.end() + end);
-            let prefix = if start == 0 { "" } else { "…" };
-            let suffix = if end == text.len() { "" } else { "…" };
-            hit = Some(Message {
-                role: message.role,
-                text: format!("{prefix}{}{suffix}", &text[start..end]),
-            });
-        }
+        let found = pattern.find(&text)?;
+        let start = text[..found.start()]
+            .char_indices()
+            .rev()
+            .nth(49)
+            .map_or(0, |(start, _)| start);
+        let end = text[found.end()..]
+            .char_indices()
+            .nth(89)
+            .map_or(text.len(), |(end, _)| found.end() + end);
+        let prefix = if start == 0 { "" } else { "…" };
+        let suffix = if end == text.len() { "" } else { "…" };
+        Some(Message {
+            role: message.role,
+            text: format!("{prefix}{}{suffix}", &text[start..end]),
+        })
+    })
+}
+
+fn may_contain_message(raw: &[u8], kind: Kind) -> bool {
+    let contains = |needle: &[u8]| memchr::memmem::find(raw, needle).is_some();
+    match kind {
+        Kind::Codex => contains(b"\"message\"") && contains(b"\"response_item\""),
+        Kind::Claude => contains(b"\"user\"") || contains(b"\"assistant\""),
+        Kind::Agy => contains(b"\"USER_INPUT\"") || contains(b"\"PLANNER_RESPONSE\""),
     }
-    hit
+}
+
+// Most chats have large tool logs. Walk backwards to stop at the latest
+// matching message without parsing earlier lines or buffering the whole file.
+fn find_from_end<T>(
+    file: &File,
+    cancelled: impl Fn() -> bool,
+    mut visit: impl FnMut(&[u8]) -> Option<T>,
+) -> Option<T> {
+    let mut offset = file.metadata().ok()?.len();
+    let mut buffer = [0; 64 * 1024];
+    let mut partial = Vec::new();
+    while offset > 0 && !cancelled() {
+        let length = offset.min(buffer.len() as u64) as usize;
+        offset -= length as u64;
+        let chunk = &mut buffer[..length];
+        file.read_exact_at(chunk, offset).ok()?;
+        let mut end = length;
+        for boundary in memchr::memrchr_iter(b'\n', chunk) {
+            if cancelled() {
+                return None;
+            }
+            let suffix = &chunk[boundary + 1..end];
+            let found = if partial.is_empty() {
+                visit(suffix)
+            } else {
+                partial.extend(suffix.iter().rev().copied());
+                partial.reverse();
+                let found = visit(&partial);
+                partial.clear();
+                found
+            };
+            if found.is_some() {
+                return found;
+            }
+            end = boundary;
+        }
+        partial.extend(chunk[..end].iter().rev().copied());
+    }
+    if cancelled() {
+        return None;
+    }
+    partial.reverse();
+    visit(&partial)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn reads_newest_match_across_buffer_boundaries() {
+        let path = env::temp_dir().join(format!("resume-transcript-{}", std::process::id()));
+        let mut file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .unwrap();
+        fs::remove_file(path).unwrap();
+        let newer = "x".repeat(140_000) + " newer match";
+        write!(file, "older match\n{newer}\nlast line without newline").unwrap();
+
+        let found = find_from_end(
+            &file,
+            || false,
+            |line| {
+                let line = std::str::from_utf8(line).ok()?;
+                line.contains("match").then(|| line.to_owned())
+            },
+        );
+        assert_eq!(found.as_deref(), Some(newer.as_str()));
+        assert_eq!(find_from_end(&file, || true, |_| Some(())), None);
+    }
 }

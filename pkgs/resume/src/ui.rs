@@ -112,7 +112,6 @@ fn spawn_workers(
                 .and_then(|term| {
                     regex::bytes::RegexBuilder::new(term)
                         .case_insensitive(true)
-                        .unicode(false)
                         .build()
                         .ok()
                 });
