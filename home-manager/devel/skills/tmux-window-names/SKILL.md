@@ -11,7 +11,14 @@ Name tmux windows from the work they contain, using the tmux MCP server when it 
 
 As soon as the task is clear, and again whenever the conversation changes topic meaningfully (a new task, project or host, not a follow-up on the same work), rename only this agent's own tmux window to a short topic name (max 20 characters, no spaces, `-` as separator, e.g. `nix-ai-context`, `ha-lights`). Keep the existing name only if it still describes the current work.
 
-Identify the window via `$TMUX_PANE` (`tmux display-message -p -t "$TMUX_PANE" ...`) and rename with the tmux MCP `rename-window`. Never target the "active" window: that is whatever the user has focused. If `$TMUX_PANE` is unset, check reachability with `tmux list-sessions`; if tmux is unavailable, skip naming.
+Target the pane where this agent is running, using the pane ID supplied by the harness or `$TMUX_PANE`. Pass that ID explicitly to tmux; it resolves the containing window:
+
+```sh
+tmux rename-window -t "$TMUX_PANE" 'short-task-name'
+tmux display-message -p -t "$TMUX_PANE" '#{window_id} #{window_name}'
+```
+
+If using the tmux MCP, first resolve that pane to its window ID and pass the ID explicitly to `rename-window`. Never omit the target or use the selected or "active" window: the user may be focused on a different window. Shells launched by tools may not inherit `$TMUX_PANE`; use the harness-provided pane ID when available, or identify the agent's pane unambiguously from tmux metadata. If the pane cannot be identified reliably, skip the automatic rename rather than guessing. Check reachability with `tmux list-sessions` if needed; if tmux is unavailable, skip naming.
 
 For renaming all windows or another broad scope, continue below.
 
