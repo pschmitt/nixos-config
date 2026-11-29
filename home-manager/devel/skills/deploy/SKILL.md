@@ -77,7 +77,9 @@ gotchas). This skill is the order of steps.
    runs as its own user is unreadable without root, so `readlink` returns nothing and a `grep`
    on it reports 0 matches, which looks like the old version (2026-11-25, browser-daemon). Grep
    for a string the program prints (a log message), never for a code comment: comments are not
-   in the binary. Read the end of the journal: if it says a reboot is needed, tell the
+   in the binary. Many packages are `wrapProgram` wrappers: `bin/NAME` is then a short bash
+   script with no strings of the program, and the program itself is `bin/.NAME-wrapped`; grep
+   that one (2026-11-29, luks-ssh-unlock). Read the end of the journal: if it says a reboot is needed, tell the
    user instead of rebooting. A `just deploy` SSH timeout is not a failure until you checked
    (`AGENTS.md`, deployment gotchas). Release the Concord claim as soon as the switch is verified.
 8. **Report** what was bumped (old and new commit), which hosts, which were skipped or off.
