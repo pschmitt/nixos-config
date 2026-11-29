@@ -14,8 +14,9 @@ use anyhow::Result;
 use chrono::{Local, TimeZone};
 use crossterm::{
     event::{
-        self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEvent, KeyEventKind,
-        KeyModifiers,
+        self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+        Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+        MouseEventKind,
     },
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
@@ -24,13 +25,10 @@ use fuzzy_matcher::{FuzzyMatcher, skim::SkimMatcherV2};
 use ratatui::{
     Frame, Terminal,
     backend::CrosstermBackend,
-    layout::{Constraint, Layout, Rect},
+    layout::{Constraint, Layout, Position, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{
-        Block, Clear, List, ListItem, ListState, Paragraph, Scrollbar, ScrollbarOrientation,
-        ScrollbarState, Wrap,
-    },
+    widgets::{Block, Clear, List, ListItem, ListState, Paragraph, Wrap},
 };
 use regex::{Regex, RegexBuilder};
 use unicode_width::UnicodeWidthStr;
@@ -285,6 +283,22 @@ struct Menu {
     cursor: usize,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Focus {
+    #[default]
+    List,
+    Preview,
+}
+
+#[derive(Default)]
+struct Viewports {
+    input: Rect,
+    list: Rect,
+    preview: Rect,
+    menu: Rect,
+    menu_offset: usize,
+}
+
 struct Hit {
     index: usize,
     score: i64,
@@ -303,10 +317,14 @@ struct App {
     menu: Option<Menu>,
     hits: Vec<Hit>,
     list: ListState,
+    focus: Focus,
+    viewports: Viewports,
+    last_click: Option<(usize, Instant)>,
     preview_at: Option<usize>,
     preview: Vec<Message>,
     preview_scroll: u16,
     preview_max_scroll: u16,
+    preview_page: u16,
     preview_last: Instant,
     page: usize,
     discovering: bool,
@@ -337,10 +355,14 @@ impl App {
             menu: None,
             hits: Vec::new(),
             list: ListState::default(),
+            focus: Focus::List,
+            viewports: Viewports::default(),
+            last_click: None,
             preview_at: None,
             preview: Vec::new(),
             preview_scroll: 0,
             preview_max_scroll: 0,
+            preview_page: 1,
             preview_last: Instant::now(),
             page: 10,
             discovering,
@@ -573,14 +595,7 @@ impl App {
         match key.code {
             KeyCode::Esc => return,
             KeyCode::Enter => {
-                let mut options = self.options(&menu);
-                let choice = (menu.cursor > 0 && menu.cursor < options.len())
-                    .then(|| options.swap_remove(menu.cursor));
-                match menu.kind {
-                    FilterKind::Agent => self.filters.agent = choice,
-                    FilterKind::Directory => self.filters.cwd = choice,
-                }
-                self.refresh_query();
+                self.apply_filter(&menu);
                 return;
             }
             KeyCode::Up => menu.cursor = menu.cursor.saturating_sub(1),
@@ -594,7 +609,87 @@ impl App {
         self.menu = Some(menu);
     }
 
+    fn apply_filter(&mut self, menu: &Menu) {
+        let mut options = self.options(menu);
+        let choice = (menu.cursor > 0 && menu.cursor < options.len())
+            .then(|| options.swap_remove(menu.cursor));
+        match menu.kind {
+            FilterKind::Agent => self.filters.agent = choice,
+            FilterKind::Directory => self.filters.cwd = choice,
+        }
+        self.refresh_query();
+    }
+
+    fn scroll_preview(&mut self, amount: i32) {
+        self.preview_scroll = (i32::from(self.preview_scroll) + amount)
+            .clamp(0, i32::from(self.preview_max_scroll)) as u16;
+    }
+
+    fn mouse(&mut self, mouse: MouseEvent) -> Action {
+        let point = Position::new(mouse.column, mouse.row);
+        let wheel = match mouse.kind {
+            MouseEventKind::ScrollUp => -3,
+            MouseEventKind::ScrollDown => 3,
+            _ => 0,
+        };
+        if wheel != 0 {
+            self.last_click = None;
+        }
+        if let Some(mut menu) = self.menu.take() {
+            if self.viewports.menu.contains(point) {
+                let count = self.options(&menu).len();
+                if wheel != 0 {
+                    menu.cursor = menu
+                        .cursor
+                        .saturating_add_signed(wheel as isize)
+                        .min(count - 1);
+                } else if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                    let index =
+                        self.viewports.menu_offset + usize::from(point.y - self.viewports.menu.y);
+                    if index < count {
+                        menu.cursor = index;
+                        self.apply_filter(&menu);
+                        return Action::Continue;
+                    }
+                }
+            }
+            self.menu = Some(menu);
+        } else if self.viewports.preview.contains(point) {
+            if wheel != 0 {
+                self.scroll_preview(wheel);
+            } else if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                self.focus = Focus::Preview;
+                self.last_click = None;
+            }
+        } else if self.viewports.list.contains(point) {
+            if wheel != 0 {
+                self.move_list(wheel as isize);
+            } else if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+                self.focus = Focus::List;
+                let position = self.list.offset() + usize::from(point.y - self.viewports.list.y);
+                if let Some(hit) = self.hits.get(position) {
+                    self.list.select(Some(position));
+                    let click = (hit.index, Instant::now());
+                    if self.last_click.replace(click).is_some_and(|(index, at)| {
+                        index == hit.index && at.elapsed() <= Duration::from_millis(400)
+                    }) {
+                        return Action::Resume(hit.index);
+                    }
+                } else {
+                    self.last_click = None;
+                }
+            }
+        } else if mouse.kind == MouseEventKind::Down(MouseButton::Left) {
+            self.last_click = None;
+            if self.viewports.input.contains(point) {
+                self.focus = Focus::List;
+            }
+        }
+        Action::Continue
+    }
+
     fn key(&mut self, key: KeyEvent) -> Action {
+        self.last_click = None;
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c')
             || key.modifiers.contains(KeyModifiers::ALT) && key.code == KeyCode::Char('Q')
         {
@@ -642,25 +737,15 @@ impl App {
             return Action::Continue;
         }
         if key.modifiers.contains(KeyModifiers::ALT) {
-            let page = u16::try_from(self.page).unwrap_or(u16::MAX);
-            match key.code {
-                KeyCode::Up | KeyCode::Char('k') => {
-                    self.preview_scroll = self.preview_scroll.saturating_sub(1)
-                }
-                KeyCode::Down | KeyCode::Char('j') => {
-                    self.preview_scroll = (self.preview_scroll + 1).min(self.preview_max_scroll)
-                }
-                KeyCode::PageUp | KeyCode::Char('u') => {
-                    self.preview_scroll = self.preview_scroll.saturating_sub(page)
-                }
-                KeyCode::PageDown | KeyCode::Char('d') => {
-                    self.preview_scroll = self
-                        .preview_scroll
-                        .saturating_add(page)
-                        .min(self.preview_max_scroll)
-                }
-                _ => {}
-            }
+            let page = i32::from(self.preview_page);
+            let amount = match key.code {
+                KeyCode::Up | KeyCode::Char('k') => -1,
+                KeyCode::Down | KeyCode::Char('j') => 1,
+                KeyCode::PageUp | KeyCode::Char('u') => -page,
+                KeyCode::PageDown | KeyCode::Char('d') => page,
+                _ => 0,
+            };
+            self.scroll_preview(amount);
             return Action::Continue;
         }
         match key.code {
@@ -670,6 +755,21 @@ impl App {
                 if let Some(index) = self.selected() {
                     return Action::Resume(index);
                 }
+            }
+            KeyCode::Tab | KeyCode::BackTab if !self.viewports.preview.is_empty() => {
+                self.focus = if self.focus == Focus::List {
+                    Focus::Preview
+                } else {
+                    Focus::List
+                };
+            }
+            KeyCode::Up if self.focus == Focus::Preview => self.scroll_preview(-1),
+            KeyCode::Down if self.focus == Focus::Preview => self.scroll_preview(1),
+            KeyCode::PageUp if self.focus == Focus::Preview => {
+                self.scroll_preview(-i32::from(self.preview_page))
+            }
+            KeyCode::PageDown if self.focus == Focus::Preview => {
+                self.scroll_preview(i32::from(self.preview_page))
             }
             KeyCode::Up => self.move_list(-1),
             KeyCode::Down => self.move_list(1),
@@ -740,8 +840,17 @@ impl App {
         } else {
             (content, Rect::default())
         };
+        self.viewports = Viewports {
+            input: query,
+            ..Viewports::default()
+        };
+        if right.height > 2 && right.width > 2 {
+            self.viewports.preview = right;
+        } else {
+            self.focus = Focus::List;
+        }
         self.draw_list(frame, left);
-        if right.height > 2 {
+        if !self.viewports.preview.is_empty() {
             self.draw_preview(frame, right);
         }
         let agent = self.filters.agent.as_deref().unwrap_or("All agents");
@@ -769,7 +878,7 @@ impl App {
         if self.scope == Scope::Sessions {
             shortcuts.push(("^S", "sort"));
         }
-        shortcuts.push(("Pg↑/↓", "list"));
+        shortcuts.extend([("Tab", "focus"), ("Pg↑/↓", "page")]);
         if area.width >= 90 {
             shortcuts.extend([("^G", "agent"), ("^D", "cwd"), ("Alt+U/D", "preview")]);
         }
@@ -785,7 +894,9 @@ impl App {
             keys,
         );
         if let Some(menu) = &self.menu {
-            self.draw_menu(frame, menu, area);
+            let (list, offset) = self.draw_menu(frame, menu, area);
+            self.viewports.menu = list;
+            self.viewports.menu_offset = offset;
         } else if let Some((x, y)) = cursor {
             frame.set_cursor_position((x, y));
         }
@@ -797,12 +908,20 @@ impl App {
         } else {
             " Conversations "
         };
-        let panel = block(title, BORDER);
+        let panel = block(
+            title,
+            if self.focus == Focus::List {
+                VIOLET
+            } else {
+                BORDER
+            },
+        );
         let inner = panel.inner(area);
         frame.render_widget(panel, area);
         if inner.width < 2 || inner.height < 1 {
             return;
         }
+        self.viewports.list = inner;
         self.page = usize::from(inner.height).saturating_sub(1).max(1);
         if self.hits.is_empty() {
             let empty = if self.searching {
@@ -841,7 +960,10 @@ impl App {
                 spans.push(dim(format!("{}  ", truncate(row.folder(), 16))));
             }
             if let Some(excerpt) = &hit.excerpt {
-                spans.push(accent(format!("{}: ", excerpt.role.label()), MINT));
+                spans.push(accent(
+                    format!("{}: ", excerpt.role.label(&row.key.0)),
+                    MINT,
+                ));
                 spans.extend(highlight(&excerpt.text, self.body_pattern.as_ref()));
             } else {
                 spans.push(Span::styled(row.label(), Style::default().fg(TEXT)));
@@ -856,18 +978,6 @@ impl App {
             inner,
             &mut visible,
         );
-        let mut scroll =
-            ScrollbarState::new(self.hits.len().saturating_sub(size).saturating_add(1))
-                .position(start);
-        frame.render_stateful_widget(
-            Scrollbar::new(ScrollbarOrientation::VerticalRight)
-                .begin_symbol(None)
-                .end_symbol(None)
-                .thumb_style(Style::default().fg(VIOLET))
-                .track_style(Style::default().fg(BORDER)),
-            area,
-            &mut scroll,
-        );
     }
 
     fn draw_preview(&mut self, frame: &mut Frame, area: Rect) {
@@ -877,7 +987,14 @@ impl App {
         };
         let row = &self.rows[index];
         let (icon, color) = provider(row.kind);
-        let panel = block(" Conversation ", color);
+        let panel = block(
+            " Conversation ",
+            if self.focus == Focus::Preview {
+                VIOLET
+            } else {
+                BORDER
+            },
+        );
         let inner = panel.inner(area);
         frame.render_widget(panel, area);
         let time = Local
@@ -926,7 +1043,7 @@ impl App {
                 color
             };
             body.push(Line::from(accent(
-                format!(" ▎ {}", message.role.label()),
+                format!(" ▎ {}", message.role.label(&row.key.0)),
                 color,
             )));
             for line in message.text.lines() {
@@ -938,6 +1055,7 @@ impl App {
             .iter()
             .map(|line| line.width().max(1).div_ceil(width))
             .sum();
+        self.preview_page = messages.height.saturating_sub(1).max(1);
         self.preview_max_scroll = height
             .saturating_sub(usize::from(messages.height))
             .min(u16::MAX as usize) as u16;
@@ -951,7 +1069,7 @@ impl App {
         );
     }
 
-    fn draw_menu(&self, frame: &mut Frame, menu: &Menu, area: Rect) {
+    fn draw_menu(&self, frame: &mut Frame, menu: &Menu, area: Rect) -> (Rect, usize) {
         let width = area.width.min(72);
         let height = area.height.min(18);
         let area = Rect::new(
@@ -981,6 +1099,7 @@ impl App {
             list,
             &mut state,
         );
+        (list, state.offset())
     }
 }
 
@@ -1008,9 +1127,9 @@ fn search_label(row: &Session, claims: &Claims) -> String {
 
 fn provider(kind: Kind) -> (&'static str, Color) {
     match kind {
-        Kind::Agy => ("◈", Color::Rgb(139, 181, 255)),
-        Kind::Claude => ("✦", Color::Rgb(245, 165, 130)),
-        Kind::Codex => ("◎", VIOLET),
+        Kind::Agy => ("󰊭", Color::Rgb(139, 181, 255)),
+        Kind::Claude => ("\u{ec82}", Color::Rgb(245, 165, 130)),
+        Kind::Codex => ("\u{ec81}", VIOLET),
     }
 }
 
@@ -1108,13 +1227,19 @@ impl Screen {
     fn open() -> io::Result<Self> {
         enable_raw_mode()?;
         let screen = Self;
-        execute!(stderr(), EnterAlternateScreen, EnableBracketedPaste)?;
+        execute!(
+            stderr(),
+            EnterAlternateScreen,
+            EnableBracketedPaste,
+            EnableMouseCapture
+        )?;
         Ok(screen)
     }
 
     fn restore() {
         let _ = execute!(
             stderr(),
+            DisableMouseCapture,
             DisableBracketedPaste,
             LeaveAlternateScreen,
             crossterm::cursor::Show
@@ -1153,13 +1278,18 @@ pub fn pick(
         if !event::poll(Duration::from_millis(16))? {
             continue;
         }
-        dirty = true;
-        match event::read()? {
-            Event::Key(key) if key.kind != KeyEventKind::Release => match app.key(key) {
-                Action::Continue => {}
-                Action::Quit => break None,
-                Action::Resume(index) => break Some(Arc::clone(&app.rows[index])),
-            },
+        let action = match event::read()? {
+            Event::Key(key) if key.kind != KeyEventKind::Release => app.key(key),
+            Event::Mouse(mouse)
+                if matches!(
+                    mouse.kind,
+                    MouseEventKind::Down(MouseButton::Left)
+                        | MouseEventKind::ScrollUp
+                        | MouseEventKind::ScrollDown
+                ) =>
+            {
+                app.mouse(mouse)
+            }
             Event::Paste(paste) => {
                 if let Some(menu) = &mut app.menu {
                     menu.input.paste(&paste);
@@ -1168,8 +1298,16 @@ pub fn pick(
                     app.query.paste(&paste);
                     app.refresh_query();
                 }
+                Action::Continue
             }
-            _ => {}
+            Event::Resize(..) => Action::Continue,
+            _ => continue,
+        };
+        dirty = true;
+        match action {
+            Action::Continue => {}
+            Action::Quit => break None,
+            Action::Resume(index) => break Some(Arc::clone(&app.rows[index])),
         }
     };
     drop(terminal);
