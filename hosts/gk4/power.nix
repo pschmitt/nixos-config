@@ -26,7 +26,8 @@ let
   };
 in
 {
-  systemd.sleep.settings.Sleep.MemorySleepMode = "deep";
+  # Lid-close suspend failed to resume in S3 and resumed successfully in s2idle.
+  systemd.sleep.settings.Sleep.MemorySleepMode = "s2idle";
 
   # Expose the AMD SMU so ryzenadj can adjust the HX 370 power limits.
   boot = {
