@@ -16,6 +16,30 @@ let
     owner = "alles";
     group = "alles";
   };
+  mediaStack = {
+    headers_file = config.sops.templates."alles/mediaHeaders".path;
+    jellyfin = {
+      url = "https://tv.${config.domains.main}";
+      api_key_file = secret "alles/jellyfinApiKey";
+    };
+    seerr = {
+      url = "https://seerr.arr.${config.domains.main}";
+      api_key_file = secret "alles/seerrApiKey";
+    };
+    sonarr = {
+      url = "https://son.arr.${config.domains.main}";
+      api_key_file = secret "alles/sonarrApiKey";
+    };
+    radarr = {
+      url = "https://rad.arr.${config.domains.main}";
+      api_key_file = secret "alles/radarrApiKey";
+    };
+    transmission = {
+      url = "https://to.arr.${config.domains.main}/transmission/rpc";
+      username_file = secret "alles/transmissionUsername";
+      password_file = secret "alles/transmissionPassword";
+    };
+  };
 in
 {
   imports = [ inputs.alles.nixosModules.default ];
@@ -39,6 +63,9 @@ in
     # The TV tab's media stack on rofl-11. Jellyfin's is an admin key (same
     # as glance's), so alles can act for each user; Seerr's acts for a user
     # with X-Api-User.
+    "alles/mediaPersonalLogin" = config.sops.mkHostSecret (
+      owned // { restartUnits = [ "alles.service" ]; }
+    );
     "alles/jellyfinApiKey" = config.sops.mkHostSecret (owned // { key = "jellyfin/api-key"; });
     "alles/seerrApiKey" = config.sops.mkHostSecret (owned // { key = "seerr/api-key"; });
     "alles/sonarrApiKey" = config.sops.mkHostSecret (owned // { key = "sonarr/api-key"; });
@@ -111,29 +138,9 @@ in
 
       # The TV tab (rofl-11). The users file maps users to it; their
       # Jellyfin and Seerr accounts share their Alles username.
-      media.home = {
-        headers_file = config.sops.templates."alles/mediaHeaders".path;
-        jellyfin = {
-          url = "https://tv.${config.domains.main}";
-          api_key_file = secret "alles/jellyfinApiKey";
-        };
-        seerr = {
-          url = "https://seerr.arr.${config.domains.main}";
-          api_key_file = secret "alles/seerrApiKey";
-        };
-        sonarr = {
-          url = "https://son.arr.${config.domains.main}";
-          api_key_file = secret "alles/sonarrApiKey";
-        };
-        radarr = {
-          url = "https://rad.arr.${config.domains.main}";
-          api_key_file = secret "alles/radarrApiKey";
-        };
-        transmission = {
-          url = "https://to.arr.${config.domains.main}/transmission/rpc";
-          username_file = secret "alles/transmissionUsername";
-          password_file = secret "alles/transmissionPassword";
-        };
+      media.home = mediaStack;
+      media.anika = mediaStack // {
+        user_login_file = secret "alles/mediaPersonalLogin";
       };
 
       push = {
