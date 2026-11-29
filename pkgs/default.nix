@@ -137,7 +137,6 @@ in
   inherit msoutlook-mcp;
   nixpp-system-tests = import ../modules/nixpp/tests.nix { inherit inputs pkgs; };
   native-client = pkgs.callPackage ./native-client { };
-  console-tui = pkgs.callPackage ./console-tui { };
   opsgenie-cli = pkgs.callPackage ./opsgenie-cli { };
   playconsole-cli = pkgs.callPackage ./playconsole-cli { };
   # The client for ad-hoc build workers (github:pschmitt/rworker), built
