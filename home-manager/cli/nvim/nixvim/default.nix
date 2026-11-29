@@ -30,8 +30,7 @@ in
     };
   };
 
-  # Ship ../config (lua/, after/, snippets/) as-is: in ~/.config/nvim, or in
-  # the wrapped runtime path for nvim-nightly.
+  # Ship ../config (lua/, after/, snippets/) as-is in ~/.config/nvim.
   extraFiles = lib.listToAttrs (
     map (
       file:

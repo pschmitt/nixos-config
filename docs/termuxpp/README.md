@@ -481,7 +481,7 @@ operations, and no compilation on the phones.
 - Home Manager generations, with no attempt to launch systemd user services.
 - Lightweight fzf integration rather than the desktop image/video preview
   closure. This is an intentional mobile-specific composition choice.
-- Stable configured Neovim without the optional second `nvim-nightly` executable.
+- Configured Neovim.
   Terminal clipboard copies use OSC 52; pastes use the editor's current register
   rather than querying the Android clipboard. The guest selects `nixd` instead of
   `nil` (which crashed during on-device language-server startup), and includes

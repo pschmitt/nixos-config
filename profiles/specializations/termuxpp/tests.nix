@@ -86,7 +86,6 @@ let
       "zsh/plugins/local.zsh"
     ];
     assert c.programs.nixvim.enable;
-    assert !c.programs.neovim.nightly.enable;
     assert c.programs.nixvim.lsp.servers.nixd.enable;
     assert !c.programs.nixvim.lsp.servers.nil_ls.enable;
     assert builtins.any (p: (p.pname or "") == "statix") c.programs.nixvim.extraPackages;
