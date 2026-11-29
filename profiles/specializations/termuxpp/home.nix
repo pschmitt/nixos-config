@@ -234,6 +234,7 @@ in
               display = "Esc";
               inset = 2;
               popup = "DEL";
+              fling-down.action = "hide-extra-keys";
             }
             (
               keycap
