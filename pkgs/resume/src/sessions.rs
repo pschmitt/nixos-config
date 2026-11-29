@@ -570,10 +570,10 @@ pub enum Role {
 }
 
 impl Role {
-    pub fn label(self) -> &'static str {
+    pub fn label(self, agent: &str) -> &str {
         match self {
             Self::User => "You",
-            Self::Assistant => "Assistant",
+            Self::Assistant => agent,
         }
     }
 }
