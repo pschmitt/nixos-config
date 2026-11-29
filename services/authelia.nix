@@ -183,6 +183,7 @@ in
         "authelia/oidc-issuer-private-key" = secretsAttrs autheliaUser;
         "authelia/oidc-audiobookshelf-secret-hash" = secretsAttrs autheliaUser;
         "authelia/oidc-dawarich-secret-hash" = secretsAttrs autheliaUser;
+        "authelia/oidc-endurain-secret-hash" = secretsAttrs autheliaUser;
         "authelia/oidc-filebrowser-secret-hash" = secretsAttrs autheliaUser;
         "authelia/oidc-monarch-secret-hash" = secretsAttrs autheliaUser;
         "authelia/oidc-nextcloud-secret-hash" = secretsAttrs autheliaUser;
@@ -230,6 +231,22 @@ in
             identity_providers:
               oidc:
                 clients:
+                  - client_id: 'endurain'
+                    client_name: 'Endurain'
+                    client_secret: '${config.sops.placeholder."authelia/oidc-endurain-secret-hash"}'
+                    public: false
+                    authorization_policy: 'two_factor'
+                    redirect_uris:
+                      - 'https://endurain.${config.domains.main}/api/v1/public/idp/callback/authelia'
+                    scopes:
+                      - 'openid'
+                      - 'profile'
+                      - 'email'
+                    response_types:
+                      - 'code'
+                    grant_types:
+                      - 'authorization_code'
+                    token_endpoint_auth_method: 'client_secret_basic' # gitleaks:allow (not a secret)
                   - client_id: 'opentodo'
                     client_name: 'OpenTodo'
                     public: true
