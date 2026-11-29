@@ -16,6 +16,15 @@ let
     owner = "alles";
     group = "alles";
   };
+  mediaStack = {
+    headers_file = config.sops.templates."alles/mediaHeaders".path;
+      url = "https://tv.${config.domains.main}";
+    };
+    };
+    };
+    };
+    };
+  };
 in
 {
   imports = [ inputs.alles.nixosModules.default ];
@@ -37,6 +46,9 @@ in
     # The restricted `anika` Hermes profile's key (services/hermes.nix).
     "alles/hermesAnikaKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/anikaKey"; });
     # with X-Api-User.
+    "alles/mediaPersonalLogin" = config.sops.mkHostSecret (
+      owned // { restartUnits = [ "alles.service" ]; }
+    );
     );
     );
     # Shared Home Assistant and Todoist tokens (default SOPS file).
@@ -100,14 +112,9 @@ in
       };
 
       # The TV tab (rofl-11). The users file maps users to it; their
-      media.home = {
-        headers_file = config.sops.templates."alles/mediaHeaders".path;
-          url = "https://tv.${config.domains.main}";
-        };
-        };
-        };
-        };
-        };
+      media.home = mediaStack;
+      media.anika = mediaStack // {
+        user_login_file = secret "alles/mediaPersonalLogin";
       };
 
       push = {
