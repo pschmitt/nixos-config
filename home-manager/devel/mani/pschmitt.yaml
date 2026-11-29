@@ -18,6 +18,9 @@ projects:
   clouds-yaml-generator:
     url: https://github.com/pschmitt/clouds-yaml-generator
     path: ~/devel/private/pschmitt/clouds-yaml-generator.git
+  console:
+    url: https://github.com/pschmitt/console.git
+    path: ~/devel/private/pschmitt/console.git
   container-debug:
     url: https://github.com/pschmitt/container-debug
     path: ~/devel/private/pschmitt/container-debug.git
