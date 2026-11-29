@@ -1804,15 +1804,14 @@
         ],
         "pre-commit-hooks": [
           "pre-commit-hooks"
-        ],
-        "stash-nixpkgs": "stash-nixpkgs"
+        ]
       },
       "locked": {
-        "lastModified": 1795968461,
-        "narHash": "sha256-eWepAsSy2RJ9SigjJNgkoQ229eUSzmhZKoSBFioJx6U=",
+        "lastModified": 1795969742,
+        "narHash": "sha256-IIluB9CfIvbL8FuYPoHwyyBtH8Fa2XwVO7JUQWimc6c=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "0a3016c3ea2a98d77fd2920a780f9cd7ef4c6a70",
+        "rev": "67f3c875c8683a2c8dd7a5a58612c49e681db295",
         "type": "github"
       },
       "original": {
@@ -2745,22 +2744,6 @@
       "original": {
         "owner": "nix-community",
         "repo": "srvos",
-        "type": "github"
-      }
-    },
-    "stash-nixpkgs": {
-      "locked": {
-        "lastModified": 1786781468,
-        "narHash": "sha256-hHbQE5xItjDr0R3PrwfMJpMc8sBsXfT9izCDJuxOfT8=",
-        "owner": "a4blue",
-        "repo": "nixpkgs",
-        "rev": "4054d9883e03bcbf0af44a9cd4a95f6afcd980ce",
-        "type": "github"
-      },
-      "original": {
-        "owner": "a4blue",
-        "repo": "nixpkgs",
-        "rev": "4054d9883e03bcbf0af44a9cd4a95f6afcd980ce",
         "type": "github"
       }
     },
