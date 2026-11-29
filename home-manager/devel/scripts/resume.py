@@ -727,17 +727,17 @@ def main():
                 folder_label = Path(cwd_filter).name if cwd_filter else 'all'
                 key = '\033[1;38;5;110m'
                 hint = '\033[38;5;60m'
-                shortcuts = f'{key}^T {hint}search  {key}^G {hint}agent  {key}^D {hint}cwd  {key}^R {hint}reset  {key}Pg↑/↓ {hint}list  {key}Alt+U/D {hint}preview'
+                shortcuts = f'{key}^S {hint}sort  {key}^T {hint}search  {key}^G {hint}agent  {key}^D {hint}cwd  {key}^R {hint}reset  {key}Pg↑/↓ {hint}list  {key}Alt+U/D {hint}preview'
                 filters = f'agent: {agent_filter or "all"}  cwd: {folder_label}'
                 if selection_filter:
                     filters += f'  id: {selection_filter}'
                 list_width = terminal_width // 2 - 5 if terminal_width >= 120 else terminal_width - 4
-                spacing = max(2, list_width - cell_width('^T search  ^G agent  ^D cwd  ^R reset  Pg↑/↓ list  Alt+U/D preview') - cell_width(filters))
+                spacing = max(2, list_width - cell_width('^S sort  ^T search  ^G agent  ^D cwd  ^R reset  Pg↑/↓ list  Alt+U/D preview') - cell_width(filters))
                 footer = f'{shortcuts}{" " * spacing}{hint}{filters}\033[0m'
                 command = ['fzf', '--ansi', '--info=inline', '--no-separator', '--no-hscroll', '--delimiter=\t', '--with-nth=1', '--tiebreak=index', '--layout=reverse',
                      '--prompt=󰍉  Session  ❯ ', '--pointer=❯', '--marker=󰄬', theme,
                      '--query=' + (picker_query or ''), '--print-query',
-                     '--bind=alt-Q:abort,alt-up:preview-up,alt-down:preview-down,alt-k:preview-up,alt-j:preview-down,' + paging,
+                     '--bind=ctrl-s:toggle-sort,alt-Q:abort,alt-up:preview-up,alt-down:preview-down,alt-k:preview-up,alt-j:preview-down,' + paging,
                      '--expect=ctrl-g,ctrl-d,ctrl-r,ctrl-t', '--header=' + columns, '--footer=' + footer, '--footer-border=none',
                      '--preview=' + ' '.join(map(shlex.quote, [sys.executable, __file__, '--preview-session'])) + ' {2} {3} {4} {5} {6} {7} {8}',
                      '--preview-window=right:50%:wrap-word:follow:noinfo:~1:<60(down:40%:wrap-word:follow:noinfo:~1)', '--preview-wrap-sign=']
