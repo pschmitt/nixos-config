@@ -7,7 +7,10 @@ in
     bentopdf = {
       enable = true;
       domain = bentopdfHost;
-      nginx.enable = true;
+      nginx = {
+        enable = true;
+        virtualHost.acmeRoot = null;
+      };
     };
 
     nginx.virtualHosts.${bentopdfHost} = {
