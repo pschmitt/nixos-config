@@ -100,8 +100,13 @@ in
     "sentry-android:/var/lib/alles/sentry/android.dsn"
   ];
 
+  # Hermes reads the originals by path. Its process needs the upload group
+  # after activation, even if the account was already running.
+  systemd.services.hermes-agent.serviceConfig.SupplementaryGroups = [ "alles-hermes-uploads" ];
+
   services.alles = {
     enable = true;
+    hermesUploadReader = config.services.hermes-agent.user;
     nginx = {
       enable = true;
       hostName = host;
@@ -138,12 +143,14 @@ in
           base_url = "http://127.0.0.1:8642/v1";
           api_key_file = secret "alles/hermesApiKey";
           model = "hermes-agent";
+          attachment_directory = "/var/lib/alles-hermes-uploads";
           briefing = true;
         };
         anika = {
           base_url = "http://127.0.0.1:8642/p/anika/v1";
           api_key_file = secret "alles/hermesAnikaKey";
           model = "hermes-agent";
+          attachment_directory = "/var/lib/alles-hermes-uploads";
           briefing = true;
         };
       };
