@@ -1,0 +1,360 @@
+{
+  "actioncable": {
+    "dependencies": [
+      "actionpack",
+      "activesupport",
+      "nio4r",
+      "websocket-driver",
+      "zeitwerk"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "1z67s63cwr400z6rcrlxdq5scyjac9b2mwz9154fjwvr57vp0xh0",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "actionmailbox": {
+    "dependencies": [
+      "actionpack",
+      "activejob",
+      "activerecord",
+      "activestorage",
+      "activesupport",
+      "mail"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "0y4g3bp6dk416j4kq9lbzhlc2j0yq8bpk2z3p0qkwfmz8bc3vd0q",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "actionmailer": {
+    "dependencies": [
+      "actionpack",
+      "actionview",
+      "activejob",
+      "activesupport",
+      "mail",
+      "rails-dom-testing"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "0rnhk9r93jyc5lrsrkpfgcprmkpd6h33b5qyfpb8vr24yznivdx7",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "actionpack": {
+    "dependencies": [
+      "actionview",
+      "activesupport",
+      "nokogiri",
+      "rack",
+      "rack-session",
+      "rack-test",
+      "rails-dom-testing",
+      "rails-html-sanitizer",
+      "useragent"
+    ],
+    "groups": [
+      "default",
+      "development",
+      "staging",
+      "test"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "0jybf0v6vw571dpybzva6r72cbiyxchgzqdx742yylr6pmy2wvwc",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "actiontext": {
+    "dependencies": [
+      "action_text-trix",
+      "actionpack",
+      "activerecord",
+      "activestorage",
+      "activesupport",
+      "globalid",
+      "nokogiri"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "1niq5kk32ks2fn8kzvrm3r5xdkg6zan96ry6rsznnavfq4fn2ngv",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "actionview": {
+    "dependencies": [
+      "activesupport",
+      "builder",
+      "erubi",
+      "rails-dom-testing",
+      "rails-html-sanitizer"
+    ],
+    "groups": [
+      "default",
+      "development",
+      "staging",
+      "test"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "0azicca8i0l1rflz25vwzmaflvxyzkrjr2zyzigikh6hz2f4snyj",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "activejob": {
+    "dependencies": [
+      "activesupport",
+      "globalid"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "0ab2yd79h5xac0zmyzr3lvawl9v5kdghqjhkgxgns0d13qqwki42",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "activemodel": {
+    "dependencies": [
+      "activesupport"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "019806vxvjp20h7k7ngp8g0cafp67pi4p7kq5n5wkyvjac8ayg06",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "activerecord": {
+    "dependencies": [
+      "activemodel",
+      "activesupport",
+      "timeout"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "11vywsy6rgih4w1annn784bjg7gnmz3l4pc3gy9i1lmml2f5jrdx",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "activestorage": {
+    "dependencies": [
+      "actionpack",
+      "activejob",
+      "activerecord",
+      "activesupport",
+      "marcel"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "0rjwy1wfs9ifg34qbhxjl1jyfw31rjm8kh52h0x7511m9w8jykhg",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "activesupport": {
+    "dependencies": [
+      "base64",
+      "bigdecimal",
+      "concurrent-ruby",
+      "connection_pool",
+      "drb",
+      "i18n",
+      "json",
+      "logger",
+      "minitest",
+      "securerandom",
+      "tzinfo",
+      "uri"
+    ],
+    "groups": [
+      "default",
+      "development",
+      "staging",
+      "test"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "1mvy0408pvfs4wx9qvsa7jgaw6l9d0zwg2nvzjhqap563hs4zb0n",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "omniauth": {
+    "dependencies": [
+      "hashie",
+      "logger",
+      "rack",
+      "rack-protection"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "1728cq1y9wnkd80n061d7rycwnpcxzkqgnib1nb4w793z4n0r5cr",
+      "type": "gem"
+    },
+    "version": "2.4.1"
+  },
+  "parallel_tests": {
+    "dependencies": [
+      "parallel"
+    ],
+    "groups": [
+      "development",
+      "staging",
+      "test"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "sha256-WTFphzz+7+VPIzEDI4yzsHgyDm6sAVXQ8RB7OSM/mPg=",
+      "type": "gem"
+    },
+    "version": "5.9.0"
+  },
+  "rails": {
+    "dependencies": [
+      "actioncable",
+      "actionmailbox",
+      "actionmailer",
+      "actionpack",
+      "actiontext",
+      "actionview",
+      "activejob",
+      "activemodel",
+      "activerecord",
+      "activestorage",
+      "activesupport",
+      "railties"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "1g2hjr78884v1rb7wnhbwvgahk1dc8kfir980vkdcfvis853lp1n",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "railties": {
+    "dependencies": [
+      "actionpack",
+      "activesupport",
+      "irb",
+      "rackup",
+      "rake",
+      "thor",
+      "tsort",
+      "zeitwerk"
+    ],
+    "groups": [
+      "default",
+      "development",
+      "staging",
+      "test"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "10lpmaa7klwllkkfl4nh9nqp3vg2fv3i3gl83y0qkg1clssz8bpz",
+      "type": "gem"
+    },
+    "version": "8.1.4.1"
+  },
+  "sanitize": {
+    "dependencies": [
+      "crass",
+      "nokogiri"
+    ],
+    "groups": [
+      "default"
+    ],
+    "platforms": [],
+    "source": {
+      "remotes": [
+        "https://rubygems.org"
+      ],
+      "sha256": "15vvlwryigvzndh24r8ac2yr837pw1gfz2nd9kd45vk97z54mhc4",
+      "type": "gem"
+    },
+    "version": "7.0.2"
+  }
+}
