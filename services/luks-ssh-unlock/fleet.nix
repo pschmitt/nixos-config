@@ -10,6 +10,9 @@ let
   # services.luks-ssh-unlock-fleet.selfKeyPath override in hosts/rofl-10).
   unlockerPubkey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOcHlgZc+nNUPw2rg90jjov7mvNL8CMbeHgvMygtDJAq rofl-10-luks-ssh-unlock";
 
+  # The PiKVM's self-signed certificate (CN=localhost), pinned by its SHA-256.
+  pikvmFingerprint = "AF:55:29:1D:9A:A4:07:0B:62:ED:50:F5:A9:E0:55:68:8E:2E:0D:BB:7A:B9:4E:D9:78:EF:7E:78:0E:A1:4F:B7";
+
   encryptedRootHealthcheck = "/run/current-system/sw/bin/findmnt -J / | /run/current-system/sw/bin/jq -er '.filesystems[] | select(.target == \"/\") | .source | test(\"encrypted\")'";
 
   targets = [
@@ -18,6 +21,8 @@ let
       hostname = "fnuc.lan";
       # Not an OpenStack VM: no console log in the tui.
       tuiCommands = [ "console=" ];
+      # Its screen and keyboard: port 2 of the TESmart switch behind the PiKVM.
+      pikvmPort = 2;
       hasInitrdCheck = true;
       # fnuc/lrz's dm-crypt mappers are named "encrypted"/"data-encrypted".
       healthcheckCmd = encryptedRootHealthcheck;
@@ -53,6 +58,8 @@ let
       hostname = "lrz.lan";
       # Not an OpenStack VM: no console log in the tui.
       tuiCommands = [ "console=" ];
+      # Its screen and keyboard: port 1 of the TESmart switch behind the PiKVM.
+      pikvmPort = 1;
       hasInitrdCheck = true;
       healthcheckCmd = encryptedRootHealthcheck;
       dhcpListener = {
@@ -67,9 +74,9 @@ let
       # Oracle Cloud, not OpenStack: the serial console first, the graphical
       # one as the second view (LSU closes the other view's connection; OCI
       # allows one per instance).
+      serialConsole.type = "oci";
       console.type = "oci";
-      vnc.type = "oci";
-      defaultView = "console";
+      defaultView = "serialConsole";
       # oci-01 was migrated from Ubuntu to full NixOS; it now has its own
       # initrd SSH host keys and is unlockable like the rest of the fleet.
       hasInitrdCheck = true;
@@ -81,9 +88,9 @@ let
       # Oracle Cloud, not OpenStack: the serial console first, the graphical
       # one as the second view (LSU closes the other view's connection; OCI
       # allows one per instance).
+      serialConsole.type = "oci";
       console.type = "oci";
-      vnc.type = "oci";
-      defaultView = "console";
+      defaultView = "serialConsole";
       hasInitrdCheck = true;
       healthcheckCmd = encryptedRootHealthcheck;
     }
@@ -92,8 +99,8 @@ let
       hostname = "rofl-10.brkn.lol";
       # OpenStack: its noVNC console in the tui (the CLI uses $OS_CLOUD), and
       # its console log (the cloud has no serial consoles).
-      vnc.type = "openstack";
-      console = {
+      console.type = "openstack";
+      serialConsole = {
         type = "openstack";
         parameters.mode = "log";
       };
@@ -105,8 +112,8 @@ let
       hostname = "rofl-11.brkn.lol";
       # OpenStack: its noVNC console in the tui (the CLI uses $OS_CLOUD), and
       # its console log (the cloud has no serial consoles).
-      vnc.type = "openstack";
-      console = {
+      console.type = "openstack";
+      serialConsole = {
         type = "openstack";
         parameters.mode = "log";
       };
@@ -118,8 +125,8 @@ let
       hostname = "rofl-12.brkn.lol";
       # OpenStack: its noVNC console in the tui (the CLI uses $OS_CLOUD), and
       # its console log (the cloud has no serial consoles).
-      vnc.type = "openstack";
-      console = {
+      console.type = "openstack";
+      serialConsole = {
         type = "openstack";
         parameters.mode = "log";
       };
@@ -131,8 +138,8 @@ let
       hostname = "rofl-13.brkn.lol";
       # OpenStack: its noVNC console in the tui (the CLI uses $OS_CLOUD), and
       # its console log (the cloud has no serial consoles).
-      vnc.type = "openstack";
-      console = {
+      console.type = "openstack";
+      serialConsole = {
         type = "openstack";
         parameters.mode = "log";
       };
@@ -144,8 +151,8 @@ let
       hostname = "rofl-14.brkn.lol";
       # OpenStack: its noVNC console in the tui (the CLI uses $OS_CLOUD), and
       # its console log (the cloud has no serial consoles).
-      vnc.type = "openstack";
-      console = {
+      console.type = "openstack";
+      serialConsole = {
         type = "openstack";
         parameters.mode = "log";
       };
@@ -157,8 +164,8 @@ let
       hostname = "rofl-15.brkn.lol";
       # OpenStack: its noVNC console in the tui (the CLI uses $OS_CLOUD), and
       # its console log (the cloud has no serial consoles).
-      vnc.type = "openstack";
-      console = {
+      console.type = "openstack";
+      serialConsole = {
         type = "openstack";
         parameters.mode = "log";
       };
@@ -170,8 +177,8 @@ let
       hostname = "rofl-16.brkn.lol";
       # OpenStack: its noVNC console in the tui (the CLI uses $OS_CLOUD), and
       # its console log (the cloud has no serial consoles).
-      vnc.type = "openstack";
-      console = {
+      console.type = "openstack";
+      serialConsole = {
         type = "openstack";
         parameters.mode = "log";
       };
@@ -238,7 +245,17 @@ let
     ++ lib.optionals target.hasInitrdCheck [
       (pubkeySecret target "initrd_host_keys" "ed25519")
       (pubkeySecret target "initrd_host_keys" "rsa")
-    ];
+    ]
+    # The PiKVM password, for the dashboard, which runs as the main user.
+    ++ lib.optional (target ? pikvmPort) {
+      name = "luks-ssh-unlock/${target.name}/pikvm-password";
+      value = {
+        sopsFile = luksSecretsFile target;
+        key = "pikvm/password";
+        owner = config.mainUser.username;
+        mode = "0400";
+      };
+    };
 
   # A known_hosts line just needs "<hostname> <keytype> <base64key>"; the
   # backed-up pubkey secrets are already full "<keytype> <base64key> ..."
@@ -280,8 +297,20 @@ let
     type = "systemd";
     inherit (target) hostname;
     tuiCommands = target.tuiCommands or [ ];
-    console = target.console or null;
-    vnc = target.vnc or null;
+    serialConsole = target.serialConsole or null;
+    console =
+      if target ? pikvmPort then
+        {
+          type = "pikvm";
+          url = "https://pikvm.${config.domains.tailscale}";
+          passwordFile = config.sops.secrets."luks-ssh-unlock/${target.name}/pikvm-password".path;
+          tlsFingerprint = pikvmFingerprint;
+          # kvmd numbers the TESmart ports from 0.
+          switchOutput = "server${toString (target.pikvmPort - 1)}_switch";
+          switchInput = "server${toString (target.pikvmPort - 1)}_led";
+        }
+      else
+        target.console or null;
     defaultView = target.defaultView or config.services.luks-ssh-unlock.tui.defaultView;
     key = selfSshKey;
     passphraseFile = config.sops.secrets."luks/${target.name}/passphrase".path;
@@ -365,7 +394,7 @@ in
       # Console log of the selected target in the `luks-ssh-unlock tui` dashboard.
       tui.extraCommands = [ "console=zsh -lc 'zhj openstack::console-log {name}'" ];
       # Open the graphical console of the targets that have one.
-      tui.defaultView = "vnc";
+      tui.defaultView = "console";
       instances = lib.listToAttrs (
         map (target: {
           inherit (target) name;

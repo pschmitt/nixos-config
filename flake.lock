@@ -1447,11 +1447,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795944908,
-        "narHash": "sha256-KgZ9eE+KYl9/ciONBJCMm2WeCovmnKcGEVathMqgLr8=",
+        "lastModified": 1795947912,
+        "narHash": "sha256-tSa0pqwHOppXTDtVWlHRXqqh2WnER2HeRuDLjj0Y6/s=",
         "owner": "pschmitt",
         "repo": "luks-ssh-unlock",
-        "rev": "bbadae25b93a70cbb3f8a074ee7f856d60e48778",
+        "rev": "f9c23a9c0c7ceb415210dbb4828beee9e4a0b57c",
         "type": "github"
       },
       "original": {
