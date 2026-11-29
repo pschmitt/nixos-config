@@ -31,6 +31,8 @@ in
 
   # Expose the AMD SMU so ryzenadj can adjust the HX 370 power limits.
   boot = {
+    # Signal when the x86 wake trampoline runs during S3 debugging.
+    kernelParams = [ "acpi_sleep=s3_beep" ];
     extraModulePackages = [
       config.boot.kernelPackages.ryzen-smu
     ];
