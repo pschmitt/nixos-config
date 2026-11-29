@@ -211,6 +211,7 @@ in
       };
     };
     extra-keys = {
+      restore-on-tap = true;
       # The Rounded theme supplies Gboard's dark palette: letter keys, function-key tint for
       # Esc and the arrows, and the keyboard background.
       theme = "rounded";
