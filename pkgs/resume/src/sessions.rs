@@ -764,7 +764,7 @@ fn find_from_end<T>(
     mut visit: impl FnMut(&[u8]) -> Option<T>,
 ) -> Option<T> {
     let mut offset = file.metadata().ok()?.len();
-    let mut buffer = [0; 64 * 1024];
+    let mut buffer = [0; 128 * 1024];
     let mut partial = Vec::new();
     while offset > 0 && !cancelled() {
         let length = offset.min(buffer.len() as u64) as usize;
