@@ -1,9 +1,9 @@
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     io::{self, stderr},
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, Receiver, Sender},
     },
     thread,
@@ -108,26 +108,15 @@ fn spawn_workers(
             let prefilter = request
                 .query
                 .split_whitespace()
-                .find(|term| term.bytes().all(|b| b.is_ascii_alphanumeric()))
+                .filter(|term| term.bytes().all(|b| b.is_ascii_alphanumeric()))
+                .max_by_key(|term| term.len())
                 .and_then(|term| {
                     regex::bytes::RegexBuilder::new(term)
                         .case_insensitive(true)
                         .build()
                         .ok()
                 });
-            for (index, row) in request.rows {
-                if cancelled() {
-                    break;
-                }
-                if let Some(hit) =
-                    sessions::search_body(&row, &pattern, prefilter.as_ref(), cancelled)
-                    && updates
-                        .send(Update::Found(request.generation, index, hit))
-                        .is_err()
-                {
-                    return;
-                }
-            }
+            search_in_order(&request, &pattern, prefilter.as_ref(), &updates, cancelled);
             if !cancelled() && updates.send(Update::Searched(request.generation)).is_err() {
                 return;
             }
@@ -150,6 +139,66 @@ fn spawn_workers(
         }
     });
     (search_tx, preview_tx)
+}
+
+fn search_in_order(
+    request: &Search,
+    pattern: &Regex,
+    prefilter: Option<&regex::bytes::Regex>,
+    updates: &Sender<Update>,
+    cancelled: impl Fn() -> bool + Sync,
+) {
+    let workers = thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(4);
+    let next = AtomicUsize::new(0);
+    thread::scope(|scope| {
+        let (sender, receiver) = mpsc::sync_channel(workers);
+        for _ in 0..workers.min(request.rows.len()) {
+            let sender = sender.clone();
+            let next = &next;
+            let cancelled = &cancelled;
+            scope.spawn(move || {
+                // Clone the pattern handle so concurrent matches get separate scratch space.
+                let pattern = pattern.clone();
+                let prefilter = prefilter.cloned();
+                while !cancelled() {
+                    let position = next.fetch_add(1, Ordering::Relaxed);
+                    let Some((_, row)) = request.rows.get(position) else {
+                        break;
+                    };
+                    let hit = sessions::search_body(row, &pattern, prefilter.as_ref(), cancelled);
+                    if sender.send((position, hit)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(sender);
+        let mut pending = BTreeMap::new();
+        let mut position = 0;
+        // Files finish at different times. Emit in input order to keep the cursor stable.
+        for (finished, hit) in receiver {
+            if cancelled() {
+                break;
+            }
+            pending.insert(finished, hit);
+            while let Some(hit) = pending.remove(&position) {
+                if let Some(hit) = hit
+                    && updates
+                        .send(Update::Found(
+                            request.generation,
+                            request.rows[position].0,
+                            hit,
+                        ))
+                        .is_err()
+                {
+                    return;
+                }
+                position += 1;
+            }
+        }
+    });
 }
 
 #[derive(Default)]
@@ -558,16 +607,14 @@ impl App {
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             match key.code {
                 KeyCode::Char('t') => self.change_scope(),
-                KeyCode::Char('s') => {
+                KeyCode::Char('s') if self.scope == Scope::Sessions => {
                     self.order = if self.order == Order::Best {
                         Order::Newest
                     } else {
                         Order::Best
                     };
-                    if self.scope == Scope::Sessions {
-                        self.list.select(None);
-                        self.rank();
-                    }
+                    self.list.select(None);
+                    self.rank();
                 }
                 KeyCode::Char('g' | 'd') => {
                     let kind = if key.code == KeyCode::Char('g') {
@@ -713,24 +760,19 @@ impl App {
             ])),
             status,
         );
-        let shortcuts = if area.width >= 90 {
-            vec![
-                ("Enter", "resume"),
-                ("^T", "messages"),
-                ("^S", "sort"),
-                ("^G", "agent"),
-                ("^D", "cwd"),
-                ("Pg↑/↓", "list"),
-                ("Alt+U/D", "preview"),
-            ]
+        let other_scope = if self.scope == Scope::Messages {
+            "sessions"
         } else {
-            vec![
-                ("Enter", "resume"),
-                ("^T", "messages"),
-                ("^S", "sort"),
-                ("Pg↑/↓", "list"),
-            ]
+            "messages"
         };
+        let mut shortcuts = vec![("Enter", "resume"), ("^T", other_scope)];
+        if self.scope == Scope::Sessions {
+            shortcuts.push(("^S", "sort"));
+        }
+        shortcuts.push(("Pg↑/↓", "list"));
+        if area.width >= 90 {
+            shortcuts.extend([("^G", "agent"), ("^D", "cwd"), ("Alt+U/D", "preview")]);
+        }
         frame.render_widget(
             Paragraph::new(Line::from(
                 shortcuts
