@@ -1,23 +1,54 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
   backend = config.virtualisation.oci-containers.backend;
-  networkUnits = map (n: config.virtualisation.oci-containers.ensureNetworks.${n}.unit) [
-    "linkding_default"
-  ];
-  # renovate: datasource=docker depName=sissbruecker/linkding
-  linkdingVersion = "1.47.0";
   # renovate: datasource=docker depName=proog/linkding-media-archiver depType=automerge
   mediaArchiverVersion = "v0.7.0";
   linkdingPort = 54653;
-  linkdingContainerPort = 9090;
-  units = map (name: "${backend}-${name}") [
-    "linkding"
-    "linkding-media-archiver"
-  ];
+  dataDir = "/srv/linkding/data/native-linkding";
+
+  # Match the extension and annoyances lists in the previous Plus image.
+  ublockVersion = "2026.907.2003";
+  ublockArchive = pkgs.fetchurl {
+    url = "https://github.com/uBlockOrigin/uBOL-home/releases/download/${ublockVersion}/uBOLite_${ublockVersion}.chromium.zip";
+    hash = "sha256-VrpvtyjMJyvKGTF5KxpKFZY+7eRVfqgp5TZ+hdYFfdk=";
+  };
+  ublock =
+    pkgs.runCommand "linkding-ublock-origin-lite-${ublockVersion}"
+      {
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.unzip
+        ];
+      }
+      ''
+        unzip -q ${ublockArchive} -d "$out"
+        jq '(.declarative_net_request.rule_resources[] | select(.id == "annoyances-overlays" or .id == "annoyances-cookies" or .id == "annoyances-social" or .id == "annoyances-widgets" or .id == "annoyances-others")).enabled = true' \
+          "$out/manifest.json" > "$out/manifest.tmp"
+        mv "$out/manifest.tmp" "$out/manifest.json"
+      '';
+  singleFile = pkgs.writeShellApplication {
+    name = "linkding-single-file";
+    text = ''
+      exec ${lib.getExe pkgs.single-file-cli} \
+        --browser-executable-path=${lib.getExe pkgs.chromium} \
+        --browser-args=${
+          lib.escapeShellArg (
+            builtins.toJSON [
+              "--headless=new"
+              "--user-data-dir=${dataDir}/chromium-profile"
+              "--no-sandbox"
+              "--disable-dev-shm-usage"
+              "--load-extension=${ublock}"
+            ]
+          )
+        } "$@"
+    '';
+  };
 in
 {
   sops.secrets."compose/linkding/media-archiver-token" = config.sops.mkHostSecret {
@@ -28,21 +59,16 @@ in
     LDMA_TOKEN=${config.sops.placeholder."compose/linkding/media-archiver-token"}
   '';
 
-  virtualisation.oci-containers.ensureNetworks.linkding_default = { };
-
-  systemd.services = lib.genAttrs units (unit: {
-    requires = networkUnits;
-    after = networkUnits;
-    restartIfChanged = true;
-    restartTriggers =
-      if unit == "${backend}-linkding" then [ linkdingVersion ] else [ mediaArchiverVersion ];
-    # The archiver exits while linkding's API is still coming up after the
-    # container starts; the default 100ms restart delay burned through
-    # the start limit before linkding was ready, leaving it failed on boot.
-    serviceConfig = lib.optionalAttrs (unit == "${backend}-linkding-media-archiver") {
-      RestartSec = "10s";
+  services.linkding = {
+    enable = true;
+    inherit dataDir;
+    port = linkdingPort;
+    settings = {
+      LD_ENABLE_SNAPSHOTS = "True";
+      LD_SINGLEFILE_PATH = lib.getExe singleFile;
+      LD_SINGLEFILE_UBLOCK_OPTIONS = "";
     };
-  });
+  };
 
   services.containerServices.services.linkding = {
     port = linkdingPort;
@@ -50,50 +76,27 @@ in
       "ld.${config.domains.main}"
       "linkding.${config.domains.main}"
     ];
-    monitoring.restart.systemdUnit = "${backend}-linkding.service";
+    monitoring.restart.systemdUnit = "linkding.service";
   };
 
-  virtualisation.oci-containers.containers = {
-    linkding = {
-      image = "sissbruecker/linkding:${linkdingVersion}-plus";
-      autoStart = true;
-      environment = {
-        LD_AUTH_PROXY_LOGOUT_URL = "";
-        LD_AUTH_PROXY_USERNAME_HEADER = "";
-        LD_CONTAINER_NAME = "linkding";
-        LD_CONTEXT_PATH = "";
-        LD_CSRF_TRUSTED_ORIGINS = "";
-        LD_DB_DATABASE = "linkding";
-        LD_DB_ENGINE = "sqlite";
-        LD_DB_HOST = "";
-        LD_DB_OPTIONS = "";
-        LD_DB_PASSWORD = "";
-        LD_DB_PORT = "";
-        LD_DB_USER = "";
-        LD_DISABLE_BACKGROUND_TASKS = "False";
-        LD_DISABLE_URL_VALIDATION = "False";
-        LD_ENABLE_AUTH_PROXY = "False";
-        LD_HOST_DATA_DIR = "./data/linkding";
-        LD_HOST_PORT = toString linkdingPort;
-        LD_SUPERUSER_NAME = "";
-        LD_SUPERUSER_PASSWORD = "";
-      };
-      networks = [ "linkding_default" ];
-      ports = [ "127.0.0.1:${toString linkdingPort}:${toString linkdingContainerPort}" ];
-      volumes = [ "/srv/linkding/data/linkding:/etc/linkding/data" ];
+  virtualisation.oci-containers.containers.linkding-media-archiver = {
+    image = "proog/linkding-media-archiver:${mediaArchiverVersion}";
+    autoStart = true;
+    environment = {
+      LDMA_BASEURL = "http://127.0.0.1:${toString linkdingPort}";
+      LDMA_SCAN_INTERVAL = "3600";
+      LDMA_TAGS = "video music youtube";
     };
+    environmentFiles = [ config.sops.templates."compose/linkding-media-archiver.env".path ];
+    extraOptions = [ "--network=host" ];
+  };
 
-    linkding-media-archiver = {
-      image = "proog/linkding-media-archiver:${mediaArchiverVersion}";
-      autoStart = true;
-      dependsOn = [ "linkding" ];
-      environment = {
-        LDMA_BASEURL = "http://linkding:${toString linkdingContainerPort}";
-        LDMA_SCAN_INTERVAL = "3600";
-        LDMA_TAGS = "video music youtube";
-      };
-      environmentFiles = [ config.sops.templates."compose/linkding-media-archiver.env".path ];
-      networks = [ "linkding_default" ];
-    };
+  systemd.services."${backend}-linkding-media-archiver" = {
+    requires = [ "linkding.service" ];
+    after = [ "linkding.service" ];
+    restartIfChanged = true;
+    restartTriggers = [ mediaArchiverVersion ];
+    # The archiver can start before the API is ready.
+    serviceConfig.RestartSec = "10s";
   };
 }
