@@ -15,13 +15,12 @@ let
         lib.getExe' agent.package agent.executable;
   }) cfg.agents;
   agentsFile = pkgs.writeText "resume-agents.json" (builtins.toJSON agents);
-  python = pkgs.python3;
+  resumePackage = pkgs.callPackage ../../pkgs/resume { };
   resume = pkgs.writeShellApplication {
     name = "resume";
-    runtimeInputs = [ python ];
     runtimeEnv.RESUME_AGENTS_CONFIG = toString agentsFile;
     text = ''
-      exec ${python}/bin/python ${./scripts/resume.py} "$@"
+      exec ${lib.getExe resumePackage} "$@"
     '';
   };
 in

@@ -1,0 +1,1137 @@
+use std::{
+    collections::HashSet,
+    io::{self, stderr},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+        mpsc::{self, Receiver, Sender},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use anyhow::Result;
+use chrono::{Local, TimeZone};
+use crossterm::{
+    event::{
+        self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEvent, KeyEventKind,
+        KeyModifiers,
+    },
+    execute,
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+};
+use fuzzy_matcher::{FuzzyMatcher, skim::SkimMatcherV2};
+use ratatui::{
+    Frame, Terminal,
+    backend::CrosstermBackend,
+    layout::{Constraint, Layout, Rect},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::{
+        Block, Clear, List, ListItem, ListState, Paragraph, Scrollbar, ScrollbarOrientation,
+        ScrollbarState, Wrap,
+    },
+};
+use regex::{Regex, RegexBuilder};
+use unicode_width::UnicodeWidthStr;
+
+use crate::{
+    Filters,
+    sessions::{self, Active, Agents, Claims, Kind, Message, Role, Session},
+};
+
+const BASE: Color = Color::Rgb(19, 22, 31);
+const PANEL: Color = Color::Rgb(26, 30, 43);
+const PICK: Color = Color::Rgb(52, 57, 80);
+const TEXT: Color = Color::Rgb(220, 226, 245);
+const DIM: Color = Color::Rgb(145, 155, 183);
+const BORDER: Color = Color::Rgb(65, 73, 101);
+const VIOLET: Color = Color::Rgb(190, 164, 250);
+const MINT: Color = Color::Rgb(156, 224, 191);
+const GOLD: Color = Color::Rgb(250, 217, 152);
+
+enum Update {
+    Session(Arc<Session>),
+    Discovered,
+    Active(Active),
+    Claims(Claims),
+    Found(u64, usize, Message),
+    Searched(u64),
+    Preview(usize, Vec<Message>),
+}
+
+struct Search {
+    generation: u64,
+    query: String,
+    rows: Vec<(usize, Arc<Session>)>,
+}
+
+fn spawn_workers(
+    agents: &Arc<Agents>,
+    sender: &Sender<Update>,
+    discover: bool,
+    generation: Arc<AtomicU64>,
+) -> (Sender<Search>, Sender<(usize, Arc<Session>)>) {
+    if discover {
+        let agents = Arc::clone(agents);
+        let updates = sender.clone();
+        thread::spawn(move || {
+            sessions::discover(&agents, |row| {
+                updates.send(Update::Session(Arc::new(row))).is_ok()
+            });
+            let _ = updates.send(Update::Discovered);
+        });
+    }
+    let configured = Arc::clone(agents);
+    let updates = sender.clone();
+    thread::spawn(move || {
+        let _ = updates.send(Update::Active(sessions::active_sessions(&configured)));
+    });
+    let updates = sender.clone();
+    thread::spawn(move || {
+        let _ = updates.send(Update::Claims(sessions::concord_claims()));
+    });
+
+    let (search_tx, search_rx) = mpsc::channel::<Search>();
+    let updates = sender.clone();
+    thread::spawn(move || {
+        while let Ok(mut request) = search_rx.recv() {
+            for latest in search_rx.try_iter() {
+                request = latest;
+            }
+            let cancelled = || generation.load(Ordering::Relaxed) != request.generation;
+            let needle = regex::escape(request.query.trim());
+            let Ok(pattern) = RegexBuilder::new(&needle).case_insensitive(true).build() else {
+                let _ = updates.send(Update::Searched(request.generation));
+                continue;
+            };
+            let prefilter = request
+                .query
+                .split_whitespace()
+                .find(|term| term.bytes().all(|b| b.is_ascii_alphanumeric()))
+                .and_then(|term| {
+                    regex::bytes::RegexBuilder::new(term)
+                        .case_insensitive(true)
+                        .unicode(false)
+                        .build()
+                        .ok()
+                });
+            for (index, row) in request.rows {
+                if cancelled() {
+                    break;
+                }
+                if let Some(hit) =
+                    sessions::search_body(&row, &pattern, prefilter.as_ref(), cancelled)
+                    && updates
+                        .send(Update::Found(request.generation, index, hit))
+                        .is_err()
+                {
+                    return;
+                }
+            }
+            if !cancelled() && updates.send(Update::Searched(request.generation)).is_err() {
+                return;
+            }
+        }
+    });
+
+    let (preview_tx, preview_rx) = mpsc::channel::<(usize, Arc<Session>)>();
+    let updates = sender.clone();
+    thread::spawn(move || {
+        while let Ok(mut request) = preview_rx.recv() {
+            for latest in preview_rx.try_iter() {
+                request = latest;
+            }
+            if updates
+                .send(Update::Preview(request.0, sessions::preview(&request.1)))
+                .is_err()
+            {
+                return;
+            }
+        }
+    });
+    (search_tx, preview_tx)
+}
+
+#[derive(Default)]
+struct Input {
+    text: String,
+    at: usize,
+}
+
+impl Input {
+    fn new(text: String) -> Self {
+        Self {
+            at: text.len(),
+            text,
+        }
+    }
+
+    fn paste(&mut self, text: &str) {
+        let text = sessions::plain(text);
+        self.text.insert_str(self.at, &text);
+        self.at += text.len();
+    }
+
+    fn key(&mut self, key: KeyEvent) -> bool {
+        let previous = self.text[..self.at]
+            .char_indices()
+            .next_back()
+            .map_or(0, |(index, _)| index);
+        let next = self.at
+            + self.text[self.at..]
+                .chars()
+                .next()
+                .map_or(0, char::len_utf8);
+        match key.code {
+            KeyCode::Left => self.at = previous,
+            KeyCode::Right => self.at = next,
+            KeyCode::Home => self.at = 0,
+            KeyCode::End => self.at = self.text.len(),
+            KeyCode::Backspace if self.at > 0 => {
+                self.text.drain(previous..self.at);
+                self.at = previous;
+                return true;
+            }
+            KeyCode::Delete if next > self.at => {
+                self.text.drain(self.at..next);
+                return true;
+            }
+            KeyCode::Char(c)
+                if !key
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+                    && !c.is_control() =>
+            {
+                self.text.insert(self.at, c);
+                self.at += c.len_utf8();
+                return true;
+            }
+            _ => {}
+        }
+        false
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scope {
+    Sessions,
+    Messages,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Order {
+    Best,
+    Newest,
+}
+
+#[derive(Clone, Copy)]
+enum FilterKind {
+    Agent,
+    Directory,
+}
+
+struct Menu {
+    kind: FilterKind,
+    input: Input,
+    cursor: usize,
+}
+
+struct Hit {
+    index: usize,
+    score: i64,
+    excerpt: Option<Message>,
+}
+
+struct App {
+    rows: Vec<Arc<Session>>,
+    labels: Vec<String>,
+    active: Active,
+    claims: Claims,
+    filters: Filters,
+    scope: Scope,
+    order: Order,
+    query: Input,
+    menu: Option<Menu>,
+    hits: Vec<Hit>,
+    list: ListState,
+    preview_at: Option<usize>,
+    preview: Vec<Message>,
+    preview_scroll: u16,
+    preview_max_scroll: u16,
+    preview_last: Instant,
+    page: usize,
+    discovering: bool,
+    searching: bool,
+    search_at: Option<Instant>,
+    generation: Arc<AtomicU64>,
+    body_pattern: Option<Regex>,
+    matcher: SkimMatcherV2,
+}
+
+impl App {
+    fn new(
+        rows: Vec<Arc<Session>>,
+        filters: Filters,
+        query: String,
+        generation: Arc<AtomicU64>,
+    ) -> Self {
+        let discovering = rows.is_empty();
+        let mut app = Self {
+            rows,
+            labels: Vec::new(),
+            active: Active::new(),
+            claims: Claims::new(),
+            filters,
+            scope: Scope::Sessions,
+            order: Order::Best,
+            query: Input::new(query),
+            menu: None,
+            hits: Vec::new(),
+            list: ListState::default(),
+            preview_at: None,
+            preview: Vec::new(),
+            preview_scroll: 0,
+            preview_max_scroll: 0,
+            preview_last: Instant::now(),
+            page: 10,
+            discovering,
+            searching: false,
+            search_at: None,
+            generation,
+            body_pattern: None,
+            matcher: SkimMatcherV2::default().ignore_case(),
+        };
+        app.relabel();
+        app.rank();
+        app
+    }
+
+    fn relabel(&mut self) {
+        self.labels = self
+            .rows
+            .iter()
+            .map(|row| search_label(row, &self.claims))
+            .collect();
+    }
+
+    fn rank(&mut self) {
+        let selected = self.selected();
+        self.hits = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| self.filters.matches(row))
+            .filter_map(|(index, _)| {
+                let score = if self.query.text.is_empty() {
+                    0
+                } else {
+                    let label = &self.labels[index];
+                    self.query
+                        .text
+                        .split_whitespace()
+                        .try_fold(0, |sum, term| {
+                            self.matcher
+                                .fuzzy_match(label, term)
+                                .map(|score| sum + score)
+                        })?
+                };
+                Some(Hit {
+                    index,
+                    score,
+                    excerpt: None,
+                })
+            })
+            .collect();
+        if self.order == Order::Best && !self.query.text.trim().is_empty() {
+            self.hits
+                .sort_unstable_by(|a, b| b.score.cmp(&a.score).then(a.index.cmp(&b.index)));
+        }
+        self.restore_selection(selected);
+    }
+
+    fn restore_selection(&mut self, index: Option<usize>) {
+        let cursor = index.and_then(|index| self.hits.iter().position(|hit| hit.index == index));
+        self.list
+            .select(cursor.or((!self.hits.is_empty()).then_some(0)));
+    }
+
+    fn selected(&self) -> Option<usize> {
+        self.hits.get(self.list.selected()?).map(|hit| hit.index)
+    }
+
+    fn move_list(&mut self, amount: isize) {
+        if !self.hits.is_empty() {
+            let current = self.list.selected().unwrap_or(0);
+            self.list.select(Some(
+                current
+                    .saturating_add_signed(amount)
+                    .min(self.hits.len() - 1),
+            ));
+        }
+    }
+
+    fn refresh_query(&mut self) {
+        self.list.select(None);
+        if self.scope == Scope::Sessions || self.query.text.trim().is_empty() {
+            self.generation.fetch_add(1, Ordering::Relaxed);
+            self.search_at = None;
+            self.searching = false;
+            self.rank();
+        } else {
+            self.queue_search();
+        }
+    }
+
+    fn queue_search(&mut self) {
+        self.generation.fetch_add(1, Ordering::Relaxed);
+        self.hits.clear();
+        self.list.select(None);
+        self.body_pattern = RegexBuilder::new(&regex::escape(self.query.text.trim()))
+            .case_insensitive(true)
+            .build()
+            .ok();
+        self.searching = true;
+        self.search_at = Some(Instant::now() + Duration::from_millis(65));
+    }
+
+    fn change_scope(&mut self) {
+        self.scope = if self.scope == Scope::Sessions {
+            Scope::Messages
+        } else {
+            Scope::Sessions
+        };
+        self.refresh_query();
+    }
+
+    fn updates(&mut self, updates: &Receiver<Update>) -> bool {
+        let mut dirty = false;
+        let mut rank = false;
+        for update in updates.try_iter().take(512) {
+            dirty = true;
+            match update {
+                Update::Session(row) => {
+                    self.labels.push(search_label(&row, &self.claims));
+                    self.rows.push(row);
+                    rank = true;
+                }
+                Update::Discovered => {
+                    self.discovering = false;
+                    if self.scope == Scope::Messages && !self.query.text.trim().is_empty() {
+                        self.queue_search();
+                    }
+                }
+                Update::Active(active) => self.active = active,
+                Update::Claims(claims) => {
+                    self.claims = claims;
+                    self.relabel();
+                    rank = true;
+                }
+                Update::Found(generation, index, excerpt)
+                    if generation == self.generation.load(Ordering::Relaxed) =>
+                {
+                    self.hits.push(Hit {
+                        index,
+                        score: 0,
+                        excerpt: Some(excerpt),
+                    });
+                    if self.list.selected().is_none() {
+                        self.list.select(Some(0));
+                    }
+                }
+                Update::Searched(generation)
+                    if generation == self.generation.load(Ordering::Relaxed) =>
+                {
+                    self.searching = false
+                }
+                Update::Preview(index, preview) if self.preview_at == Some(index) => {
+                    self.preview = preview
+                }
+                _ => {}
+            }
+        }
+        if rank && (self.scope == Scope::Sessions || self.query.text.trim().is_empty()) {
+            self.rank();
+        }
+        dirty
+    }
+
+    fn request_background(
+        &mut self,
+        searches: &Sender<Search>,
+        previews: &Sender<(usize, Arc<Session>)>,
+    ) {
+        if self.search_at.is_some_and(|until| Instant::now() >= until) {
+            self.search_at = None;
+            let _ = searches.send(Search {
+                generation: self.generation.load(Ordering::Relaxed),
+                query: self.query.text.clone(),
+                rows: self
+                    .rows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, row)| self.filters.matches(row))
+                    .map(|(index, row)| (index, Arc::clone(row)))
+                    .collect(),
+            });
+        }
+        let index = self.selected();
+        let changed = self.preview_at != index;
+        if changed {
+            self.preview_at = index;
+            self.preview.clear();
+            self.preview_scroll = 0;
+        }
+        if let Some(index) = index
+            && (changed
+                || (self.active.contains_key(&self.rows[index].key)
+                    || self.rows[index].kind == Kind::Agy)
+                    && self.preview_last.elapsed() >= Duration::from_secs(1))
+        {
+            self.preview_last = Instant::now();
+            let _ = previews.send((index, Arc::clone(&self.rows[index])));
+        }
+    }
+
+    fn options(&self, menu: &Menu) -> Vec<String> {
+        let mut options: Vec<_> = match menu.kind {
+            FilterKind::Agent => self
+                .rows
+                .iter()
+                .map(|row| row.key.0.clone())
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .collect(),
+            FilterKind::Directory => self
+                .rows
+                .iter()
+                .map(|row| row.cwd.to_string_lossy().into_owned())
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .collect(),
+        };
+        options.sort_unstable();
+        if !menu.input.text.trim().is_empty() {
+            options.retain(|option| self.matcher.fuzzy_match(option, &menu.input.text).is_some());
+        }
+        options.insert(0, "All".into());
+        options
+    }
+
+    fn menu_key(&mut self, key: KeyEvent) {
+        let Some(mut menu) = self.menu.take() else {
+            return;
+        };
+        match key.code {
+            KeyCode::Esc => return,
+            KeyCode::Enter => {
+                let mut options = self.options(&menu);
+                let choice = (menu.cursor > 0 && menu.cursor < options.len())
+                    .then(|| options.swap_remove(menu.cursor));
+                match menu.kind {
+                    FilterKind::Agent => self.filters.agent = choice,
+                    FilterKind::Directory => self.filters.cwd = choice,
+                }
+                self.refresh_query();
+                return;
+            }
+            KeyCode::Up => menu.cursor = menu.cursor.saturating_sub(1),
+            KeyCode::Down => menu.cursor = (menu.cursor + 1).min(self.options(&menu).len() - 1),
+            _ => {
+                if menu.input.key(key) {
+                    menu.cursor = 0;
+                }
+            }
+        }
+        self.menu = Some(menu);
+    }
+
+    fn key(&mut self, key: KeyEvent) -> Action {
+        if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c')
+            || key.modifiers.contains(KeyModifiers::ALT) && key.code == KeyCode::Char('Q')
+        {
+            return Action::Quit;
+        }
+        if self.menu.is_some() {
+            self.menu_key(key);
+            return Action::Continue;
+        }
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            match key.code {
+                KeyCode::Char('t') => self.change_scope(),
+                KeyCode::Char('s') => {
+                    self.order = if self.order == Order::Best {
+                        Order::Newest
+                    } else {
+                        Order::Best
+                    };
+                    if self.scope == Scope::Sessions {
+                        self.list.select(None);
+                        self.rank();
+                    }
+                }
+                KeyCode::Char('g' | 'd') => {
+                    let kind = if key.code == KeyCode::Char('g') {
+                        FilterKind::Agent
+                    } else {
+                        FilterKind::Directory
+                    };
+                    self.menu = Some(Menu {
+                        kind,
+                        input: Input::default(),
+                        cursor: 0,
+                    });
+                }
+                KeyCode::Char('r') => {
+                    self.filters = Filters::default();
+                    self.query = Input::default();
+                    self.refresh_query();
+                }
+                KeyCode::Char('u') => {
+                    self.query = Input::default();
+                    self.refresh_query();
+                }
+                _ => {}
+            }
+            return Action::Continue;
+        }
+        if key.modifiers.contains(KeyModifiers::ALT) {
+            let page = u16::try_from(self.page).unwrap_or(u16::MAX);
+            match key.code {
+                KeyCode::Up | KeyCode::Char('k') => {
+                    self.preview_scroll = self.preview_scroll.saturating_sub(1)
+                }
+                KeyCode::Down | KeyCode::Char('j') => {
+                    self.preview_scroll = (self.preview_scroll + 1).min(self.preview_max_scroll)
+                }
+                KeyCode::PageUp | KeyCode::Char('u') => {
+                    self.preview_scroll = self.preview_scroll.saturating_sub(page)
+                }
+                KeyCode::PageDown | KeyCode::Char('d') => {
+                    self.preview_scroll = self
+                        .preview_scroll
+                        .saturating_add(page)
+                        .min(self.preview_max_scroll)
+                }
+                _ => {}
+            }
+            return Action::Continue;
+        }
+        match key.code {
+            KeyCode::Esc if self.scope == Scope::Messages => self.change_scope(),
+            KeyCode::Esc => return Action::Quit,
+            KeyCode::Enter => {
+                if let Some(index) = self.selected() {
+                    return Action::Resume(index);
+                }
+            }
+            KeyCode::Up => self.move_list(-1),
+            KeyCode::Down => self.move_list(1),
+            KeyCode::PageUp => self.move_list(-(self.page as isize)),
+            KeyCode::PageDown => self.move_list(self.page as isize),
+            _ => {
+                if self.query.key(key) {
+                    self.refresh_query();
+                }
+            }
+        }
+        Action::Continue
+    }
+
+    fn draw(&mut self, frame: &mut Frame) {
+        let area = frame.area();
+        frame.render_widget(
+            Block::default().style(Style::default().bg(BASE).fg(TEXT)),
+            area,
+        );
+        let [top, query, content, status, keys] = Layout::vertical([
+            Constraint::Length(1),
+            Constraint::Length(3),
+            Constraint::Min(3),
+            Constraint::Length(1),
+            Constraint::Length(1),
+        ])
+        .areas(area);
+        let scope = if self.scope == Scope::Messages {
+            "Messages"
+        } else {
+            "Sessions"
+        };
+        let sorting = if self.scope == Scope::Messages || self.order == Order::Newest {
+            "Newest first"
+        } else {
+            "Best match"
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(vec![
+                accent("  Resume", VIOLET),
+                dim("  /  "),
+                accent(scope, TEXT),
+                dim(format!("  ·  {sorting}")),
+            ])),
+            top,
+        );
+        let cursor = draw_input(
+            frame,
+            query,
+            &self.query,
+            if self.scope == Scope::Messages {
+                "Search conversation text"
+            } else {
+                "Find a session"
+            },
+        );
+        let (left, right) = if content.width >= 105 {
+            let [left, right] =
+                Layout::horizontal([Constraint::Percentage(53), Constraint::Percentage(47)])
+                    .areas(content);
+            (left, right)
+        } else if content.height >= 13 {
+            let [left, right] =
+                Layout::vertical([Constraint::Percentage(55), Constraint::Percentage(45)])
+                    .areas(content);
+            (left, right)
+        } else {
+            (content, Rect::default())
+        };
+        self.draw_list(frame, left);
+        if right.height > 2 {
+            self.draw_preview(frame, right);
+        }
+        let agent = self.filters.agent.as_deref().unwrap_or("All agents");
+        let folder = self.filters.cwd.as_deref().unwrap_or("All directories");
+        let state = if self.searching {
+            "  ·  Searching messages…"
+        } else if self.discovering {
+            "  ·  Loading sessions…"
+        } else {
+            ""
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(vec![
+                accent(format!("  {} / {}", self.hits.len(), self.rows.len()), MINT),
+                dim(format!("  ·  {agent}  ·  {folder}{state}")),
+            ])),
+            status,
+        );
+        let shortcuts = if area.width >= 90 {
+            vec![
+                ("Enter", "resume"),
+                ("^T", "messages"),
+                ("^S", "sort"),
+                ("^G", "agent"),
+                ("^D", "cwd"),
+                ("Pg↑/↓", "list"),
+                ("Alt+U/D", "preview"),
+            ]
+        } else {
+            vec![
+                ("Enter", "resume"),
+                ("^T", "messages"),
+                ("^S", "sort"),
+                ("Pg↑/↓", "list"),
+            ]
+        };
+        frame.render_widget(
+            Paragraph::new(Line::from(
+                shortcuts
+                    .into_iter()
+                    .flat_map(|(key, label)| {
+                        [accent(format!("  {key}"), VIOLET), dim(format!(" {label}"))]
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+            keys,
+        );
+        if let Some(menu) = &self.menu {
+            self.draw_menu(frame, menu, area);
+        } else if let Some((x, y)) = cursor {
+            frame.set_cursor_position((x, y));
+        }
+    }
+
+    fn draw_list(&mut self, frame: &mut Frame, area: Rect) {
+        let title = if self.scope == Scope::Messages && !self.query.text.trim().is_empty() {
+            " Matching messages "
+        } else {
+            " Conversations "
+        };
+        let panel = block(title, BORDER);
+        let inner = panel.inner(area);
+        frame.render_widget(panel, area);
+        if inner.width < 2 || inner.height < 1 {
+            return;
+        }
+        self.page = usize::from(inner.height).saturating_sub(1).max(1);
+        if self.hits.is_empty() {
+            let empty = if self.searching {
+                "  Looking for matching messages…"
+            } else if self.discovering {
+                "  Discovering local sessions…"
+            } else {
+                "  No matches"
+            };
+            frame.render_widget(Paragraph::new(dim(empty)), inner);
+            return;
+        }
+        // Format only the visible rows. Result indices and selection remain global.
+        let selected = self.list.selected().unwrap_or(0);
+        let size = usize::from(inner.height);
+        let start = self
+            .list
+            .offset()
+            .min(selected)
+            .max(selected.saturating_sub(size.saturating_sub(1)));
+        *self.list.offset_mut() = start;
+        let items = self.hits.iter().skip(start).take(size).map(|hit| {
+            let row = &self.rows[hit.index];
+            let (icon, color) = provider(row.kind);
+            let live = if self.active.contains_key(&row.key) {
+                "●"
+            } else {
+                " "
+            };
+            let mut spans = vec![
+                accent(live, MINT),
+                dim(format!(" {:>8}  ", sessions::relative_time(row.stamp))),
+                accent(format!("{icon} {}  ", row.key.0), color),
+            ];
+            if inner.width >= 52 {
+                spans.push(dim(format!("{}  ", truncate(row.folder(), 16))));
+            }
+            if let Some(excerpt) = &hit.excerpt {
+                spans.push(accent(format!("{}: ", excerpt.role.label()), MINT));
+                spans.extend(highlight(&excerpt.text, self.body_pattern.as_ref()));
+            } else {
+                spans.push(Span::styled(row.label(), Style::default().fg(TEXT)));
+            }
+            ListItem::new(Line::from(spans))
+        });
+        let mut visible = ListState::default().with_selected(Some(selected - start));
+        frame.render_stateful_widget(
+            List::new(items)
+                .highlight_symbol("▸ ")
+                .highlight_style(Style::default().bg(PICK).add_modifier(Modifier::BOLD)),
+            inner,
+            &mut visible,
+        );
+        let mut scroll =
+            ScrollbarState::new(self.hits.len().saturating_sub(size).saturating_add(1))
+                .position(start);
+        frame.render_stateful_widget(
+            Scrollbar::new(ScrollbarOrientation::VerticalRight)
+                .begin_symbol(None)
+                .end_symbol(None)
+                .thumb_style(Style::default().fg(VIOLET))
+                .track_style(Style::default().fg(BORDER)),
+            area,
+            &mut scroll,
+        );
+    }
+
+    fn draw_preview(&mut self, frame: &mut Frame, area: Rect) {
+        let Some(index) = self.selected() else {
+            frame.render_widget(block(" Preview ", BORDER), area);
+            return;
+        };
+        let row = &self.rows[index];
+        let (icon, color) = provider(row.kind);
+        let panel = block(" Conversation ", color);
+        let inner = panel.inner(area);
+        frame.render_widget(panel, area);
+        let time = Local
+            .timestamp_opt(row.stamp as i64, 0)
+            .single()
+            .map(|date| date.format("%Y-%m-%d %H:%M").to_string())
+            .unwrap_or_default();
+        let mut lines = vec![
+            Line::from(vec![
+                accent(format!(" {icon}  "), color),
+                accent(row.label(), TEXT),
+            ]),
+            Line::from(dim(format!(" {}  ·  {time}", row.cwd.display()))),
+            Line::from(dim(format!(" {}", row.concord_id))),
+        ];
+        if let Some(names) = self.claims.get(&row.concord_id) {
+            lines.push(Line::from(accent(format!(" {}", names.join(" · ")), MINT)));
+        }
+        let mut meta_height = lines.len() as u16 + 1;
+        meta_height = meta_height.min(inner.height.saturating_sub(1));
+        let [meta, messages] =
+            Layout::vertical([Constraint::Length(meta_height), Constraint::Min(1)]).areas(inner);
+        frame.render_widget(Paragraph::new(lines), meta);
+        let mut body = Vec::new();
+        if self.preview.is_empty() {
+            body.push(Line::from(dim(" No readable messages")));
+        }
+        if let Some(excerpt) = self
+            .list
+            .selected()
+            .and_then(|cursor| self.hits.get(cursor))
+            .and_then(|hit| hit.excerpt.as_ref())
+        {
+            body.push(Line::from(accent(" ▎ Match", GOLD)));
+            body.push(Line::from(highlight(
+                &excerpt.text,
+                self.body_pattern.as_ref(),
+            )));
+            body.push(Line::default());
+        }
+        let width = usize::from(messages.width.max(1));
+        for message in &self.preview {
+            let color = if message.role == Role::User {
+                MINT
+            } else {
+                color
+            };
+            body.push(Line::from(accent(
+                format!(" ▎ {}", message.role.label()),
+                color,
+            )));
+            for line in message.text.lines() {
+                body.push(Line::from(Span::styled(line, Style::default().fg(TEXT))));
+            }
+            body.push(Line::default());
+        }
+        let height: usize = body
+            .iter()
+            .map(|line| line.width().max(1).div_ceil(width))
+            .sum();
+        self.preview_max_scroll = height
+            .saturating_sub(usize::from(messages.height))
+            .min(u16::MAX as usize) as u16;
+        self.preview_scroll = self.preview_scroll.min(self.preview_max_scroll);
+        frame.render_widget(
+            Paragraph::new(body)
+                .style(Style::default().bg(PANEL))
+                .wrap(Wrap { trim: false })
+                .scroll((self.preview_scroll, 0)),
+            messages,
+        );
+    }
+
+    fn draw_menu(&self, frame: &mut Frame, menu: &Menu, area: Rect) {
+        let width = area.width.min(72);
+        let height = area.height.min(18);
+        let area = Rect::new(
+            (area.width - width) / 2,
+            (area.height - height) / 2,
+            width,
+            height,
+        );
+        frame.render_widget(Clear, area);
+        frame.render_widget(Block::default().style(Style::default().bg(PANEL)), area);
+        let [input, list] =
+            Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).areas(area);
+        let prompt = match menu.kind {
+            FilterKind::Agent => "Filter agents",
+            FilterKind::Directory => "Filter directories",
+        };
+        if let Some((x, y)) = draw_input(frame, input, &menu.input, prompt) {
+            frame.set_cursor_position((x, y));
+        }
+        let mut state = ListState::default().with_selected(Some(menu.cursor));
+        let options = self.options(menu).into_iter().map(ListItem::new);
+        frame.render_stateful_widget(
+            List::new(options)
+                .style(Style::default().bg(PANEL).fg(TEXT))
+                .highlight_symbol("  ▸ ")
+                .highlight_style(Style::default().bg(PICK)),
+            list,
+            &mut state,
+        );
+    }
+}
+
+enum Action {
+    Continue,
+    Quit,
+    Resume(usize),
+}
+
+fn search_label(row: &Session, claims: &Claims) -> String {
+    let names = claims
+        .get(&row.concord_id)
+        .map(|names| names.join(" "))
+        .unwrap_or_default();
+    format!(
+        "{} {} {} {} {} {}",
+        row.label(),
+        row.folder(),
+        row.key.0,
+        row.key.1,
+        row.concord_id,
+        names
+    )
+}
+
+fn provider(kind: Kind) -> (&'static str, Color) {
+    match kind {
+        Kind::Agy => ("◈", Color::Rgb(139, 181, 255)),
+        Kind::Claude => ("✦", Color::Rgb(245, 165, 130)),
+        Kind::Codex => ("◎", VIOLET),
+    }
+}
+
+fn dim<'a>(text: impl Into<std::borrow::Cow<'a, str>>) -> Span<'a> {
+    Span::styled(text, Style::default().fg(DIM))
+}
+
+fn accent<'a>(text: impl Into<std::borrow::Cow<'a, str>>, color: Color) -> Span<'a> {
+    Span::styled(
+        text,
+        Style::default().fg(color).add_modifier(Modifier::BOLD),
+    )
+}
+
+fn block(title: &str, color: Color) -> Block<'_> {
+    Block::bordered()
+        .title(accent(title, color))
+        .border_type(ratatui::widgets::BorderType::Rounded)
+        .border_style(Style::default().fg(color))
+        .style(Style::default().bg(PANEL).fg(TEXT))
+}
+
+fn highlight<'a>(text: &'a str, pattern: Option<&Regex>) -> Vec<Span<'a>> {
+    let mut spans = Vec::new();
+    let mut at = 0;
+    if let Some(pattern) = pattern {
+        for hit in pattern.find_iter(text) {
+            spans.push(Span::raw(&text[at..hit.start()]));
+            spans.push(accent(hit.as_str(), GOLD));
+            at = hit.end();
+        }
+    }
+    spans.push(Span::raw(&text[at..]));
+    spans
+}
+
+fn truncate(text: &str, width: usize) -> String {
+    if text.width() <= width {
+        return text.into();
+    }
+    let mut end = 0;
+    let mut used = 0;
+    for (index, character) in text.char_indices() {
+        let size = unicode_width::UnicodeWidthChar::width(character).unwrap_or(0);
+        if used + size >= width {
+            break;
+        }
+        used += size;
+        end = index + character.len_utf8();
+    }
+    format!("{}…", &text[..end])
+}
+
+fn draw_input(
+    frame: &mut Frame,
+    area: Rect,
+    input: &Input,
+    placeholder: &str,
+) -> Option<(u16, u16)> {
+    let panel = block("", VIOLET);
+    let inner = panel.inner(area);
+    frame.render_widget(panel, area);
+    if inner.width < 3 || inner.height == 0 {
+        return None;
+    }
+    let room = usize::from(inner.width - 3);
+    let mut start = 0;
+    let mut width = input.text[..input.at].width();
+    for (index, character) in input.text[..input.at].char_indices() {
+        if width < room {
+            break;
+        }
+        width =
+            width.saturating_sub(unicode_width::UnicodeWidthChar::width(character).unwrap_or(0));
+        start = index + character.len_utf8();
+    }
+    let text = if input.text.is_empty() {
+        dim(placeholder)
+    } else {
+        Span::raw(&input.text[start..])
+    };
+    frame.render_widget(
+        Paragraph::new(Line::from(vec![accent(" › ", MINT), text])),
+        inner,
+    );
+    Some((
+        inner.x + 3 + width.min(room.saturating_sub(1)) as u16,
+        inner.y,
+    ))
+}
+
+struct Screen;
+
+impl Screen {
+    fn open() -> io::Result<Self> {
+        enable_raw_mode()?;
+        let screen = Self;
+        execute!(stderr(), EnterAlternateScreen, EnableBracketedPaste)?;
+        Ok(screen)
+    }
+
+    fn restore() {
+        let _ = execute!(
+            stderr(),
+            DisableBracketedPaste,
+            LeaveAlternateScreen,
+            crossterm::cursor::Show
+        );
+        let _ = disable_raw_mode();
+    }
+}
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        Self::restore();
+    }
+}
+
+pub fn pick(
+    agents: &Arc<Agents>,
+    filters: Filters,
+    rows: Vec<Arc<Session>>,
+    query: String,
+) -> Result<Option<Arc<Session>>> {
+    let screen = Screen::open()?;
+    let mut terminal = Terminal::new(CrosstermBackend::new(stderr()))?;
+    let (sender, receiver) = mpsc::channel();
+    let generation = Arc::new(AtomicU64::new(0));
+    let mut app = App::new(rows, filters, query, Arc::clone(&generation));
+    let (searches, previews) = spawn_workers(agents, &sender, app.discovering, generation);
+    drop(sender);
+    let mut dirty = true;
+    let result = loop {
+        dirty |= app.updates(&receiver);
+        app.request_background(&searches, &previews);
+        if dirty {
+            terminal.draw(|frame| app.draw(frame))?;
+        }
+        dirty = false;
+        if !event::poll(Duration::from_millis(16))? {
+            continue;
+        }
+        dirty = true;
+        match event::read()? {
+            Event::Key(key) if key.kind != KeyEventKind::Release => match app.key(key) {
+                Action::Continue => {}
+                Action::Quit => break None,
+                Action::Resume(index) => break Some(Arc::clone(&app.rows[index])),
+            },
+            Event::Paste(paste) => {
+                if let Some(menu) = &mut app.menu {
+                    menu.input.paste(&paste);
+                    menu.cursor = 0;
+                } else {
+                    app.query.paste(&paste);
+                    app.refresh_query();
+                }
+            }
+            _ => {}
+        }
+    };
+    drop(terminal);
+    drop(screen);
+    Ok(result)
+}
