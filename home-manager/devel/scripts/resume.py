@@ -80,13 +80,6 @@ def load_agents():
     return agents
 
 
-def modified_time(path):
-    try:
-        return path.stat().st_mtime
-    except OSError:
-        return 0
-
-
 def records(agents, progress=None):
     progress = progress or (lambda _: None)
     scanned_roots = set()
@@ -139,7 +132,7 @@ def records(agents, progress=None):
             except sqlite3.Error as exc:
                 print(f'resume: {exc}', file=sys.stderr)
             continue
-        for path in sorted(root.glob(pattern), key=modified_time, reverse=True):
+        for path in root.glob(pattern):
             try:
                 cwd, title, session_id = '', '', path.stem
                 with path.open() as stream:
@@ -607,8 +600,7 @@ def main():
                 claims_by_owner.update(concord_claims())
             except RuntimeError:
                 pass
-            for row in records(agents):
-                sessions.append(row)
+            sessions.extend(sorted(records(agents), key=lambda row: row[0], reverse=True))
         finally:
             discovery_done.set()
 
@@ -690,65 +682,59 @@ def main():
             suffix = f' \033[38;5;109m{" ".join(names)}\033[0m' if names else ''
             return display(0, row, styled=True) + suffix
 
+        def picker_input():
+            return '\n'.join('\t'.join([picker_display(row), row[1], row[5], row[3],
+                                        ' '.join(str(row[4]).split()), row[2],
+                                        dt.datetime.fromtimestamp(row[0]).strftime('%Y-%m-%d %H:%M:%S %Z'),
+                                        '1' if agents[row[1]]['kind'] == 'agy' or (row[1], row[2]) in active else '0'])
+                             for row in filtered())
+
+        paging = 'pgup:page-up,pgdn:page-down,alt-u:preview-page-up,alt-d:preview-page-down'
         env = os.environ.copy()
         env.pop('FZF_DEFAULT_OPTS', None)
         env.pop('FZF_DEFAULT_OPTS_FILE', None)
         theme = '--color=fg:#cdd6f4,bg:#1e1e2e,fg+:#ffffff,bg+:#313244,hl:#f9e2af,hl+:#f9e2af,pointer:#cba6f7,prompt:#89b4fa,header:#94e2d5,border:#6c7086,preview-scrollbar:#45475a'
         try:
             while True:
-                rows = filtered()
-                lines = '\n'.join('\t'.join([picker_display(row), row[1], row[5], row[3],
-                                             ' '.join(str(row[4]).split()), row[2],
-                                             dt.datetime.fromtimestamp(row[0]).strftime('%Y-%m-%d %H:%M:%S %Z'),
-                                             '1' if agents[row[1]]['kind'] == 'agy' or (row[1], row[2]) in active else '0'])
-                                  for i, row in enumerate(rows, 1))
                 width = 18 if narrow else 24
                 columns = f'\033[38;5;245m{"LAST":8}   {"AGENT":13} {"CWD":{width}} TOPIC\033[0m'
                 folder_label = Path(cwd_filter).name if cwd_filter else 'all'
                 key = '\033[1;38;5;110m'
                 hint = '\033[38;5;60m'
-                shortcuts = f'{key}^T {hint}search  {key}^G {hint}agent  {key}^D {hint}cwd  {key}^R {hint}reset  {key}Pg↑/↓ {hint}scroll'
+                shortcuts = f'{key}^T {hint}search  {key}^G {hint}agent  {key}^D {hint}cwd  {key}^R {hint}reset  {key}Pg↑/↓ {hint}list  {key}Alt+U/D {hint}preview'
                 filters = f'agent: {agent_filter or "all"}  cwd: {folder_label}'
                 if selection_filter:
                     filters += f'  id: {selection_filter}'
                 list_width = terminal_width // 2 - 5 if terminal_width >= 120 else terminal_width - 4
-                spacing = max(2, list_width - cell_width('^T search  ^G agent  ^D cwd  ^R reset  Pg↑/↓ scroll  M-Q quit') - cell_width(filters))
+                spacing = max(2, list_width - cell_width('^T search  ^G agent  ^D cwd  ^R reset  Pg↑/↓ list  Alt+U/D preview') - cell_width(filters))
                 footer = f'{shortcuts}{" " * spacing}{hint}{filters}\033[0m'
                 command = ['fzf', '--ansi', '--info=inline', '--no-separator', '--no-hscroll', '--delimiter=\t', '--with-nth=1', '--tiebreak=index', '--layout=reverse',
                      '--prompt=󰍉  Session  ❯ ', '--pointer=❯', '--marker=󰄬', theme,
                      '--query=' + (picker_query or ''), '--print-query',
-                     '--bind=alt-Q:abort,alt-up:preview-up,alt-down:preview-down,alt-k:preview-up,alt-j:preview-down,pgup:preview-page-up,pgdn:preview-page-down',
+                     '--bind=alt-Q:abort,alt-up:preview-up,alt-down:preview-down,alt-k:preview-up,alt-j:preview-down,' + paging,
                      '--expect=ctrl-g,ctrl-d,ctrl-r,ctrl-t', '--header=' + columns, '--footer=' + footer, '--footer-border=none',
                      '--preview=' + ' '.join(map(shlex.quote, [sys.executable, __file__, '--preview-session'])) + ' {2} {3} {4} {5} {6} {7} {8}',
                      '--preview-window=right:50%:wrap-word:follow:noinfo:~1:<60(down:40%:wrap-word:follow:noinfo:~1)', '--preview-wrap-sign=']
                 if streaming:
                     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
 
-                    def feed_picker(process=process):
+                    def feed_picker(process, done):
+                        discovery_done.wait()
+                        if done.is_set():
+                            return
                         try:
-                            offset = 0
-                            while True:
-                                rows_now = filtered()
-                                for row in rows_now[offset:]:
-                                    fields = [picker_display(row), row[1], row[5], row[3],
-                                              ' '.join(str(row[4]).split()), row[2],
-                                              dt.datetime.fromtimestamp(row[0]).strftime('%Y-%m-%d %H:%M:%S %Z'),
-                                              '1' if agents[row[1]]['kind'] == 'agy' or (row[1], row[2]) in active else '0']
-                                    process.stdin.write('\t'.join(fields) + '\n')
-                                process.stdin.flush()
-                                offset = len(rows_now)
-                                if discovery_done.wait(0.05):
-                                    if offset == len(filtered()):
-                                        break
-                            process.stdin.close()
+                            with process.stdin as stream:
+                                stream.write(picker_input())
                         except (BrokenPipeError, ValueError):
                             pass
 
-                    threading.Thread(target=feed_picker, daemon=True).start()
+                    picker_done = threading.Event()
+                    threading.Thread(target=feed_picker, args=(process, picker_done), daemon=True).start()
                     output = process.stdout.read()
                     result = subprocess.CompletedProcess(command, process.wait(), output)
+                    picker_done.set()
                 else:
-                    result = subprocess.run(command, input=lines, text=True, stdout=subprocess.PIPE, env=env)
+                    result = subprocess.run(command, input=picker_input(), text=True, stdout=subprocess.PIPE, env=env)
                 if result.returncode:
                     return
                 picker_query, _, output = result.stdout.partition('\n')
@@ -789,7 +775,7 @@ def main():
                         ['fzf', '--ansi', '--no-sort', '--no-hscroll', '--layout=reverse', '--delimiter=\t',
                          '--with-nth=1', '--prompt=󰍉  Matches ❯ ', theme,
                          '--header=Matching messages · Enter: resume · Esc: back · Alt-Shift-Q: quit', '--expect=alt-Q',
-                         '--bind=alt-up:preview-up,alt-down:preview-down,pgup:preview-page-up,pgdn:preview-page-down',
+                         '--bind=alt-up:preview-up,alt-down:preview-down,' + paging,
                          '--preview=' + ' '.join(map(shlex.quote, [sys.executable, __file__, '--preview-session'])) + ' {2} {3} {4} {5} {6} {7} {8}',
                          '--preview-window=right:50%:wrap-word:follow:noinfo:~1:<60(down:40%:wrap-word:follow:noinfo:~1)'],
                         input='\n'.join(search_lines), text=True, stdout=subprocess.PIPE, env=env)
