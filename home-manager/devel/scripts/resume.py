@@ -5,6 +5,7 @@ import datetime as dt
 import itertools
 import fcntl
 import hashlib
+import tempfile
 import time
 import threading
 import unicodedata
@@ -199,37 +200,6 @@ def records(agents):
             row = transcript_record(stamp, agent, kind, source, codex_titles.get(agent))
             if row is not None:
                 yield row
-
-
-class StartupSpinner:
-    def __init__(self, enabled):
-        self.enabled = enabled
-        self.message = 'Starting session discovery'
-        self.stop_event = threading.Event()
-        self.worker = None
-
-    def update(self, message):
-        self.message = message
-
-    def __enter__(self):
-        if self.enabled:
-            self.worker = threading.Thread(target=self.animate, daemon=True)
-            self.worker.start()
-        return self
-
-    def animate(self):
-        frames = itertools.cycle('⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏')
-        while not self.stop_event.is_set():
-            sys.stderr.write(f'\r\033[2K\033[38;5;110m{next(frames)}\033[0m {self.message}')
-            sys.stderr.flush()
-            self.stop_event.wait(0.08)
-
-    def __exit__(self, *_):
-        if self.worker is not None:
-            self.stop_event.set()
-            self.worker.join()
-            sys.stderr.write('\r\033[2K')
-            sys.stderr.flush()
 
 
 def active_sessions(agents):
@@ -446,13 +416,12 @@ def extract_message(kind, obj):
     return role, ''.join(c for c in content if c in '\n\t' or 32 <= ord(c) < 127 or ord(c) >= 160)
 
 
-def search_transcripts(rows, query, progress, agents):
+def search_transcripts(rows, query, agents):
     pattern = re.compile(re.escape(query), re.IGNORECASE)
     # Match both literal UTF-8 and JSON-escaped text before parsing records.
     needles = {query.lower().encode('utf-8'), json.dumps(query, ensure_ascii=True)[1:-1].lower().encode('ascii')}
-    for index, row in enumerate(rows):
-        _, agent, sid, cwd, title, source = row
-        progress(f'Searching conversations {index + 1}/{len(rows)}')
+    for row in rows:
+        _, agent, sid, _, _, source = row
         kind = agents[agent]['kind']
         paths = agy_transcript_paths(source, sid) if kind == 'agy' else [Path(source)]
         path = next((p for p in paths if p.is_file()), None)
@@ -482,6 +451,33 @@ def search_transcripts(rows, query, progress, agents):
             continue
         if hit:
             yield row, hit
+
+
+def picker_line(row, label, live):
+    stamp, agent, sid, directory, title, source = row
+    return '\t'.join([label, agent, source, directory, ' '.join(str(title).split()), sid,
+                      dt.datetime.fromtimestamp(stamp).strftime('%Y-%m-%d %H:%M:%S %Z'),
+                      '1' if live else '0'])
+
+
+def message_results(snapshot, query, agents):
+    query = query.strip()
+    if not query:
+        return
+    # Let fzf cancel the reload when another keystroke supersedes this query.
+    time.sleep(0.15)
+    with open(snapshot, encoding='utf-8') as stream:
+        rows, active = json.load(stream)
+    active = {tuple(session) for session in active}
+    matcher = re.compile(re.escape(query), re.IGNORECASE)
+    for row, (role, excerpt) in search_transcripts(rows, query, agents):
+        stamp, agent, sid, directory, _, _ = row
+        icon, color = agent_icon(agent, agents)
+        highlighted = matcher.sub(lambda match: '\033[1;38;5;221m' + match.group() + '\033[0m', excerpt)
+        label = (f'\033[38;5;245m{relative_time(stamp):8}\033[0m   \033[{color}m{icon}\033[0m {agent:11}  '
+                 f'\033[38;5;109m{Path(directory).name}\033[0m  {role}: {highlighted}')
+        live = agents[agent]['kind'] == 'agy' or (agent, sid) in active
+        print(picker_line(row, label, live), flush=True)
 
 
 def preview(agent, path, cwd, title, session_id, timestamp, agents):
@@ -577,6 +573,8 @@ def main():
         agents = load_agents()
     except (OSError, ValueError, RuntimeError) as exc:
         parser.error(str(exc))
+    parser.add_argument('--message-snapshot', help=argparse.SUPPRESS)
+    parser.add_argument('--message-query', default='', help=argparse.SUPPRESS)
     parser.add_argument('--preview-session', nargs=7, metavar=('AGENT', 'PATH', 'CWD', 'TITLE', 'ID', 'TIME', 'LIVE'), help=argparse.SUPPRESS)
     parser.add_argument('selection', nargs='?', help='session number, ID, Concord agent ID or claim to resume')
     mode = parser.add_mutually_exclusive_group()
@@ -586,6 +584,9 @@ def main():
     parser.add_argument('--cwd', help='filter by working directory or directory name')
     parser.add_argument('--limit', type=int, default=0, help='maximum displayed results (default: all)')
     args = parser.parse_args()
+    if args.message_snapshot:
+        message_results(args.message_snapshot, args.message_query, agents)
+        return
     if args.preview_session:
         *details, live = args.preview_session
         preview(*details, agents)
@@ -709,12 +710,11 @@ def main():
             return display(0, row, styled=True) + suffix
 
         def picker_input(rows):
-            return '\n'.join('\t'.join([picker_display(row), row[1], row[5], row[3],
-                                        ' '.join(str(row[4]).split()), row[2],
-                                        dt.datetime.fromtimestamp(row[0]).strftime('%Y-%m-%d %H:%M:%S %Z'),
-                                        '1' if agents[row[1]]['kind'] == 'agy' or (row[1], row[2]) in active else '0'])
+            return '\n'.join(picker_line(row, picker_display(row),
+                                         agents[row[1]]['kind'] == 'agy' or (row[1], row[2]) in active)
                              for row in filtered(rows))
 
+        message_mode = False
         paging = 'pgup:page-up,pgdn:page-down,alt-u:preview-page-up,alt-d:preview-page-down'
         env = os.environ.copy()
         env.pop('FZF_DEFAULT_OPTS', None)
@@ -724,24 +724,42 @@ def main():
             while True:
                 width = 18 if narrow else 24
                 columns = f'\033[38;5;245m{"LAST":8}   {"AGENT":13} {"CWD":{width}} TOPIC\033[0m'
+                if message_mode:
+                    columns = '\033[38;5;245mMatching user and assistant messages\033[0m'
                 folder_label = Path(cwd_filter).name if cwd_filter else 'all'
                 key = '\033[1;38;5;110m'
                 hint = '\033[38;5;60m'
-                shortcuts = f'{key}^S {hint}sort  {key}^T {hint}search  {key}^G {hint}agent  {key}^D {hint}cwd  {key}^R {hint}reset  {key}Pg↑/↓ {hint}list  {key}Alt+U/D {hint}preview'
+                scope = 'sessions' if message_mode else 'messages'
+                sort_hint = '' if message_mode else f'{key}^S {hint}sort  '
+                shortcuts = f'{sort_hint}{key}^T {hint}{scope}  {key}^G {hint}agent  {key}^D {hint}cwd  {key}^R {hint}reset  {key}Pg↑/↓ {hint}list  {key}Alt+U/D {hint}preview'
                 filters = f'agent: {agent_filter or "all"}  cwd: {folder_label}'
                 if selection_filter:
                     filters += f'  id: {selection_filter}'
                 list_width = terminal_width // 2 - 5 if terminal_width >= 120 else terminal_width - 4
-                spacing = max(2, list_width - cell_width('^S sort  ^T search  ^G agent  ^D cwd  ^R reset  Pg↑/↓ list  Alt+U/D preview') - cell_width(filters))
+                spacing = max(2, list_width - cell_width(re.sub(r'\033\[[0-9;]+m', '', shortcuts)) - cell_width(filters))
                 footer = f'{shortcuts}{" " * spacing}{hint}{filters}\033[0m'
+                prompt = 'Messages' if message_mode else 'Session'
+                keys = 'ctrl-g,ctrl-d,ctrl-r,ctrl-t,esc' if message_mode else 'ctrl-g,ctrl-d,ctrl-r,ctrl-t'
                 command = ['fzf', '--ansi', '--info=inline', '--no-separator', '--no-hscroll', '--delimiter=\t', '--with-nth=1', '--tiebreak=index', '--layout=reverse',
-                     '--prompt=󰍉  Session  ❯ ', '--pointer=❯', '--marker=󰄬', theme,
+                     f'--prompt=󰍉  {prompt}  ❯ ', '--pointer=❯', '--marker=󰄬', theme,
                      '--query=' + (picker_query or ''), '--print-query',
                      '--bind=ctrl-s:toggle-sort,alt-Q:abort,alt-up:preview-up,alt-down:preview-down,alt-k:preview-up,alt-j:preview-down,' + paging,
-                     '--expect=ctrl-g,ctrl-d,ctrl-r,ctrl-t', '--header=' + columns, '--footer=' + footer, '--footer-border=none',
+                     '--expect=' + keys, '--header=' + columns, '--footer=' + footer, '--footer-border=none',
                      '--preview=' + ' '.join(map(shlex.quote, [sys.executable, __file__, '--preview-session'])) + ' {2} {3} {4} {5} {6} {7} {8}',
                      '--preview-window=right:50%:wrap-word:follow:noinfo:~1:<60(down:40%:wrap-word:follow:noinfo:~1)', '--preview-wrap-sign=']
-                if streaming:
+                if message_mode:
+                    discovery_done.wait()
+                    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8') as snapshot:
+                        json.dump([filtered(), list(active)], snapshot)
+                        snapshot.flush()
+                        reload = shlex.join([sys.executable, __file__, '--message-snapshot=' + snapshot.name])
+                        reload += ' --message-query={q}'
+                        command.extend(['--disabled', '--no-sort', '--ghost=Search message text',
+                                        '--bind=change:reload:' + reload])
+                        if picker_query:
+                            command.append('--bind=start:reload:' + reload)
+                        result = subprocess.run(command, input='', text=True, stdout=subprocess.PIPE, env=env)
+                elif streaming:
                     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
 
                     def feed_picker(process, done):
@@ -769,7 +787,8 @@ def main():
                     picker_done.set()
                 else:
                     result = subprocess.run(command, input=picker_input(sessions), text=True, stdout=subprocess.PIPE, env=env)
-                if result.returncode:
+                # fzf can return 1 with an --expect key when no rows match.
+                if result.returncode not in (0, 1):
                     return
                 picker_query, _, output = result.stdout.partition('\n')
                 key, _, selected = output.partition('\n')
@@ -779,49 +798,8 @@ def main():
                     selection_candidates = None
                     picker_query = None
                     continue
-                if key == 'ctrl-t':
-                    try:
-                        query = input('Search conversation messages: ').strip()
-                    except EOFError:
-                        return
-                    if not query:
-                        continue
-                    with StartupSpinner(sys.stderr.isatty()) as spinner:
-                        hits = list(search_transcripts(filtered(), query, spinner.update, agents))
-                    if not hits:
-                        try:
-                            input('No matching messages. Press Enter to return. ')
-                        except EOFError:
-                            return
-                        continue
-                    search_lines = []
-                    matcher = re.compile(re.escape(query), re.IGNORECASE)
-                    for row, (role, excerpt) in hits:
-                        _, provider, sid, directory, title, source = row
-                        icon, color = agent_icon(provider, agents)
-                        highlighted = matcher.sub(lambda match: '\033[1;38;5;221m' + match.group() + '\033[0m', excerpt)
-                        line = f'\033[{color}m{icon}\033[0m {provider}  \033[38;5;109m{Path(directory).name}\033[0m  {role}: {highlighted}'
-                        fields = [line, provider, source, directory, ' '.join(str(title).split()), sid,
-                                  dt.datetime.fromtimestamp(row[0]).strftime('%Y-%m-%d %H:%M:%S %Z'),
-                                  '1' if agents[provider]['kind'] == 'agy' or (provider, sid) in active else '0']
-                        search_lines.append('\t'.join(fields))
-                    found = subprocess.run(
-                        ['fzf', '--ansi', '--no-sort', '--no-hscroll', '--layout=reverse', '--delimiter=\t',
-                         '--with-nth=1', '--prompt=󰍉  Matches ❯ ', theme,
-                         '--header=Matching messages · Enter: resume · Esc: back · Alt-Shift-Q: quit', '--expect=alt-Q',
-                         '--bind=alt-up:preview-up,alt-down:preview-down,' + paging,
-                         '--preview=' + ' '.join(map(shlex.quote, [sys.executable, __file__, '--preview-session'])) + ' {2} {3} {4} {5} {6} {7} {8}',
-                         '--preview-window=right:50%:wrap-word:follow:noinfo:~1:<60(down:40%:wrap-word:follow:noinfo:~1)'],
-                        input='\n'.join(search_lines), text=True, stdout=subprocess.PIPE, env=env)
-                    if found.returncode == 0 and found.stdout:
-                        pressed, _, selected_hit = found.stdout.partition('\n')
-                        if pressed == 'alt-Q':
-                            return
-                        if selected_hit:
-                            fields = selected_hit.split('\t')
-                            selected_row = next(row for row in sessions if row[1] == fields[1] and row[5] == fields[2] and row[2] == fields[5])
-                            args.selection = fields[5]
-                            break
+                if key in ('ctrl-t', 'esc'):
+                    message_mode = not message_mode
                     continue
                 if key in ('ctrl-g', 'ctrl-d'):
                     options = sorted({row[1] if key == 'ctrl-g' else row[3] for row in sessions})
