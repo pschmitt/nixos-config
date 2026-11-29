@@ -24,6 +24,9 @@ in
     "alles/oidc/clientSecret" = config.sops.mkHostSecret owned;
     "alles/serviceToken" = config.sops.mkHostSecret owned;
     "alles/users" = config.sops.mkHostSecret (owned // { restartUnits = [ "alles.service" ]; });
+    "alles/groceriesProjectId" = config.sops.mkHostSecret (
+      owned // { restartUnits = [ "alles.service" ]; }
+    );
     # Anika's own Home Assistant token: her service calls run as her HA user
     # (`home_assistant_token_file` in the users file).
     "alles/haToken/abergmann" = config.sops.mkHostSecret (
@@ -85,7 +88,10 @@ in
         url = "https://ha.${config.domains.main}";
         token_file = secret "alles/homeAssistantToken";
       };
-      todoist.main.token_file = secret "alles/todoistToken";
+      todoist.main = {
+        token_file = secret "alles/todoistToken";
+        groceries_project_id_file = secret "alles/groceriesProjectId";
+      };
       # The main Hermes (every tool), and the restricted `anika` profile
       # (services/hermes.nix). The users file maps each user to one.
       hermes = {
