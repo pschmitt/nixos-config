@@ -243,11 +243,11 @@
     },
     "circus-extras": {
       "locked": {
-        "lastModified": 1796055506,
-        "narHash": "sha256-8M5+Q6O7n5lzDRsOwzae8MNCkO8Mdx3pReNGXdN/2gs=",
+        "lastModified": 1796055857,
+        "narHash": "sha256-YIiPye8EvvbZQMyS99NaPVxEO9ImbOdLhF4xEXAOnMs=",
         "owner": "pschmitt",
         "repo": "circus-extras",
-        "rev": "4406010a3a79af3db140d54850ed0b0dfc546133",
+        "rev": "0aafe52a623e47469d3dbac9480d6cd68b5fa3dd",
         "type": "github"
       },
       "original": {
