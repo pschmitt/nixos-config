@@ -812,16 +812,21 @@ in
                 '';
               };
             }
-            // lib.optionalAttrs cfg.rworkerPool.enable {
-              # The pool autoscaler's demand check (API key required).
-              "= /api/v1/operator/queue" = {
-                proxyPass = "http://127.0.0.1:${toString serverPort}";
-                extraConfig = ''
-                  ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
-                  deny all;
-                '';
-              };
-            };
+            // lib.optionalAttrs cfg.rworkerPool.enable (
+              lib.genAttrs
+                [
+                  "= /api/v1/operator/queue"
+                  "= /api/v1/operator/workers"
+                ]
+                (_: {
+                  # The autoscaler checks demand and assigned jobs with an API key.
+                  proxyPass = "http://127.0.0.1:${toString serverPort}";
+                  extraConfig = ''
+                    ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
+                    deny all;
+                  '';
+                })
+            );
         };
       };
 
