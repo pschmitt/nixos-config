@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, ... }:
 {
   imports = [
     ../../profiles/features/work/elgato-stream-deck.nix
@@ -26,11 +26,18 @@
 
   dotfiles.desktop.browser.node.enable = true;
 
-  environment.systemPackages = [ pkgs.orbiscreen ];
+  home-manager.users.${config.mainUser.username} = {
+    imports = [ ../../modules/home-manager/orbiscreen.nix ];
 
-  home-manager.users.${config.mainUser.username}.services = {
-    flatpak.runWithoutGui = true;
-    gnome-keyring.autoUnlockSops = true;
+    programs.orbiscreen = {
+      enable = true;
+      settings.encode.preferred_encoder = "x264";
+    };
+
+    services = {
+      flatpak.runWithoutGui = true;
+      gnome-keyring.autoUnlockSops = true;
+    };
   };
 
   services.flatpak.runWithoutGui = true;

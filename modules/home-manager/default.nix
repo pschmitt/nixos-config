@@ -6,4 +6,5 @@
   lnxlink = import ./lnxlink.nix;
   mickey = import ./mickey.nix;
   openclaw = import ./openclaw.nix;
+  orbiscreen = import ./orbiscreen.nix;
 }
