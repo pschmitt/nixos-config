@@ -76,9 +76,13 @@ in
         tokens from the host secrets circus/github-app/app-id and
         circus/github-app/private-key
       '';
+      commentAuthor = lib.mkOption {
+        type = lib.types.str;
+        description = "GitHub login that owns the existing Circus PR summary comments.";
+      };
+
       repository = lib.mkOption {
         type = lib.types.str;
-        default = "pschmitt/nixos-config";
         description = "owner/repo whose App installation the tokens are minted for.";
       };
     };
@@ -96,11 +100,11 @@ in
         "circus/github-webhook-secret" = config.sops.mkHostSecret { };
       }
       // lib.optionalAttrs (cfg.githubStatuses.enable && !cfg.githubApp.enable) {
-        # Fine-grained token: commit statuses read/write on pschmitt/nixos-config.
+        # Fine-grained token with commit status write access.
         "circus/github-status-token" = config.sops.mkHostSecret { };
       }
       // lib.optionalAttrs cfg.githubApp.enable {
-        # App id and private key (PEM) of the GitHub App circus-pschmitt.
+        # App ID and private key (PEM).
         "circus/github-app/app-id" = config.sops.mkHostSecret { };
         "circus/github-app/private-key" = config.sops.mkHostSecret { };
       };
@@ -134,7 +138,7 @@ in
               enable = true;
               inherit tokenFile;
               publicUrl = "https://${publicHost}";
-              author = "circus-pschmitt[bot]";
+              author = cfg.githubApp.commentAuthor;
             };
         githubStatuses = lib.mkIf (cfg.githubStatuses.enable && cfg.githubApp.enable) {
           enable = true;

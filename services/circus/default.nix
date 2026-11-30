@@ -44,6 +44,22 @@ in
   ];
 
   options.services.circus = {
+    projectOwner = lib.mkOption {
+      type = lib.types.strMatching "[A-Za-z0-9-]+";
+      description = "Default GitHub owner for project entries without an explicit repository.";
+    };
+    hostOutputs = {
+      project = lib.mkOption {
+        type = lib.types.nullOr (lib.types.strMatching "[a-z0-9_-]+");
+        default = null;
+        description = "Project enabled for exact-commit host output lookups on the tailnet.";
+      };
+      jobset = lib.mkOption {
+        type = lib.types.strMatching "[a-z0-9_-]+";
+        default = "main";
+        description = "Jobset used for exact-commit host output lookups.";
+      };
+    };
     projects = lib.mkOption {
       default = { };
       description = "Circus projects and their integration settings, keyed by Circus project name.";
@@ -53,7 +69,7 @@ in
             options = {
               repository = lib.mkOption {
                 type = lib.types.strMatching "[A-Za-z0-9-]+/[A-Za-z0-9_.-]+";
-                default = "pschmitt/${name}";
+                default = "${cfg.projectOwner}/${name}";
                 description = "GitHub repository as owner/name.";
               };
               privateGit = lib.mkEnableOption "scoped GitHub App authentication for this repository";
@@ -188,8 +204,6 @@ in
       secrets = {
         # API key of the declarative admin (dashboard login and circusctl).
         "circus/admin-api-key" = config.sops.mkHostSecret { };
-        # Password of the declarative dashboard user pschmitt.
-        "circus/users/pschmitt-password" = config.sops.mkHostSecret { };
         # Nix cache signing key (`nix key generate-secret`); public half below.
         "circus/cache-signing-key" = config.sops.mkHostSecret { };
         "circus/webhook-encryption-key" = config.sops.mkHostSecret { };
@@ -321,8 +335,6 @@ in
           signing = {
             enabled = true;
             key_file = secret "cache-signing-key";
-            # Public half of circus/cache-signing-key.
-            public_key = "circus.brkn.lol-1:rib6EG6ItgQJbo9J+P5pNw6FK5UG9VzW0foZyhXlyeg=";
           };
 
           declarative = {
@@ -357,17 +369,7 @@ in
               role = "read-only";
               key_file = secret "autoscaler-api-key";
             };
-            # Dashboard login (rbw entry circus.brkn.lol); the server applies
-            # Circus' password policy to it.
-            users = [
-              {
-                username = "pschmitt";
-                email = "pschmitt@${config.domains.main}";
-                full_name = "Philipp Schmitt";
-                role = "admin";
-                password_file = secret "users/pschmitt-password";
-              }
-            ];
+
           };
         };
       };
@@ -385,9 +387,9 @@ in
           enable = true;
           workerKeyFile = secret "admin-api-key";
           keyFile = secret "autoscaler-api-key";
-          extraArgs = [
+          extraArgs = lib.optionals (cfg.hostOutputs.project != null) [
             "--exact-output-project"
-            "nixos-config"
+            cfg.hostOutputs.project
           ];
           nativeArm = lib.mkIf cfg.githubActionsAgents.enable {
             enable = true;

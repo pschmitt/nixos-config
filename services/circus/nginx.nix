@@ -191,8 +191,8 @@ in
           '';
         };
       }
-      // lib.optionalAttrs cfg.rworkerPool.enable {
-        "~ ^/job/nixos-config/main/hosts\\.[a-z0-9-]+/latest$" = {
+      // lib.optionalAttrs (cfg.rworkerPool.enable && cfg.hostOutputs.project != null) {
+        "~ ^/job/${cfg.hostOutputs.project}/${cfg.hostOutputs.jobset}/hosts\\.[a-z0-9-]+/latest$" = {
           proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.autoscaler.port}";
           authelia = false;
           extraConfig = ''

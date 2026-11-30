@@ -63,7 +63,7 @@ leave capacity for other services on the build hosts.
 | --- | --- | --- |
 | `circus/admin-api-key` | rofl-15 | generated |
 | `circus/users/pschmitt-password` | rofl-15 | dashboard password (rbw `circus.brkn.lol`) |
-| `circus/cache-signing-key` | rofl-15 | generated, public key in `default.nix` |
+| `circus/cache-signing-key` | rofl-15 | generated, public key in the private host config |
 | `circus/webhook-encryption-key` | rofl-15 | generated |
 | `circus/github-webhook-secret` | rofl-15 | the GitHub App's webhook secret |
 | `circus/agent-join-token`, `…-sha256` | rofl-15, rofl-16 | generated |
@@ -93,9 +93,9 @@ Each needs its secret first; a missing SOPS key fails activation.
   Circus Extras verifies the App's HMAC, selects the repository and passes
   eligible events to the upstream Circus API. Extras keeps one summary comment
   current for the PR head.
-- `services.circus.s3Upload.enable`: agents upload outputs to niks3's
-  `nix-cache-brkn-lol` under the `circus/` prefix. Without it, outputs stream
-  to the queue-runner.
+- `services.circus.s3Upload.enable` makes agents upload outputs to the bucket
+  and prefix declared in the host config. With uploads disabled, outputs
+  stream to the queue runner.
 - `services.circus.rworkerPool.enable`: ephemeral agents on rworkers. The
   autoscaler on rofl-10 (private `services/rworker-circus-pool.nix`) polls
   the circus-extras demand API over the tailnet. The native x86 pool launches

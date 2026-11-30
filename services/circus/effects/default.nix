@@ -37,7 +37,6 @@ in
 
     project = lib.mkOption {
       type = lib.types.str;
-      default = "nixos-config";
       description = "Circus project whose evaluations may run effects.";
     };
 
@@ -55,7 +54,6 @@ in
 
     repository = lib.mkOption {
       type = lib.types.str;
-      default = "pschmitt/nixos-config";
       description = "GitHub owner/repo of the flake (effects come from github:<repo>/<commit>).";
     };
 
