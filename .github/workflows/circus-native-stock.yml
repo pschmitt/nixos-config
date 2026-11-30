@@ -1,0 +1,49 @@
+name: Stock Circus native ARM worker
+run-name: ${{ inputs.agent_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      agent_name:
+        description: Name allocated by the Circus Extras capacity controller
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    environment: circus-native-builders
+    steps:
+      - name: Check protected worker configuration
+        env:
+          JOIN_TOKEN: ${{ secrets.CIRCUS_NATIVE_JOIN_TOKEN }}
+          RUNNER_URL: ${{ vars.CIRCUS_NATIVE_RUNNER_URL }}
+          STATUS_URL: ${{ vars.CIRCUS_NATIVE_STATUS_URL }}
+          AGENT_NAME: ${{ inputs.agent_name }}
+        run: |
+          set -euo pipefail
+          test -n "$JOIN_TOKEN"
+          test -n "$RUNNER_URL"
+          test -n "$STATUS_URL"
+          [[ "$AGENT_NAME" =~ ^circus-native-arm-[0-9a-f]{12}$ ]]
+      - uses: pschmitt/ci-workflows/.github/actions/nix-niks3@main
+        with:
+          s3-store: ${{ secrets.NIKS3_S3_STORE }}
+          s3-access-key: ${{ secrets.NIKS3_S3_ACCESS_KEY }}
+          s3-secret-key: ${{ secrets.NIKS3_S3_SECRET_KEY }}
+      - uses: Alemiz112/netbird-connect@master
+        with:
+          setup-key: ${{ secrets.NB_SETUP_KEY }}
+      - uses: pschmitt/circus-extras/.github/actions/native-worker@d3c39c0578c9d3a2d16df3e97b763cd06ae5871d
+        env:
+          CIRCUS_AGENT_JOIN_TOKEN: ${{ secrets.CIRCUS_NATIVE_JOIN_TOKEN }}
+        with:
+          agent-flake: github:manic-systems/circus/d874a2ec3cd734ac83272a75a290e27f51d852bc#circus-agent
+          name: ${{ inputs.agent_name }}
+          runner-url: ${{ vars.CIRCUS_NATIVE_RUNNER_URL }}
+          status-url: ${{ vars.CIRCUS_NATIVE_STATUS_URL }}
