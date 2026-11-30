@@ -91,7 +91,9 @@ let
   # module would turn into a systemd credential copied once at start.
   githubTokenDir = "/run/circus-github-token";
   githubTokenFile = "${githubTokenDir}/token";
-  githubAuthRepositories = config.services.circus.settings.evaluator.github_auth_repositories or [ ];
+  githubAuthRepositories = map (project: project.repository) (
+    lib.filter (project: project.privateGit) (lib.attrValues cfg.projects)
+  );
   # Nix's canonical GitHub tarball fetch needs a token for private project
   # sources; the minter writes a path-scoped extra-access-tokens config here.
   githubNixConfigFile = "${githubTokenDir}/nix-extra.conf";
@@ -122,44 +124,20 @@ let
     "circus-queue-runner"
   ];
 
-  trustedOnlyArmRepositories = [ "pschmitt/bruvtab" ];
-  armRepositories = [
-    "pschmitt/alles"
-    "pschmitt/anika-blue"
-    "pschmitt/browser-daemon"
-    "pschmitt/circus"
-    "pschmitt/jellysync"
-    "pschmitt/luks-ssh-unlock"
-    "pschmitt/monarch"
-    "pschmitt/nixos-config"
-    "pschmitt/rbw"
-    "pschmitt/rworker"
-    "pschmitt/stricknani"
-    "pschmitt/tagesschau"
-    "pschmitt/teams-live"
-    "pschmitt/termuxpp"
-  ]
-  ++ trustedOnlyArmRepositories;
-  kvmRepositories = [
-    "pschmitt/alles"
-    "pschmitt/anika-blue"
-    "pschmitt/circus"
-    "pschmitt/luks-ssh-unlock"
-    "pschmitt/monarch"
-    "pschmitt/nixos-config"
-    "pschmitt/stricknani"
-  ];
-  poolPolicy = map (repository: {
-    repository_url = "https://github.com/${repository}";
-    native_arm = cfg.githubActionsAgents.enable && builtins.elem repository armRepositories;
-    qemu_arm = cfg.qemuOverflow.enable && builtins.elem repository armRepositories;
-    arm_pull_requests =
-      cfg.githubActionsAgents.enable
-      && builtins.elem repository armRepositories
-      && !(builtins.elem repository trustedOnlyArmRepositories);
-    native_kvm = cfg.githubActionsAgents.kvm.enable && builtins.elem repository kvmRepositories;
-    kvm_pull_requests = cfg.githubActionsAgents.kvm.enable && builtins.elem repository kvmRepositories;
-  }) (lib.unique (armRepositories ++ kvmRepositories));
+  poolPolicy = lib.concatMap (
+    project:
+    let
+      inherit (project) workers;
+    in
+    lib.optional (workers.nativeArm || workers.qemuArm || workers.nativeKvm) {
+      repository_url = "https://github.com/${project.repository}";
+      native_arm = cfg.githubActionsAgents.enable && workers.nativeArm;
+      qemu_arm = cfg.qemuOverflow.enable && workers.qemuArm;
+      arm_pull_requests = cfg.githubActionsAgents.enable && workers.armPullRequests;
+      native_kvm = cfg.githubActionsAgents.kvm.enable && workers.nativeKvm;
+      kvm_pull_requests = cfg.githubActionsAgents.kvm.enable && workers.kvmPullRequests;
+    }
+  ) (lib.attrValues cfg.projects);
   poolPolicyFile = (pkgs.formats.json { }).generate "circus-worker-policy.json" poolPolicy;
   s3ReadCredentials = config.sops.templates.niks3-client-credentials.path or null;
 
@@ -184,6 +162,72 @@ in
   ];
 
   options.services.circus = {
+    projects = lib.mkOption {
+      default = { };
+      description = "Circus projects and their integration settings, keyed by Circus project name.";
+      type = lib.types.attrsOf (
+        lib.types.submodule (
+          { name, ... }: {
+            options = {
+              repository = lib.mkOption {
+                type = lib.types.strMatching "[A-Za-z0-9-]+/[A-Za-z0-9_.-]+";
+                default = "pschmitt/${name}";
+                description = "GitHub repository as owner/name.";
+              };
+              privateGit = lib.mkEnableOption "scoped GitHub App authentication for this repository";
+              jobsets = lib.mkOption {
+                description = "Upstream Circus jobsets keyed by jobset name.";
+                type = lib.types.attrsOf (
+                  lib.types.submodule {
+                    options = {
+                      expression = lib.mkOption {
+                        type = lib.types.str;
+                        description = "Nix flake output evaluated by Circus.";
+                      };
+                      branch = lib.mkOption {
+                        type = lib.types.str;
+                        default = "main";
+                        description = "Git branch evaluated by this jobset.";
+                      };
+                      systems = lib.mkOption {
+                        type = lib.types.nullOr (lib.types.listOf lib.types.str);
+                        default = null;
+                        description = "Systems evaluated by this jobset. Null uses the upstream default.";
+                      };
+                    };
+                  }
+                );
+              };
+              workers = {
+                nativeArm = lib.mkEnableOption "native ARM GitHub workers";
+                qemuArm = lib.mkEnableOption "ARM QEMU overflow workers";
+                armPullRequests = lib.mkEnableOption "trusted pull requests on native ARM";
+                nativeKvm = lib.mkEnableOption "native KVM GitHub workers";
+                kvmPullRequests = lib.mkEnableOption "trusted pull requests on native KVM";
+              };
+              artifactBridge = {
+                enable = lib.mkEnableOption "publishing this project's Circus outputs to Niks3";
+                jobsets = lib.mkOption {
+                  type = lib.types.listOf lib.types.str;
+                  default = [ "main" ];
+                  description = "Jobsets whose package outputs the bridge publishes.";
+                };
+                publishPullRequests = lib.mkEnableOption "publishing artifacts for trusted pull requests";
+                pullRequestChecks = lib.mkOption {
+                  type = lib.types.enum [
+                    "none"
+                    "build-and-e2e"
+                    "e2e"
+                  ];
+                  default = "none";
+                  description = "Downstream GitHub checks to dispatch after publishing PR artifacts.";
+                };
+              };
+            };
+          }
+        )
+      );
+    };
     externalDashboard.enable = lib.mkEnableOption "the standalone build dashboard";
     externalAutoscaler.enable = lib.mkEnableOption "the standalone rworker demand and worker API";
     rworkerPool.enable = lib.mkEnableOption ''
@@ -393,10 +437,6 @@ in
           };
 
           evaluator = {
-            # Private project repositories, fetched with a scoped App token.
-            github_auth_repositories = lib.mkIf cfg.githubApp.enable [
-              "pschmitt/homeassistant-kindle-opendisplay"
-            ];
             # Pure, restricted evaluation like nixbot's. With an impure one, the
             # lazyvim-nix module stats ~/.config at eval time (README.md).
             restrict_eval = true;
@@ -515,35 +555,24 @@ in
           );
 
           declarative = {
-            projects =
-              map
-                (
-                  project:
-                  project
-                  // {
-                    webhooks = lib.optional cfg.githubWebhook.enable {
-                      forge_type = "github";
-                      secret_file = secret "github-webhook-secret";
-                    };
-                  }
-                )
-                (
-                  [
-                    {
-                      name = "nixos-config";
-                      repository_url = repositoryUrl;
-                      jobsets = [
-                        {
-                          name = "main";
-                          nix_expression = "circusJobs";
-                          branch = "main";
-                          only_build_latest = true;
-                        }
-                      ];
-                    }
-                  ]
-                  ++ import ./projects.nix
-                );
+            projects = lib.mapAttrsToList (name: project: {
+              inherit name;
+              repository_url = "https://github.com/${project.repository}";
+              jobsets = lib.mapAttrsToList (
+                jobName: job:
+                {
+                  name = jobName;
+                  inherit (job) branch;
+                  nix_expression = job.expression;
+                  only_build_latest = true;
+                }
+                // lib.optionalAttrs (job.systems != null) { inherit (job) systems; }
+              ) project.jobsets;
+              webhooks = lib.optional cfg.githubWebhook.enable {
+                forge_type = "github";
+                secret_file = secret "github-webhook-secret";
+              };
+            }) cfg.projects;
             api_keys = [
               {
                 name = "admin";
