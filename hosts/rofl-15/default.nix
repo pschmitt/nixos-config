@@ -5,6 +5,7 @@
     ../../profiles/specializations/rofl-build-node
     ../../services/luks-ssh-unlock/push-client.nix
     ../../services/circus
+    ../../services/circus/projects.nix
 
     ./prompt.nix
   ];
@@ -51,10 +52,6 @@
       enable = true;
       dryRun = false;
     };
-    stricknaniArtifactBridge.enable = true;
-    monarchArtifactBridge.enable = true;
-    circusArtifactBridge.enable = true;
-    declaroidArtifactBridge.enable = true;
   };
 
   # Pinned per host: bumping it changes stateful service defaults.

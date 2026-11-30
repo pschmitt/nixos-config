@@ -1,105 +1,205 @@
-# Circus projects. Private ones also need an evaluator
-# github_auth_repositories entry (default.nix).
 let
-  project = repository: branch: expression: {
-    name = builtins.replaceStrings [ "." ] [ "-" ] repository;
-    repository_url = "https://github.com/pschmitt/${repository}";
-    jobsets = [
-      {
-        name = branch;
-        inherit branch;
-        nix_expression = expression;
-        systems = [ "x86_64-linux" ];
-        only_build_latest = true;
-      }
-    ]
-    ++
-      builtins.map
-        (system: {
-          name = "${branch}-arm";
-          inherit branch;
-          nix_expression = "hydraJobs.${system}";
-          systems = [ system ];
-          only_build_latest = true;
-        })
-        (
-          if
-            builtins.elem repository [
-              "alles"
-              "anika-blue"
-              "browser-daemon"
-              "bruvtab"
-              "circus"
-              "console"
-              "jellysync"
-              "luks-ssh-unlock"
-              "monarch"
-              "rbw"
-              "rworker"
-              "stricknani"
-              "tagesschau"
-              "teams-live"
-              "termuxpp"
-            ]
-          then
-            [ "aarch64-linux" ]
-          else
-            [ ]
-        );
+  job = branch: expression: {
+    inherit branch expression;
+    systems = [ "x86_64-linux" ];
+  };
+  packages = job "main" "packages.x86_64-linux";
+  hydra = job "main" "hydraJobs.x86_64-linux";
+  checks = job "main" "checks.x86_64-linux";
+  arm = {
+    branch = "main";
+    expression = "hydraJobs.aarch64-linux";
+    systems = [ "aarch64-linux" ];
+  };
+  armWorkers = {
+    nativeArm = true;
+    qemuArm = true;
+    armPullRequests = true;
+  };
+  kvmWorkers = {
+    nativeKvm = true;
+    kvmPullRequests = true;
   };
 in
-map (repo: project repo "main" "packages.x86_64-linux") [
-  "bunq-sh"
-  "codex-ha-bridge"
-  "docker-compose-bulk"
-  "homeassistant-hrworks"
-  "jcalapi"
-  "ldifj"
-  "luks-mount.sh"
-  "myl"
-  "myl-discovery"
-  "nbx"
-  "obs-cli"
-  "poor-tools"
-  "printlabel"
-  "pschmitt.dev"
-  "pywax"
-  "ruamel-fmt"
-  "sendmyl"
-  "shelly-ble-rpc"
-  "slack-react"
-  "tdc"
-  "tmux-slay"
-  "tsvtool"
-  "vodafone-station-cli"
-]
-++ map (repo: project repo "main" "hydraJobs.x86_64-linux") [
-  "alles"
-  "anika-blue"
-  "browser-daemon"
-  "bruvtab"
-  "circus"
-  "console"
-  "declaroid"
-  "homeassistant-kindle-opendisplay"
-  "jellysync"
-  "luks-ssh-unlock"
-  "monarch"
-  "noctalia-plugins"
-  "rbw"
-  "rworker"
-  "stricknani"
-  "tagesschau"
-  "teams-live"
-  "termuxpp"
-]
-++ map (repo: project repo "main" "checks.x86_64-linux") [
-  "augh"
-  "jollyfin"
-  "nyetbox"
-  "syncwich"
-]
-++ [
-  (project "Gadgetbridge" "master" "devShells.x86_64-linux")
-  (project "roombapy" "main" "devShells.x86_64-linux")
-]
+{
+  services.circus.projects = {
+    alles = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers // kvmWorkers;
+    };
+    anika-blue = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers // kvmWorkers;
+    };
+    augh.jobsets.main = checks;
+    browser-daemon = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers;
+    };
+    bruvtab = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers // {
+        armPullRequests = false;
+      };
+    };
+    bunq-sh.jobsets.main = packages;
+    circus = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers // kvmWorkers;
+      artifactBridge = {
+        enable = true;
+        jobsets = [
+          "main"
+          "main-arm"
+        ];
+      };
+    };
+    codex-ha-bridge.jobsets.main = packages;
+    console = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+    };
+    declaroid = {
+      jobsets.main = hydra;
+      artifactBridge = {
+        enable = true;
+        jobsets = [ "main" ];
+      };
+    };
+    docker-compose-bulk.jobsets.main = packages;
+    Gadgetbridge.jobsets.master = job "master" "devShells.x86_64-linux";
+    homeassistant-hrworks.jobsets.main = packages;
+    jcalapi.jobsets.main = packages;
+    jellysync = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers;
+    };
+    jollyfin.jobsets.main = checks;
+    ldifj.jobsets.main = packages;
+    luks-mount-sh = {
+      repository = "pschmitt/luks-mount.sh";
+      jobsets.main = packages;
+    };
+    luks-ssh-unlock = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers // kvmWorkers;
+    };
+    monarch = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers // kvmWorkers;
+      artifactBridge = {
+        enable = true;
+        jobsets = [
+          "main"
+          "main-arm"
+        ];
+      };
+    };
+    myl.jobsets.main = packages;
+    myl-discovery.jobsets.main = packages;
+    nbx.jobsets.main = packages;
+    nixos-config = {
+      jobsets.main = {
+        expression = "circusJobs";
+      };
+      workers = armWorkers // kvmWorkers;
+    };
+    noctalia-plugins.jobsets.main = hydra;
+    nyetbox.jobsets.main = checks;
+    obs-cli.jobsets.main = packages;
+    poor-tools.jobsets.main = packages;
+    printlabel.jobsets.main = packages;
+    pschmitt-dev = {
+      repository = "pschmitt/pschmitt.dev";
+      jobsets.main = packages;
+    };
+    pywax.jobsets.main = packages;
+    rbw = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers;
+    };
+    roombapy.jobsets.main = job "main" "devShells.x86_64-linux";
+    ruamel-fmt.jobsets.main = packages;
+    rworker = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers;
+    };
+    sendmyl.jobsets.main = packages;
+    shelly-ble-rpc.jobsets.main = packages;
+    slack-react.jobsets.main = packages;
+    stricknani = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers // kvmWorkers;
+      artifactBridge = {
+        enable = true;
+        jobsets = [
+          "main"
+          "main-arm"
+        ];
+        publishPullRequests = true;
+        pullRequestChecks = "build-and-e2e";
+      };
+    };
+    syncwich.jobsets.main = checks;
+    tagesschau = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers;
+    };
+    tdc.jobsets.main = packages;
+    teams-live = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers;
+    };
+    termuxpp = {
+      jobsets = {
+        main = hydra;
+        main-arm = arm;
+      };
+      workers = armWorkers;
+    };
+    tmux-slay.jobsets.main = packages;
+    tsvtool.jobsets.main = packages;
+    vodafone-station-cli.jobsets.main = packages;
+  };
+}
