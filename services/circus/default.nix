@@ -323,10 +323,8 @@ in
           server = {
             host = "127.0.0.1";
             port = serverPort;
-            snapshot_repositories = [
-              repositoryUrl
-            ]
-            ++ map (repo: "https://github.com/${repo}") cfg.consumerBuildRepositories;
+            # Consumer cache warming still submits locked flake job snapshots.
+            snapshot_repositories = map (repo: "https://github.com/${repo}") cfg.consumerBuildRepositories;
             snapshot_pools = map (pool: pool.name) (
               lib.filter (
                 pool: (pool.pull_request_author_ids or [ ]) == [ ] && !(pool ? pull_request_author_ids_file)
