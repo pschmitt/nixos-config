@@ -154,7 +154,7 @@ in
       serviceConfig = {
         EnvironmentFile = "${joinDir}/env";
         ExecStart = lib.mkForce ''
-          ${lib.getExe config.services.circus-agent.package} --config %t/circus-agent/circus-agent.toml --name ''${CIRCUS_AGENT_NAME}
+          ${lib.getExe' config.services.circus-agent.package "circus-agent"} --config %t/circus-agent/circus-agent.toml --name ''${CIRCUS_AGENT_NAME}
         '';
         # The worker exists for Circus only: no slot budget to share.
         MemoryMax = lib.mkDefault "4G";

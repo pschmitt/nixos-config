@@ -262,11 +262,10 @@
       };
     };
 
-    # Circus CI (services/circus): our fork of
-    # manic-systems/circus, which re-reads forge token files on every status
-    # so the GitHub App's hourly installation tokens apply without restarts.
+    # Keep the scheduler and evaluator integrations used by this deployment.
+    # The build dashboard and autoscaler API come from circus-extras.
     circus = {
-      url = "github:pschmitt/circus";
+      url = "github:pschmitt/circus/stock-extras";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     circus-extras.url = "github:pschmitt/circus-extras";
