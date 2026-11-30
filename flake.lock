@@ -227,11 +227,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795907517,
-        "narHash": "sha256-c7gG6wPQDNN+7ttfCWGQBTqKq4wiYgV3tSih3Ka4hTU=",
+        "lastModified": 1796034696,
+        "narHash": "sha256-jPdaMhDzJEzIB22cSlFCppn3aoGTVTAWjTtZlEsJ6F4=",
         "owner": "pschmitt",
         "repo": "circus",
-        "rev": "0242b245cb5340142221bd8b54310d29d4cb9038",
+        "rev": "c40da0a0c653750769afdbff5460b0cb41ea1357",
         "type": "github"
       },
       "original": {
@@ -2627,11 +2627,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796034206,
-        "narHash": "sha256-T4U7CPpJoR9BUtQFg2hdq+iMWVFc31guFdghWFdldmo=",
+        "lastModified": 1796034695,
+        "narHash": "sha256-PAsqqdbS76E8NbPf7SxrBT+SoD5LbnJE3SsE/oR3Q0A=",
         "owner": "pschmitt",
         "repo": "rworker",
-        "rev": "2d5fc9da3072c4c98a7641f1c29c6dbec2289632",
+        "rev": "d0c6eb590c391ee730be5ff600347f2ad963d892",
         "type": "github"
       },
       "original": {
