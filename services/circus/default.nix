@@ -25,6 +25,10 @@ let
   serverPort = 3000;
   rpcPort = 8443;
   tailnetCertDir = config.security.acme.certs.${tailnetHost}.directory;
+  faviconLocation = {
+    alias = ./favicon.ico;
+    authelia = false;
+  };
 
   secret = name: config.sops.secrets."circus/${name}".path;
   placeholder = name: config.sops.placeholder."circus/${name}";
@@ -372,6 +376,7 @@ in
 
           ui = {
             brand_subtitle = "";
+            favicon_url = "/favicon.ico";
             custom_css = toString (
               pkgs.writeText "circus-sidebar.css" ''
                 @media (min-width: 761px) {
@@ -632,6 +637,7 @@ in
               if config.networking.nameservers != [ ] then config.networking.nameservers else [ "127.0.0.53" ];
           };
           locations = {
+            "= /favicon.ico" = faviconLocation;
             # The flow cookie is scoped to the host that starts OIDC. Start
             # on the callback host even when following a public dashboard link.
             "= /api/v1/auth/oidc/authelia" = lib.mkIf ((cfg.settings.oauth.oidc or { }) ? authelia) {
@@ -721,6 +727,9 @@ in
             locations =
               lib.mapAttrs (_: location: location // lib.optionalAttrs oidc { authelia = false; }) (
                 (if cfg.externalDashboard.enable then external else builtin)
+                // {
+                  "= /favicon.ico" = faviconLocation;
+                }
                 // lib.optionalAttrs oidc {
                   "= /api/v1/auth/oidc/authelia" = dashboardLocation false "GET" "";
                   "= /api/v1/auth/oidc/authelia/callback" =
