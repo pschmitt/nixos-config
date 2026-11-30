@@ -60,6 +60,8 @@ jobs:
           s3-access-key: ${{ secrets.NIKS3_S3_ACCESS_KEY }}
           s3-secret-key: ${{ secrets.NIKS3_S3_SECRET_KEY }}
           extra-conf: |
+            # Private sources can be published while this runner is still serving builds.
+            narinfo-cache-negative-ttl = 30
             ${{ inputs.worker_kind == 'kvm' && 'extra-system-features = kvm nixos-test' || '' }}
             ${{ inputs.worker_kind == 'kvm' && 'extra-sandbox-paths = /dev/kvm' || '' }}
       - uses: Alemiz112/netbird-connect@master
