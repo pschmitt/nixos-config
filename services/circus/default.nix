@@ -178,6 +178,7 @@ in
       the GitHub webhook endpoint (pull-request evaluations), signed with the
       host secret circus/github-webhook-secret
     '';
+    githubWebhook.externalRouter = lib.mkEnableOption "GitHub App delivery routing in Circus Extras";
 
     s3Upload.enable = lib.mkEnableOption ''
       presigned S3 upload of build outputs (bucket from the private
@@ -225,6 +226,11 @@ in
       {
         assertion = !cfg.externalAutoscaler.enable || cfg.rworkerPool.enable;
         message = "services.circus.externalAutoscaler requires services.circus.rworkerPool.";
+      }
+      {
+        assertion =
+          !cfg.githubWebhook.externalRouter || (cfg.githubWebhook.enable && cfg.rworkerPool.enable);
+        message = "The external GitHub App router requires GitHub webhooks and the read-only rworker API key.";
       }
       {
         assertion =
@@ -661,20 +667,29 @@ in
         };
       };
 
-      circus-extras = lib.mkIf (cfg.externalDashboard.enable || cfg.externalAutoscaler.enable) {
-        enable = cfg.externalDashboard.enable;
-        circusUrl = "http://127.0.0.1:${toString serverPort}";
-        userSessions = true;
-        effectsDirectory = lib.mkIf cfg.effects.enable "/var/lib/circus-effects/public-status";
-        effectsGroup = lib.mkIf cfg.effects.enable "circus-effects-dashboard";
-        apiKeyFile = lib.mkIf cfg.externalAutoscaler.enable (secret "autoscaler-api-key");
-        autoscaler = lib.mkIf cfg.externalAutoscaler.enable {
-          enable = true;
-          workerKeyFile = secret "admin-api-key";
-          keyFile = secret "autoscaler-api-key";
-          extraArgs = lib.optional cfg.qemuOverflow.enable "--qemu-overflow";
-        };
-      };
+      circus-extras =
+        lib.mkIf
+          (cfg.externalDashboard.enable || cfg.externalAutoscaler.enable || cfg.githubWebhook.externalRouter)
+          {
+            enable = cfg.externalDashboard.enable;
+            circusUrl = "http://127.0.0.1:${toString serverPort}";
+            userSessions = true;
+            effectsDirectory = lib.mkIf cfg.effects.enable "/var/lib/circus-effects/public-status";
+            effectsGroup = lib.mkIf cfg.effects.enable "circus-effects-dashboard";
+            apiKeyFile = lib.mkIf (cfg.externalAutoscaler.enable || cfg.githubWebhook.externalRouter) (
+              secret "autoscaler-api-key"
+            );
+            githubWebhook = lib.mkIf cfg.githubWebhook.externalRouter {
+              enable = true;
+              secretFile = secret "github-webhook-secret";
+            };
+            autoscaler = lib.mkIf cfg.externalAutoscaler.enable {
+              enable = true;
+              workerKeyFile = secret "admin-api-key";
+              keyFile = secret "autoscaler-api-key";
+              extraArgs = lib.optional cfg.qemuOverflow.enable "--qemu-overflow";
+            };
+          };
 
       nginx.virtualHosts = {
         ${publicHost} = {
@@ -722,6 +737,12 @@ in
             # GitHub cannot log in; Circus checks the HMAC signature.
             "/api/v1/webhooks/" = {
               proxyPass = "http://127.0.0.1:${toString serverPort}";
+              authelia = false;
+            };
+          }
+          // lib.optionalAttrs cfg.githubWebhook.externalRouter {
+            "= /api/v1/webhooks/github" = {
+              proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.githubWebhook.port}";
               authelia = false;
             };
           };
