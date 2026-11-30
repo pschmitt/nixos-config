@@ -227,26 +227,27 @@
         ]
       },
       "locked": {
-        "lastModified": 1796035212,
-        "narHash": "sha256-fOiVanivv6uJAe8z6MxCgh19LqkMrdbFacXQNvDS59I=",
+        "lastModified": 1796037981,
+        "narHash": "sha256-h5YhqSYvP1SUgzK7wl+GxuqzWTFjBcR+1SL9NhZZn1s=",
         "owner": "pschmitt",
         "repo": "circus",
-        "rev": "e9e2d3213a6cd199c91b1e728c5496df03773afe",
+        "rev": "69981151e1de423aa16170e6fb61c248948424be",
         "type": "github"
       },
       "original": {
         "owner": "pschmitt",
+        "ref": "stock-extras",
         "repo": "circus",
         "type": "github"
       }
     },
     "circus-extras": {
       "locked": {
-        "lastModified": 1796036808,
-        "narHash": "sha256-08MXHuRbDCshKCJldI/6HsUVn6PLw5FdyF/yQ584rG8=",
+        "lastModified": 1796037546,
+        "narHash": "sha256-qcieUGOoFTXe6Ob2n7P7wDZn9hZ3Ht0HtuIU5plhd+c=",
         "owner": "pschmitt",
         "repo": "circus-extras",
-        "rev": "94f780bafd9feed97bc80731cf62646d35534160",
+        "rev": "960d329284b807e7c98723f4d34c194816f5ce00",
         "type": "github"
       },
       "original": {
