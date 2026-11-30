@@ -42,6 +42,7 @@
     githubApp.enable = true;
     githubStatuses.enable = true;
     githubWebhook.enable = true;
+    githubWebhook.externalRouter = true;
     # Ephemeral agents on rworkers (rworker-circus image), scaled by the
     # autoscaler on rofl-10 (private services/rworker-circus-pool.nix).
     rworkerPool.enable = true;
