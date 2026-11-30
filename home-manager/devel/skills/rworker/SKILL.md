@@ -194,6 +194,9 @@ for one-shot workers, bounded watches, and other CLI equivalents.
   never in arguments or the Nix store, and `down` the worker when done. If
   that profile cannot write, build on the target or ask before a large
   upload over the home link.
+- **Wait for a job with `rworker wait "$w" JOB`** (MCP `wait`; again while `timed_out`), never a
+  sleep/grep loop or `echo EXIT=$?`: it prints the last `--lines N` and exits with the job's
+  status (124 after `--timeout`). In Claude Code run it with Bash `run_in_background`.
 - Agents must run long jobs with `rworker start "$w" --topic "what it is for"
   -- 'command'` or MCP `start`, and short jobs with MCP `exec` when available.
   **Always** give each job a topic (`topic=`, also for `register-log-file`), e.g.
@@ -205,13 +208,10 @@ for one-shot workers, bounded watches, and other CLI equivalents.
   ends. Let the command write everything to stdout/stderr (`nix build -L`
   for build logs) and trim on your side when reading, e.g.
   `rworker logs "$w" JOB --lines 40`. `rworker logs -f` follows all jobs across all workers
-  (`--topic`/`--agent` regex-filter `logs`/`events`; a leading `!` inverts, e.g. `--topic '!build'`), with colored `WORKER/JOB` prefixes. It discovers new jobs within about one
-  second and rescans the worker list every five seconds, attaching to new workers
-  and stopping when workers disappear. In a terminal (a tmux pane) `logs -f`
-  opens the TUI; pass `--plain` there (pipes always print plain). `rworker events` emits only lifecycle
-  changes after its initial snapshot: workers added or deleted, jobs added or
-  deleted, and job state changes. Use `rworker events --interval N` to set the
-  polling interval in seconds. Each unnamed job gets a unique ID. MCP `exec`
+  (`--topic`/`--agent` regex-filter `logs`/`events`; a leading `!` inverts, e.g. `--topic '!build'`),
+  picking up new jobs and workers as they appear; in a terminal it opens the TUI (`--plain`
+  prints the stream). `rworker events` emits only lifecycle changes (workers and jobs added or
+  deleted, job state changes) after its snapshot. Each unnamed job gets a unique ID. MCP `exec`
   returns the ID even on timeout; the job continues. If a job must be launched separately, register its existing
   absolute log file with `rworker setup register-log-file "$w" JOB --log /path/to/log --topic "..."` (or MCP
   `setup_register_log_file`) immediately. Logs and metadata disappear with the worker.
