@@ -23,7 +23,7 @@
     # The native pool currently advertises only big-parallel. This agent can
     # take feature-free work; it must never accept big-parallel jobs.
     supported_features = lib.mkForce [ ];
-    max_jobs = lib.mkForce 1;
+    max_jobs = lib.mkForce 2;
     cores = lib.mkForce 8;
     speed_factor = lib.mkForce 0.25;
   };
