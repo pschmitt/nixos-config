@@ -20,9 +20,6 @@
 
   # Circus CI (services/circus/README.md).
   services.circus = {
-    consumerBuildRepositories = builtins.fromJSON (
-      builtins.readFile ../../services/circus/consumer-builds/repositories.json
-    );
     # Agents reach the queue-runner on rofl-15.
     agent.runnerHost = "rofl-15";
     # Agents upload outputs straight to niks3's bucket (under circus/), so
@@ -33,15 +30,11 @@
     githubApp.enable = true;
     githubStatuses.enable = true;
     githubWebhook.enable = true;
-    githubWebhook.externalRouter = true;
     # Ephemeral agents on rworkers (rworker-circus image), scaled by the
     # autoscaler on rofl-10 (private services/rworker-circus-pool.nix).
     rworkerPool.enable = true;
     qemuOverflow.enable = true;
-    externalDashboard.enable = true;
-    externalAutoscaler.enable = true;
-    # aarch64 builds of circusJobs on GitHub's arm runners (circus-builder.yml):
-    # ephemeral agents started via workflow_dispatch with the App's token.
+    # Ephemeral ARM and KVM agents dispatched by Circus Extras.
     githubActionsAgents = {
       enable = true;
       kvm.enable = true;

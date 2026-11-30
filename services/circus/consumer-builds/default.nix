@@ -6,17 +6,16 @@
 }:
 let
   cfg = config.services.circus;
+  repositories = lib.unique (
+    map (project: project.repository) (
+      lib.filter (project: project.consumerBuild.enable) (lib.attrValues cfg.projects)
+    )
+  );
   githubTokenUnit = "circus-github-token.service";
   scheduler = lib.getExe' config.services.circus-extras.package "circus-consumer-builds";
 in
 {
-  options.services.circus.consumerBuildRepositories = lib.mkOption {
-    type = lib.types.listOf lib.types.str;
-    default = [ ];
-    description = "Trusted GitHub repositories whose packages are built against the consumer's flake inputs.";
-  };
-
-  config = lib.mkIf (cfg.enable && cfg.consumerBuildRepositories != [ ]) {
+  config = lib.mkIf (cfg.enable && repositories != [ ]) {
     assertions = [
       {
         assertion = cfg.githubApp.enable;
@@ -43,7 +42,7 @@ in
         DynamicUser = true;
         CacheDirectory = "circus-consumer-builds";
         StateDirectory = "circus-consumer-builds";
-        LoadCredential = [ "github:/run/circus-github-token/token" ];
+        LoadCredential = [ "github:${cfg.githubApp.tokenFile}" ];
         ExecStart = lib.escapeShellArgs (
           [
             scheduler
@@ -57,7 +56,7 @@ in
           ++ lib.concatMap (repository: [
             "--repository"
             repository
-          ]) cfg.consumerBuildRepositories
+          ]) repositories
         );
       };
     };

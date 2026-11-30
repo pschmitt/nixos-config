@@ -84,7 +84,7 @@ in
         serviceConfig = {
           User = "circus-${name}-bridge";
           Group = "circus-${name}-bridge";
-          SupplementaryGroups = [ "circus-github-token" ];
+          SupplementaryGroups = [ circus.githubApp.tokenGroup ];
           StateDirectory = "circus-${name}-bridge";
           StateDirectoryMode = "0700";
           RuntimeDirectory = "circus-${name}-bridge";
@@ -107,7 +107,7 @@ in
               "--api-token-file"
               "%d/api"
               "--github-token-file"
-              "/run/circus-github-token/token"
+              circus.githubApp.tokenFile
               "--secrets-file"
               "%d/secrets"
               "--state-dir"

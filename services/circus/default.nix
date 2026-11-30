@@ -25,104 +25,8 @@ let
   serverPort = 3000;
   rpcPort = 8443;
   tailnetCertDir = config.security.acme.certs.${tailnetHost}.directory;
-  faviconLocation = {
-    alias = ./favicon.ico;
-    authelia = false;
-  };
-
   secret = name: config.sops.secrets."circus/${name}".path;
   placeholder = name: config.sops.placeholder."circus/${name}";
-
-  # NetBird and Tailscale (trusted interfaces on the build nodes): the
-  # tailnet vhost only answers clients from these ranges.
-  tailnetRanges = [
-    "100.64.0.0/10"
-    "fd7a:115c:a1e0::/48"
-    "fd8d:fa54:9081::/48"
-  ];
-
-  dashboardLocation = tailnetOnly: methods: uri: {
-    proxyPass = "http://127.0.0.1:${toString serverPort}${uri}";
-    proxyWebsockets = true;
-    recommendedProxySettings = false;
-    extraConfig = ''
-      proxy_set_header Host ${buildHost};
-      proxy_set_header X-Forwarded-Host ${buildHost};
-      proxy_set_header X-Forwarded-Proto https;
-    ''
-    + lib.optionalString tailnetOnly ''
-      ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
-      deny all;
-    ''
-    + ''
-      limit_except ${methods} { deny all; }
-    '';
-  };
-
-  dashboardLocations =
-    tailnetOnly:
-    let
-      get = dashboardLocation tailnetOnly "GET";
-      stream = get "";
-    in
-    {
-      "/".return = "404";
-      "= /dash" = get "/dash";
-      "= /builds".return = "302 https://${publicHost}/builds";
-      "~ \"^/dash/project/[0-9a-f-]{36}$\"" = get "";
-      "= /simple".return = "302 /dash$is_args$args";
-      "~ \"^/simple/project/(?<legacy_project_id>[0-9a-f-]{36})$\"".return =
-        "302 /dash/project/$legacy_project_id$is_args$args";
-      "= /login" = dashboardLocation tailnetOnly "GET POST" "/login";
-      "^~ /_topcoat/" = get "";
-      "^~ /static/" = get "";
-      "~ \"^/build/[0-9a-f-]{36}/log$\"" = get "";
-      "~ \"^/api/v1/builds/[0-9a-f-]{36}/log/stream$\"" = stream // {
-        extraConfig = stream.extraConfig + "proxy_buffering off;\n";
-      };
-    };
-
-  # The infrastructure project, which has its own jobset and build policy.
-  repositoryUrl = "https://github.com/pschmitt/nixos-config";
-
-  # GitHub App installation token, refreshed by circus-github-token below.
-  # Circus reads it on every status (pschmitt/circus), so it is passed as a
-  # path the services read live, not as a *_file setting, which the upstream
-  # module would turn into a systemd credential copied once at start.
-  githubTokenDir = "/run/circus-github-token";
-  githubTokenFile = "${githubTokenDir}/token";
-  githubAuthRepositories = map (project: project.repository) (
-    lib.filter (project: project.privateGit) (lib.attrValues cfg.projects)
-  );
-  # Nix's canonical GitHub tarball fetch needs a token for private project
-  # sources; the minter writes a path-scoped extra-access-tokens config here.
-  githubNixConfigFile = "${githubTokenDir}/nix-extra.conf";
-  githubTokenGroup = "circus-github-token";
-  githubTokenMinter = inputs.circus-extras.lib.githubTokenMinter pkgs;
-  githubGitConfig = pkgs.writeText "circus-github.gitconfig" ''
-    [credential "https://github.com"]
-      useHttpPath = true
-      helper = !${
-        lib.escapeShellArgs (
-          [
-            (lib.getExe' config.services.circus-extras.package "circus-git-credential")
-            "--nix-config-file"
-            githubNixConfigFile
-          ]
-          ++ lib.concatMap (repo: [
-            "--repository"
-            repo
-          ]) (lib.unique githubAuthRepositories)
-        )
-      }
-  '';
-  externalGithubComments =
-    cfg.githubWebhook.externalRouter && cfg.githubApp.enable && cfg.githubStatuses.enable;
-  # Units that send notifications: they get the token's group and its path.
-  notifyingUnits = [
-    "circus-evaluator"
-    "circus-queue-runner"
-  ];
 
   poolPolicy = lib.concatMap (
     project:
@@ -141,12 +45,6 @@ let
   poolPolicyFile = (pkgs.formats.json { }).generate "circus-worker-policy.json" poolPolicy;
   s3ReadCredentials = config.sops.templates.niks3-client-credentials.path or null;
 
-  # The host's nix.conf snippet with the git.wiit.one token (private config,
-  # root-only like nixbot's): the evaluator fetches GitLab flake inputs with
-  # it. Agents only realise derivations through the root nix-daemon, which
-  # already includes it.
-  gitlabNixConf = config.sops.templates.nix-access-token-gitlab.path or null;
-
   s3KeyIdEnv = lib.optionalString cfg.s3Upload.enable ''
     CIRCUS_CACHE_UPLOAD__S3__ACCESS_KEY_ID=${placeholder "s3/access-key-id"}
   '';
@@ -159,6 +57,8 @@ in
     ./artifact-bridge
     ./consumer-builds
     ./effects
+    (import ./github.nix { inherit publicHost; })
+    (import ./nginx.nix { inherit publicHost buildHost tailnetHost; })
   ];
 
   options.services.circus = {
@@ -205,6 +105,7 @@ in
                 nativeKvm = lib.mkEnableOption "native KVM GitHub workers";
                 kvmPullRequests = lib.mkEnableOption "trusted pull requests on native KVM";
               };
+              consumerBuild.enable = lib.mkEnableOption "native ARM builds against consumer flake pins";
               artifactBridge = {
                 enable = lib.mkEnableOption "publishing this project's Circus outputs to Niks3";
                 jobsets = lib.mkOption {
@@ -228,8 +129,6 @@ in
         )
       );
     };
-    externalDashboard.enable = lib.mkEnableOption "the standalone build dashboard";
-    externalAutoscaler.enable = lib.mkEnableOption "the standalone rworker demand and worker API";
     rworkerPool.enable = lib.mkEnableOption ''
       ephemeral pool agents on rworkers (the rworker autoscaler on the ad-hoc
       control host, profile circus): a second agent join token
@@ -251,31 +150,6 @@ in
         an agent, enforced by an assertion.
       '';
     };
-
-    githubStatuses.enable = lib.mkEnableOption ''
-      commit statuses (context circus/<job>) on GitHub, using the GitHub App
-      token (githubApp) or else the token in the host secret
-      circus/github-status-token
-    '';
-
-    githubApp = {
-      enable = lib.mkEnableOption ''
-        authenticating to GitHub as a GitHub App: a timer mints installation
-        tokens from the host secrets circus/github-app/app-id and
-        circus/github-app/private-key
-      '';
-      repository = lib.mkOption {
-        type = lib.types.str;
-        default = lib.removePrefix "https://github.com/" repositoryUrl;
-        description = "owner/repo whose App installation the tokens are minted for.";
-      };
-    };
-
-    githubWebhook.enable = lib.mkEnableOption ''
-      the GitHub webhook endpoint (pull-request evaluations), signed with the
-      host secret circus/github-webhook-secret
-    '';
-    githubWebhook.externalRouter = lib.mkEnableOption "GitHub App delivery routing in Circus Extras";
 
     s3Upload.enable = lib.mkEnableOption ''
       presigned S3 upload of build outputs (bucket from the private
@@ -306,13 +180,8 @@ in
 
     assertions = [
       {
-        assertion = !cfg.externalAutoscaler.enable || cfg.rworkerPool.enable;
-        message = "services.circus.externalAutoscaler requires services.circus.rworkerPool.";
-      }
-      {
-        assertion =
-          !cfg.githubWebhook.externalRouter || (cfg.githubWebhook.enable && cfg.rworkerPool.enable);
-        message = "The external GitHub App router requires GitHub webhooks and the read-only rworker API key.";
+        assertion = !cfg.githubWebhook.enable || cfg.rworkerPool.enable;
+        message = "The GitHub App router requires the read-only rworker API key.";
       }
       {
         assertion =
@@ -321,8 +190,7 @@ in
         message = "services.circus: the queue-runner must not build locally (workers = 0, local_systems = []).";
       }
       {
-        assertion =
-          !cfg.githubActionsAgents.enable || (cfg.githubApp.enable && cfg.externalAutoscaler.enable);
+        assertion = !cfg.githubActionsAgents.enable || (cfg.githubApp.enable && cfg.rworkerPool.enable);
         message = "The native GitHub workers require the GitHub App and the Extras autoscaler.";
       }
       {
@@ -356,18 +224,6 @@ in
         # each pool worker in its user-data) and the autoscaler's API key.
         "circus/pool-join-token-sha256" = config.sops.mkHostSecret { };
         "circus/autoscaler-api-key" = config.sops.mkHostSecret { };
-      }
-      // lib.optionalAttrs cfg.githubWebhook.enable {
-        "circus/github-webhook-secret" = config.sops.mkHostSecret { };
-      }
-      // lib.optionalAttrs (cfg.githubStatuses.enable && !cfg.githubApp.enable) {
-        # Fine-grained token: commit statuses read/write on pschmitt/nixos-config.
-        "circus/github-status-token" = config.sops.mkHostSecret { };
-      }
-      // lib.optionalAttrs cfg.githubApp.enable {
-        # App id and private key (PEM) of the GitHub App circus-pschmitt.
-        "circus/github-app/app-id" = config.sops.mkHostSecret { };
-        "circus/github-app/private-key" = config.sops.mkHostSecret { };
       }
       // lib.optionalAttrs cfg.s3Upload.enable {
         "circus/s3/access-key-id" = config.sops.mkHostSecret { };
@@ -476,33 +332,14 @@ in
               # firewall does not open it.
               bind = "[::]:${toString rpcPort}";
               # TLS with the tailnet vhost's ACME certificate (DNS-01), which
-              # agents verify against the system roots: GitHub Actions agents
-              # send their OIDC token across this, and Circus refuses a
-              # plaintext runner URL for them. The certificate is loaded at
-              # start; renewals restart the queue-runner (security.acme below).
+              # Agents verify against the system roots. The certificate is loaded
+              # at startup, so renewals restart the queue runner.
               tls = {
                 cert_file = "${tailnetCertDir}/fullchain.pem";
                 key_file = "${tailnetCertDir}/key.pem";
               };
               cache_substituter = "https://${agentHost}/nix-cache/";
               cache_public_key = cfg.settings.signing.public_key;
-            }
-            // lib.optionalAttrs cfg.githubActionsAgents.enable {
-              oidc = {
-                issuer = "https://token.actions.githubusercontent.com";
-                audiences = [ "circus-agent" ];
-                allowed_repositories = [ "pschmitt/nixos-config" ];
-                allowed_subject_prefixes = [ "repo:pschmitt/nixos-config:ref:refs/heads/main" ];
-                allowed_workflow_refs = [
-                  "pschmitt/nixos-config/.github/workflows/circus-builder.yml@refs/heads/main"
-                ]
-                ++ lib.optional (
-                  cfg.githubActionsAgents.pullRequestAuthorIdsFile != null
-                ) "pschmitt/nixos-config/.github/workflows/circus-pr-builder.yml@refs/heads/main"
-                ++ lib.optional (
-                  cfg.githubActionsAgents.kvm.enable && cfg.githubActionsAgents.pullRequestAuthorIdsFile != null
-                ) "pschmitt/nixos-config/.github/workflows/circus-pr-kvm-builder.yml@refs/heads/main";
-              };
             };
           };
 
@@ -537,22 +374,6 @@ in
               secret_access_key_file = secret "s3/secret-access-key";
             };
           };
-
-          outbound.allow_internal = lib.optional (
-            cfg.githubStatuses.enable && cfg.githubApp.enable
-          ) "127.0.0.1";
-
-          notifications = lib.mkIf cfg.githubStatuses.enable (
-            {
-              enable_retry_queue = true;
-            }
-            // lib.optionalAttrs cfg.githubApp.enable {
-              webhook_url = "http://127.0.0.1:${toString config.services.circus-extras.githubStatuses.port}/github-build-status";
-            }
-            // lib.optionalAttrs (!cfg.githubApp.enable) {
-              github_token_file = secret "github-status-token";
-            }
-          );
 
           declarative = {
             projects = lib.mapAttrsToList (name: project: {
@@ -601,290 +422,42 @@ in
         };
       };
 
-      circus-extras =
-        lib.mkIf
-          (cfg.externalDashboard.enable || cfg.externalAutoscaler.enable || cfg.githubWebhook.externalRouter)
-          {
-            enable = cfg.externalDashboard.enable;
-            circusUrl = "http://127.0.0.1:${toString serverPort}";
-            userSessions = true;
-            effectsDirectory = lib.mkIf cfg.effects.enable "/var/lib/circus-effects/public-status";
-            effectsGroup = lib.mkIf cfg.effects.enable "circus-effects-dashboard";
-            apiKeyFile = lib.mkIf (cfg.externalAutoscaler.enable || cfg.githubWebhook.externalRouter) (
-              secret "autoscaler-api-key"
-            );
-            githubWebhook = lib.mkIf cfg.githubWebhook.externalRouter {
-              enable = true;
-              secretFile = secret "github-webhook-secret";
-              approvalAuthorFile = cfg.githubActionsAgents.pullRequestAuthorIdsFile;
-            };
-            githubComments = lib.mkIf externalGithubComments {
-              enable = true;
-              tokenFile = githubTokenFile;
-              publicUrl = "https://${publicHost}";
-              author = "circus-pschmitt[bot]";
-            };
-            githubStatuses = lib.mkIf (cfg.githubStatuses.enable && cfg.githubApp.enable) {
-              enable = true;
-              tokenFile = githubTokenFile;
-              tokenGroup = githubTokenGroup;
-            };
-            s3Cache = lib.mkIf (cfg.s3Upload.enable && s3ReadCredentials != null) {
-              enable = true;
-              credentialsFile = s3ReadCredentials;
-              profile = "niks3";
-              bucket = lib.removePrefix "s3://" cfg.settings.cache_upload.store_uri;
-              endpoint = cfg.settings.cache_upload.s3.endpoint_url;
-              inherit (cfg.settings.cache_upload.s3) region;
-            };
-            autoscaler = lib.mkIf cfg.externalAutoscaler.enable {
-              enable = true;
-              workerKeyFile = secret "admin-api-key";
-              keyFile = secret "autoscaler-api-key";
-              extraArgs = [
-                "--exact-output-project"
-                "nixos-config"
-              ];
-              nativeArm = lib.mkIf cfg.githubActionsAgents.enable {
-                enable = true;
-                kvm = cfg.githubActionsAgents.kvm.enable;
-                inherit (cfg.githubApp) repository;
-                inherit githubTokenFile;
-                workerJoinTokenFile = secret "native-agent-join-token";
-              };
-            };
-          };
-
-      nginx.virtualHosts = {
-        ${publicHost} = {
-          enableACME = true;
-          forceSSL = true;
-          authelia = {
-            enable = true;
-            # The authz endpoint is on another host: resolve it at runtime.
-            resolver.addresses =
-              if config.networking.nameservers != [ ] then config.networking.nameservers else [ "127.0.0.53" ];
-          };
-          locations = {
-            "= /favicon.ico" = faviconLocation;
-            # The flow cookie is scoped to the host that starts OIDC. Start
-            # on the callback host even when following a public dashboard link.
-            "= /api/v1/auth/oidc/authelia" = lib.mkIf ((cfg.settings.oauth.oidc or { }) ? authelia) {
-              return = "302 https://${buildHost}/api/v1/auth/oidc/authelia$is_args$args";
-              authelia = false;
-            };
-            "/" = {
-              proxyPass = "http://127.0.0.1:${toString serverPort}";
-              proxyWebsockets = true;
-            };
-          }
-          // lib.optionalAttrs ((cfg.settings.oauth.oidc or { }) ? authelia-main) {
-            "= /login" = {
-              proxyPass = "http://127.0.0.1:${toString serverPort}";
-              extraConfig = ''
-                set $circus_login_mode "$request_method:$arg_error:$arg_local";
-                if ($circus_login_mode = "GET::") {
-                  return 302 /api/v1/auth/oidc/authelia-main$is_args$args;
-                }
-              '';
-            };
-            "= /api/v1/auth/oidc/authelia-main" = {
-              proxyPass = "http://127.0.0.1:${toString serverPort}";
-              authelia = false;
-            };
-            "= /api/v1/auth/oidc/authelia-main/callback" = {
-              proxyPass = "http://127.0.0.1:${toString serverPort}";
-              authelia = false;
-              extraConfig = "access_log off;\n";
-            };
-          }
-          // lib.optionalAttrs cfg.githubWebhook.enable {
-            # GitHub cannot log in; Circus checks the HMAC signature.
-            "/api/v1/webhooks/" = {
-              proxyPass = "http://127.0.0.1:${toString serverPort}";
-              authelia = false;
-            };
-          }
-          // lib.optionalAttrs cfg.githubWebhook.externalRouter {
-            "= /api/v1/webhooks/github" = {
-              proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.githubWebhook.port}";
-              authelia = false;
-            };
-          };
+      circus-extras = {
+        enable = true;
+        circusUrl = "http://127.0.0.1:${toString serverPort}";
+        userSessions = true;
+        effectsDirectory = lib.mkIf cfg.effects.enable "/var/lib/circus-effects/public-status";
+        effectsGroup = lib.mkIf cfg.effects.enable "circus-effects-dashboard";
+        apiKeyFile = lib.mkIf (cfg.rworkerPool.enable || cfg.githubWebhook.enable) (
+          secret "autoscaler-api-key"
+        );
+        s3Cache = lib.mkIf (cfg.s3Upload.enable && s3ReadCredentials != null) {
+          enable = true;
+          credentialsFile = s3ReadCredentials;
+          profile = "niks3";
+          bucket = lib.removePrefix "s3://" cfg.settings.cache_upload.store_uri;
+          endpoint = cfg.settings.cache_upload.s3.endpoint_url;
+          inherit (cfg.settings.cache_upload.s3) region;
         };
-
-        ${buildHost} =
-          let
-            oidc = (config.services.circus.settings.oauth.oidc or { }) ? authelia;
-            login = dashboardLocation false "GET POST" "/login";
-            external = {
-              "/" = {
-                proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.port}";
-                extraConfig = ''
-                  proxy_buffering off;
-                  proxy_read_timeout 120s;
-                '';
-              };
-              "= /login" = login;
-              "= /builds".return = "302 https://${publicHost}/builds";
-            };
-            builtin = dashboardLocations false // {
-              "~ \"^/build/(?<circus_build_id>[0-9a-f-]{36})$\"".return =
-                "302 /build/$circus_build_id/log$is_args$args";
-
-              # Topcoat opens its WebSocket on the origin root.
-              "= /" =
-                let
-                  live = dashboardLocation false "GET" "/_build-live";
-                in
-                live
-                // {
-                  extraConfig = live.extraConfig + ''
-                    if ($http_upgrade != "websocket") { return 302 /dash; }
-                  '';
-                };
-            };
-          in
-          {
-            enableACME = true;
-            forceSSL = true;
-            authelia = {
-              enable = true;
-              resolver.addresses =
-                if config.networking.nameservers != [ ] then config.networking.nameservers else [ "127.0.0.53" ];
-            };
-            locations =
-              lib.mapAttrs (_: location: location // lib.optionalAttrs oidc { authelia = false; }) (
-                (if cfg.externalDashboard.enable then external else builtin)
-                // {
-                  "= /favicon.ico" = faviconLocation;
-                }
-                // lib.optionalAttrs oidc {
-                  "= /api/v1/auth/oidc/authelia" = dashboardLocation false "GET" "";
-                  "= /api/v1/auth/oidc/authelia/callback" =
-                    let
-                      callback = dashboardLocation false "GET" "";
-                    in
-                    callback
-                    // {
-                      extraConfig = callback.extraConfig + "access_log off;\n";
-                    };
-                }
-              )
-              // lib.optionalAttrs oidc {
-                # Circus protects dashboard data with its OIDC session. Keep
-                # explicit local login and sign-in errors behind Authelia.
-                "= /login" = login // {
-                  authelia = true;
-                  extraConfig = login.extraConfig + ''
-                    set $circus_login_mode "$request_method:$arg_error:$arg_local";
-                    if ($circus_login_mode = "GET::") {
-                      return 302 /api/v1/auth/oidc/authelia$is_args$args;
-                    }
-                  '';
-                };
-              };
-          };
-
-        # Binary cache for agents: tailnet clients only, no SSO (Nix cannot
-        # log in). The server only serves paths Circus built or evaluated.
-        ${tailnetHost} = {
-          # Also in the certificate, which the queue-runner's RPC serves.
-          serverAliases = lib.remove tailnetHost (config.domains.meshHosts "circus");
-          enableACME = true;
-          forceSSL = true;
-          authelia = {
+        autoscaler = lib.mkIf cfg.rworkerPool.enable {
+          enable = true;
+          workerKeyFile = secret "admin-api-key";
+          keyFile = secret "autoscaler-api-key";
+          extraArgs = [
+            "--exact-output-project"
+            "nixos-config"
+          ];
+          nativeArm = lib.mkIf cfg.githubActionsAgents.enable {
             enable = true;
-            resolver.addresses =
-              if config.networking.nameservers != [ ] then config.networking.nameservers else [ "127.0.0.53" ];
+            kvm = cfg.githubActionsAgents.kvm.enable;
+            inherit (cfg.githubApp) repository;
+            githubTokenFile = cfg.githubApp.tokenFile;
+            workerJoinTokenFile = secret "native-agent-join-token";
           };
-          locations =
-            (
-              if cfg.externalDashboard.enable then
-                lib.filterAttrs (name: _: lib.hasInfix "/api/v1/" name) (dashboardLocations true)
-                // {
-                  "/".return = "404";
-                  "= /dash".return = "302 https://${buildHost}/";
-                  "= /simple".return = "302 https://${buildHost}/";
-                  "= /builds".return = "302 https://${publicHost}/builds";
-                  "~ \"^/(dash|simple)/project/[0-9a-f-]{36}$\"".return = "302 https://${buildHost}$request_uri";
-                  "~ \"^/build/[0-9a-f-]{36}/log$\"".return = "302 https://${buildHost}$request_uri";
-                }
-              else
-                dashboardLocations true
-                // {
-                  # Ordinary requests cannot use the restricted renderer.
-                  "= /_build-live" =
-                    let
-                      live = dashboardLocation true "GET" "/_build-live";
-                    in
-                    live
-                    // {
-                      extraConfig = live.extraConfig + ''
-                        if ($http_upgrade != "websocket") { return 404; }
-                      '';
-                    };
-                }
-            )
-            // {
-              "/nix-cache/" = {
-                proxyPass = "http://127.0.0.1:${toString serverPort}";
-                authelia = false;
-                extraConfig = ''
-                  ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
-                  deny all;
-                '';
-              };
-              "~ ^/job/nixos-config/main/hosts\\.[a-z0-9-]+/latest$" = {
-                proxyPass = "http://127.0.0.1:${
-                  toString (
-                    if cfg.externalAutoscaler.enable then config.services.circus-extras.autoscaler.port else serverPort
-                  )
-                }";
-                authelia = false;
-                extraConfig = ''
-                  ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
-                  deny all;
-                  if ($arg_commit !~ "^[0-9a-f]{40}$") { return 400; }
-                '';
-              };
-            }
-            // lib.optionalAttrs cfg.rworkerPool.enable (
-              lib.genAttrs
-                (
-                  [
-                    "= /api/v1/operator/queue"
-                    "= /api/v1/operator/workers"
-                  ]
-                  ++ lib.optional cfg.githubActionsAgents.enable "= /api/v1/operator/native-worker"
-                )
-                (_: {
-                  # The autoscaler checks demand and assigned jobs with an API key.
-                  proxyPass = "http://127.0.0.1:${
-                    toString (
-                      if cfg.externalAutoscaler.enable then config.services.circus-extras.autoscaler.port else serverPort
-                    )
-                  }";
-                  extraConfig = ''
-                    ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
-                    deny all;
-                  '';
-                })
-            );
         };
       };
 
       monit.checks = {
-        circus-github-token = lib.mkIf cfg.githubApp.enable {
-          type = "file";
-          path = githubTokenFile;
-          group = "services";
-          restartUnit = "circus-github-token";
-          conditions = ''
-            if timestamp > 70 minutes then restart
-            if 3 restarts within 10 cycles then alert
-          '';
-        };
         circus-server = {
           type = "host";
           address = "127.0.0.1";
@@ -923,10 +496,6 @@ in
         };
       };
     };
-
-    # The queue-runner's RPC serves the tailnet vhost's certificate: restart it
-    # on renewal, since Circus loads the certificate once at start.
-    security.acme.certs.${tailnetHost}.reloadServices = [ "circus-queue-runner.service" ];
 
     systemd.services = lib.mkMerge [
       (lib.mkIf cfg.githubActionsAgents.enable {
@@ -969,7 +538,7 @@ in
               User = "postgres";
               RemainAfterExit = true;
               LoadCredential = [
-                "github:${githubTokenFile}"
+                "github:${cfg.githubApp.tokenFile}"
               ]
               ++ lib.optional (
                 cfg.githubActionsAgents.pullRequestAuthorIdsFile != null
@@ -1035,24 +604,11 @@ in
                 extra-substituters = http://127.0.0.1:${toString config.services.circus-extras.s3Cache.port}
               ''}
             '';
-          }
-          // lib.optionalAttrs (cfg.githubApp.enable && githubAuthRepositories != [ ]) {
-            GIT_CONFIG_GLOBAL = githubGitConfig;
-            GIT_TERMINAL_PROMPT = "0";
-          }
-          // lib.optionalAttrs (cfg.githubApp.enable || gitlabNixConf != null) {
-            # The scoped App token covers the configured private projects.
-            # The global GitHub PAT remains the fallback for other inputs.
-            NIX_USER_CONF_FILES = lib.concatStringsSep ":" (
-              lib.optional cfg.githubApp.enable githubNixConfigFile
-              ++ lib.optional (gitlabNixConf != null) "/run/credentials/circus-evaluator.service/nix-gitlab"
-            );
           };
           serviceConfig = {
             # Reads the system nix.conf's private-GitHub token include
             # (profiles/base/nix/secrets.nix, group nix-access-tokens).
             SupplementaryGroups = [ "nix-access-tokens" ];
-            LoadCredential = lib.optional (gitlabNixConf != null) "nix-gitlab:${gitlabNixConf}";
             # Allow a 24 GiB Nix worker plus the evaluator coordinator.
             MemoryHigh = "26G";
             MemoryMax = "30G";
@@ -1063,61 +619,9 @@ in
         };
       }
 
-      (lib.mkIf cfg.githubApp.enable (
-        {
-          circus-github-token = {
-            description = "Mint a GitHub App installation token for Circus";
-            wants = [ "network-online.target" ];
-            after = [ "network-online.target" ];
-            # Refresh before the notifying services start, without making them
-            # depend on GitHub: a failed mint only delays statuses.
-            before = map (unit: "${unit}.service") notifyingUnits;
-            serviceConfig = {
-              Type = "oneshot";
-              ExecStart = lib.escapeShellArgs [
-                (lib.getExe githubTokenMinter)
-                (secret "github-app/app-id")
-                (secret "github-app/private-key")
-                cfg.githubApp.repository
-                githubTokenFile
-                githubNixConfigFile
-                (builtins.toJSON githubAuthRepositories)
-              ];
-              TimeoutStartSec = "2min";
-              # root reads the SOPS key; the token goes to root:circus-github-token 0440.
-              Group = githubTokenGroup;
-              RuntimeDirectory = baseNameOf githubTokenDir;
-              RuntimeDirectoryMode = "0750";
-              RuntimeDirectoryPreserve = "yes";
-              UMask = "0227";
-              NoNewPrivileges = true;
-              PrivateTmp = true;
-              ProtectSystem = "strict";
-              ProtectHome = true;
-              ReadWritePaths = [ githubTokenDir ];
-            };
-          };
-        }
-        // lib.genAttrs notifyingUnits (_: {
-          wants = [ "circus-github-token.service" ];
-          serviceConfig.SupplementaryGroups = [ githubTokenGroup ];
-        })
-      ))
     ];
 
-    systemd.timers.circus-github-token = lib.mkIf cfg.githubApp.enable {
-      description = "Refresh Circus' GitHub App installation token";
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnBootSec = "1min";
-        # Installation tokens live one hour.
-        OnUnitActiveSec = "45min";
-        RandomizedDelaySec = "1min";
-      };
-    };
-
     users.groups = {
-      ${githubTokenGroup} = lib.mkIf cfg.githubApp.enable { };
       # Owned by profiles/base/nix/secrets.nix; declared here too so the
       # evaluator's membership does not depend on which lands first.
       nix-access-tokens = { };
