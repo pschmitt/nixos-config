@@ -153,6 +153,9 @@ in
       requires = [ "circus-join.service" ];
       serviceConfig = {
         EnvironmentFile = "${joinDir}/env";
+        ExecStart = lib.mkForce ''
+          ${lib.getExe config.services.circus-agent.package} --config %t/circus-agent/circus-agent.toml --name ''${CIRCUS_AGENT_NAME}
+        '';
         # The worker exists for Circus only: no slot budget to share.
         MemoryMax = lib.mkDefault "4G";
       };
@@ -185,8 +188,7 @@ in
     # Read by systemd (LoadCredential) when the agent starts.
     joinTokenFile = "${joinDir}/token";
     settings.agent = {
-      # Placeholder; CIRCUS_AGENT_NAME (the worker name) overrides it, as
-      # Circus refuses a second agent under a name that is in use.
+      # The runtime --name uses the worker's unique name.
       name = "rworker-circus";
       # TLS with the queue-runner host's tailnet ACME certificate, like the
       # persistent agents (services/circus/agent.nix).
