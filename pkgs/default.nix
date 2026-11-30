@@ -138,6 +138,7 @@ in
   nixpp-system-tests = import ../modules/nixpp/tests.nix { inherit inputs pkgs; };
   native-client = pkgs.callPackage ./native-client { };
   opsgenie-cli = pkgs.callPackage ./opsgenie-cli { };
+  orbiscreen = pkgs.callPackage ./orbiscreen { };
   playconsole-cli = pkgs.callPackage ./playconsole-cli { };
   # The client for ad-hoc build workers (github:pschmitt/rworker), built
   # with this nixpkgs; `.override` takes extraRuntimeInputs and
