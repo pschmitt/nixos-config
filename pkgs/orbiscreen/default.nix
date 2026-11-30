@@ -19,6 +19,10 @@ appimageTools.wrapType2 {
   nativeBuildInputs = [ makeWrapper ];
   extraPkgs = pkgs: [
     pkgs.libselinux
+    pkgs.libpng
+    pkgs.libjpeg
+    pkgs.libtiff
+    pkgs.libwebp
     pkgs.zstd
   ];
   extraInstallCommands = ''
