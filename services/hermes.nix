@@ -196,6 +196,7 @@ let
         "homeassistant"
         "home-assistant"
       ];
+      platform_toolsets.signal = hermesProfiles.anika.platform_toolsets.api_server;
     };
   };
   hermesProfileFiles = lib.mapAttrs (
@@ -314,6 +315,9 @@ in
         mode = "0400";
       };
       "hermes/signal/allowed-users" = config.sops.mkHostSecret {
+        mode = "0400";
+      };
+      "hermes/signal/anika-user-id" = config.sops.mkHostSecret {
         mode = "0400";
       };
       "hermes/signal/group-allowed-users" = config.sops.mkHostSecret {
@@ -448,6 +452,7 @@ in
           API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/key"}
           SIGNAL_ACCOUNT=${config.sops.placeholder."hermes/signal/account"}
           SIGNAL_ALLOWED_USERS=${config.sops.placeholder."hermes/signal/allowed-users"}
+          HERMES_ANIKA_SIGNAL_USER_ID=${config.sops.placeholder."hermes/signal/anika-user-id"}
           # Group chats: restricted to the one allowed group (see
           # hermes/signal/group-allowed-users), and only respond when
           # actually @-mentioned so it doesn't talk over every message
@@ -547,6 +552,14 @@ in
         # never deletes a key that was removed here, so a former prompt would
         # otherwise linger.
         agent.system_prompt = "";
+        profile_routes = [
+          {
+            name = "anika-signal";
+            platform = "signal";
+            profile = "anika";
+            user_id = "\${HERMES_ANIKA_SIGNAL_USER_ID}";
+          }
+        ];
         # The API server's default route has every tool (alles). Restricted
         # callers (Stricknani's untrusted imports, Anika's alles chat) use the
         # profiles in hermesProfiles under /p/<name>/v1.
