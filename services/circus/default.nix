@@ -25,7 +25,6 @@ let
   serverPort = 3000;
   rpcPort = 8443;
   tailnetCertDir = config.security.acme.certs.${tailnetHost}.directory;
-  runnerUrl = "circus+tls://${agentHost}:${toString rpcPort}";
 
   secret = name: config.sops.secrets."circus/${name}".path;
   placeholder = name: config.sops.placeholder."circus/${name}";
@@ -87,7 +86,6 @@ let
   # path the services read live, not as a *_file setting, which the upstream
   # module would turn into a systemd credential copied once at start.
   githubTokenDir = "/run/circus-github-token";
-  qemuOverflowStatusPath = "/var/lib/circus/qemu-overflow.json";
   githubTokenFile = "${githubTokenDir}/token";
   githubAuthRepositories = config.services.circus.settings.evaluator.github_auth_repositories or [ ];
   # Nix's canonical GitHub tarball fetch needs a token for private project
@@ -119,6 +117,47 @@ let
     "circus-evaluator"
     "circus-queue-runner"
   ];
+
+  trustedOnlyArmRepositories = [ "pschmitt/bruvtab" ];
+  armRepositories = [
+    "pschmitt/alles"
+    "pschmitt/anika-blue"
+    "pschmitt/browser-daemon"
+    "pschmitt/circus"
+    "pschmitt/jellysync"
+    "pschmitt/luks-ssh-unlock"
+    "pschmitt/monarch"
+    "pschmitt/nixos-config"
+    "pschmitt/rbw"
+    "pschmitt/rworker"
+    "pschmitt/stricknani"
+    "pschmitt/tagesschau"
+    "pschmitt/teams-live"
+    "pschmitt/termuxpp"
+  ]
+  ++ trustedOnlyArmRepositories;
+  kvmRepositories = [
+    "pschmitt/alles"
+    "pschmitt/anika-blue"
+    "pschmitt/circus"
+    "pschmitt/luks-ssh-unlock"
+    "pschmitt/monarch"
+    "pschmitt/nixos-config"
+    "pschmitt/stricknani"
+  ];
+  poolPolicy = map (repository: {
+    repository_url = "https://github.com/${repository}";
+    native_arm = cfg.githubActionsAgents.enable && builtins.elem repository armRepositories;
+    qemu_arm = cfg.qemuOverflow.enable && builtins.elem repository armRepositories;
+    arm_pull_requests =
+      cfg.githubActionsAgents.enable
+      && builtins.elem repository armRepositories
+      && !(builtins.elem repository trustedOnlyArmRepositories);
+    native_kvm = cfg.githubActionsAgents.kvm.enable && builtins.elem repository kvmRepositories;
+    kvm_pull_requests = cfg.githubActionsAgents.kvm.enable && builtins.elem repository kvmRepositories;
+  }) (lib.unique (armRepositories ++ kvmRepositories));
+  poolPolicyFile = (pkgs.formats.json { }).generate "circus-worker-policy.json" poolPolicy;
+  s3ReadCredentials = config.sops.templates.niks3-client-credentials.path or null;
 
   # The host's nix.conf snippet with the git.wiit.one token (private config,
   # root-only like nixbot's): the evaluator fetches GitLab flake inputs with
@@ -198,7 +237,7 @@ in
     githubActionsAgents = {
       enable = lib.mkEnableOption ''
         ephemeral aarch64 circus-agents on GitHub Actions arm runners
-        (.github/workflows/circus-builder.yml), joining over NetBird
+        (.github/workflows/circus-native-stock.yml), joining over NetBird
       '';
       kvm.enable = lib.mkEnableOption "ephemeral x86_64 GitHub Actions agents for KVM jobs";
       pullRequestAuthorIdsFile = lib.mkOption {
@@ -206,19 +245,7 @@ in
         default = null;
         description = "Runtime JSON array of GitHub account IDs whose verified PRs may use the separate ARM worker pool.";
       };
-      agentBinaryUrl = lib.mkOption {
-        type = lib.types.str;
-        default = "";
-        description = "URL of a static aarch64 circus-agent matching this queue-runner.";
-      };
-      agentBinarySha256 = lib.mkOption {
-        type = lib.types.strMatching "[0-9a-f]{64}";
-        description = ''
-          SHA-256 (hex) of the agent binary. It travels as the URL fragment
-          (`#sha256=...`), which curl ignores and circus-builder.yml checks
-          before running the binary.
-        '';
-      };
+
     };
   };
 
@@ -228,9 +255,6 @@ in
     # paths here), which took most of an hour. Circus roots the derivations of
     # pending builds itself.
     nix.settings.keep-derivations = false;
-
-    # The queue-runner writes the short-lived report in its StateDirectory.
-    users.users.circus-server.extraGroups = lib.mkIf cfg.qemuOverflow.enable [ "circus" ];
 
     assertions = [
       {
@@ -249,12 +273,17 @@ in
         message = "services.circus: the queue-runner must not build locally (workers = 0, local_systems = []).";
       }
       {
-        assertion = !cfg.githubActionsAgents.enable || cfg.githubActionsAgents.agentBinaryUrl != "";
-        message = "services.circus.githubActionsAgents.agentBinaryUrl must be set.";
+        assertion =
+          !cfg.githubActionsAgents.enable || (cfg.githubApp.enable && cfg.externalAutoscaler.enable);
+        message = "The native GitHub workers require the GitHub App and the Extras autoscaler.";
       }
       {
         assertion = !cfg.githubActionsAgents.kvm.enable || cfg.githubActionsAgents.enable;
         message = "services.circus.githubActionsAgents.kvm requires githubActionsAgents.enable.";
+      }
+      {
+        assertion = !cfg.qemuOverflow.enable || cfg.githubActionsAgents.enable;
+        message = "QEMU overflow requires the native worker admission service.";
       }
       {
         assertion = cfg.githubActionsAgents.pullRequestAuthorIdsFile == null || cfg.s3Upload.enable;
@@ -296,9 +325,9 @@ in
         "circus/s3/access-key-id" = config.sops.mkHostSecret { };
         "circus/s3/secret-access-key" = config.sops.mkHostSecret { };
       }
-      // lib.optionalAttrs (cfg.githubActionsAgents.enable && !cfg.githubApp.enable) {
-        # Fine-grained token: actions read/write on pschmitt/nixos-config.
-        "circus/github-dispatch-token" = config.sops.mkHostSecret { };
+      // lib.optionalAttrs cfg.githubActionsAgents.enable {
+        "circus/native-agent-join-token" = config.sops.mkHostSecret { };
+        "circus/native-agent-join-token-sha256" = config.sops.mkHostSecret { };
       };
 
       # Values without a *_file setting reach Circus as CIRCUS_A__B
@@ -307,18 +336,19 @@ in
       # rpc table.
       templates = {
         "circus-queue-runner.env".content = ''
-          CIRCUS_QUEUE_RUNNER__RPC__JOIN_TOKENS="[{ name = 'rofl', token_hash = '${placeholder "agent-join-token-sha256"}' }${lib.optionalString cfg.rworkerPool.enable ", { name = 'rworker-pool', token_hash = '${placeholder "pool-join-token-sha256"}' }"}]"
+          CIRCUS_QUEUE_RUNNER__RPC__JOIN_TOKENS="[{ name = 'rofl', token_hash = '${placeholder "agent-join-token-sha256"}' }${lib.optionalString cfg.rworkerPool.enable ", { name = 'rworker-pool', token_hash = '${placeholder "pool-join-token-sha256"}' }"}${lib.optionalString cfg.githubActionsAgents.enable ", { name = 'github-native', token_hash = '${placeholder "native-agent-join-token-sha256"}' }"}]"
         ''
         + s3KeyIdEnv;
         # The server presigns S3 GETs for cache downloads.
         "circus-server.env".content = s3KeyIdEnv;
-        "circus-evaluator.env".content = lib.optionalString cfg.s3Upload.enable ''
-          CIRCUS_EVALUATOR__S3_SUBSTITUTERS__ACCESS_KEY_ID=${placeholder "s3/access-key-id"}
-        '';
+
       };
     };
 
     services = {
+      postgresql.ensureUsers = lib.optional (cfg.githubActionsAgents.pullRequestAuthorIdsFile != null) {
+        name = "circus-extras-github-webhook";
+      };
       circus = {
         enable = true;
         server.enable = true;
@@ -326,15 +356,6 @@ in
         queueRunner.enable = true;
         # Native PostgreSQL on this host, peer authentication (upstream module).
         database.createLocally = true;
-        # Rotating App installation token (circus-github-token): read in place,
-        # not copied into a credential at service start.
-        runtimeFiles =
-          lib.optional cfg.githubApp.enable githubTokenFile
-          ++ lib.optional cfg.qemuOverflow.enable qemuOverflowStatusPath
-          ++ lib.optional (
-            cfg.githubActionsAgents.pullRequestAuthorIdsFile != null
-          ) cfg.githubActionsAgents.pullRequestAuthorIdsFile;
-
         settings = {
           server = {
             host = "127.0.0.1";
@@ -367,7 +388,6 @@ in
           };
 
           evaluator = {
-            github_token_file = lib.mkIf cfg.githubApp.enable githubTokenFile;
             # Private project repositories, fetched with a scoped App token.
             github_auth_repositories = lib.mkIf cfg.githubApp.enable [
               "pschmitt/homeassistant-kindle-opendisplay"
@@ -386,19 +406,7 @@ in
             memory_limit_mb = 24576;
             # aarch64 only once the GitHub Actions agents exist.
             systems = [ "x86_64-linux" ] ++ lib.optional cfg.githubActionsAgents.enable "aarch64-linux";
-            # Match the caches that the GitHub worker can substitute from.
-            snapshot_substituters = [
-              "https://cache.nixos.org/"
-              "https://nix-community.cachix.org"
-              "https://${agentHost}/nix-cache/"
-            ]
-            ++ lib.filter (lib.hasPrefix "s3://") config.nix.settings.extra-substituters;
-            # Also count paths niks3 (s3://nix-cache-brkn-lol in nix.conf)
-            # already has as substitutable, signing the lookups with the
-            # Circus S3 key (same project); the key id comes from the env.
-            s3_substituters = lib.mkIf cfg.s3Upload.enable {
-              secret_access_key_file = secret "s3/secret-access-key";
-            };
+
           };
 
           # Outputs live in the S3 cache. With the 30-day default, the roots pin
@@ -451,120 +459,6 @@ in
                 ) "pschmitt/nixos-config/.github/workflows/circus-pr-kvm-builder.yml@refs/heads/main";
               };
             };
-            ephemeral_pools =
-              let
-                # No pull request builds.
-                trustedOnlyArmRepositories = [ "pschmitt/bruvtab" ];
-                mainPool = {
-                  name = "gha-aarch64-linux";
-                  allowed_build_repositories = [
-                    "pschmitt/alles"
-                    "pschmitt/anika-blue"
-                    "pschmitt/browser-daemon"
-                    "pschmitt/circus"
-                    "pschmitt/jellysync"
-                    "pschmitt/luks-ssh-unlock"
-                    "pschmitt/monarch"
-                    "pschmitt/nixos-config"
-                    "pschmitt/rbw"
-                    "pschmitt/rworker"
-                    "pschmitt/stricknani"
-                    "pschmitt/tagesschau"
-                    "pschmitt/teams-live"
-                    "pschmitt/termuxpp"
-                  ]
-                  ++ trustedOnlyArmRepositories;
-                  systems = [ "aarch64-linux" ];
-                  supported_features = [ "big-parallel" ];
-                  max_jobs = 2;
-                  max_inflight = 4;
-                  github_actions = {
-                    workflow_repository = "pschmitt/nixos-config";
-                    workflow = "circus-builder.yml";
-                    ref_name = "main";
-                    # The App's installation token (Actions: write) is minted every
-                    # 45 minutes; Circus reads it on every dispatch (runtimeFiles).
-                    token_file = if cfg.githubApp.enable then githubTokenFile else secret "github-dispatch-token";
-                    runner_url = runnerUrl;
-                    oidc_audience = "circus-agent";
-                    agent_binary_url = "${cfg.githubActionsAgents.agentBinaryUrl}#sha256=${cfg.githubActionsAgents.agentBinarySha256}";
-                  };
-                };
-                kvmPool = mainPool // {
-                  name = "gha-x86_64-kvm";
-                  allowed_build_repositories = [
-                    "pschmitt/alles"
-                    "pschmitt/anika-blue"
-                    "pschmitt/circus"
-                    "pschmitt/luks-ssh-unlock"
-                    "pschmitt/monarch"
-                    "pschmitt/nixos-config"
-                    "pschmitt/stricknani"
-                  ];
-                  systems = [ "x86_64-linux" ];
-                  supported_features = [
-                    "big-parallel"
-                    "kvm"
-                    "nixos-test"
-                  ];
-                  mandatory_features = [ "kvm" ];
-                  max_jobs = 1;
-                  max_inflight = 2;
-                  github_actions = mainPool.github_actions // {
-                    agent_binary_url = "github:pschmitt/circus/${inputs.circus.rev}#circus-agent";
-                  };
-                };
-              in
-              lib.optional cfg.githubActionsAgents.enable (
-                mainPool
-                // lib.optionalAttrs cfg.qemuOverflow.enable {
-                  qemu_overflow = {
-                    agent_name = "circus-qemu";
-                    system = "aarch64-linux";
-                    supported_features = [ ];
-                    inherit (mainPool) allowed_build_repositories;
-                    # Emulation is slow: give native runners time to start.
-                    grace_secs = 600;
-                    status_file = qemuOverflowStatusPath;
-                    status_ttl_secs = 90;
-                  };
-                }
-              )
-              ++ lib.optional cfg.githubActionsAgents.kvm.enable kvmPool
-              ++
-                lib.optional
-                  (cfg.githubActionsAgents.kvm.enable && cfg.githubActionsAgents.pullRequestAuthorIdsFile != null)
-                  (
-                    kvmPool
-                    // {
-                      name = "gha-pr-x86_64-kvm";
-                      poll_interval_secs = 15;
-                      pull_request_author_ids_file = cfg.githubActionsAgents.pullRequestAuthorIdsFile;
-                      github_actions = kvmPool.github_actions // {
-                        # Not circus-pr-builder.yml: Circus keeps one list of
-                        # verified evaluations per workflow.
-                        workflow = "circus-pr-kvm-builder.yml";
-                      };
-                    }
-                  )
-              ++
-                lib.optional
-                  (cfg.githubActionsAgents.enable && cfg.githubActionsAgents.pullRequestAuthorIdsFile != null)
-                  (
-                    mainPool
-                    // {
-                      name = "gha-pr-aarch64-linux";
-                      allowed_build_repositories = lib.filter (
-                        repo: !(builtins.elem repo trustedOnlyArmRepositories)
-                      ) mainPool.allowed_build_repositories;
-                      max_inflight = 4;
-                      poll_interval_secs = 15;
-                      pull_request_author_ids_file = cfg.githubActionsAgents.pullRequestAuthorIdsFile;
-                      github_actions = mainPool.github_actions // {
-                        workflow = "circus-pr-builder.yml";
-                      };
-                    }
-                  );
           };
 
           cache = {
@@ -599,13 +493,16 @@ in
             };
           };
 
+          outbound.allow_internal = lib.optional (
+            cfg.githubStatuses.enable && cfg.githubApp.enable
+          ) "127.0.0.1";
+
           notifications = lib.mkIf cfg.githubStatuses.enable (
             {
               enable_retry_queue = true;
             }
-            // lib.optionalAttrs (cfg.githubApp.enable && cfg.githubWebhook.enable && !externalGithubComments) {
-              github_pr_comments = true;
-              circus_base_url = "https://${publicHost}";
+            // lib.optionalAttrs cfg.githubApp.enable {
+              webhook_url = "http://127.0.0.1:${toString config.services.circus-extras.githubStatuses.port}/github-build-status";
             }
             // lib.optionalAttrs (!cfg.githubApp.enable) {
               github_token_file = secret "github-status-token";
@@ -685,12 +582,26 @@ in
             githubWebhook = lib.mkIf cfg.githubWebhook.externalRouter {
               enable = true;
               secretFile = secret "github-webhook-secret";
+              approvalAuthorFile = cfg.githubActionsAgents.pullRequestAuthorIdsFile;
             };
             githubComments = lib.mkIf externalGithubComments {
               enable = true;
               tokenFile = githubTokenFile;
               publicUrl = "https://${publicHost}";
               author = "circus-pschmitt[bot]";
+            };
+            githubStatuses = lib.mkIf (cfg.githubStatuses.enable && cfg.githubApp.enable) {
+              enable = true;
+              tokenFile = githubTokenFile;
+              tokenGroup = githubTokenGroup;
+            };
+            s3Cache = lib.mkIf (cfg.s3Upload.enable && s3ReadCredentials != null) {
+              enable = true;
+              credentialsFile = s3ReadCredentials;
+              profile = "niks3";
+              bucket = lib.removePrefix "s3://" cfg.settings.cache_upload.store_uri;
+              endpoint = cfg.settings.cache_upload.s3.endpoint_url;
+              inherit (cfg.settings.cache_upload.s3) region;
             };
             autoscaler = lib.mkIf cfg.externalAutoscaler.enable {
               enable = true;
@@ -699,8 +610,14 @@ in
               extraArgs = [
                 "--exact-output-project"
                 "nixos-config"
-              ]
-              ++ lib.optional cfg.qemuOverflow.enable "--qemu-overflow";
+              ];
+              nativeArm = lib.mkIf cfg.githubActionsAgents.enable {
+                enable = true;
+                kvm = cfg.githubActionsAgents.kvm.enable;
+                inherit (cfg.githubApp) repository;
+                inherit githubTokenFile;
+                workerJoinTokenFile = secret "native-agent-join-token";
+              };
             };
           };
 
@@ -896,10 +813,13 @@ in
             }
             // lib.optionalAttrs cfg.rworkerPool.enable (
               lib.genAttrs
-                [
-                  "= /api/v1/operator/queue"
-                  "= /api/v1/operator/workers"
-                ]
+                (
+                  [
+                    "= /api/v1/operator/queue"
+                    "= /api/v1/operator/workers"
+                  ]
+                  ++ lib.optional cfg.githubActionsAgents.enable "= /api/v1/operator/native-worker"
+                )
                 (_: {
                   # The autoscaler checks demand and assigned jobs with an API key.
                   proxyPass = "http://127.0.0.1:${
@@ -971,6 +891,87 @@ in
     security.acme.certs.${tailnetHost}.reloadServices = [ "circus-queue-runner.service" ];
 
     systemd.services = lib.mkMerge [
+      (lib.mkIf cfg.githubActionsAgents.enable {
+        circus-extras-worker-policy =
+          let
+            psql = lib.getExe' config.services.postgresql.package "psql";
+            tool = lib.getExe' config.services.circus-extras.package "circus-seed-approvals";
+            pg = [
+              psql
+              "-X"
+              "--no-password"
+              "--quiet"
+              "--set"
+              "ON_ERROR_STOP=1"
+              "--dbname"
+              "circus"
+            ];
+          in
+          {
+            description = "Apply Circus Extras worker admission policy";
+            after = [
+              "postgresql-setup.service"
+              "circus-github-token.service"
+            ];
+            requires = [
+              "postgresql-setup.service"
+              "circus-github-token.service"
+            ];
+            before = [
+              "circus-evaluator.service"
+              "circus-queue-runner.service"
+            ];
+            requiredBy = [
+              "circus-evaluator.service"
+              "circus-queue-runner.service"
+            ];
+            restartTriggers = [ poolPolicyFile ];
+            serviceConfig = {
+              Type = "oneshot";
+              User = "postgres";
+              RemainAfterExit = true;
+              LoadCredential = [
+                "github:${githubTokenFile}"
+              ]
+              ++ lib.optional (
+                cfg.githubActionsAgents.pullRequestAuthorIdsFile != null
+              ) "authors:${cfg.githubActionsAgents.pullRequestAuthorIdsFile}";
+              ExecStart = map lib.escapeShellArgs [
+                (
+                  pg
+                  ++ [
+                    "--file"
+                    "${inputs.circus-extras}/ops/arm-assignment.sql"
+                  ]
+                )
+                (
+                  pg
+                  ++ [
+                    "--set"
+                    "repositories=${builtins.toJSON poolPolicy}"
+                    "--file"
+                    "${inputs.circus-extras}/ops/configure-pools.sql"
+                  ]
+                )
+                (
+                  [
+                    tool
+                    "--psql"
+                    psql
+                    "--policy-file"
+                    poolPolicyFile
+                    "--github-token-file"
+                    "%d/github"
+                  ]
+                  ++ lib.optionals (cfg.githubActionsAgents.pullRequestAuthorIdsFile != null) [
+                    "--author-file"
+                    "%d/authors"
+                  ]
+                )
+              ];
+            };
+          };
+      })
       {
         circus-server.serviceConfig = {
           EnvironmentFile = config.sops.templates."circus-server.env".path;
@@ -983,8 +984,19 @@ in
           CPUQuota = "200%";
         };
         circus-evaluator = {
+          after = lib.optional (
+            cfg.s3Upload.enable && s3ReadCredentials != null
+          ) "circus-extras-s3-cache.service";
+          wants = lib.optional (
+            cfg.s3Upload.enable && s3ReadCredentials != null
+          ) "circus-extras-s3-cache.service";
           environment = {
-            NIX_CONFIG = "pure-eval = true";
+            NIX_CONFIG = ''
+              pure-eval = true
+              ${lib.optionalString (cfg.s3Upload.enable && s3ReadCredentials != null) ''
+                extra-substituters = http://127.0.0.1:${toString config.services.circus-extras.s3Cache.port}
+              ''}
+            '';
           }
           // lib.optionalAttrs (cfg.githubApp.enable && githubAuthRepositories != [ ]) {
             GIT_CONFIG_GLOBAL = githubGitConfig;
@@ -999,7 +1011,6 @@ in
             );
           };
           serviceConfig = {
-            EnvironmentFile = config.sops.templates."circus-evaluator.env".path;
             # Reads the system nix.conf's private-GitHub token include
             # (profiles/base/nix/secrets.nix, group nix-access-tokens).
             SupplementaryGroups = [ "nix-access-tokens" ];
@@ -1051,13 +1062,6 @@ in
         }
         // lib.genAttrs notifyingUnits (_: {
           wants = [ "circus-github-token.service" ];
-          # Read on every status by pschmitt/circus, so rotations apply live.
-          environment = {
-            CIRCUS_NOTIFICATIONS__GITHUB_TOKEN_FILE = githubTokenFile;
-          }
-          // lib.optionalAttrs (cfg.githubActionsAgents.pullRequestAuthorIdsFile != null) {
-            CIRCUS_PR_COMMENT_AUTHOR_IDS_FILE = cfg.githubActionsAgents.pullRequestAuthorIdsFile;
-          };
           serviceConfig.SupplementaryGroups = [ githubTokenGroup ];
         })
       ))

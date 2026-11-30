@@ -50,6 +50,8 @@ in
           "nixos-test"
           "benchmark"
           "big-parallel"
+          "circus-extras-native-kvm"
+          "circus-extras-block-native-kvm"
         ];
         max_jobs = cfg.maxJobs;
         inherit (cfg) cores;

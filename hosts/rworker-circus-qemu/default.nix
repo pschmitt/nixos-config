@@ -20,9 +20,11 @@
   services.circus-agent.settings.agent = {
     name = lib.mkForce "circus-qemu-overflow";
     systems = lib.mkForce [ "aarch64-linux" ];
-    # The native pool currently advertises only big-parallel. This agent can
-    # take feature-free work; it must never accept big-parallel jobs.
-    supported_features = lib.mkForce [ ];
+    supported_features = lib.mkForce [
+      "circus-extras-native-arm"
+      "circus-extras-qemu-arm"
+    ];
+    mandatory_features = [ "circus-extras-qemu-arm" ];
     max_jobs = lib.mkForce 2;
     cores = lib.mkForce 8;
     speed_factor = lib.mkForce 0.25;
