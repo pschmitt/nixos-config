@@ -8,17 +8,30 @@ on:
         required: true
         type: string
       cache_url:
-        required: true
+        required: false
         type: string
       cache_key:
-        required: true
+        required: false
         type: string
       pin_group:
         required: true
         type: string
       outputs:
         description: JSON mapping package outputs to Circus store paths
-        required: true
+        required: false
+        type: string
+      producer:
+        description: Repository for a direct native consumer build
+        required: false
+        type: string
+      producer_revision:
+        required: false
+        type: string
+      consumer_revision:
+        required: false
+        type: string
+      plan:
+        required: false
         type: string
 
 permissions:
@@ -30,7 +43,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.producer == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -100,3 +113,49 @@ jobs:
           do
             "$cli" push "${auth[@]}" --pin "gh-main-circus-consumer-$PIN_GROUP-$index" "${paths[index]}"
           done
+
+  build-and-publish:
+    if: github.ref == 'refs/heads/main' && inputs.producer != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pschmitt/ci-workflows/.github/actions/nix-niks3@main
+        with:
+          s3-store: ${{ secrets.NIKS3_S3_STORE }}
+          s3-access-key: ${{ secrets.NIKS3_S3_ACCESS_KEY }}
+          s3-secret-key: ${{ secrets.NIKS3_S3_SECRET_KEY }}
+      - uses: Alemiz112/netbird-connect@master
+        with:
+          setup-key: ${{ secrets.NB_SETUP_KEY }}
+      - name: Validate dispatch
+        id: dispatch
+        env:
+          EVALUATION: ${{ inputs.evaluation }}
+          PIN_GROUP: ${{ inputs.pin_group }}
+          NIKS3_SERVER_URL: ${{ vars.NIKS3_SERVER_URL }}
+        run: |
+          set -euo pipefail
+          : "${NIKS3_SERVER_URL:?Missing Niks3 server URL}"
+          [[ "$PIN_GROUP" =~ ^[a-f0-9]{24}$ ]]
+          fingerprint="${EVALUATION#direct "$PIN_GROUP"-}"
+          [[ "$fingerprint" =~ ^[a-f0-9]{64}$ ]]
+          printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
+      - id: build
+        uses: pschmitt/circus-extras/.github/actions/consumer-build@c98d207c8ecee049b71101bd297daec58069837f
+        with:
+          producer: ${{ inputs.producer }}
+          consumer: ${{ github.repository }}
+          producer-revision: ${{ inputs.producer_revision }}
+          consumer-revision: ${{ inputs.consumer_revision }}
+          plan: ${{ inputs.plan }}
+          fingerprint: ${{ steps.dispatch.outputs.fingerprint }}
+          pin-group: ${{ inputs.pin_group }}
+          allowed-repositories-file: services/circus/consumer-builds/repositories.json
+      - uses: pschmitt/ci-workflows/.github/actions/niks3-push@main
+        with:
+          paths: ${{ steps.build.outputs.paths }}
+          pin-prefix: gh-main-circus-consumer-${{ inputs.pin_group }}
+          server-url: ${{ vars.NIKS3_SERVER_URL }}
