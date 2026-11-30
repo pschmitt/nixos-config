@@ -56,6 +56,11 @@ in
     "alles/haToken/abergmann" = config.sops.mkHostSecret (
       owned // { restartUnits = [ "alles.service" ]; }
     );
+    # Philipp's own token ("alles (pschmitt)"), also what his devices use to
+    # call Home Assistant directly.
+    "alles/haToken/pschmitt" = config.sops.mkHostSecret (
+      owned // { restartUnits = [ "alles.service" ]; }
+    );
     # Same value as Hermes's API server key (services/hermes.nix).
     "alles/hermesApiKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/key"; });
     # The restricted `anika` Hermes profile's key (services/hermes.nix).
