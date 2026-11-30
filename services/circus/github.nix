@@ -138,6 +138,9 @@ in
               enable = true;
               inherit tokenFile;
               publicUrl = "https://${publicHost}";
+              # Link PR comments to the Circus Extras dashboard where it runs.
+              dashboardUrl =
+                if config.services.circus-extras.enable then "https://build.${config.domains.main}" else null;
               author = cfg.githubApp.commentAuthor;
             };
         githubStatuses = lib.mkIf (cfg.githubStatuses.enable && cfg.githubApp.enable) {
