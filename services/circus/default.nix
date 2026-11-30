@@ -123,6 +123,7 @@ in
 {
   imports = [
     inputs.circus.nixosModules.circus
+    inputs.circus-extras.nixosModules.default
     ./agent.nix
     ./artifact-bridge
     ./consumer-builds
@@ -130,6 +131,7 @@ in
   ];
 
   options.services.circus = {
+    externalDashboard.enable = lib.mkEnableOption "the standalone build dashboard";
     rworkerPool.enable = lib.mkEnableOption ''
       ephemeral pool agents on rworkers (the rworker autoscaler on the ad-hoc
       control host, profile circus): a second agent join token
@@ -656,6 +658,14 @@ in
         };
       };
 
+      circus-extras = lib.mkIf cfg.externalDashboard.enable {
+        enable = true;
+        circusUrl = "http://127.0.0.1:${toString serverPort}";
+        userSessions = true;
+        effectsDirectory = lib.mkIf cfg.effects.enable "/var/lib/circus-effects/public-status";
+        effectsGroup = lib.mkIf cfg.effects.enable "circus-effects-dashboard";
+      };
+
       nginx.virtualHosts = {
         ${publicHost} = {
           enableACME = true;
@@ -711,6 +721,33 @@ in
           let
             oidc = (config.services.circus.settings.oauth.oidc or { }) ? authelia;
             login = dashboardLocation false "GET POST" "/login";
+            external = {
+              "/" = {
+                proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.port}";
+                extraConfig = ''
+                  proxy_buffering off;
+                  proxy_read_timeout 120s;
+                '';
+              };
+              "= /login" = login;
+              "= /builds".return = "302 https://${publicHost}/builds";
+            };
+            builtin = dashboardLocations false // {
+              "~ \"^/build/(?<circus_build_id>[0-9a-f-]{36})$\"".return =
+                "302 /build/$circus_build_id/log$is_args$args";
+
+              # Topcoat opens its WebSocket on the origin root.
+              "= /" =
+                let
+                  live = dashboardLocation false "GET" "/_build-live";
+                in
+                live
+                // {
+                  extraConfig = live.extraConfig + ''
+                    if ($http_upgrade != "websocket") { return 302 /dash; }
+                  '';
+                };
+            };
           in
           {
             enableACME = true;
@@ -722,24 +759,7 @@ in
             };
             locations =
               lib.mapAttrs (_: location: location // lib.optionalAttrs oidc { authelia = false; }) (
-                dashboardLocations false
-                // {
-                  # The restricted build view also explains builds without logs.
-                  "~ \"^/build/(?<circus_build_id>[0-9a-f-]{36})$\"".return =
-                    "302 /build/$circus_build_id/log$is_args$args";
-
-                  # Topcoat opens its WebSocket on the origin root.
-                  "= /" =
-                    let
-                      live = dashboardLocation false "GET" "/_build-live";
-                    in
-                    live
-                    // {
-                      extraConfig = live.extraConfig + ''
-                        if ($http_upgrade != "websocket") { return 302 /dash; }
-                      '';
-                    };
-                }
+                (if cfg.externalDashboard.enable then external else builtin)
                 // lib.optionalAttrs oidc {
                   "= /api/v1/auth/oidc/authelia" = dashboardLocation false "GET" "";
                   "= /api/v1/auth/oidc/authelia/callback" =
