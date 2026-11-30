@@ -7,7 +7,10 @@
   imports = [ ../../services/nix-proprietary-sources.nix ];
 
   sops = {
-    secrets."blobs/nixbot-password" = config.sops.mkHostSecret { };
+    secrets = {
+      "blobs/nixbot-password" = config.sops.mkHostSecret { };
+      "niks3/api-token" = config.sops.mkHostSecret { };
+    };
     templates.blobs-netrc.content = ''
       machine blobs.${config.domains.main}
       login nixbot
@@ -27,5 +30,15 @@
       falcon-sensor-wiit
     ];
     netrcFile = config.sops.templates.blobs-netrc.path;
+    niks3 = {
+      serverUrl = "https://niks3.${config.domains.main}";
+      tokenFile = config.sops.secrets."niks3/api-token".path;
+      # The patched and unpatched variants share these archives.
+      pins = {
+        proprietary-source-comic-code = pkgs.ComicCode;
+        proprietary-source-monolisa = pkgs.MonoLisa;
+        proprietary-source-monolisa-custom = pkgs.MonoLisa-Custom;
+      };
+    };
   };
 }
