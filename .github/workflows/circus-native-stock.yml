@@ -1,4 +1,4 @@
-name: Stock Circus native ARM worker
+name: Stock Circus native worker
 run-name: ${{ inputs.agent_name }}
 
 on:
@@ -8,6 +8,13 @@ on:
         description: Name allocated by the Circus Extras capacity controller
         required: true
         type: string
+      worker_kind:
+        description: Native worker capability
+        type: choice
+        options:
+          - arm
+          - kvm
+        default: arm
 
 permissions:
   contents: read
@@ -15,7 +22,7 @@ permissions:
 jobs:
   worker:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ inputs.worker_kind == 'kvm' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 360
     environment: circus-native-builders
     steps:
@@ -25,21 +32,40 @@ jobs:
           RUNNER_URL: ${{ vars.CIRCUS_NATIVE_RUNNER_URL }}
           STATUS_URL: ${{ vars.CIRCUS_NATIVE_STATUS_URL }}
           AGENT_NAME: ${{ inputs.agent_name }}
+          WORKER_KIND: ${{ inputs.worker_kind }}
         run: |
           set -euo pipefail
           test -n "$JOIN_TOKEN"
           test -n "$RUNNER_URL"
           test -n "$STATUS_URL"
-          [[ "$AGENT_NAME" =~ ^circus-native-arm-[0-9a-f]{12}$ ]]
+          [[ "$WORKER_KIND" = arm || "$WORKER_KIND" = kvm ]]
+          [[ "$AGENT_NAME" =~ ^circus-native-${WORKER_KIND}-[0-9a-f]{12}$ ]]
+      - name: Enable and verify KVM
+        if: inputs.worker_kind == 'kvm'
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          python3 - <<'PYTHON'
+          import fcntl
+          import os
+
+          with open("/dev/kvm", "r+b", buffering=0) as kvm:
+              vm = fcntl.ioctl(kvm, 0xAE01, 0)
+              os.close(vm)
+          PYTHON
       - uses: pschmitt/ci-workflows/.github/actions/nix-niks3@main
         with:
           s3-store: ${{ secrets.NIKS3_S3_STORE }}
           s3-access-key: ${{ secrets.NIKS3_S3_ACCESS_KEY }}
           s3-secret-key: ${{ secrets.NIKS3_S3_SECRET_KEY }}
+          extra-conf: |
+            ${{ inputs.worker_kind == 'kvm' && 'extra-system-features = kvm nixos-test' || '' }}
+            ${{ inputs.worker_kind == 'kvm' && 'extra-sandbox-paths = /dev/kvm' || '' }}
       - uses: Alemiz112/netbird-connect@master
         with:
           setup-key: ${{ secrets.NB_SETUP_KEY }}
-      - uses: pschmitt/circus-extras/.github/actions/native-worker@d3c39c0578c9d3a2d16df3e97b763cd06ae5871d
+      - uses: pschmitt/circus-extras/.github/actions/native-worker@14208a28c0f274224a4f661b50cefc74ae0a6e14
         env:
           CIRCUS_AGENT_JOIN_TOKEN: ${{ secrets.CIRCUS_NATIVE_JOIN_TOKEN }}
         with:
