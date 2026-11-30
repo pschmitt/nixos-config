@@ -166,8 +166,11 @@ in
     pool = "circus";
   };
 
-  # NixOS container tests need a UID range in the sandbox (and /dev/net).
   nix.settings = {
+    # Leave space for concurrent build inputs and scratch on the writable store.
+    min-free = 20 * 1024 * 1024 * 1024;
+    max-free = 50 * 1024 * 1024 * 1024;
+    # NixOS container tests need a UID range in the sandbox (and /dev/net).
     experimental-features = [
       "auto-allocate-uids"
       "cgroups"
