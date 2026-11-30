@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 {
   imports = [
     ../../profiles/features/work/elgato-stream-deck.nix
@@ -25,6 +25,8 @@
   ];
 
   dotfiles.desktop.browser.node.enable = true;
+
+  environment.systemPackages = [ pkgs.orbiscreen ];
 
   home-manager.users.${config.mainUser.username}.services = {
     flatpak.runWithoutGui = true;
