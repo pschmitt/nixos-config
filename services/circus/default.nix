@@ -28,26 +28,6 @@ let
   secret = name: config.sops.secrets."circus/${name}".path;
   placeholder = name: config.sops.placeholder."circus/${name}";
 
-  poolPolicy = lib.concatMap (
-    project:
-    let
-      inherit (project) workers;
-    in
-    lib.optional (workers.nativeArm || workers.qemuArm || workers.nativeKvm) {
-      repository_url = "https://github.com/${project.repository}";
-      native_arm = cfg.githubActionsAgents.enable && workers.nativeArm;
-      qemu_arm = cfg.qemuOverflow.enable && workers.qemuArm;
-      arm_pull_requests = cfg.githubActionsAgents.enable && workers.armPullRequests;
-      native_kvm = cfg.githubActionsAgents.kvm.enable && workers.nativeKvm;
-      kvm_pull_requests = cfg.githubActionsAgents.kvm.enable && workers.kvmPullRequests;
-    }
-  ) (lib.attrValues cfg.projects);
-  poolPolicyFile = (pkgs.formats.json { }).generate "circus-worker-policy.json" poolPolicy;
-  s3ReadCredentials = config.sops.templates.niks3-client-credentials.path or null;
-
-  s3KeyIdEnv = lib.optionalString cfg.s3Upload.enable ''
-    CIRCUS_CACHE_UPLOAD__S3__ACCESS_KEY_ID=${placeholder "s3/access-key-id"}
-  '';
 in
 {
   imports = [
@@ -57,6 +37,8 @@ in
     ./artifact-bridge
     ./consumer-builds
     ./effects
+    ./worker-policy.nix
+    ./s3-cache.nix
     (import ./github.nix { inherit publicHost; })
     (import ./nginx.nix { inherit publicHost buildHost tailnetHost; })
   ];
@@ -151,11 +133,6 @@ in
       '';
     };
 
-    s3Upload.enable = lib.mkEnableOption ''
-      presigned S3 upload of build outputs (bucket from the private
-      tofu/circus-cache.tf, keys in the host secrets circus/s3/*)
-    '';
-
     githubActionsAgents = {
       enable = lib.mkEnableOption ''
         ephemeral aarch64 circus-agents on GitHub Actions arm runners
@@ -225,10 +202,6 @@ in
         "circus/pool-join-token-sha256" = config.sops.mkHostSecret { };
         "circus/autoscaler-api-key" = config.sops.mkHostSecret { };
       }
-      // lib.optionalAttrs cfg.s3Upload.enable {
-        "circus/s3/access-key-id" = config.sops.mkHostSecret { };
-        "circus/s3/secret-access-key" = config.sops.mkHostSecret { };
-      }
       // lib.optionalAttrs cfg.githubActionsAgents.enable {
         "circus/native-agent-join-token" = config.sops.mkHostSecret { };
         "circus/native-agent-join-token-sha256" = config.sops.mkHostSecret { };
@@ -239,20 +212,17 @@ in
       # queue-runner reads [queue_runner]: the server would reject a partial
       # rpc table.
       templates = {
-        "circus-queue-runner.env".content = ''
-          CIRCUS_QUEUE_RUNNER__RPC__JOIN_TOKENS="[{ name = 'rofl', token_hash = '${placeholder "agent-join-token-sha256"}' }${lib.optionalString cfg.rworkerPool.enable ", { name = 'rworker-pool', token_hash = '${placeholder "pool-join-token-sha256"}' }"}${lib.optionalString cfg.githubActionsAgents.enable ", { name = 'github-native', token_hash = '${placeholder "native-agent-join-token-sha256"}' }"}]"
-        ''
-        + s3KeyIdEnv;
-        # The server presigns S3 GETs for cache downloads.
-        "circus-server.env".content = s3KeyIdEnv;
-
+        "circus-queue-runner.env".content =
+          let
+            joinTokens = ''
+              CIRCUS_QUEUE_RUNNER__RPC__JOIN_TOKENS="[{ name = 'rofl', token_hash = '${placeholder "agent-join-token-sha256"}' }${lib.optionalString cfg.rworkerPool.enable ", { name = 'rworker-pool', token_hash = '${placeholder "pool-join-token-sha256"}' }"}${lib.optionalString cfg.githubActionsAgents.enable ", { name = 'github-native', token_hash = '${placeholder "native-agent-join-token-sha256"}' }"}]"
+            '';
+          in
+          if cfg.s3Upload.enable then lib.removeSuffix "\n" joinTokens else joinTokens;
       };
     };
 
     services = {
-      postgresql.ensureUsers = lib.optional (cfg.githubActionsAgents.pullRequestAuthorIdsFile != null) {
-        name = "circus-extras-github-webhook";
-      };
       circus = {
         enable = true;
         server.enable = true;
@@ -355,26 +325,6 @@ in
             public_key = "circus.brkn.lol-1:rib6EG6ItgQJbo9J+P5pNw6FK5UG9VzW0foZyhXlyeg=";
           };
 
-          cache_upload = lib.mkIf cfg.s3Upload.enable {
-            enabled = true;
-            # Artifact consumers must not see a successful build whose output
-            # never reached the shared cache.
-            fail_build_on_upload_error = true;
-            # niks3's bucket, under its own prefix: Circus never writes the
-            # bucket root niks3 serves, and both garbage collectors only
-            # delete keys from their own database, never by listing.
-            store_uri = "s3://nix-cache-brkn-lol";
-            compression = "zstd";
-            s3 = {
-              # Same OpenStack RGW as niks3 (region as its S3 location API says).
-              region = "default";
-              prefix = "circus";
-              endpoint_url = "https://s3.openstack.de-west-01.wiit-cloud.io";
-              use_path_style = true;
-              secret_access_key_file = secret "s3/secret-access-key";
-            };
-          };
-
           declarative = {
             projects = lib.mapAttrsToList (name: project: {
               inherit name;
@@ -431,14 +381,6 @@ in
         apiKeyFile = lib.mkIf (cfg.rworkerPool.enable || cfg.githubWebhook.enable) (
           secret "autoscaler-api-key"
         );
-        s3Cache = lib.mkIf (cfg.s3Upload.enable && s3ReadCredentials != null) {
-          enable = true;
-          credentialsFile = s3ReadCredentials;
-          profile = "niks3";
-          bucket = lib.removePrefix "s3://" cfg.settings.cache_upload.store_uri;
-          endpoint = cfg.settings.cache_upload.s3.endpoint_url;
-          inherit (cfg.settings.cache_upload.s3) region;
-        };
         autoscaler = lib.mkIf cfg.rworkerPool.enable {
           enable = true;
           workerKeyFile = secret "admin-api-key";
@@ -497,129 +439,30 @@ in
       };
     };
 
-    systemd.services = lib.mkMerge [
-      (lib.mkIf cfg.githubActionsAgents.enable {
-        circus-extras-worker-policy =
-          let
-            psql = lib.getExe' config.services.postgresql.package "psql";
-            tool = lib.getExe' config.services.circus-extras.package "circus-seed-approvals";
-            pg = [
-              psql
-              "-X"
-              "--no-password"
-              "--quiet"
-              "--set"
-              "ON_ERROR_STOP=1"
-              "--dbname"
-              "circus"
-            ];
-          in
-          {
-            description = "Apply Circus Extras worker admission policy";
-            after = [
-              "postgresql-setup.service"
-              "circus-github-token.service"
-            ];
-            requires = [
-              "postgresql-setup.service"
-              "circus-github-token.service"
-            ];
-            before = [
-              "circus-evaluator.service"
-              "circus-queue-runner.service"
-            ];
-            requiredBy = [
-              "circus-evaluator.service"
-              "circus-queue-runner.service"
-            ];
-            restartTriggers = [ poolPolicyFile ];
-            serviceConfig = {
-              Type = "oneshot";
-              User = "postgres";
-              RemainAfterExit = true;
-              LoadCredential = [
-                "github:${cfg.githubApp.tokenFile}"
-              ]
-              ++ lib.optional (
-                cfg.githubActionsAgents.pullRequestAuthorIdsFile != null
-              ) "authors:${cfg.githubActionsAgents.pullRequestAuthorIdsFile}";
-              ExecStart = map lib.escapeShellArgs [
-                (
-                  pg
-                  ++ [
-                    "--file"
-                    "${inputs.circus-extras}/ops/arm-assignment.sql"
-                  ]
-                )
-                (
-                  pg
-                  ++ [
-                    "--set"
-                    "repositories=${builtins.toJSON poolPolicy}"
-                    "--file"
-                    "${inputs.circus-extras}/ops/configure-pools.sql"
-                  ]
-                )
-                (
-                  [
-                    tool
-                    "--psql"
-                    psql
-                    "--policy-file"
-                    poolPolicyFile
-                    "--github-token-file"
-                    "%d/github"
-                  ]
-                  ++ lib.optionals (cfg.githubActionsAgents.pullRequestAuthorIdsFile != null) [
-                    "--author-file"
-                    "%d/authors"
-                  ]
-                )
-              ];
-            };
-          };
-      })
-      {
-        circus-server.serviceConfig = {
-          EnvironmentFile = config.sops.templates."circus-server.env".path;
-          MemoryMax = "2G";
+    systemd.services = {
+      circus-server.serviceConfig = {
+        MemoryMax = "2G";
+      };
+      circus-queue-runner.serviceConfig = {
+        EnvironmentFile = config.sops.templates."circus-queue-runner.env".path;
+        # Verifies and signs agent outputs (downloads uploaded NARs back).
+        MemoryMax = "4G";
+        CPUQuota = "200%";
+      };
+      circus-evaluator = {
+        serviceConfig = {
+          # Reads the system nix.conf's private-GitHub token include
+          # (profiles/base/nix/secrets.nix, group nix-access-tokens).
+          SupplementaryGroups = [ "nix-access-tokens" ];
+          # Allow a 24 GiB Nix worker plus the evaluator coordinator.
+          MemoryHigh = "26G";
+          MemoryMax = "30G";
+          CPUQuota = "800%";
+          CPUWeight = 100;
+          IOWeight = 50;
         };
-        circus-queue-runner.serviceConfig = {
-          EnvironmentFile = config.sops.templates."circus-queue-runner.env".path;
-          # Verifies and signs agent outputs (downloads uploaded NARs back).
-          MemoryMax = "4G";
-          CPUQuota = "200%";
-        };
-        circus-evaluator = {
-          after = lib.optional (
-            cfg.s3Upload.enable && s3ReadCredentials != null
-          ) "circus-extras-s3-cache.service";
-          wants = lib.optional (
-            cfg.s3Upload.enable && s3ReadCredentials != null
-          ) "circus-extras-s3-cache.service";
-          environment = {
-            NIX_CONFIG = ''
-              pure-eval = true
-              ${lib.optionalString (cfg.s3Upload.enable && s3ReadCredentials != null) ''
-                extra-substituters = http://127.0.0.1:${toString config.services.circus-extras.s3Cache.port}
-              ''}
-            '';
-          };
-          serviceConfig = {
-            # Reads the system nix.conf's private-GitHub token include
-            # (profiles/base/nix/secrets.nix, group nix-access-tokens).
-            SupplementaryGroups = [ "nix-access-tokens" ];
-            # Allow a 24 GiB Nix worker plus the evaluator coordinator.
-            MemoryHigh = "26G";
-            MemoryMax = "30G";
-            CPUQuota = "800%";
-            CPUWeight = 100;
-            IOWeight = 50;
-          };
-        };
-      }
-
-    ];
+      };
+    };
 
     users.groups = {
       # Owned by profiles/base/nix/secrets.nix; declared here too so the
