@@ -66,6 +66,11 @@ gotchas). This skill is the order of steps.
 
    Deploy from the pushed commit. To try something live before committing, use
    `just deploy <host>` from another host (`AGENTS.md`); commit and push once it works.
+   Read the overlaps `start_work` returns before restarting anything: most name `flake.lock` and are
+   noise, but one that names another active task with `deploy:<host>` (it shows as `shared
+   module(s): <host parts>, deploy`) means someone else holds the host. Then do not deploy: tell that
+   agent your bump is on `main`, or wait until it releases the host (2026-11-30, rofl-15: a deploy
+   started over another agent's claim and had to be stopped).
 7. **Wait, then verify.** `nixos-upgrade` is a oneshot unit: it stays `activating` for the whole
    upgrade, and `systemctl is-active` already fails then, so a `until ! systemctl is-active ...`
    loop returns at once. Wait in the background with
