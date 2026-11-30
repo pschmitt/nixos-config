@@ -19,19 +19,9 @@
 
   # Circus CI (services/circus/README.md).
   services.circus = {
-    consumerBuildRepositories = [
-      "pschmitt/anika-blue"
-      "pschmitt/browser-daemon"
-      "pschmitt/circus"
-      "pschmitt/jellysync"
-      "pschmitt/luks-ssh-unlock"
-      "pschmitt/monarch"
-      "pschmitt/rbw"
-      "pschmitt/rworker"
-      "pschmitt/tagesschau"
-      "pschmitt/teams-live"
-      "pschmitt/termuxpp"
-    ];
+    consumerBuildRepositories = builtins.fromJSON (
+      builtins.readFile ../../services/circus/consumer-builds/repositories.json
+    );
     # Agents reach the queue-runner on rofl-15.
     agent.runnerHost = "rofl-15";
     # Agents upload outputs straight to niks3's bucket (under circus/), so
