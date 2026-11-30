@@ -6,6 +6,7 @@
     shellAliases = {
       y = "nix search nixpkgs";
       yup = "update-and-deploy";
+      yupngo = "sudo systemctl restart nixos-upgrade.service && systemctl poweroff";
       yupnc = "update-and-deploy --flake-update --print-build-logs";
     };
 
