@@ -33,6 +33,7 @@
     # Ephemeral agents on rworkers (rworker-circus image), scaled by the
     # autoscaler on rofl-10 (private services/rworker-circus-pool.nix).
     rworkerPool.enable = true;
+    priorityNudger.enable = true;
     qemuOverflow.enable = true;
     # Ephemeral ARM and KVM agents dispatched by Circus Extras.
     githubActionsAgents = {

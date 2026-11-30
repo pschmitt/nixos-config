@@ -44,6 +44,7 @@ in
   ];
 
   options.services.circus = {
+    priorityNudger.enable = lib.mkEnableOption "steering ready jobs toward idle x86 builders";
     projectOwner = lib.mkOption {
       type = lib.types.strMatching "[A-Za-z0-9-]+";
       description = "Default GitHub owner for project entries without an explicit repository.";
@@ -173,6 +174,10 @@ in
 
     assertions = [
       {
+        assertion = !cfg.priorityNudger.enable || cfg.rworkerPool.enable;
+        message = "Circus priority steering requires the rworker inventory adapter.";
+      }
+      {
         assertion = !cfg.githubWebhook.enable || cfg.rworkerPool.enable;
         message = "The GitHub App router requires the read-only rworker API key.";
       }
@@ -215,6 +220,9 @@ in
         # each pool worker in its user-data) and the autoscaler's API key.
         "circus/pool-join-token-sha256" = config.sops.mkHostSecret { };
         "circus/autoscaler-api-key" = config.sops.mkHostSecret { };
+      }
+      // lib.optionalAttrs cfg.priorityNudger.enable {
+        "circus/priority-api-key" = config.sops.mkHostSecret { };
       }
       // lib.optionalAttrs cfg.githubActionsAgents.enable {
         "circus/native-agent-join-token" = config.sops.mkHostSecret { };
@@ -368,6 +376,11 @@ in
               name = "rworker-autoscaler";
               role = "read-only";
               key_file = secret "autoscaler-api-key";
+            }
+            ++ lib.optional cfg.priorityNudger.enable {
+              name = "extras-priority-nudger";
+              role = "bump-to-front";
+              key_file = secret "priority-api-key";
             };
 
           };
@@ -378,6 +391,11 @@ in
         enable = true;
         circusUrl = "http://127.0.0.1:${toString serverPort}";
         userSessions = true;
+        priorityNudger = lib.mkIf cfg.priorityNudger.enable {
+          enable = true;
+          keyFile = secret "priority-api-key";
+          psiThreshold = cfg.settings.queue_runner.psi_threshold;
+        };
         effectsDirectory = lib.mkIf cfg.effects.enable "/var/lib/circus-effects/public-status";
         effectsGroup = lib.mkIf cfg.effects.enable "circus-effects-dashboard";
         apiKeyFile = lib.mkIf (cfg.rworkerPool.enable || cfg.githubWebhook.enable) (
