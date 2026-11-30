@@ -16,9 +16,7 @@ let
   secret = name: config.sops.secrets."circus/${name}".path;
   niks3 =
     inputs.nixos-config-private.inputs.niks3.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  bridge = pkgs.writers.writePython3Bin "circus-artifact-bridge" {
-    flakeIgnore = [ "E501" ];
-  } (builtins.readFile ./bridge.py);
+  bridge = lib.getExe' config.services.circus-extras.package "circus-artifact-bridge";
 in
 {
   options.services.circus =
@@ -116,7 +114,7 @@ in
             ]) "pr-authors:${toString circus.githubActionsAgents.pullRequestAuthorIdsFile}";
             ExecStart = lib.escapeShellArgs (
               [
-                (lib.getExe bridge)
+                bridge
                 "--repository"
                 "pschmitt/${name}"
                 "--api"

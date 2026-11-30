@@ -15,10 +15,7 @@ let
 
   nbo = inputs.nixbot.packages.${pkgs.stdenv.hostPlatform.system}.nixbot-cli;
 
-  runner = pkgs.writers.writePython3Bin "circus-effects" {
-    # Line length follows the repository's Python elsewhere (ruff, 120).
-    flakeIgnore = [ "E501" ];
-  } (builtins.readFile ./circus_effects.py);
+  runner = lib.getExe' config.services.circus-extras.package "circus-effects";
 
   # The App installation token (../default.nix), for circus-effects/* statuses.
   githubTokenFile = "/run/circus-github-token/token";
@@ -137,7 +134,7 @@ in
           ++ lib.optional (gitlabNixConf != null) "nix-gitlab:${gitlabNixConf}";
         ExecStart = lib.escapeShellArgs (
           [
-            (lib.getExe runner)
+            runner
             "--state-dir"
             "/var/lib/circus-effects"
             "--cache-url"
