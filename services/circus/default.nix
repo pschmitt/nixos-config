@@ -132,6 +132,7 @@ in
 
   options.services.circus = {
     externalDashboard.enable = lib.mkEnableOption "the standalone build dashboard";
+    externalAutoscaler.enable = lib.mkEnableOption "the standalone rworker demand and worker API";
     rworkerPool.enable = lib.mkEnableOption ''
       ephemeral pool agents on rworkers (the rworker autoscaler on the ad-hoc
       control host, profile circus): a second agent join token
@@ -221,6 +222,10 @@ in
     users.users.circus-server.extraGroups = lib.mkIf cfg.qemuOverflow.enable [ "circus" ];
 
     assertions = [
+      {
+        assertion = !cfg.externalAutoscaler.enable || cfg.rworkerPool.enable;
+        message = "services.circus.externalAutoscaler requires services.circus.rworkerPool.";
+      }
       {
         assertion =
           cfg.allowLocalBuilds
@@ -658,12 +663,19 @@ in
         };
       };
 
-      circus-extras = lib.mkIf cfg.externalDashboard.enable {
-        enable = true;
+      circus-extras = lib.mkIf (cfg.externalDashboard.enable || cfg.externalAutoscaler.enable) {
+        enable = cfg.externalDashboard.enable;
         circusUrl = "http://127.0.0.1:${toString serverPort}";
         userSessions = true;
         effectsDirectory = lib.mkIf cfg.effects.enable "/var/lib/circus-effects/public-status";
         effectsGroup = lib.mkIf cfg.effects.enable "circus-effects-dashboard";
+        apiKeyFile = lib.mkIf cfg.externalAutoscaler.enable (secret "autoscaler-api-key");
+        autoscaler = lib.mkIf cfg.externalAutoscaler.enable {
+          enable = true;
+          workerKeyFile = secret "admin-api-key";
+          keyFile = secret "autoscaler-api-key";
+          extraArgs = lib.optional cfg.qemuOverflow.enable "--qemu-overflow";
+        };
       };
 
       nginx.virtualHosts = {
@@ -840,7 +852,11 @@ in
                 ]
                 (_: {
                   # The autoscaler checks demand and assigned jobs with an API key.
-                  proxyPass = "http://127.0.0.1:${toString serverPort}";
+                  proxyPass = "http://127.0.0.1:${
+                    toString (
+                      if cfg.externalAutoscaler.enable then config.services.circus-extras.autoscaler.port else serverPort
+                    )
+                  }";
                   extraConfig = ''
                     ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
                     deny all;
