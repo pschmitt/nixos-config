@@ -45,10 +45,6 @@
       enable = true;
       kvm.enable = true;
       pullRequestAuthorIdsFile = config.sops.secrets."circus/pr-author-ids".path;
-      # Static agent from our fork (release-agent-aarch64.yml), matching the
-      # pinned circus input.
-      agentBinaryUrl = "https://github.com/pschmitt/circus/releases/download/v0.14.0-pschmitt.1/circus-agent-aarch64-linux";
-      agentBinarySha256 = "e83a29b64b3f52d0f4401169ba70d08d0214155c39b6f10a145eab405f6cf0fa";
     };
     # Publish effects after green main builds.
     effects = {

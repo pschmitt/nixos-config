@@ -201,6 +201,8 @@ in
         "benchmark"
         "big-parallel"
         "uid-range"
+        "circus-extras-native-kvm"
+        "circus-extras-block-native-kvm"
       ];
       # The pool flavor (s1.2xlarge, 32 vCPUs). Most builds take under a
       # minute and few threads, so let eight overlap.

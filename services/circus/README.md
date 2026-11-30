@@ -1,8 +1,9 @@
 # Circus CI
 
 [Circus](https://github.com/manic-systems/circus) evaluates and builds the
-configured repositories. It reports build statuses to GitHub under
-`circus/<job>` and keeps a summary comment updated on each pull request.
+configured repositories. Circus Extras hosts the dashboard, handles GitHub
+webhooks, posts build statuses and PR summaries, and runs the autoscaler
+integrations. See [Circus Extras](https://github.com/pschmitt/circus-extras).
 
 ## Layout
 
@@ -10,7 +11,7 @@ configured repositories. It reports build statuses to GitHub under
 | --- | --- | --- |
 | rofl-15 | `circus-server`, `circus-evaluator`, `circus-queue-runner`, `postgresql`, nginx | `default.nix` |
 | rofl-15, rofl-16 | `circus-agent` | `agent.nix` |
-| GitHub Actions (opt-in) | ephemeral aarch64 `circus-agent` | `.github/workflows/circus-builder.yml` |
+| GitHub Actions (opt-in) | ephemeral ARM and KVM agents | [Native worker workflow](../../.github/workflows/circus-native-stock.yml) |
 | rworker (on demand) | one x86_64 QEMU `circus-agent` for delayed ARM overflow | `hosts/rworker-circus-qemu` |
 
 Server, evaluator and queue-runner must share one Nix store, so they run on
@@ -84,19 +85,14 @@ Each needs its secret first; a missing SOPS key fails activation.
   token every 45 minutes (the installation is looked up via
   `GET /repos/<githubApp.repository>/installation`) into
   `/run/circus-github-token/token` (root:circus-github-token, 0440). The
-  evaluator and queue-runner read it on every status: our fork
-  `github:pschmitt/circus` re-reads token files instead of caching them at
-  startup, and the path is passed as `CIRCUS_NOTIFICATIONS__GITHUB_TOKEN_FILE`
-  because the upstream module copies `*_file` settings once, at service start.
-  A failed mint keeps the previous token; Monit restarts the minter when the
-  token is older than 70 minutes. Check with
-  `systemctl status circus-github-token`.
+  Extras status and PR reporting read that file at request time. Private GitHub
+  repositories use the rotating credential through a helper scoped to the
+  configured repositories. A failed mint keeps the previous token. Monit
+  restarts the minter when the token is older than 70 minutes.
 - `services.circus.githubWebhook.enable` enables pull-request evaluations.
-  The App sends signed push and pull request events to
-  `https://circus.brkn.lol/api/v1/webhooks/github`. Circus selects the project by
-  repository and verifies the delivery using `circus/github-webhook-secret`.
-  With the GitHub App and status reporting enabled, Circus keeps one comment
-  current with evaluation and build results for the PR head.
+  Circus Extras verifies the App's HMAC, selects the repository and passes
+  eligible events to the upstream Circus API. Extras keeps one summary comment
+  current for the PR head.
 - `services.circus.s3Upload.enable`: agents upload outputs to niks3's
   `nix-cache-brkn-lol` under the `circus/` prefix. Without it, outputs stream
   to the queue-runner.
@@ -107,8 +103,8 @@ Each needs its secret first; a missing SOPS key fails activation.
   builds are ready for two minutes. ARM QEMU overflow has one VM with two
   jobs. It launches for more than one eligible job once those jobs have
   waited ten minutes and no matching native ARM capacity is available.
-  The queue runner rechecks native capacity when assigning a job to QEMU.
-  Both VM limits include draining workers.
+  Extras checks connected native capacity and in-flight GitHub launches before
+  requesting a QEMU VM. Both VM limits include draining workers.
 
   Pool workers get the `rworker-pool` join token through their user data.
   The autoscaler starts draining after 15 minutes idle even with queued
@@ -116,34 +112,14 @@ Each needs its secret first; a missing SOPS key fails activation.
   of free writable store space. Removal requires two quiet minutes and no
   assigned jobs. The worker image triggers Nix GC below 20 GiB and targets
   50 GiB free.
-- `services.circus.githubActionsAgents.enable` with `agentBinaryUrl` and
-  `agentBinarySha256`: aarch64 agents on GitHub's arm runners for the
-  aarch64 hosts and packages of `circusJobs`.
-  - Dispatch: the queue-runner starts `.github/workflows/circus-builder.yml`
-    via `workflow_dispatch` with the App's installation token (the App has
-    Actions: write; the token file is read in place, `runtimeFiles`).
-  - Agent binary: a static `circus-agent-aarch64-linux` released from our
-    fork by its `release-agent-aarch64.yml` on `v*-pschmitt.*` tags; the
-    workflow checks the `#sha256=` fragment before running it. Cut a new
-    tag and update both options whenever the `circus` input moves.
-  - Network: runners join NetBird with `NB_SETUP_KEY` (setup key "GitHub
-    Actions", auto-groups `🐙 github-actions` and `🤖 ci`); policy
-    `github-actions → circus` allows TCP 443 and 8443 to rofl-15, and
-    `CI WIIT GitLab Policy` TCP 443 to WIIT for the GitLab flake inputs.
-  - Substitution: `.github/actions/nix-setup` with the read-only niks3
-    secrets `NIKS3_S3_*`.
-  - The main pool builds trusted branch commits. A separate workflow and OIDC
-    identity build current same-repository PR heads from GitHub accounts listed
-    in `pullRequestAuthorIdsFile`. The PR workflow uploads outputs through
-    Circus's per-build S3 URLs.
-- `services.circus.githubActionsAgents.kvm.enable`: x86_64 agents on GitHub's
-  `ubuntu-24.04` runners for trusted builds that require the `kvm` system
-  feature. The workflow opens a KVM VM before joining Circus and exposes
-  `/dev/kvm` to the Nix sandbox. Each runner takes one build, with at most two
-  runners in flight. The workflow installs the x86_64 agent from the pinned
-  Circus flake package. Pull requests from the accounts in
-  `pullRequestAuthorIdsFile` use a second pool with its own workflow,
-  `circus-pr-kvm-builder.yml`.
+- `services.circus.githubActionsAgents.enable` lets Extras dispatch up to four
+  GitHub ARM runners with two builds each. Trusted branch builds and approved
+  same-repository PR heads can use native ARM. Only trusted branch builds can
+  use QEMU overflow. The worker installs the agent from the upstream flake pin.
+- `services.circus.githubActionsAgents.kvm.enable` lets Extras dispatch up to
+  two GitHub x86 runners with one KVM build each. Trusted branch builds and
+  approved same-repository PR heads can use this pool. The workflow connects
+  over NetBird and checks that KVM is available before joining Circus.
 
 ## Effects (`services.circus.effects`)
 

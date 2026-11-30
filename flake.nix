@@ -262,10 +262,9 @@
       };
     };
 
-    # Keep the scheduler and evaluator integrations used by this deployment.
-    # The build dashboard and autoscaler API come from circus-extras.
+    # Local integrations live in circus-extras.
     circus = {
-      url = "github:pschmitt/circus/stock-extras";
+      url = "github:manic-systems/circus/d874a2ec3cd734ac83272a75a290e27f51d852bc";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     circus-extras.url = "github:pschmitt/circus-extras";
