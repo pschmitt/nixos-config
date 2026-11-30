@@ -81,7 +81,11 @@ gotchas). This skill is the order of steps.
    script with no strings of the program, and the program itself is `bin/.NAME-wrapped`; grep
    that one (2026-11-29, luks-ssh-unlock). Read the end of the journal: if it says a reboot is needed, tell the
    user instead of rebooting. A `just deploy` SSH timeout is not a failure until you checked
-   (`AGENTS.md`, deployment gotchas). Release the Concord claim as soon as the switch is verified.
+   (`AGENTS.md`, deployment gotchas). Release the Concord claim as soon as the switch is verified,
+   and also when the switch fails or never starts and another agent should take the host: close the
+   deploy task with `finish_work` outcome `complete` (or `closed`), never `handoff`. A handoff keeps
+   the task active and the `deploy:<host>` claim held, so the next agent stays blocked until it asks
+   (2026-11-30, rofl-15).
 8. **Report** what was bumped (old and new commit), which hosts, which were skipped or off.
 
 ## Slow or hung build nodes
