@@ -94,16 +94,26 @@ let
   # sources; the minter writes a path-scoped extra-access-tokens config here.
   githubNixConfigFile = "${githubTokenDir}/nix-extra.conf";
   githubTokenGroup = "circus-github-token";
-  githubTokenMinter = pkgs.writeShellApplication {
-    name = "circus-github-token";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.curl
-      pkgs.jq
-      pkgs.openssl
-    ];
-    text = builtins.readFile ./scripts/circus-github-token.sh;
-  };
+  githubTokenMinter = inputs.circus-extras.lib.githubTokenMinter pkgs;
+  githubGitConfig = pkgs.writeText "circus-github.gitconfig" ''
+    [credential "https://github.com"]
+      useHttpPath = true
+      helper = !${
+        lib.escapeShellArgs (
+          [
+            (lib.getExe' config.services.circus-extras.package "circus-git-credential")
+            "--nix-config-file"
+            githubNixConfigFile
+          ]
+          ++ lib.concatMap (repo: [
+            "--repository"
+            repo
+          ]) (lib.unique githubAuthRepositories)
+        )
+      }
+  '';
+  externalGithubComments =
+    cfg.githubWebhook.externalRouter && cfg.githubApp.enable && cfg.githubStatuses.enable;
   # Units that send notifications: they get the token's group and its path.
   notifyingUnits = [
     "circus-evaluator"
@@ -600,7 +610,7 @@ in
             {
               enable_retry_queue = true;
             }
-            // lib.optionalAttrs (cfg.githubApp.enable && cfg.githubWebhook.enable) {
+            // lib.optionalAttrs (cfg.githubApp.enable && cfg.githubWebhook.enable && !externalGithubComments) {
               github_pr_comments = true;
               circus_base_url = "https://${publicHost}";
             }
@@ -683,11 +693,21 @@ in
               enable = true;
               secretFile = secret "github-webhook-secret";
             };
+            githubComments = lib.mkIf externalGithubComments {
+              enable = true;
+              tokenFile = githubTokenFile;
+              publicUrl = "https://${publicHost}";
+              author = "circus-pschmitt[bot]";
+            };
             autoscaler = lib.mkIf cfg.externalAutoscaler.enable {
               enable = true;
               workerKeyFile = secret "admin-api-key";
               keyFile = secret "autoscaler-api-key";
-              extraArgs = lib.optional cfg.qemuOverflow.enable "--qemu-overflow";
+              extraArgs = [
+                "--exact-output-project"
+                "nixos-config"
+              ]
+              ++ lib.optional cfg.qemuOverflow.enable "--qemu-overflow";
             };
           };
 
@@ -868,7 +888,11 @@ in
                 '';
               };
               "~ ^/job/nixos-config/main/hosts\\.[a-z0-9-]+/latest$" = {
-                proxyPass = "http://127.0.0.1:${toString serverPort}";
+                proxyPass = "http://127.0.0.1:${
+                  toString (
+                    if cfg.externalAutoscaler.enable then config.services.circus-extras.autoscaler.port else serverPort
+                  )
+                }";
                 authelia = false;
                 extraConfig = ''
                   ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
@@ -968,6 +992,10 @@ in
         circus-evaluator = {
           environment = {
             NIX_CONFIG = "pure-eval = true";
+          }
+          // lib.optionalAttrs (cfg.githubApp.enable && githubAuthRepositories != [ ]) {
+            GIT_CONFIG_GLOBAL = githubGitConfig;
+            GIT_TERMINAL_PROMPT = "0";
           }
           // lib.optionalAttrs (cfg.githubApp.enable || gitlabNixConf != null) {
             # The scoped App token covers the configured private projects.
