@@ -6,6 +6,10 @@
   <sub><em>Quidquid Nix tangit, corrumpitur.</em></sub>
 </p>
 
+<p align="center">
+  <a href="https://build.brkn.lol/badge/nixos-config"><img src="https://build.brkn.lol/badge/nixos-config.svg" alt="circus"></a>
+</p>
+
 <h1 align="center">pschmitt's nixos book of horrors</h1>
 
 <p align="center">
