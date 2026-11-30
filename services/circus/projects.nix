@@ -31,6 +31,7 @@ in
       workers = armWorkers // kvmWorkers;
     };
     anika-blue = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -39,6 +40,7 @@ in
     };
     augh.jobsets.main = checks;
     browser-daemon = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -56,6 +58,7 @@ in
     };
     bunq-sh.jobsets.main = packages;
     circus = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -88,6 +91,7 @@ in
     homeassistant-hrworks.jobsets.main = packages;
     jcalapi.jobsets.main = packages;
     jellysync = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -101,6 +105,7 @@ in
       jobsets.main = packages;
     };
     luks-ssh-unlock = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -108,6 +113,7 @@ in
       workers = armWorkers // kvmWorkers;
     };
     monarch = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -141,6 +147,7 @@ in
     };
     pywax.jobsets.main = packages;
     rbw = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -150,6 +157,7 @@ in
     roombapy.jobsets.main = job "main" "devShells.x86_64-linux";
     ruamel-fmt.jobsets.main = packages;
     rworker = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -177,6 +185,7 @@ in
     };
     syncwich.jobsets.main = checks;
     tagesschau = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -185,6 +194,7 @@ in
     };
     tdc.jobsets.main = packages;
     teams-live = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;
@@ -192,6 +202,7 @@ in
       workers = armWorkers;
     };
     termuxpp = {
+      consumerBuild.enable = true;
       jobsets = {
         main = hydra;
         main-arm = arm;

@@ -17,8 +17,8 @@ let
 
   runner = lib.getExe' config.services.circus-extras.package "circus-effects";
 
-  # The App installation token (../default.nix), for circus-effects/* statuses.
-  githubTokenFile = "/run/circus-github-token/token";
+  # The App installation token (../github.nix), for circus-effects/* statuses.
+  githubTokenFile = circusCfg.githubApp.tokenFile;
 
   gitlabNixConf = config.sops.templates.nix-access-token-gitlab.path or null;
 in
@@ -122,7 +122,7 @@ in
           "circus-effects"
           "nix-access-tokens"
         ]
-        ++ lib.optional cfg.githubStatuses "circus-github-token";
+        ++ lib.optional cfg.githubStatuses circusCfg.githubApp.tokenGroup;
         StateDirectory = "circus-effects";
         # The server can traverse this parent to reach public-status, but the
         # queue, done, changed, and lock subdirectories stay mode 0700.
