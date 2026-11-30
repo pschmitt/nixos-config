@@ -391,6 +391,8 @@ in
         enable = true;
         circusUrl = "http://127.0.0.1:${toString serverPort}";
         userSessions = true;
+        # README badges (/badge/<repo>.svg), read with apiKeyFile.
+        publicBadges = cfg.rworkerPool.enable || cfg.githubWebhook.enable;
         # Bump-to-front buttons, for users whose own Circus role allows it.
         bumpKeyFile = lib.mkIf cfg.priorityNudger.enable (secret "priority-api-key");
         priorityNudger = lib.mkIf cfg.priorityNudger.enable {
