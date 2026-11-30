@@ -17,6 +17,7 @@ in
 appimageTools.wrapType2 {
   inherit pname version src;
   nativeBuildInputs = [ makeWrapper ];
+  extraPkgs = pkgs: [ pkgs.libselinux ];
   extraInstallCommands = ''
     makeWrapper "$out/bin/orbiscreen-gui" "$out/bin/orbiscreen" --set ORBISCREEN_CLI 1
     install -Dm644 ${contents}/com.orbiscreen.host.desktop "$out/share/applications/com.orbiscreen.host.desktop"
