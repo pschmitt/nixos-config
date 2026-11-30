@@ -8,7 +8,7 @@ description: Queue, prioritize, and monitor Circus builds of local or pushed Nix
 Use the `nixos-config` project's `main` jobset for phone configurations.
 The phone guest closure is `termuxppConfigurations.<host>.system`.
 Standard NixOS host closures use `nixosConfigurations.<host>.config.system.build.toplevel`. Resolve the requested phone host names from the configuration or
-the private brkn-infra skill. For uncommitted changes, submit the local public checkout. For a requested
+the private brkn-infra skill. For uncommitted changes, use the rworker skill. For a requested
 pushed revision, verify it is reachable from remote `main` before using the
 trusted jobset.
 
@@ -40,39 +40,6 @@ The API paths below are relative to `/api/v1`.
    for a pushed phone guest.
    If a job is absent after evaluation completes, check the evaluation
    detail and job history for an error or a reused build for that revision.
-
-## Submit a local checkout
-
-Use a Circus client and server that support snapshot submission. The client
-package in the Circus flake is `circus-cli` and its executable is `circusctl`.
-Find the same `main` jobset ID as above and run:
-
-```bash
-circusctl --json evaluations submit --jobset-id "$jobset_id" \
-  --checkout "$checkout" --termuxpp --hosts "$comma_separated_hosts" \
-  --pool gha-aarch64-linux
-```
-
-Omit `--termuxpp` for standard NixOS host closures. Snapshot phone jobs are
-named `termuxpp-system-<host>`.
-
-Use `--pool gha-aarch64-linux` to require a native GitHub ARM worker from
-that pool. Use `--agent <machine-id>` to require one worker. Find agent
-machine IDs via `GET /admin/builders/sessions/connected`. Add `--fallback`
-with `--agent` only when another compatible worker is acceptable.
-Prerequisites can use other systems.
-
-Pass `--front` when asked to put the snapshot ahead of ordinary pending
-evaluations and eligible builds. Active work continues.
-
-This snapshots tracked and non-ignored untracked files with their working-tree
-contents. Inspect new files for private material before submission. The
-snapshot uses the checkout's lock file and supports changes to the public tree.
-Use the rworker skill for an uncommitted private checkout override.
-The server queues just the selected hosts and their prerequisites. Snapshot
-builds start with a 10-point priority increase by default. Pass
-`--normal-priority` to skip it. Track the returned evaluation ID and do not
-bump these builds a second time.
 
 ## Priority and builder
 
