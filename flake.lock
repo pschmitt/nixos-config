@@ -240,6 +240,21 @@
         "type": "github"
       }
     },
+    "circus-extras": {
+      "locked": {
+        "lastModified": 1796036335,
+        "narHash": "sha256-CaCJd6p3653J23nZTLnfpVhrprxbzyMHmCmXlpt3G7g=",
+        "owner": "pschmitt",
+        "repo": "circus-extras",
+        "rev": "7443621c5d4d48ec609deebba7bc71432a2d67f8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pschmitt",
+        "repo": "circus-extras",
+        "type": "github"
+      }
+    },
     "cluster-operator": {
       "inputs": {
         "flake-parts": [
@@ -2478,6 +2493,7 @@
         "browser-daemon": "browser-daemon",
         "bunq-sh": "bunq-sh",
         "circus": "circus",
+        "circus-extras": "circus-extras",
         "codex-ha-bridge": "codex-ha-bridge",
         "colors-jq": "colors-jq",
         "console": "console",
