@@ -812,20 +812,34 @@ in
               if config.networking.nameservers != [ ] then config.networking.nameservers else [ "127.0.0.53" ];
           };
           locations =
-            dashboardLocations true
-            // {
-              # The build dashboard forwards its root WebSocket to the
-              # restricted renderer. Ordinary requests cannot use this route.
-              "= /_build-live" =
-                let
-                  live = dashboardLocation true "GET" "/_build-live";
-                in
-                live
+            (
+              if cfg.externalDashboard.enable then
+                lib.filterAttrs (name: _: lib.hasInfix "/api/v1/" name) (dashboardLocations true)
                 // {
-                  extraConfig = live.extraConfig + ''
-                    if ($http_upgrade != "websocket") { return 404; }
-                  '';
-                };
+                  "/".return = "404";
+                  "= /dash".return = "302 https://${buildHost}/";
+                  "= /simple".return = "302 https://${buildHost}/";
+                  "= /builds".return = "302 https://${publicHost}/builds";
+                  "~ \"^/(dash|simple)/project/[0-9a-f-]{36}$\"".return = "302 https://${buildHost}$request_uri";
+                  "~ \"^/build/[0-9a-f-]{36}/log$\"".return = "302 https://${buildHost}$request_uri";
+                }
+              else
+                dashboardLocations true
+                // {
+                  # Ordinary requests cannot use the restricted renderer.
+                  "= /_build-live" =
+                    let
+                      live = dashboardLocation true "GET" "/_build-live";
+                    in
+                    live
+                    // {
+                      extraConfig = live.extraConfig + ''
+                        if ($http_upgrade != "websocket") { return 404; }
+                      '';
+                    };
+                }
+            )
+            // {
               "/nix-cache/" = {
                 proxyPass = "http://127.0.0.1:${toString serverPort}";
                 authelia = false;

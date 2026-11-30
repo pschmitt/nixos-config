@@ -30,7 +30,7 @@ agent.
 | `circus+tls://circus.rofl-15.vpn.brkn.lol:8443` (agent RPC) | queue-runner | trusted tailnet interfaces only |
 | `127.0.0.1:3000` | circus-server | local |
 
-Sign in to [the build dashboard](https://build.brkn.lol/dash) through Authelia
+Sign in to [the build dashboard](https://build.brkn.lol/) through Authelia
 OIDC. On homelab servers and workstations, `circusctl` opens an SSH tunnel to
 the local API and reads the "API Token" field from the `circus.brkn.lol` rbw
 entry. Use `CIRCUS_URL` and `CIRCUS_API_KEY` or the equivalent CLI flags for
@@ -102,16 +102,20 @@ Each needs its secret first; a missing SOPS key fails activation.
   to the queue-runner.
 - `services.circus.rworkerPool.enable`: ephemeral agents on rworkers. The
   autoscaler on rofl-10 (private `services/rworker-circus-pool.nix`) polls
-  `/api/v1/operator/queue` on the tailnet-only vhost with a read-only API key
-  and creates up to 3 `circus-*` VMs from the `rworker-circus` image
-  (`hosts/rworker-circus`) when more than 8 builds stay queued for two minutes.
-  Each worker gets the pool's join token (`rworker-pool`) in its user-data;
-  only root on the worker can reach the metadata service. Idle workers are
-  deleted after 15 minutes. A separate one-worker QEMU pool handles feature-free
-  ARM jobs only after they have waited 120 seconds and the native ARM pool has
-  no matched live or launched capacity. Its x86_64 image uses qemu-user/binfmt,
-  advertises only `aarch64-linux`, and never advertises `big-parallel`. The
-  queue-runner rechecks native agents first when it reserves a job.
+  the circus-extras demand API over the tailnet. The native x86 pool launches
+  up to two VMs with eight jobs per VM when more than eight compatible
+  builds are ready for two minutes. ARM QEMU overflow has one VM with two
+  jobs. It launches for more than one eligible job once those jobs have
+  waited ten minutes and no matching native ARM capacity is available.
+  The queue runner rechecks native capacity when assigning a job to QEMU.
+  Both VM limits include draining workers.
+
+  Pool workers get the `rworker-pool` join token through their user data.
+  The autoscaler starts draining after 15 minutes idle even with queued
+  builds. It also drains idle workers at five days of age or below 5 GiB
+  of free writable store space. Removal requires two quiet minutes and no
+  assigned jobs. The worker image triggers Nix GC below 20 GiB and targets
+  50 GiB free.
 - `services.circus.githubActionsAgents.enable` with `agentBinaryUrl` and
   `agentBinarySha256`: aarch64 agents on GitHub's arm runners for the
   aarch64 hosts and packages of `circusJobs`.
