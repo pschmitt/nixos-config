@@ -17,7 +17,10 @@ in
 appimageTools.wrapType2 {
   inherit pname version src;
   nativeBuildInputs = [ makeWrapper ];
-  extraPkgs = pkgs: [ pkgs.libselinux ];
+  extraPkgs = pkgs: [
+    pkgs.libselinux
+    pkgs.zstd
+  ];
   extraInstallCommands = ''
     makeWrapper "$out/bin/orbiscreen-gui" "$out/bin/orbiscreen" --set ORBISCREEN_CLI 1
     install -Dm644 ${contents}/com.orbiscreen.host.desktop "$out/share/applications/com.orbiscreen.host.desktop"
@@ -26,7 +29,7 @@ appimageTools.wrapType2 {
   meta = {
     description = "Stream a virtual Linux display to an Android device or browser";
     homepage = "https://orbiscreen.com/";
-    license = lib.licenses.gpl3Only;
+    license = lib.licenses.gpl3Plus;
     mainProgram = "orbiscreen-gui";
     platforms = [ "x86_64-linux" ];
   };
