@@ -6,10 +6,11 @@
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") SOURCES_JSON
+Usage: $(basename "$0") SOURCES_JSON [NIKS3_PINS_JSON]
 
 SOURCES_JSON is a JSON list of {name, url, path} objects; path is the store
 path \`requireFile\` expects for the file.
+NIKS3_PINS_JSON maps stable pin names to verified store paths.
 
 Environment variables:
   NIX_PROPRIETARY_NETRC  netrc file with the credentials for the source URLs
@@ -71,6 +72,22 @@ release_stale_roots() {
   done
 }
 
+publish_sources() {
+  local pins="$1"
+  local entries pin path
+  export NIKS3_AUTH_TOKEN_FILE="${CREDENTIALS_DIRECTORY:?}/niks3-token"
+
+  entries="$(jq -r 'to_entries[] | [.key, .value] | @tsv' "$pins")" || return 1
+  [[ -n "$entries" ]] || return 0
+
+  # Keep existing pins in place until every new source is in the cache.
+  jq -r 'values[]' "$pins" | sort -u | niks3 push --stdin || return 1
+  while IFS=$'\t' read -r pin path
+  do
+    niks3 push --pin "$pin" "$path" || return 1
+  done <<< "$entries"
+}
+
 main() {
   case "${1:-}" in
     -h|--help)
@@ -85,22 +102,28 @@ main() {
 
   local sources="$1"
   local roots="${NIX_PROPRIETARY_ROOTS:-/nix/var/nix/gcroots/proprietary-sources}"
-  local name url path
+  local entries name url path
   local -a failed=()
 
   mkdir -p "$roots"
+  entries="$(jq -r '.[] | [.name, .url, .path] | @tsv' "$sources")" || return 1
   while IFS=$'\t' read -r name url path
   do
+    [[ -n "$name" ]] || continue
     seed_source "$name" "$url" "$path" "$roots" || failed+=("$name")
-  done < <(jq -r '.[] | [.name, .url, .path] | @tsv' "$sources")
-
-  release_stale_roots "$roots" "$sources"
+  done <<< "$entries"
 
   if (( ${#failed[@]} > 0 ))
   then
     printf 'Failed: %s\n' "${failed[*]}" >&2
     return 1
   fi
+
+  if [[ -n "${2:-}" ]]
+  then
+    publish_sources "$2" || return 1
+  fi
+  release_stale_roots "$roots" "$sources"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
