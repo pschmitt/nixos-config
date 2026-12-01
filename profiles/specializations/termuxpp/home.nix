@@ -262,6 +262,14 @@ in
                   key = "PGUP";
                   display = "PgUp";
                 };
+                # Long press opens the command palette: lifting the finger without
+                # sliding picks the only item.
+                menu = [
+                  {
+                    action = "open-palette";
+                    default = true;
+                  }
+                ];
               }
             )
             (
