@@ -290,6 +290,10 @@ in
             restrict_eval = true;
             allow_ifd = true;
             auto_allowed_uris = true;
+            # Circus derives gitlab:kubernetes%2Fcode/… from the lock, but Nix asks for the
+            # subgroup input percent-encoded once more (%252F); without this the work
+            # inputs of nixos-config-private are refused and the laptops do not evaluate.
+            allowed_uris = [ "gitlab:kubernetes%252Fcode/" ];
             require_locked_flake = true;
             max_concurrent_evals = 1;
             eval_workers = 1;
