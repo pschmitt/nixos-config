@@ -52,9 +52,7 @@ in
         main = hydra;
         main-arm = arm;
       };
-      workers = armWorkers // {
-        armPullRequests = false;
-      };
+      workers = armWorkers;
     };
     bunq-sh.jobsets.main = packages;
     circus-extras.jobsets.main = packages;
