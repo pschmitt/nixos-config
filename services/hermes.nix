@@ -153,10 +153,7 @@ let
     "browser-daemon-rofl-15"
     "browser-daemon-rofl-16"
   ];
-  hermesModel = {
-    provider = "openai-codex";
-    default = "gpt-6-luna";
-  };
+  inherit (config.services.hermes-agent) modelRouting;
   homeAssistantMcp = {
     url = "\${MCP_HERMES_HA_URL}";
     connect_timeout = 30;
@@ -171,8 +168,7 @@ let
   hermesProfiles = {
     # Stricknani's link imports read untrusted pages: no built-in tools and no
     # other MCP servers, only the throwaway-browser-only browser-daemon MCP.
-    stricknani = {
-      model = hermesModel;
+    stricknani = modelRouting.settings // {
       agent.system_prompt = "";
       plugins.enabled = [ ];
       mcp_servers.browser-daemon-import = browserMcps.browser-daemon-import;
@@ -181,8 +177,7 @@ let
     };
     # Anika in the alles app: the house and everyday helpers, no shell, code,
     # GitHub, n8n or logged-in browsers.
-    anika = {
-      model = hermesModel;
+    anika = modelRouting.settings // {
       agent.system_prompt = "";
       plugins.enabled = [ "homeassistant" ];
       mcp_servers.home-assistant = homeAssistantMcp;
@@ -273,6 +268,7 @@ in
   imports = [
     inputs.hermes-agent.nixosModules.default
     ../modules/ha-mcp.nix
+    ../modules/hermes-routing.nix
   ];
 
   security.sudo.extraRules = [
@@ -393,6 +389,7 @@ in
       "hermes/profile-stricknani.env" = {
         content = ''
           API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/stricknaniKey"}
+          ${modelRouting.profileEnvironment}
         '';
         owner = config.services.hermes-agent.user;
         mode = "0400";
@@ -406,6 +403,7 @@ in
           }
           HASS_URL=https://ha.${config.domains.main}
           HASS_TOKEN=${config.sops.placeholder."hermes/home-assistant/llat"}
+          ${modelRouting.profileEnvironment}
         '';
         owner = config.services.hermes-agent.user;
         mode = "0400";
@@ -541,7 +539,7 @@ in
         claude-code
         codex
       ]);
-      settings = {
+      settings = modelRouting.settings // {
         plugins.enabled = [ "homeassistant" ];
         # Signal is display_tier "low" (no message editing), which turns off
         # interim assistant messages, so replies only arrive at the end of the
@@ -563,7 +561,6 @@ in
         # The API server's default route has every tool (alles). Restricted
         # callers (Stricknani's untrusted imports, Anika's alles chat) use the
         # profiles in hermesProfiles under /p/<name>/v1.
-        model = hermesModel;
         tool_loop_guardrails = {
           hard_stop_enabled = true;
           hard_stop_after = {
