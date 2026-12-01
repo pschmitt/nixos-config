@@ -142,6 +142,7 @@ upgrade() {
   # The upgrade log's "Reboot is advised" also appears when only the initrd was
   # rebuilt, which the running system does not use (2026-12-01, rofl-13/14/16).
   local pending
+  # shellcheck disable=SC2016 # expands on the remote host
   pending="$(on_host "$host" 'for p in kernel systemd; do [ "$(readlink -f /run/booted-system/$p)" = "$(readlink -f /run/current-system/$p)" ] || printf "%s " "$p"; done')"
   if [[ -n "$pending" ]]
   then
