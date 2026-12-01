@@ -72,6 +72,7 @@ in
         ];
       };
     };
+    circus-extras.jobsets.main = packages;
     codex-ha-bridge.jobsets.main = packages;
     console = {
       jobsets = {
