@@ -35,3 +35,10 @@ Then pass `--init-script ~/local.gradle` to `./gradlew`. Check a downloaded jar'
 the project's `gradle/verification-metadata.xml` when it has one. Copying a jar into
 `~/.gradle/caches/modules-2/files-2.1/` does not work: Gradle ignores files its metadata index does
 not know, even with `--offline`.
+
+## Worker setup
+
+`nix develop` needs the project's Android SDK shell. Give the worker
+`--disk 250` (Gradle caches are large) and a TTL that covers the first build.
+Pass `-Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/<ver>/aapt2"`
+so AGP uses the Nix-wrapped `aapt2`.
