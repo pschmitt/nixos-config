@@ -22,6 +22,11 @@ Options:
   --grace SECONDS    Wait this long for runs to be registered before exiting
                      with 4, or for a failing forge API to recover before
                      exiting with 6 (default: 120)
+  --mr-grace SECONDS GitLab: while an open merge request has the commit as its
+                     head, wait this long for its merged results pipeline
+                     before exiting with 4 (default: 600)
+  --branch NAME      Branch that --follow watches (default: the current
+                     branch; needed in a detached checkout)
   --forge NAME       github or gitlab (default: github for a github.com
                      origin, gitlab otherwise; required outside a checkout)
   --repo OWNER/REPO  Repository (default: the current one)
@@ -30,8 +35,10 @@ EOF
 }
 
 remote_head() {
-  local branch
-  branch="$(git rev-parse --abbrev-ref HEAD)" || return 1
+  local branch="${follow_branch:-}"
+  [[ -n "$branch" ]] || branch="$(git rev-parse --abbrev-ref HEAD)" || return 1
+  # A detached checkout has no branch to follow.
+  [[ "$branch" != HEAD ]] || return 1
   git ls-remote origin "refs/heads/${branch}" | cut -f1
 }
 
@@ -61,8 +68,7 @@ fetch_runs() {
     return
   fi
 
-  project=":fullpath"
-  [[ -n "$repo" ]] && project="$(jq -rn --arg r "$repo" '$r | @uri')"
+  project="$(gitlab_project)"
   local pipelines
   pipelines="$(glab api "projects/${project}/pipelines?sha=${sha}&per_page=100")" || return 1
   if [[ "$(jq 'length' <<< "$pipelines")" -eq 0 ]]
@@ -78,6 +84,30 @@ fetch_runs() {
     })' <<< "$pipelines"
 }
 
+gitlab_project() {
+  if [[ -n "$repo" ]]
+  then
+    jq -rn --arg r "$repo" '$r | @uri'
+  else
+    echo ":fullpath"
+  fi
+}
+
+# Print the iids of the open merge requests of $1 (project) whose head is $2
+# (sha). GitLab links a commit to its merge requests asynchronously, minutes
+# after a push to a large merge request, so fall back to the recently updated
+# open merge requests: a push updates the merge request at once.
+gitlab_open_merge_requests() {
+  local project="$1" sha="$2" filter
+  # shellcheck disable=SC2016 # $sha is a jq variable
+  filter='(if type == "array" then .[] else empty end) | select(.state == "opened" and .sha == $sha) | .iid'
+  {
+    # A commit that GitLab does not know yet (404) has no merge request either.
+    glab api "projects/${project}/repository/commits/${sha}/merge_requests" 2> /dev/null | jq -r --arg sha "$sha" "$filter"
+    glab api "projects/${project}/merge_requests?state=opened&order_by=updated_at&per_page=20" 2> /dev/null | jq -r --arg sha "$sha" "$filter"
+  } | sort -u
+}
+
 # A push to a branch with an open merge request may start no pipeline for the
 # commit itself: with merged results pipelines or merge trains, GitLab runs the
 # pipeline on a merge commit. Print the pipelines of the open merge requests of
@@ -86,9 +116,7 @@ gitlab_merge_request_pipelines() {
   local project="$1" sha="$2" iid pipeline pipeline_sha
   local -a found=()
 
-  # A commit that GitLab does not know yet (404) has no merge request either.
-  for iid in $({ glab api "projects/${project}/repository/commits/${sha}/merge_requests" 2> /dev/null || echo '[]'; } |
-    jq -r --arg sha "$sha" '(if type == "array" then .[] else empty end) | select(.state == "opened" and .sha == $sha) | .iid')
+  for iid in $(gitlab_open_merge_requests "$project" "$sha")
   do
     while read -r pipeline
     do
@@ -121,7 +149,8 @@ drop_replaced() {
 }
 
 main() {
-  local timeout=1800 grace=120 follow=0 repo="" sha="" forge=""
+  local timeout=1800 grace=120 mr_grace=600 follow=0 repo="" sha="" forge=""
+  follow_branch=""
 
   while [[ -n "${1:-}" ]]
   do
@@ -142,6 +171,14 @@ main() {
         grace="$2"
         shift 2
         ;;
+      --mr-grace)
+        mr_grace="$2"
+        shift 2
+        ;;
+      --branch)
+        follow_branch="$2"
+        shift 2
+        ;;
       --forge)
         forge="$2"
         shift 2
@@ -160,9 +197,14 @@ main() {
   sha="${sha:-$(git rev-parse HEAD)}" || return 2
   forge="${forge:-$(detect_forge)}" || return 2
 
-  local start last_ok now runs total pending failed cancelled head
+  local start last_ok now runs total pending failed cancelled head mr_wait=0
   start="$(date +%s)"
   last_ok="$start"
+
+  if [[ "$follow" -eq 1 && -z "$follow_branch" && "$(git rev-parse --abbrev-ref HEAD 2> /dev/null)" == HEAD ]]
+  then
+    printf 'Detached checkout: --follow cannot see new pushes without --branch\n' >&2
+  fi
 
   while true
   do
@@ -236,6 +278,20 @@ main() {
     now="$(date +%s)"
     if [[ "$total" -eq 0 ]] && (( now - start > grace ))
     then
+      # GitLab creates a merged results pipeline only after its mergeability
+      # check, which can take minutes. Keep waiting while a merge request has
+      # this commit as its head.
+      if [[ "$forge" == gitlab ]] && (( now - start <= mr_grace )) &&
+        [[ -n "$(gitlab_open_merge_requests "$(gitlab_project)" "$sha")" ]]
+      then
+        if [[ "$mr_wait" -eq 0 ]]
+        then
+          printf 'No pipeline for %s yet; an open merge request has it as head, waiting up to %ss\n' "${sha:0:9}" "$mr_grace" >&2
+          mr_wait=1
+        fi
+        sleep 20
+        continue
+      fi
       printf 'No runs registered for %s after %ss (no workflow for this push?)\n' "${sha:0:9}" "$grace" >&2
       return 4
     fi

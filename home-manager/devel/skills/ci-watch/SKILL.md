@@ -24,10 +24,10 @@ Start **one** watch per pushed commit, in the background, then carry on with ind
 ```
 
 - With Claude Code, run it with `run_in_background` (or via Monitor); you are re-invoked when it exits and need not poll its output. In other harnesses use their equivalent background or notification mechanism. If there is none, make one check after a reasonable interval and report that CI is still pending.
-- `--follow` switches to the newest remote head of the branch when you push again, so one watch covers a series of pushes.
+- `--follow` switches to the newest remote head of the branch when you push again, so one watch covers a series of pushes. In a detached checkout (for example a worktree on `origin/<branch>`) pass `--branch NAME`: without it the watcher cannot see new pushes and says so.
 - The forge comes from the `origin` URL (GitHub for github.com, GitLab otherwise, e.g. git.wiit.one); override with `--forge github|gitlab`. Run it inside a checkout of the repository: `--repo` does not set the forge, so outside a checkout pass `--forge` too.
 - Pass a commit, `--repo OWNER/REPO`, `--timeout SECONDS` (default 1800) or `--grace SECONDS` (wait for runs to appear, default 120) when needed.
-- GitLab merged results pipelines and merge trains run on a merge commit, not on the pushed commit, once the branch has an open merge request. Pass the pushed commit anyway: when it has no pipeline of its own, the watcher takes the pipelines of its open merge request whose merge commit has it as a parent.
+- GitLab merged results pipelines and merge trains run on a merge commit, not on the pushed commit, once the branch has an open merge request. Pass the pushed commit anyway: when it has no pipeline of its own, the watcher takes the pipelines of its open merge request whose merge commit has it as a parent. GitLab creates that pipeline only after its mergeability check and links the commit to the merge request asynchronously, both often more than 120 s after the push on a large merge request. While an open merge request has the commit as its head, the watcher therefore waits up to `--mr-grace SECONDS` (default 600) before exiting with 4.
 - When passing a commit explicitly, use the full SHA from `git rev-parse HEAD`, not a shortened hash; the watcher passes it to `gh run list --commit`, where an abbreviation may appear to have no runs.
 
 Do not pipe the watcher (`| tail`, `| cut`): the task then reports the pipe's exit code, so a failed run looks like exit 0. Redirect to a file if you must keep the output.
