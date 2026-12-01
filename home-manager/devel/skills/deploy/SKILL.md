@@ -93,6 +93,26 @@ gotchas). This skill is the order of steps.
    (2026-11-30, rofl-15).
 8. **Report** what was bumped (old and new commit), which hosts, which were skipped or off.
 
+## One command for steps 2 to 7
+
+For a project input deployed again and again (a dashboard tweak, then the next), take the Concord
+claim (step 6) and run [`scripts/deploy-input.sh`](scripts/deploy-input.sh) as a background
+command:
+
+```bash
+scripts/deploy-input.sh -m "$(printf 'Update circus-extras: <what it brings>\n\n<attribution lines>')" \
+  --unit circus-extras --grep '<a string the new version contains>' circus-extras rofl-15
+```
+
+It refuses to touch a `flake.lock` someone else has modified, bumps only that input, commits
+(signed) and pushes, restarts the upgrade on each host (locally for the host you are on), waits
+for the oneshot to leave `activating`, checks `Finished NixOS Upgrade` and the new
+`/run/current-system`, and with `--unit`/`--grep` greps the unit's package for the new string
+(through `ExecStart`, so wrappers and service users do not fool it). It mentions a pending
+reboot instead of rebooting. Hosts run one after another, which respects the build-node rule
+below; deploy unrelated client hosts in parallel with separate runs. Exit 3 means a host is still
+upgrading after `--timeout`: see the next section. It does not stop a stalled upgrade for you.
+
 ## Slow or hung build nodes
 
 `nixos-upgrade` offloads to the shared build nodes (rofl-13 to rofl-16). When they are busy
