@@ -38,7 +38,7 @@ env:
   nix-conf: |-
     extra-experimental-features = nix-command flakes
     accept-flake-config = true
-    access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }} git.wiit.one=PAT:${{ secrets.GITLAB_WIIT_TOKEN }}
+    access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }} ${{ secrets.GITLAB_WIIT_HOST }}=PAT:${{ secrets.GITLAB_WIIT_TOKEN }}
 
 jobs:
   pr-systempackages-diff:
@@ -110,7 +110,7 @@ jobs:
         uses: pschmitt/ci-workflows/.github/actions/netbird-connect@main
         with:
           setup-key: ${{ secrets.NB_SETUP_KEY }}
-          wait-for-routes: git.wiit.one
+          wait-for-routes: ${{ secrets.GITLAB_WIIT_HOST }}
           routes-required: false
 
       - name: Restore evaluated snapshots
