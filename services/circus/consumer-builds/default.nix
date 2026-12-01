@@ -21,6 +21,14 @@ in
         assertion = cfg.githubApp.enable;
         message = "Consumer-pinned builds require a GitHub App installation token.";
       }
+      {
+        # The publish workflow (.github/workflows/circus-consumer-publish.yml) only builds
+        # producers listed in repositories.json; keep that allow list in step with the
+        # projects that enable consumerBuild.
+        assertion =
+          lib.sort lib.lessThan (lib.importJSON ./repositories.json) == lib.sort lib.lessThan repositories;
+        message = "services/circus/consumer-builds/repositories.json must list exactly the projects with consumerBuild.enable: ${builtins.toJSON (lib.sort lib.lessThan repositories)}";
+      }
     ];
     systemd.services.circus-consumer-builds = {
       description = "Schedule native ARM packages for consumer flake pins";
