@@ -98,6 +98,19 @@ the workflow file exists on the default branch; on a feature branch a badge
 for a new workflow returns 404 and READMEs show the alt text. That fixes
 itself on merge; it is not a broken URL.
 
+## NetBird
+
+Join a runner to NetBird with
+`pschmitt/ci-workflows/.github/actions/netbird-connect@main`, never
+`Alemiz112/netbird-connect`: its single installer download from GitHub
+release assets failed about 10% of runs with HTTP 618 (2026-12-01). The
+shared action installs the client from Nix, so run `nix-setup` or
+`nix-niks3` first. NetBird reports "connected" before its routes exist; pass
+`wait-for-routes` (and `routes-required: false` where reachability is
+optional) instead of a separate wait step. In a public repository, take
+private hostnames from a secret (`${{ secrets.GITLAB_WIIT_HOST }}`), not
+clear text.
+
 ## Scope and references
 
 Repositories using shared components are not interchangeable. Check the target repository's own instructions, workflows, package layout, and release process; examples in `ci-workflows` are starting points, not a mandate to make every repository identical.
