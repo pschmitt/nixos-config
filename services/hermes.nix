@@ -154,6 +154,13 @@ let
     "browser-daemon-rofl-16"
   ];
   inherit (config.services.hermes-agent) modelRouting;
+  profileRouting =
+    name:
+    modelRouting.profiles.${name} or {
+      settings = { };
+      environment = "";
+    };
+  profileSettings = name: lib.recursiveUpdate modelRouting.settings (profileRouting name).settings;
   homeAssistantMcp = {
     url = "\${MCP_HERMES_HA_URL}";
     connect_timeout = 30;
@@ -168,7 +175,7 @@ let
   hermesProfiles = {
     # Stricknani's link imports read untrusted pages: no built-in tools and no
     # other MCP servers, only the throwaway-browser-only browser-daemon MCP.
-    stricknani = modelRouting.settings // {
+    stricknani = profileSettings "stricknani" // {
       agent.system_prompt = "";
       plugins.enabled = [ ];
       mcp_servers.browser-daemon-import = browserMcps.browser-daemon-import;
@@ -177,7 +184,7 @@ let
     };
     # Anika in the alles app: the house and everyday helpers, no shell, code,
     # GitHub, n8n or logged-in browsers.
-    anika = modelRouting.settings // {
+    anika = profileSettings "anika" // {
       agent.system_prompt = "";
       plugins.enabled = [ "homeassistant" ];
       mcp_servers.home-assistant = homeAssistantMcp;
@@ -389,7 +396,7 @@ in
       "hermes/profile-stricknani.env" = {
         content = ''
           API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/stricknaniKey"}
-          ${modelRouting.profileEnvironment}
+          ${(profileRouting "stricknani").environment}
         '';
         owner = config.services.hermes-agent.user;
         mode = "0400";
@@ -403,7 +410,7 @@ in
           }
           HASS_URL=https://ha.${config.domains.main}
           HASS_TOKEN=${config.sops.placeholder."hermes/home-assistant/llat"}
-          ${modelRouting.profileEnvironment}
+          ${(profileRouting "anika").environment}
         '';
         owner = config.services.hermes-agent.user;
         mode = "0400";

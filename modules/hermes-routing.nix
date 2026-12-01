@@ -16,13 +16,28 @@
       '';
     };
 
-    profileEnvironment = lib.mkOption {
-      type = lib.types.lines;
-      default = "";
-      description = ''
-        Lines appended to each restricted profile's `.env`, for credentials the
-        routing needs: profiles do not see the gateway's environment.
-      '';
+    profiles = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            settings = lib.mkOption {
+              type = lib.types.attrsOf lib.types.anything;
+              default = { };
+              description = "Overrides merged recursively into the shared routing settings.";
+            };
+            environment = lib.mkOption {
+              type = lib.types.lines;
+              default = "";
+              description = ''
+                Lines appended to the profile's `.env`, for credentials the
+                routing needs: profiles do not see the gateway's environment.
+              '';
+            };
+          };
+        }
+      );
+      default = { };
+      description = "Per restricted profile routing differences.";
     };
   };
 }
