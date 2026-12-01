@@ -365,11 +365,17 @@ in
       corner-radius = 7;
     };
     gestures = {
-      # Extra keys row: finger to the right = previous session, to the left =
-      # next session (the default), further to the right = new session.
+      # Extra keys row: finger to the right = previous tmux window, to the
+      # left = next tmux window, further in either direction = new session.
       extra-keys = {
-        swipe.right.action = "previous-session";
-        long-swipe.right.action = "new-session";
+        swipe = {
+          right.action = "previous-tmux-window";
+          left.action = "next-tmux-window";
+        };
+        long-swipe = {
+          right.action = "new-session";
+          left.action = "new-session";
+        };
       };
       # Gesture feedback pills in the middle of the screen.
       feedback.position = "center";
