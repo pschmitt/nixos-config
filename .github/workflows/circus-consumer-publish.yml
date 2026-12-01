@@ -89,7 +89,7 @@ jobs:
           s3-store: ${{ secrets.NIKS3_S3_STORE }}
           s3-access-key: ${{ secrets.NIKS3_S3_ACCESS_KEY }}
           s3-secret-key: ${{ secrets.NIKS3_S3_SECRET_KEY }}
-      - uses: Alemiz112/netbird-connect@master
+      - uses: pschmitt/ci-workflows/.github/actions/netbird-connect@main
         with:
           setup-key: ${{ secrets.NB_SETUP_KEY }}
 
@@ -127,7 +127,7 @@ jobs:
           s3-store: ${{ secrets.NIKS3_S3_STORE }}
           s3-access-key: ${{ secrets.NIKS3_S3_ACCESS_KEY }}
           s3-secret-key: ${{ secrets.NIKS3_S3_SECRET_KEY }}
-      - uses: Alemiz112/netbird-connect@master
+      - uses: pschmitt/ci-workflows/.github/actions/netbird-connect@main
         with:
           setup-key: ${{ secrets.NB_SETUP_KEY }}
       - name: Validate dispatch

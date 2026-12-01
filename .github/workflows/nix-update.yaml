@@ -318,7 +318,7 @@ jobs:
 
       - name: Netbird Connect
         id: netbird
-        uses: Alemiz112/netbird-connect@master
+        uses: pschmitt/ci-workflows/.github/actions/netbird-connect@main
         with:
           setup-key: ${{ secrets.NB_SETUP_KEY }}
 
