@@ -107,7 +107,7 @@ jobs:
       # Work hosts pull inputs from the internal GitLab, reachable via Netbird.
       - name: Netbird Connect
         if: steps.pr.outputs.stale != 'true'
-        uses: Alemiz112/netbird-connect@master
+        uses: pschmitt/ci-workflows/.github/actions/netbird-connect@main
         with:
           setup-key: ${{ secrets.NB_SETUP_KEY }}
 

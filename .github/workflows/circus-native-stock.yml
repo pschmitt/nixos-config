@@ -64,7 +64,7 @@ jobs:
             narinfo-cache-negative-ttl = 30
             ${{ inputs.worker_kind == 'kvm' && 'extra-system-features = kvm nixos-test' || '' }}
             ${{ inputs.worker_kind == 'kvm' && 'extra-sandbox-paths = /dev/kvm' || '' }}
-      - uses: Alemiz112/netbird-connect@master
+      - uses: pschmitt/ci-workflows/.github/actions/netbird-connect@main
         with:
           setup-key: ${{ secrets.NB_SETUP_KEY }}
       - uses: pschmitt/circus-extras/.github/actions/native-worker@14208a28c0f274224a4f661b50cefc74ae0a6e14
