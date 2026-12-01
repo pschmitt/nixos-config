@@ -80,7 +80,14 @@ bump() {
   then
     message="Update ${input} to ${new:0:7}"
   fi
-  git commit -q -S -m "$message" -- flake.lock || return 1
+  # A failed commit (an expired GPG key, a hook) must not leave the bump in the shared
+  # checkout, where the next agent's commit would pick it up.
+  if ! git commit -q -S -m "$message" -- flake.lock
+  then
+    git checkout -q -- flake.lock
+    printf 'Commit failed (GPG key locked? run gpg::auto-unlock); flake.lock restored\n' >&2
+    return 1
+  fi
   git push -q || {
     git pull --rebase -q || return 1
     git push -q || return 1
