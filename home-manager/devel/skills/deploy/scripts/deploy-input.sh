@@ -138,7 +138,8 @@ upgrade() {
   else
     log "$host: switched to ${after##*/}"
   fi
-  if on_host "$host" 'journalctl -u nixos-upgrade -n 40 --no-pager -o cat' | grep -qi 'reboot'
+  # "Reboot is advised" (kernel or systemd changed); not "Reboot not required".
+  if on_host "$host" 'journalctl -u nixos-upgrade -n 40 --no-pager -o cat' | grep -i 'reboot' | grep -qvi 'not required'
   then
     log "$host: the upgrade log mentions a reboot; check it, do not reboot unasked"
   fi
