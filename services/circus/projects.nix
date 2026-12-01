@@ -57,21 +57,6 @@ in
       };
     };
     bunq-sh.jobsets.main = packages;
-    circus = {
-      # No consumerBuild: nixos-config pins upstream Circus, not this fork.
-      jobsets = {
-        main = hydra;
-        main-arm = arm;
-      };
-      workers = armWorkers // kvmWorkers;
-      artifactBridge = {
-        enable = true;
-        jobsets = [
-          "main"
-          "main-arm"
-        ];
-      };
-    };
     circus-extras.jobsets.main = packages;
     codex-ha-bridge.jobsets.main = packages;
     console = {
