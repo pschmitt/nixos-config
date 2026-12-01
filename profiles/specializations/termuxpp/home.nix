@@ -371,15 +371,15 @@ in
     };
     gestures = {
       # Extra keys row: finger to the right = previous tmux window, to the
-      # left = next tmux window, further in either direction = new session.
+      # left = next tmux window, further in either direction = previous session.
       extra-keys = {
         swipe = {
           right.action = "previous-tmux-window";
           left.action = "next-tmux-window";
         };
         long-swipe = {
-          right.action = "new-session";
-          left.action = "new-session";
+          right.action = "previous-session";
+          left.action = "previous-session";
         };
       };
       # Gesture feedback pills in the middle of the screen.
