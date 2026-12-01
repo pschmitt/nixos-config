@@ -58,7 +58,7 @@ in
     };
     bunq-sh.jobsets.main = packages;
     circus = {
-      consumerBuild.enable = true;
+      # No consumerBuild: nixos-config pins upstream Circus, not this fork.
       jobsets = {
         main = hydra;
         main-arm = arm;
