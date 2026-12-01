@@ -186,6 +186,9 @@ in
     };
     sessions = {
       create-on-single-session-switch = true;
+      # next/previous-tmux-window in a terminal without tmux opens a plain
+      # new session.
+      tmux-window-fallback.action = "new-session";
       # The session and tmux window pickers open in the middle of the
       # terminal, above the keyboard while it is shown.
       picker-position = "terminal";
