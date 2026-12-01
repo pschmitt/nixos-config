@@ -1,4 +1,7 @@
 # list children (pids) of a PID
+
+emulate -L zsh -o extended_glob
+
 local parent=$1
 
 local result=()

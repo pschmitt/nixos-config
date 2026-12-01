@@ -1,4 +1,7 @@
 # vCard helpers
+
+emulate -L zsh -o extended_glob
+
 local usage
 usage="usage: $0 [--json] [FILE]"
 local help

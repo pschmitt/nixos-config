@@ -1,4 +1,7 @@
 # Return only uncommented and non-empty lines from a file
+
+emulate -L zsh -o extended_glob
+
 grep -vE '(^\s*#)|^\s*$' $@
 
 # vim: set ft=zsh et ts=2 sw=2 :

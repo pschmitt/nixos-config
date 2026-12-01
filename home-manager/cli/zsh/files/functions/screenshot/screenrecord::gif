@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local output=~/Pictures/Screenshots/$(date -Iseconds).gif
 local region
 

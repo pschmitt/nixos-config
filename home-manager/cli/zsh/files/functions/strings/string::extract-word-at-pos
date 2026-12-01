@@ -1,4 +1,7 @@
 # Extract a specific word
+
+emulate -L zsh -o extended_glob
+
 local n="${1:-0}"  # default to the whole line ($0)
 awk "{ print \$${n} }"
 

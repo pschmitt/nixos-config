@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local key="$1"
 pw-dump Metadata | jq -er --arg key "$key" '
   .[].metadata[] | select(.key == $key).value.name

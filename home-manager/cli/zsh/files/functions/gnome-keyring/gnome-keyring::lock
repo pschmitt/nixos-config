@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 echo_info "Locking all keyrings/collections"
 local arg_collections=$(busctl --no-pager --user get-property \
       org.freedesktop.secrets /org/freedesktop/secrets \

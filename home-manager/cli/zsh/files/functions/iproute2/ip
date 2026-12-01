@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local args=()
 # handle leading options, like -6, as in:
 # ip -6 route get 2001:4860:4860::888

@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local diff interval
 zparseopts -D -E -K -- \
   {d,-diff}=diff \

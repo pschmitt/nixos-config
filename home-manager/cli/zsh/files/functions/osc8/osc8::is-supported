@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 case $TERM in
   xterm-kitty|xterm-ghostty|ghostty|foot|foot-extra|wezterm|alacritty|iTerm2*|gnome-terminal-*)
     return 0

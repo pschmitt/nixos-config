@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local -a error_msg=(-e "FAILED")
 local -a success_msg=(-s "Done!")
 local msg

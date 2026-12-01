@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 nmap-self -oX -  $@ | nmap::xml-to-json
 
 # vim: set ft=zsh et ts=2 sw=2 :

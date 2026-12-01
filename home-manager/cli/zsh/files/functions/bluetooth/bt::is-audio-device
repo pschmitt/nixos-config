@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local i="$1"
 if ! string::is-mac-address <<< "$i"
 then

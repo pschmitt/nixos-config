@@ -1,4 +1,7 @@
 # This machine's browser windows: id, tab count, browser, focus.
+
+emulate -L zsh -o extended_glob
+
 local help json_output
 local usage="usage: $0 [--json]"
 zparseopts -D -K -E -- \

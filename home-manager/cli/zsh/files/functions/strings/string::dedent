@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 python3 -c \
   "import sys, textwrap; \
      sys.stdout.write(textwrap.dedent(sys.stdin.read()))"

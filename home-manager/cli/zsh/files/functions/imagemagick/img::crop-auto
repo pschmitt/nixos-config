@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [--inplace] [--background COLOR] [--fuzz PERCENT] [--padding PX|PERCENT] [INPUT] [OUTPUT]"
 local help inplace background=(--background none) fuzz=(--fuzz 8%) padding=(--padding 2%)
 zparseopts -D -E -K -- \

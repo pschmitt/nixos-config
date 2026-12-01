@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [-V VOICE | --gender m|male|f|female] [-l LANGUAGE] [-k] [-P] TEXT"
 local help
 local voice

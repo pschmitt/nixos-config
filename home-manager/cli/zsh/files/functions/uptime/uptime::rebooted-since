@@ -3,6 +3,9 @@
 # Examples:
 # uptime::rebooted-since "8:00"
 # uptime::rebooted-since "yesterday"
+
+emulate -L zsh -o extended_glob
+
 local offset=(--offset 0)
 zparseopts -D -E -K {o,-offset}:=offset
 offset=${offset[2]}

@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local voice=(--voice en_us_001)
 local keep noplay
 

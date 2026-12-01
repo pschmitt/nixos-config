@@ -1,5 +1,8 @@
 # Check if a given source is muted, if no source name is provided, it defaults
 # to checking the default source
+
+emulate -L zsh -o extended_glob
+
 local src=${1:-$(pulseaudio::get-default-source)}
 pulseaudio::get-prop sources "$src" mute | grep -iq "true"
 

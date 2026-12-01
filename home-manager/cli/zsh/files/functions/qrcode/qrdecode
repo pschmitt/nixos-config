@@ -1,4 +1,7 @@
 # zbar
+
+emulate -L zsh -o extended_glob
+
 if (( ! $+commands[zbarimg] ))
 then
   echo::error "Required command not found: zbarimg"

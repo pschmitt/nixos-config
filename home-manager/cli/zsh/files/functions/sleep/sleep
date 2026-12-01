@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local verbose countdown
 zparseopts -D -E -K -- \
   {v,-verbose}=verbose \

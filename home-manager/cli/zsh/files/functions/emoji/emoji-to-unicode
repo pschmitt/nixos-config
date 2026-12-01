@@ -1,6 +1,9 @@
 # https://stackoverflow.com/a/5760420
 # Usage: emoji-to-unicode 🤣 -> \xF0\x9F\xA4\xA3
 # echo -e '\xF0\x9F\xA4\xA3' -> 🤣
+
+emulate -L zsh -o extended_glob
+
 local usage="Usage: $0 EMOJI"
 local emoji="$1"
 

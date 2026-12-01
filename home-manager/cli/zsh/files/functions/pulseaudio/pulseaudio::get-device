@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local object_type=$1
 
 pactl -f json list "$object_type" | \

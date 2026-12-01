@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [--inplace] [--no-crop] [INPUT] [OUTPUT]"
 local help inplace no_crop
 zparseopts -D -E -K -- \

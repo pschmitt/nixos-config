@@ -1,5 +1,8 @@
 # Calcultor
 # echo "scale=3; $@" | bc
+
+emulate -L zsh -o extended_glob
+
 bc -l <<< $@
 
 # vim: set ft=zsh et ts=2 sw=2 :

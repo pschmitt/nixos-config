@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local device_type="${1:-sources}"
 local easyeffects_device_prefix="easyeffects"  # Pipewire only!
 

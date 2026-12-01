@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 echo_info "Muting default sink ($(pulseaudio::get-default-sink -f))"
 pactl set-sink-mute @DEFAULT_SINK@ true
 

@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local debug_only=${DEBUG_ONLY:-}
 zparseopts -D -K -- {d,-debug,-debog,-debug-only,q,-quiet}=debug_only
 

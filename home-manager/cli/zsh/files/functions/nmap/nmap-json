@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local nmap_xml
 if ! nmap_xml=$(nmap $@ -oX -)
 then

@@ -1,4 +1,7 @@
 # https://stackoverflow.com/a/245925
+
+emulate -L zsh -o extended_glob
+
 local extra_pattern
 
 zparseopts -D -K -E \

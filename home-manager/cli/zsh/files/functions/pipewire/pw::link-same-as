@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local ignore
 zparseopts -D -E -K -- \
   {i,-ignore}:=ignore

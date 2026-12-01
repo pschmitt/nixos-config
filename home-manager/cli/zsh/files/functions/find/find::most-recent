@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local result
 
 (( $+commands[find] && $+commands[sort] && $+commands[head] )) || return 127

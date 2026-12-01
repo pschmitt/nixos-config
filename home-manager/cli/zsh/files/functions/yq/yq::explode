@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 yq 'explode(.)' $@
 
 # vim: set ft=zsh et ts=2 sw=2 :

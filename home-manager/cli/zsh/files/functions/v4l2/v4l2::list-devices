@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local noheader
 zparseopts -D -E -K -- \
   {n,-no-header,-noheader}=noheader

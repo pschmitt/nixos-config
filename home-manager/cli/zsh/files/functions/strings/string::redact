@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 sed -E \
   -e 's,([a-z0-9]+://[^@/[:space:]]+):[^@/[:space:]]+([[:space:]]*@[^/[:space:]?]+),\1:**redacted**\2,Ig' \
   -e 's,([a-z][a-z0-9+.-]*://)[^@/:[:space:]]+(@\S+),\1**redacted**\2,Ig' \

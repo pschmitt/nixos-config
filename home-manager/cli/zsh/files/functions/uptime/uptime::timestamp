@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local ts
 
 # This should be the most "precise" (quick implementation)

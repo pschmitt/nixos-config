@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local delim=(-s ',')
 zparseopts -D -E -K -- {s,-separator,d,-delimiter}=delim
 # FIXME We gotta check if the *values* contain the delimiter (,) and choose

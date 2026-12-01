@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local name="$1"
 # FIXME bluetoothctl devices Paired should work too, but it no longer does
 # Fix is en route: https://github.com/NixOS/nixpkgs/pull/513361

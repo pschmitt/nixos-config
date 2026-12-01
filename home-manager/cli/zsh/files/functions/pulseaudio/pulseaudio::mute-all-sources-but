@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local name=$1
 local source_unmute=$(pulseaudio::list sources $name)
 local sources=($(pulseaudio::list -v sources $name))

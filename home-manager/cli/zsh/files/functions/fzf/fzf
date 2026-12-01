@@ -1,4 +1,7 @@
 # fzf with bat previews
+
+emulate -L zsh -o extended_glob
+
 local file_path preview_file=(-P '{}') query
 
 # NOTE fzf's --query options is annoying as it will fails to start if the

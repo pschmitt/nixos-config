@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 grep-ipv4 -p "|$" --line-buffered $@ | \
   GREP_COLORS='ms=01;34' grep-mac-address -p "|$"
 

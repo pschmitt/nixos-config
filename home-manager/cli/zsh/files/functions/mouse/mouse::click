@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local click_type="${1:-left}"
 dotoolc <<< "click $click_type"
 

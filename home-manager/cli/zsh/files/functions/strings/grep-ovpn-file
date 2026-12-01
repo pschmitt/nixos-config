@@ -1,4 +1,7 @@
 # Remove everyting between <ca></ca>, <cert></cert> etc.
+
+emulate -L zsh -o extended_glob
+
 sed -e '/<key\>/,/<\/key>/d' \
     -e '/<cert\>/,/<\/cert>/d' \
     -e '/<ca\>/,/<\/ca>/d' \

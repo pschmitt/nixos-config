@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local help usage="usage: $0 [-n COUNT]"
 local count=(--count 10) json
 zparseopts -D -E -K -- \

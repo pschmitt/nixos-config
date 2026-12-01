@@ -1,4 +1,7 @@
 # example usage: terminfo::zsh-bindkey-name '^H'
+
+emulate -L zsh -o extended_glob
+
 local interactive
 zparseopts -D -E -K -- {i,-interactive}=interactive
 local usage="usage: $0 KEY"

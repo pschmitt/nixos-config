@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 usb::disconnect "$@" || return 1
 usb::connect "$@"
 

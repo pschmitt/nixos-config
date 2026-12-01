@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 watch -d "lsusb $@ | sort"
 
 # vim: set ft=zsh et ts=2 sw=2 :

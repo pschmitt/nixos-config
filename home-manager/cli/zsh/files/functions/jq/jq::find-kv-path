@@ -1,4 +1,7 @@
 # Find path to key=value in json
+
+emulate -L zsh -o extended_glob
+
 local ignore_case
 zparseopts -D -K -E -- \
   {i,-ignore-case,-ignorecase}=ignore_case

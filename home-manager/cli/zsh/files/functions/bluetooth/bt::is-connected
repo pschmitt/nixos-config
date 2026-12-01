@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local name="$(bt::device-alias -i "$1")"
 local mac="$(bt::name-to-mac-address "$name")"
 

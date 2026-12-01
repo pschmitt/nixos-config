@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local text
 local count=2  # indent by 2 by default
 

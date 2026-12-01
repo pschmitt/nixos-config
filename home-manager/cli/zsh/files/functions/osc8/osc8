@@ -1,5 +1,8 @@
 # shellcheck shell=bash
 # see https://github.com/Alhadis/OSC8-Adoption
+
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 TEXT HYPERLINK"
 local help nonewline
 zparseopts -D -E -K -- \

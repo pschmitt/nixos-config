@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local reconnect silent notify profile
 local dev_alias preferred dev name pid other_pid
 local -a pids next_pids

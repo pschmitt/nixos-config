@@ -5,6 +5,8 @@
 #   pulseaudio::unload-module "$name"
 # done
 
+emulate -L zsh -o extended_glob
+
 local index
 for index in $(pactl list short modules | awk '/fake-sink/ { print $1 }' | tac)
 do

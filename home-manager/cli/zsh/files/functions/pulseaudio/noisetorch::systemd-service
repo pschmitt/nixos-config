@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 systemctl --user list-unit-files '*noisetorch*' --state enabled --output json | \
   jq -er '.[0].unit_file'
 

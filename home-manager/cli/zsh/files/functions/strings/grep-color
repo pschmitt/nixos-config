@@ -1,4 +1,7 @@
 # NOTE grep-color requires 'autoload -U colors && colors'
+
+emulate -L zsh -o extended_glob
+
 local usage="Usage: $0 COLOR"
 
 if [[ -z "$1" ]]

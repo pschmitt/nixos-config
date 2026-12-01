@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local device_name="$1"
 local property="$2"
 

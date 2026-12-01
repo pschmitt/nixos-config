@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local src
 # NOTE Ignore the soundboard monitor interface
 for src in $(pulseaudio::list -m sources --monitor-only -v soundboard --ignore-missing)

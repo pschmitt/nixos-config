@@ -1,4 +1,7 @@
 # Check if first char is an emoji
+
+emulate -L zsh -o extended_glob
+
 string::contains-emoji "${1[1]}"
 
 # vim: set ft=zsh et ts=2 sw=2 :

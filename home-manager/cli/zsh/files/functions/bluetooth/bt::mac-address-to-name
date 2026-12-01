@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local mac="$1"
 
 bluetoothctl devices Paired | jc -q --bluetoothctl | \

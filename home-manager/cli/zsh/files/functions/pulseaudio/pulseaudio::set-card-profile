@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local name=$1
 local profile=$2
 local card=$(pulseaudio::list cards $name)

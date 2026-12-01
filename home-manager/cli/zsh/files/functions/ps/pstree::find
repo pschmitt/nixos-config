@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local pid="$1"
 
 if [[ -z "$pid" ]]

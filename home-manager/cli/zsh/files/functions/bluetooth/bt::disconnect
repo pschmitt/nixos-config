@@ -1,4 +1,7 @@
 # Auto disconnect all known headsets
+
+emulate -L zsh -o extended_glob
+
 if [[ -z "$*" ]]
 then
   local mac

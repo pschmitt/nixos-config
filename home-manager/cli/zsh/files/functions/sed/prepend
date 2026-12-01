@@ -1,4 +1,7 @@
 # Prepend text to file or stdin
+
+emulate -L zsh -o extended_glob
+
 local usage="Usage: $0 CONTENT [FILE]"
 local -a extra_args=()
 

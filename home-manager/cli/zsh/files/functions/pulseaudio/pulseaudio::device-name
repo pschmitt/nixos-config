@@ -1,4 +1,7 @@
 # Get device name from friendly name
+
+emulate -L zsh -o extended_glob
+
 local object_type=$1
 local val=$2
 

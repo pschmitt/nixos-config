@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local extra_pattern
 
 zparseopts -D -K -E \

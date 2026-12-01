@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local json="$(sensors -j --no-adapter 2>/dev/null | jq 'del(.[].Adapter)')"
 local keys=($(jq -r 'keys | sort_by(ascii_downcase)[]' <<< "$json"))
 

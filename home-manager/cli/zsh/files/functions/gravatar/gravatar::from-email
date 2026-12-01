@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local size=(--size 500)
 local extension=(--extension png)
 zparseopts -D -E -K {s,-size}:=size {e,-extension}:=extension

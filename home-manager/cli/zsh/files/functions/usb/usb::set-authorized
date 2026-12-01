@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local help usage="usage: $0 [--force] VENDOR_ID PRODUCT_ID ON|OFF"
 
 local force

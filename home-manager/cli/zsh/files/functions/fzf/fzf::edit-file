@@ -1,4 +1,7 @@
 # fzf then open selected file in EDITOR
+
+emulate -L zsh -o extended_glob
+
 local stay
 local filter=(-f .) # default to .
 
