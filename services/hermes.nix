@@ -12,7 +12,6 @@ let
   dashboardPort = 9119;
   signalCliPort = 8712;
   hermesApiPort = 8642;
-  hermesHaMcpPort = 9585;
   signalCliDataDir = "${config.services.hermes-agent.stateDir}/.signal-cli";
   gpgHome = "${config.services.hermes-agent.stateDir}/.gnupg";
   ghConfigRoot = "${config.services.hermes-agent.stateDir}/.config/gh";
@@ -141,6 +140,8 @@ let
   # disk. List them here and they are removed before every start. Only these
   # keys: others (bitwarden, github) may have been added by hand.
   retiredMcpServers = [
+    # ha-mcp, replaced by the homeassistant plugin.
+    "home-assistant"
     "stricknani-importer"
     # The single GitHub server, split into github-gh-brkn-lol and github-pschmitt.
     "github"
@@ -161,11 +162,18 @@ let
       environment = "";
     };
   profileSettings = name: lib.recursiveUpdate modelRouting.settings (profileRouting name).settings;
-  homeAssistantMcp = {
-    url = "\${MCP_HERMES_HA_URL}";
-    connect_timeout = 30;
-    timeout = 90;
-  };
+  # Home Assistant left core for the official catalog plugin. Hermes' own
+  # `plugins install`/`enable` runs a uv venv sync against the read-only
+  # store path and fails, so install it declaratively. Pinned to the sha in
+  # hermes-agent's plugin-catalog/homeassistant.yaml.
+  hermesHaPlugin = pkgs.runCommandLocal "homeassistant" {
+    src = pkgs.fetchFromGitHub {
+      owner = "NousResearch";
+      repo = "hermes-official-plugins";
+      rev = "f814c83d070944b376f16b20379867d64cef3d4b"; # homeassistant 2.0.4
+      hash = "sha256-dbXHAJ8ooxQgj1XcIiihYwFFH+7xceRrYj5l/RpDzjo=";
+    };
+  } ''cp -r "$src/homeassistant" "$out"'';
   # Restricted Hermes profiles, served by the API server under /p/<name>/v1
   # (GATEWAY_MULTIPLEX_PROFILES). The main profile keeps every tool for
   # Signal, Matrix and the API server's default route (alles). Each profile
@@ -186,11 +194,9 @@ let
     # GitHub, n8n or logged-in browsers.
     anika = profileSettings "anika" // {
       agent.system_prompt = "";
-      # Home Assistant only through the MCP server. The plugin is installed for
-      # the main profile alone, and a HASS_TOKEN or `homeassistant` toolset
-      # here would make every start try to install it.
-      plugins.enabled = [ ];
-      mcp_servers.home-assistant = homeAssistantMcp;
+      plugins.enabled = [ "homeassistant" ];
+      # Tools only: the main profile owns the Home Assistant event connection.
+      platforms.homeassistant.enabled = false;
       platform_toolsets.api_server = [
         "web"
         "vision"
@@ -198,7 +204,7 @@ let
         "todo"
         "clarify"
         "session_search"
-        "home-assistant"
+        "homeassistant"
       ];
       platform_toolsets.signal = hermesProfiles.anika.platform_toolsets.api_server;
     };
@@ -216,7 +222,6 @@ let
     text = ''
       config="${config.services.hermes-agent.stateDir}/.hermes/config.yaml"
       [[ -f "$config" ]] || exit 0
-      yq -i 'del(.mcp_servers."home-assistant".headers)' "$config"
       # The API server's default route is the full main Hermes (alles); the
       # restricted toolsets moved to profiles (hermesProfiles).
       yq -i 'del(.platform_toolsets.api_server) | del(.known_plugin_toolsets.api_server)' "$config"
@@ -228,6 +233,13 @@ let
           install -d -m 0750 "$profiles/${name}"/{cron,sessions,logs,memories}
           install -m 0640 ${file} "$profiles/${name}/config.yaml"
           install -m 0600 ${config.sops.templates."hermes/profile-${name}.env".path} "$profiles/${name}/.env"
+          ${lib.optionalString (lib.elem "homeassistant" hermesProfiles.${name}.plugins.enabled) ''
+            # The module links extraPlugins into the main profile only. The
+            # empty plugins/homeassistant dir stops the left-core migration
+            # from trying to install it.
+            install -d -m 0750 "$profiles/${name}"/plugins/homeassistant
+            ln -sfn ${hermesHaPlugin} "$profiles/${name}/plugins/nix-managed-homeassistant"
+          ''}
         '') hermesProfileFiles
       )}
       for name in ${lib.escapeShellArgs retiredMcpServers}
@@ -276,7 +288,6 @@ in
 {
   imports = [
     inputs.hermes-agent.nixosModules.default
-    ../modules/ha-mcp.nix
     ../modules/hermes-routing.nix
   ];
 
@@ -303,7 +314,6 @@ in
         group = config.services.hermes-agent.group;
         mode = "0400";
       };
-      "hermes/home-assistant/mcp-path" = config.sops.mkHostSecret { mode = "0400"; };
       "hermes/matrix/password" = config.sops.mkHostSecret {
         mode = "0400";
       };
@@ -407,35 +417,17 @@ in
       "hermes/profile-anika.env" = {
         content = ''
           API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/anikaKey"}
-          MCP_HERMES_HA_URL=http://127.0.0.1:${toString hermesHaMcpPort}${
-            config.sops.placeholder."hermes/home-assistant/mcp-path"
-          }
+          HASS_URL=https://ha.${config.domains.main}
+          HASS_TOKEN=${config.sops.placeholder."hermes/home-assistant/llat"}
           ${(profileRouting "anika").environment}
         '';
         owner = config.services.hermes-agent.user;
         mode = "0400";
         restartUnits = [ "hermes-agent.service" ];
       };
-      "hermes/ha-mcp-token.env" = {
-        content = ''
-          HOMEASSISTANT_TOKEN=${config.sops.placeholder."hermes/home-assistant/llat"}
-        '';
-        mode = "0400";
-        restartUnits = [ "${config.virtualisation.oci-containers.backend}-ha-mcp-hermes.service" ];
-      };
-      "hermes/ha-mcp-path.env" = {
-        content = ''
-          MCP_SECRET_PATH=${config.sops.placeholder."hermes/home-assistant/mcp-path"}
-        '';
-        mode = "0400";
-        restartUnits = [ "${config.virtualisation.oci-containers.backend}-ha-mcp-hermes.service" ];
-      };
       "hermes/mcp.env" = {
         content = ''
           MCP_N8N_API_KEY=${config.sops.placeholder."n8n/mcp/token"}
-          MCP_HERMES_HA_URL=http://127.0.0.1:${toString hermesHaMcpPort}${
-            config.sops.placeholder."hermes/home-assistant/mcp-path"
-          }
           HERMES_AGENT_HELP_GUIDANCE=For GitHub interactions, prefer the gh-brkn-lol account by default: use the github-gh-brkn-lol MCP server or gh-brkn-lol command. Use the github-pschmitt MCP server or gh-pschmitt command only when the pschmitt account is specifically needed; verify identity before account-sensitive actions and do not switch credentials without explicit instruction. For host Nix changes, initialize the checkout with hermes-nixos-init if ${hermesNixFlakeDir} is missing, edit that checkout, run nixos-rebuild dry-build --flake ${hermesNixFlakeDir}#rofl-10, then run hermes-nixos-apply to request the privileged switch.
           HASS_URL=https://ha.${config.domains.main}
           HASS_TOKEN=${config.sops.placeholder."hermes/home-assistant/llat"}
@@ -499,31 +491,13 @@ in
   };
 
   services = {
-    ha-mcp.instances.hermes = {
-      homeAssistantUrl = "https://ha.${config.domains.main}";
-      tokenEnvironmentFile = config.sops.templates."hermes/ha-mcp-token.env".path;
-      serverEnvironmentFile = config.sops.templates."hermes/ha-mcp-path.env".path;
-      port = hermesHaMcpPort;
-    };
     hermes-agent = {
       enable = true;
       package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
         version = hermesVersion;
         pmPackages = hermesPmPackages;
       };
-      # Home Assistant left core for the catalog plugin. Hermes' own
-      # `plugins install`/`enable` runs a uv venv sync against the read-only
-      # store path and fails, so install it declaratively. Pinned to the sha
-      # in hermes-agent's plugin-catalog/homeassistant.yaml.
-      extraPlugins = [
-        (pkgs.fetchFromGitHub {
-          name = "homeassistant";
-          owner = "NousResearch";
-          repo = "hermes-homeassistant";
-          rev = "ba30cb0cf86c52bdb5cde98974bc062e97966529"; # 2.0.1
-          hash = "sha256-Pg4smvkiVpmcmUola0rziMBfq5V7UjzX8864Dem76pI=";
-        })
-      ];
+      extraPlugins = [ hermesHaPlugin ];
       addToSystemPackages = true;
       stateDir = "/srv/hermes";
       workingDirectory = "/srv/hermes/workspace";
@@ -582,7 +556,6 @@ in
             connect_timeout = 30;
             timeout = 90;
           };
-          home-assistant = homeAssistantMcp;
           immich = {
             command = "${pkgs.immich-mcp}/bin/ImmichMCP";
             args = [ "--stdio" ];
@@ -796,11 +769,9 @@ in
 
       hermes-agent = {
         after = [
-          "${config.virtualisation.oci-containers.backend}-ha-mcp-hermes.service"
           "signal-cli-daemon.service"
         ];
         wants = [
-          "${config.virtualisation.oci-containers.backend}-ha-mcp-hermes.service"
           "signal-cli-daemon.service"
         ];
         environment = {
