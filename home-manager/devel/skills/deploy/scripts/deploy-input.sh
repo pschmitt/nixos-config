@@ -1,0 +1,256 @@
+#!/usr/bin/env bash
+
+# Bump one flake input of nixos-config, push it, restart nixos-upgrade on the
+# given hosts and wait until each has switched. Exit codes: 0 deployed (or the
+# input was already current), 1 a step failed, 2 usage, 3 timeout.
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") [OPTIONS] INPUT HOST...
+
+Bump INPUT in nixos-config's flake.lock, commit (signed) and push it, then
+restart nixos-upgrade.service on every HOST and wait for the switch. Run it as
+a background command; it prints one line per step.
+
+Options:
+  -m, --message TEXT   Commit message (default: "Update INPUT to SHORTREV").
+                       Put the harness attribution lines in it.
+  --unit UNIT          After the switch, check that UNIT is active and that
+  --grep TEXT          TEXT occurs in the files of the package UNIT runs (the
+                       store path in its ExecStart). Both or neither.
+  --repo DIR           nixos-config checkout (default: \$NIXOS_CONFIG or
+                       ~/devel/private/pschmitt/nixos-config.git)
+  --timeout SECONDS    Give up waiting for a host after this long (default: 3600)
+  --no-deploy          Only bump, commit and push
+  -h, --help           Show this help
+
+The Concord claim for each host (deploy:<host>) stays with the caller.
+EOF
+}
+
+log() {
+  printf '%s %s\n' "$(date +%H:%M:%S)" "$*"
+}
+
+# Run a command on HOST: locally on this machine, over SSH elsewhere (never
+# SSH to yourself).
+on_host() {
+  local host="$1"
+  shift
+  if [[ "$host" == "$(hostname)" ]]
+  then
+    bash -c "$*"
+  else
+    ssh -o BatchMode=yes "$host" "$*"
+  fi
+}
+
+locked_rev() {
+  jq -r --arg input "$1" '.nodes[$input].locked.rev // empty' flake.lock
+}
+
+bump() {
+  local input="$1" message="$2" old new
+
+  if [[ -n "$(git status --porcelain -- flake.lock)" ]]
+  then
+    printf 'flake.lock has uncommitted changes (someone else'"'"'s?); not touching it\n' >&2
+    return 1
+  fi
+  git pull --rebase --autostash -q || return 1
+
+  old="$(locked_rev "$input")"
+  if [[ -z "$old" ]]
+  then
+    printf 'No input %s in flake.lock\n' "$input" >&2
+    return 1
+  fi
+  nix flake update "$input" >/dev/null 2>&1 || {
+    printf 'nix flake update %s failed\n' "$input" >&2
+    return 1
+  }
+  new="$(locked_rev "$input")"
+  if [[ "$old" == "$new" ]]
+  then
+    log "$input is already at ${new:0:7}; nothing to commit"
+    return 0
+  fi
+
+  if [[ -z "$message" ]]
+  then
+    message="Update ${input} to ${new:0:7}"
+  fi
+  git commit -q -S -m "$message" -- flake.lock || return 1
+  git push -q || {
+    git pull --rebase -q || return 1
+    git push -q || return 1
+  }
+  log "bumped $input ${old:0:7} -> ${new:0:7} in $(git rev-parse --short HEAD), pushed"
+}
+
+# Restart the upgrade and wait for it to leave "activating" (the oneshot stays
+# activating for the whole upgrade).
+upgrade() {
+  local host="$1" timeout="$2" before after started state
+
+  before="$(on_host "$host" 'readlink -f /run/current-system')" || {
+    printf '%s: unreachable\n' "$host" >&2
+    return 1
+  }
+  on_host "$host" 'sudo -n systemctl restart --no-block nixos-upgrade.service' || return 1
+  log "$host: upgrade started"
+
+  started="$(date +%s)"
+  sleep 5
+  while :
+  do
+    state="$(on_host "$host" 'systemctl show -P ActiveState nixos-upgrade.service')"
+    if [[ "$state" != activating ]]
+    then
+      break
+    fi
+    if (( $(date +%s) - started > timeout ))
+    then
+      printf '%s: still upgrading after %ss; last line: %s\n' "$host" "$timeout" \
+        "$(on_host "$host" 'journalctl -u nixos-upgrade -n 1 --no-pager -o cat')" >&2
+      return 3
+    fi
+    sleep 15
+  done
+
+  if ! on_host "$host" 'journalctl -u nixos-upgrade -n 20 --no-pager -o cat' | grep -q 'Finished NixOS Upgrade'
+  then
+    printf '%s: upgrade did not finish cleanly:\n' "$host" >&2
+    on_host "$host" 'journalctl -u nixos-upgrade -n 15 --no-pager -o cat' >&2
+    return 1
+  fi
+  after="$(on_host "$host" 'readlink -f /run/current-system')"
+  if [[ "$before" == "$after" ]]
+  then
+    log "$host: finished, system unchanged (${after##*/})"
+  else
+    log "$host: switched to ${after##*/}"
+  fi
+  if on_host "$host" 'journalctl -u nixos-upgrade -n 40 --no-pager -o cat' | grep -qi 'reboot'
+  then
+    log "$host: the upgrade log mentions a reboot; check it, do not reboot unasked"
+  fi
+}
+
+# The new version is really running: UNIT is active and its package contains TEXT.
+verify() {
+  local host="$1" unit="$2" text="$3" check
+
+  # shellcheck disable=SC2016  # expanded on the host
+  check='p=$(systemctl show -P ExecStart '"$unit"' | grep -o "/nix/store/[^ ;]*" | head -1)
+    [ -n "$p" ] || exit 4
+    systemctl is-active --quiet '"$unit"' || exit 5
+    root=${p#/nix/store/}
+    grep -rqF -- '"$(printf '%q' "$text")"' "/nix/store/${root%%/*}" || exit 6'
+  on_host "$host" "$check"
+  case "$?" in
+    0)
+      log "$host: $unit is active and runs the new version"
+      ;;
+    4)
+      printf '%s: %s has no store path in ExecStart\n' "$host" "$unit" >&2
+      return 1
+      ;;
+    5)
+      printf '%s: %s is not active\n' "$host" "$unit" >&2
+      return 1
+      ;;
+    *)
+      printf '%s: %s does not contain %s; the old version may still run\n' "$host" "$unit" "$text" >&2
+      return 1
+      ;;
+  esac
+}
+
+main() {
+  local message="" unit="" text="" timeout=3600 deploy=1 repo
+  repo="${NIXOS_CONFIG:-$HOME/devel/private/pschmitt/nixos-config.git}"
+
+  while [[ -n "${1:-}" ]]
+  do
+    case "$1" in
+      -h|--help)
+        usage
+        return 0
+        ;;
+      -m|--message)
+        message="${2:?}"
+        shift 2
+        ;;
+      --unit)
+        unit="${2:?}"
+        shift 2
+        ;;
+      --grep)
+        text="${2:?}"
+        shift 2
+        ;;
+      --repo)
+        repo="${2:?}"
+        shift 2
+        ;;
+      --timeout)
+        timeout="${2:?}"
+        shift 2
+        ;;
+      --no-deploy)
+        deploy=
+        shift
+        ;;
+      -*)
+        printf 'Unknown option %s\n' "$1" >&2
+        usage >&2
+        return 2
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+
+  local input="${1:-}"
+  shift || true
+  if [[ -z "$input" ]] || { [[ -n "$deploy" ]] && [[ "$#" -eq 0 ]]; }
+  then
+    usage >&2
+    return 2
+  fi
+  if [[ -n "$unit" && -z "$text" ]] || [[ -z "$unit" && -n "$text" ]]
+  then
+    printf -- '--unit and --grep go together\n' >&2
+    return 2
+  fi
+
+  cd "$repo" || return 1
+  bump "$input" "$message" || return 1
+  if [[ -z "$deploy" ]]
+  then
+    return 0
+  fi
+
+  local host rc=0
+  for host in "$@"
+  do
+    upgrade "$host" "$timeout" || {
+      rc=$?
+      continue
+    }
+    if [[ -n "$unit" ]]
+    then
+      verify "$host" "$unit" "$text" || rc=1
+    fi
+  done
+  return "$rc"
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
+then
+  main "$@"
+fi
+
+# vim: set ft=sh et ts=2 sw=2 :
