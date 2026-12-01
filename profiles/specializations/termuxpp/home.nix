@@ -192,6 +192,8 @@ in
         next.action = "next-session";
         previous.action = "previous-session";
       };
+      # The same inside tmux: with a single window, create one.
+      create-tmux-window-on-single-window-switch = true;
       # The session and tmux window pickers open in the middle of the
       # terminal, above the keyboard while it is shown.
       picker-position = "terminal";
