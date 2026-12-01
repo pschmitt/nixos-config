@@ -111,7 +111,9 @@ in
                         default = null;
                         description = ''
                           `source_change` evaluates new pushes (the upstream default); `interval`
-                          evaluates the branch head every checkInterval seconds, ignoring pushes.
+                          evaluates the branch head every checkInterval seconds, ignoring pushes,
+                          and builds with `--rebuild` as a reproducibility check, so its outputs
+                          must already be valid on the builder (never true on ephemeral agents).
                         '';
                       };
                       checkInterval = lib.mkOption {
