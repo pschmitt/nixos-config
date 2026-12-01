@@ -64,6 +64,7 @@ in
         main = hydra;
         main-arm = arm;
       };
+      workers = armWorkers;
     };
     declaroid = {
       jobsets.main = hydra;
