@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local help
 local usage="usage: $0 [--compact] [--filter FILTER] [--json] [--urlmatch] [--title] [--exact] [--output FIELD] [--field FIELD] [SEARCH_TERM]"
 local urlmatch titlematch exact output json compact field show_ids

@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 sudo systemctl stop bluetooth
 sudo rfkill unblock bluetooth
 sudo rmmod btusb

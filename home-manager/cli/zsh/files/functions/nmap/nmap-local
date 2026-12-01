@@ -1,4 +1,7 @@
 # NMAP local network
+
+emulate -L zsh -o extended_glob
+
 local dev_type=()
 local wired
 local wireless

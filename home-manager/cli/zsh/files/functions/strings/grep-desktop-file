@@ -1,4 +1,7 @@
 # Remove all translated fields (eg: Name[de]=Firefox)
+
+emulate -L zsh -o extended_glob
+
 grep -vE '^\w+\[.+\]=' $@
 
 # vim: set ft=zsh et ts=2 sw=2 :

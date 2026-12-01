@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 command jq -L "${XDG_CONFIG_HOME}/jq" "$@"
 
 # vim: set ft=zsh et ts=2 sw=2 :

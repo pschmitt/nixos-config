@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [--format DATE_FMT] START_DATE PROGRESS_PCT"
 
 local help date_fmt=(-f '%Y-%m-%d %H:%M:%S')

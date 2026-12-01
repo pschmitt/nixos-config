@@ -11,6 +11,9 @@
 # ps::attach-to-pid -2 1234             # stderr only
 # ps::attach-to-pid -i 1234             # interactive: feed stdin + view output
 # ps::attach-to-pid --tail 1234         # fallback to tailing /proc/$pid/fd/1,2
+
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [-H|--host HOST] [-0|--stdin] [-1|--stdout] [-2|--stderr] [-i|--interactive] [-p|--prefix] [--strace] [--tail] PID|QUERY..."
 local target_fds=(1 2)
 local show_pid=0

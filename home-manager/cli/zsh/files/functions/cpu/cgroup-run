@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="$0 [-c CPU_QUOTA] [-w CPU_WEIGHT] [-m MEM_HIGH] [-M MEM_MAX] [-i IO_WEIGHT] COMMAND"
 local default_cpu_quota=50
 local default_cpu_weight=30

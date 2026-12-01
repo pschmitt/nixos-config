@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local ip_addr=$(network::default-lan-ip)
 
 if [[ -z "$ip_addr" ]]

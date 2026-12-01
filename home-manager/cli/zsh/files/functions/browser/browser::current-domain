@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local u
 for u in $(browser::current-url)
 do

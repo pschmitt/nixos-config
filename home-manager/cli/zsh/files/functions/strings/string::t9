@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="$0 WORD"
 local i char
 

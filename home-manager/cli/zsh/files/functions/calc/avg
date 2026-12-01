@@ -1,5 +1,8 @@
 # Usage: echo "1 3 6" | avg
 # Usage: echo "1 3 6" | avg -f .3
+
+emulate -L zsh -o extended_glob
+
 local format=(-f .1)
 local input
 

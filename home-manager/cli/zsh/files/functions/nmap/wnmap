@@ -1,4 +1,7 @@
 # NMAP wrapped in watch
+
+emulate -L zsh -o extended_glob
+
 local interval=(-n 2)
 local notitle
 local differences

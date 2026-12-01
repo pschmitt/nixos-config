@@ -1,4 +1,7 @@
 # Usage: gnome-keyring::item-attribute ATTR CRITERIA..
+
+emulate -L zsh -o extended_glob
+
 local attr="$1"
 shift
 

@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local help usage="usage: $0 HYPERLINK [IMG] [IMGCAT_ARGS]"
 
 zparseopts -D -E -K -- \

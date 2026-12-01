@@ -1,5 +1,8 @@
 # udev is a bit particular in regards to exit codes
 # returning != 0 seems to break bt mice setup
+
+emulate -L zsh -o extended_glob
+
 local name="$@[-1]"
 
 if [[ -z "$name" ]]

@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local tiktok ha_cloud
 zparseopts -D -E -K \
   {t,-tiktok}=tiktok \

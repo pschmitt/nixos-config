@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [-w WIDTH] [INPUT] [OUTPUT]"
 local help width background=(-b none)
 zparseopts -D -E -K -- \

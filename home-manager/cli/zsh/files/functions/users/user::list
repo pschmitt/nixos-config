@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local filter="$1"
 
 getent passwd | cut -d: -f1 | grep -E "$filter"

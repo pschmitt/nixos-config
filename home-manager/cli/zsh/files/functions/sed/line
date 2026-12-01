@@ -1,5 +1,8 @@
 # output a specific line of a file
 # $1: line number ; $2: file
+
+emulate -L zsh -o extended_glob
+
 local usage="Usage: $0 LINE[,LINE] FILE"
 
 case "$1" in

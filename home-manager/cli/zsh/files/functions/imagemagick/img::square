@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [-s SIZE] [--crop | --color FILL_COLOR] [INPUT] [OUTPUT]"
 local help size fill_color=(-f white) crop
 

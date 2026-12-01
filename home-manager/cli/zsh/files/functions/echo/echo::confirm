@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local noemoji
 local query_emoji=(--query-emoji "${fg_bold[blue]}${reset_color}")
 zparseopts -K -D -E \

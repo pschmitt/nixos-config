@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 APP [SOURCE]"
 local app="$1"
 local source="$2"

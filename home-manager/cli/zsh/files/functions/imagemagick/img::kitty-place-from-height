@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local height_px="$1"
 
 if [[ -z $height_px ]]

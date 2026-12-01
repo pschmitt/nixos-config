@@ -1,4 +1,7 @@
 # From config
+
+emulate -L zsh -o extended_glob
+
 sed -nr 's/^LastUsedInput *= *"([^"]*)"?/\1/p' ${XDG_CONFIG_HOME}/noisetorch/config.toml
 
 # From systemd service

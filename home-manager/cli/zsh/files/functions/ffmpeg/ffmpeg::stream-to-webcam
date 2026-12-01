@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 STREAM_URL [CAMERA_DEVICE]"
 local url="$1"
 local cam_device="${2:-/dev/video20}"

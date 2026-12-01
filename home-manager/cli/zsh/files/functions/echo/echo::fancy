@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 if [[ -n "$ECHO_SILENCE" ]]
 then
   return

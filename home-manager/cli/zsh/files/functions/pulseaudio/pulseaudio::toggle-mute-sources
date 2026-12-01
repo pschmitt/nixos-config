@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 if pulseaudio::default-source-is-muted
 then
   pulseaudio::mute-all-sources-but-default && echo "unmuted"

@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local extra_pattern
 
 # https://superuser.com/a/1813287

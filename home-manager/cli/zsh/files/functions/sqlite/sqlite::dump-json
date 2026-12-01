@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [-w WHERE_QUERY] DB_FILE TABLE"
 
 local where_query

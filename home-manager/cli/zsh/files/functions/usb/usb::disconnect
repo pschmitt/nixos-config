@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 usb::set-authorized "$@" "off"
 
 # vim: set ft=zsh et ts=2 sw=2 :

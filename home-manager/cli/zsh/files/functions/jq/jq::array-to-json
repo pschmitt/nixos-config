@@ -1,5 +1,8 @@
 # NOTE jq::array-to-json -n return null instead of an empty array if -n is
 # provided
+
+emulate -L zsh -o extended_glob
+
 local null
 zparseopts -D -E -- {n,-null}=null
 

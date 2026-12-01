@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="Usage: $0 CMD [ARGS] [QUERY] FILE or echo 'InputString' | $0 CMD [ARGS] [QUERY]"
 
 local file

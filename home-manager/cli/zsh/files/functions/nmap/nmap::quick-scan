@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local network="$1"
 grc nmap -sn -oG - "$network" | awk -v IGNORECASE=1 '/Status: Up/ {print $2}'
 

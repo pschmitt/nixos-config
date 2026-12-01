@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [--height PX] [--align ALIGN] [-p PIXELATION] [FILE]
 
 PIXELATION: k(itty) | s(ixel) | i(term2) | h(alf) | q(uarter), like timg -p

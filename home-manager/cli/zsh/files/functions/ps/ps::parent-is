@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="Usage: $0 PID PARENT_NAME"
 local pid="$1"
 local parent="$2"

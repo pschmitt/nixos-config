@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local name=$1
 local action="${2:-toggle}"
 local sink=$(pulseaudio::list -m sinks $name)

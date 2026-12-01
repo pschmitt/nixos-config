@@ -1,5 +1,8 @@
 # Usage: screenrecord::record REGION FILE [WF-RECORDER-ARGS...]
 # Records REGION (slurp geometry) with the share-picker border and stop badge.
+
+emulate -L zsh -o extended_glob
+
 local region=$1 output=$2
 shift 2
 

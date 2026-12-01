@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [--verbose] [--no-callback]"
 local help no_callback verbose
 zparseopts -D -E -K -- \

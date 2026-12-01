@@ -1,4 +1,7 @@
 # connect/disconnect
+
+emulate -L zsh -o extended_glob
+
 local action="$1"
 local name
 local mac

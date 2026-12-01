@@ -1,4 +1,7 @@
 # https://junegunn.github.io/fzf/tips/ripgrep-integration/
+
+emulate -L zsh -o extended_glob
+
 (
   local cmd_reload='
     rg --column --color=always --smart-case {q} |

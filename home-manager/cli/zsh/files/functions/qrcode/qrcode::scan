@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="Usage: qrcode::scan [-h|--help] [CAMERA_NAME|DEVICE_PATH]"
 local help camera camera_device result zbarcam_status
 local -a zbarcam_args

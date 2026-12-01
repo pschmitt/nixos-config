@@ -1,4 +1,7 @@
 # kill -SIGUSR1 "$KITTY_PID"
+
+emulate -L zsh -o extended_glob
+
 pkill -USR1 kitty
 
 # vim: set ft=zsh et ts=2 sw=2 :

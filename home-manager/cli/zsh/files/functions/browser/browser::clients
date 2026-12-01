@@ -1,5 +1,8 @@
 # The browsers on this machine connected to browser-daemon's local tab API
 # (browser nodes).
+
+emulate -L zsh -o extended_glob
+
 local help json_output
 local usage="usage: $0 [--json]"
 zparseopts -D -K -E -- \

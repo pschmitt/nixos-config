@@ -1,4 +1,7 @@
 # like typeset array, but in worse
+
+emulate -L zsh -o extended_glob
+
 local noexpand
 local sep=(-s "\n")
 
@@ -15,7 +18,6 @@ then
 fi
 
 local args=("$@")
-setopt local_options
 unsetopt nomatch
 # https://unix.stackexchange.com/a/572404
 echo "${(pj:$sep:)args}"

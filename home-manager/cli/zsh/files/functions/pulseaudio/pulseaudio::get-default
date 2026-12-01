@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local friendly_name
 zparseopts -D -K -E \
   f=friendly_name -friendly-name=friendly_name

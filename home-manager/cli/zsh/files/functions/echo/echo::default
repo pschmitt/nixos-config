@@ -1,4 +1,7 @@
 # usage: echo $var_that_might_by_empty | echo::default "N/A"
+
+emulate -L zsh -o extended_glob
+
 local in=$(cat)
 if [[ -n $in ]]
 then

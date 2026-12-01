@@ -1,4 +1,7 @@
 # jwt token decoder
+
+emulate -L zsh -o extended_glob
+
 local usage
 read -r -d '' usage <<EOF
 usage: $0 [--help] [--raw] [--header|--signature] JWT_TOKEN

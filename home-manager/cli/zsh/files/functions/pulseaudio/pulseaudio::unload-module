@@ -1,4 +1,7 @@
 # Check if called with module index, if yes proceed by directly removing it
+
+emulate -L zsh -o extended_glob
+
 if [[ "$1" =~ ^[0-9]+$ ]]
 then
   pactl unload-module "$1"

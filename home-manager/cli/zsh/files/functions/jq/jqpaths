@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local with_values
 zparseopts -D -E -K -- {v,-values,-with-values}=with_values
 

@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local with_host
 zparseopts -D -K -E {-with-host,-host}=with_host
 local filter='.[0].ports.port[]["+@portid"]'

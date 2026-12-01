@@ -1,4 +1,7 @@
 # Extract a field value from a systemd service file
+
+emulate -L zsh -o extended_glob
+
 local usage="Usage: $0 [--user] UNIT [FIELD]"
 local help
 local section=(-s Service)

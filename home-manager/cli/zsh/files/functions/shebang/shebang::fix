@@ -1,5 +1,8 @@
 # Inspired by termux-fix-shebang
 # https://github.com/termux/termux-tools/blob/master/scripts/termux-fix-shebang.in
+
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 FILE [FILE..]"
 if [[ $# -eq 0 || "$1" =~ ^--?h(elp)?$ ]]
 then

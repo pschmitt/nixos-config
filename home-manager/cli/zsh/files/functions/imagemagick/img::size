@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local usage="usage: $0 [-n] [--width|--height] FILE"
 local help output nonewline
 zparseopts -D -E -K -- \

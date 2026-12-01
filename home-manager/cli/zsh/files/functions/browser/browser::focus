@@ -1,4 +1,7 @@
 # Try to focus tab (works only if tab id provided)
+
+emulate -L zsh -o extended_glob
+
 if browser-daemon tabs --local activate "$1" &>/dev/null
 then
   return 0

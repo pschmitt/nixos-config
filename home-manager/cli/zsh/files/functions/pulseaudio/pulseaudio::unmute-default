@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 pulseaudio::unmute-default-source
 pulseaudio::unmute-default-sink
 

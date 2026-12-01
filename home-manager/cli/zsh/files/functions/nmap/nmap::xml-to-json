@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 yq -p xml -o json '.nmaprun' | \
   jq -e '[
     if (.host | type == "array")

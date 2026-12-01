@@ -1,4 +1,7 @@
 # same as fzf::rg, but the text input is used to filter on filenames
+
+emulate -L zsh -o extended_glob
+
 local pattern="${@[-1]}"
 set -- ${@[1,-2]}
 local data

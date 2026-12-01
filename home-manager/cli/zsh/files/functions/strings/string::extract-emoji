@@ -1,6 +1,9 @@
 # NOTE the optional \uFE0F part is for emoji with variation selectors
 # without it, the emoji might be altered
 # ie: 🛠️ would become 🛠
+
+emulate -L zsh -o extended_glob
+
 rg --color=never -o '\p{Emoji}(\uFE0F)?'
 
 # vim: set ft=zsh et ts=2 sw=2 :

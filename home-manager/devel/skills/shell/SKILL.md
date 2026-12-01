@@ -51,6 +51,34 @@ Use this skill for bash, sh, and zsh work.
 - Standalone scripts: check each command that can fail (`cmd || return 1`) rather than relying on `set -e` alone.
 - Scripts wrapped in Nix: follow the repo `AGENTS.md` ("Shell scripts in Nix"); `pkgs.writeShellApplication` adds `set -euo pipefail` and build-time shellcheck.
 
+## Autoloaded zsh functions
+
+The functions under `home-manager/cli/zsh/files/functions` and the private
+`hm/zsh/files/functions` run inside the user's interactive shell and inherit
+its options, which are not zsh's defaults (`noclobber`, `extendedglob`,
+`pushdminus`, `rcquotes`, ...). A function must not depend on them.
+
+- Start every function file with `emulate -L zsh -o extended_glob` (after
+  its leading comment block). Plain `emulate -L zsh` resets `noclobber`,
+  `extendedglob`, `pushdminus` and `rcquotes`, keeps `autopushd`, and scopes
+  options, traps and patterns to the function, so a `setopt`, or an INT/TERM
+  trap, no longer leaks into the user's shell after the function returns.
+  Set further options after it (`setopt nullglob pipefail`).
+- Exceptions: completion functions (`_*` using `compadd`, `_arguments`,
+  `_describe`, ...) already run under `_comp_options`, and `zdbg`, which
+  must run commands under the user's real options.
+- Still write `>|` to overwrite a file that exists, such as one from
+  `mktemp`: code outside such a function (plugins, one-off commands) runs
+  under `noclobber`. On 2026-12-01 `wifi::tail` failed on its own `mktemp`
+  file because the test ran in a bare `zsh -c` without the user's options.
+- Test functions under the user's options, not in a bare `zsh -f`:
+  `setopt noclobber extendedglob rcquotes pushdminus` first, or compare old
+  and new output with the function digest loaded in such a shell.
+- A background job (`cmd &`) in a function ignores Ctrl-C and outlives the
+  pipeline. Kill it by PID in a trap (`pid=$!`,
+  `trap "kill $pid 2>/dev/null" EXIT INT TERM HUP`); `kill %1` from a
+  subshell is unreliable.
+
 ## One-off commands in zsh
 
 An agent's command line runs in zsh, which differs from bash where loops over

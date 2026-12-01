@@ -1,5 +1,8 @@
 # The active tab of the focused window (else of the first window, when no
 # browser window has the focus): id, title and URL, tab-separated.
+
+emulate -L zsh -o extended_glob
+
 browser-daemon tabs --local --active --json | jq -er '
   (map(select(.focused_window)) | if length > 0 then . else null end) as $focused
   | ($focused // .)

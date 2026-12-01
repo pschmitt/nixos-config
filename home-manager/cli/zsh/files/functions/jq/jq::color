@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local help no_color=$NO_COLOR
 zparseopts -D -E -- \
   {h,-help}=help \

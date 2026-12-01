@@ -9,6 +9,9 @@
 #   --hidden         : include dotfiles (adds fd --hidden)
 #   --no-ignore      : ignore .gitignore (adds fd -I)
 #   -h|--help        : show usage
+
+emulate -L zsh -o extended_glob
+
 local usage
 read -r -d '' usage <<EOF
 $0 [options]

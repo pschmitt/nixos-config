@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local email url
 gravatar::from-email $@ | read -r email url
 echo_info "Gravatar URL: $url"

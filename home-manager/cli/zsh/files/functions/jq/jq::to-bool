@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local val="$1"
 [[ -n $val ]] && print true || print false
 

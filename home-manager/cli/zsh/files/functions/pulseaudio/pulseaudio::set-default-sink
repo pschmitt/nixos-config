@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 local name=$1
 local sink=$(pulseaudio::list sinks $name)
 

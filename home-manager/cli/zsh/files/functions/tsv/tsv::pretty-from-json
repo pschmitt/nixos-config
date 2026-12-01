@@ -1,3 +1,5 @@
+emulate -L zsh -o extended_glob
+
 setopt localoptions pipefail
 
 local usage="usage: $0 [--no-header]"
