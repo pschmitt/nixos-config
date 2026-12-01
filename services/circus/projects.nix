@@ -121,12 +121,12 @@ in
       };
       # main cancels an older push's builds, so with frequent pushes the slow native
       # ARM builds (the phone systems, their packages) never finished. This jobset
-      # evaluates the ARM packages every two hours and lets its builds run to the end.
+      # evaluates the ARM packages on every push and never cancels their builds.
+      # Not an interval jobset: Circus builds those with --rebuild (a
+      # reproducibility check), which fails on fresh GitHub runners.
       jobsets.arm = {
         expression = "circusJobs.packages.aarch64-linux";
         systems = [ "aarch64-linux" ];
-        triggerMode = "interval";
-        checkInterval = 2 * 60 * 60;
         onlyBuildLatest = false;
       };
       workers = armWorkers // kvmWorkers;
