@@ -395,6 +395,9 @@ in
         enable = true;
         circusUrl = "http://127.0.0.1:${toString serverPort}";
         userSessions = true;
+        # Reused builds point at the producing build's log, which Circus stops serving
+        # once that build is pruned: the dashboard reads the file itself.
+        circusLogs.group = "circus-logs";
         # README badges (/badge/<repo>.svg), read with apiKeyFile.
         publicBadges = cfg.rworkerPool.enable || cfg.githubWebhook.enable;
         # Bump-to-front buttons, for users whose own Circus role allows it.
