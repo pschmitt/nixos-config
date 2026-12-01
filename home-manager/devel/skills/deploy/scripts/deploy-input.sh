@@ -138,10 +138,14 @@ upgrade() {
   else
     log "$host: switched to ${after##*/}"
   fi
-  # "Reboot is advised" (kernel or systemd changed); not "Reboot not required".
-  if on_host "$host" 'journalctl -u nixos-upgrade -n 40 --no-pager -o cat' | grep -i 'reboot' | grep -qvi 'not required'
+  # A reboot is pending when the kernel or systemd differs from the booted system.
+  # The upgrade log's "Reboot is advised" also appears when only the initrd was
+  # rebuilt, which the running system does not use (2026-12-01, rofl-13/14/16).
+  local pending
+  pending="$(on_host "$host" 'for p in kernel systemd; do [ "$(readlink -f /run/booted-system/$p)" = "$(readlink -f /run/current-system/$p)" ] || printf "%s " "$p"; done')"
+  if [[ -n "$pending" ]]
   then
-    log "$host: the upgrade log mentions a reboot; check it, do not reboot unasked"
+    log "$host: reboot pending (${pending% } changed since boot); do not reboot unasked"
   fi
 }
 

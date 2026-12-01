@@ -84,8 +84,10 @@ gotchas). This skill is the order of steps.
    for a string the program prints (a log message), never for a code comment: comments are not
    in the binary. Many packages are `wrapProgram` wrappers: `bin/NAME` is then a short bash
    script with no strings of the program, and the program itself is `bin/.NAME-wrapped`; grep
-   that one (2026-11-29, luks-ssh-unlock). Read the end of the journal: if it says a reboot is needed, tell the
-   user instead of rebooting. A `just deploy` SSH timeout is not a failure until you checked
+   that one (2026-11-29, luks-ssh-unlock). A reboot is pending only when `/run/booted-system/kernel` or
+   `/run/booted-system/systemd` differs from `/run/current-system`; then tell the user
+   instead of rebooting. The journal's "Reboot is advised" also shows when only the
+   initrd was rebuilt, which needs no reboot (2026-12-01, rofl-13/14/16). A `just deploy` SSH timeout is not a failure until you checked
    (`AGENTS.md`, deployment gotchas). Release the Concord claim as soon as the switch is verified,
    and also when the switch fails or never starts and another agent should take the host: close the
    deploy task with `finish_work` outcome `complete` (or `closed`), never `handoff`. A handoff keeps

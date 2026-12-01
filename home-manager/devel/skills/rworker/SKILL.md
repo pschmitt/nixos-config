@@ -159,10 +159,9 @@ for one-shot workers, bounded watches, and other CLI equivalents.
   If `target/` already exists, move it to that target directory first, then use
   the same `CARGO_TARGET_DIR` for subsequent commands. Refresh the source as
   usual when flake inputs or source files change.
-- **Android/Gradle:** `nix develop` needs the project's Android SDK shell; give
-  it `--disk 250` (Gradle caches are large) and a TTL covering the first build.
-  Pass `-Pandroid.aapt2FromMavenOverride="$ANDROID_HOME/build-tools/<ver>/aapt2"`
-  so AGP uses the Nix-wrapped `aapt2`. Maven Central 429s: [android-gradle](references/android-gradle.md).
+- **Python test suites:** Python from Nix, `uv` only for the venv: [python-tests](references/python-tests.md).
+- **Android/Gradle:** the SDK shell, `--disk 250`, the Nix `aapt2` override and
+  Maven Central 429s: [android-gradle](references/android-gradle.md).
 - **Nix evaluation:** Remote builders and `--eval-store` do not move evaluation.
   Sync the tree and run Nix on the worker for expensive evaluations. Follow
   the repository's workload policy for deciding when to offload.
