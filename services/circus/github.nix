@@ -147,6 +147,9 @@ in
           enable = true;
           inherit tokenFile;
           inherit tokenGroup;
+          # The circus/jobset/* statuses link to the evaluation on the dashboard.
+          dashboardUrl =
+            if config.services.circus-extras.enable then "https://build.${config.domains.main}" else null;
         };
       };
       monit.checks = {
