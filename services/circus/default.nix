@@ -93,6 +93,32 @@ in
                         default = null;
                         description = "Systems evaluated by this jobset. Null uses the upstream default.";
                       };
+                      onlyBuildLatest = lib.mkOption {
+                        type = lib.types.bool;
+                        default = true;
+                        description = ''
+                          Cancel an older push's evaluation and builds when a newer one arrives.
+                          Interval jobsets need false.
+                        '';
+                      };
+                      triggerMode = lib.mkOption {
+                        type = lib.types.nullOr (
+                          lib.types.enum [
+                            "source_change"
+                            "interval"
+                          ]
+                        );
+                        default = null;
+                        description = ''
+                          `source_change` evaluates new pushes (the upstream default); `interval`
+                          evaluates the branch head every checkInterval seconds, ignoring pushes.
+                        '';
+                      };
+                      checkInterval = lib.mkOption {
+                        type = lib.types.nullOr lib.types.ints.positive;
+                        default = null;
+                        description = "Seconds between source polls, or between interval evaluations.";
+                      };
                     };
                   }
                 );
@@ -173,6 +199,13 @@ in
     nix.settings.keep-derivations = false;
 
     assertions = [
+      {
+        # Circus refuses this combination at startup, which would stop the server.
+        assertion = lib.all (job: job.triggerMode != "interval" || !job.onlyBuildLatest) (
+          lib.concatMap (project: lib.attrValues project.jobsets) (lib.attrValues cfg.projects)
+        );
+        message = "Circus interval jobsets need onlyBuildLatest = false.";
+      }
       {
         assertion = !cfg.priorityNudger.enable || cfg.rworkerPool.enable;
         message = "Circus priority steering requires the rworker inventory adapter.";
@@ -361,9 +394,11 @@ in
                   name = jobName;
                   inherit (job) branch;
                   nix_expression = job.expression;
-                  only_build_latest = true;
+                  only_build_latest = job.onlyBuildLatest;
                 }
                 // lib.optionalAttrs (job.systems != null) { inherit (job) systems; }
+                // lib.optionalAttrs (job.triggerMode != null) { trigger_mode = job.triggerMode; }
+                // lib.optionalAttrs (job.checkInterval != null) { check_interval = job.checkInterval; }
               ) project.jobsets;
               webhooks = lib.optional cfg.githubWebhook.enable {
                 forge_type = "github";
