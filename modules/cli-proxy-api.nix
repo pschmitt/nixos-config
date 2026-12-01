@@ -16,6 +16,16 @@ let
     ];
     text = builtins.readFile ./scripts/cli-proxy-api-auth-check.sh;
   };
+
+  paidCheck = pkgs.writeShellApplication {
+    name = "cli-proxy-api-paid-check";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+      config.systemd.package
+    ];
+    text = builtins.readFile ./scripts/cli-proxy-api-paid-check.sh;
+  };
 in
 {
   options.services.cli-proxy-api = {
@@ -53,6 +63,15 @@ in
         Per pool, the providers whose upstream model name is replaced by the
         pool alias instead of being listed next to it. Providers not named
         here keep their original model name.
+      '';
+    };
+
+    paidPools = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = ''
+        Model pools that can fall back to a paid API key. A Monit check alerts
+        while the latest request of one of them used such a key.
       '';
     };
 
@@ -111,16 +130,26 @@ in
 
     environment.systemPackages = [ cfg.package ];
 
-    services.monit.checks.cli-proxy-api-auth = lib.mkIf (cfg.managementKeyFile != null) {
-      type = "program";
-      path = lib.concatStringsSep " " [
-        (lib.getExe authCheck)
-        "http://127.0.0.1:${toString (cfg.settings.server.port or 8317)}"
-        cfg.managementKeyFile
-      ];
-      group = "cli-proxy-api";
-      every = 5;
-      conditions = "if status != 0 then alert";
+    services.monit.checks = {
+      cli-proxy-api-auth = lib.mkIf (cfg.managementKeyFile != null) {
+        type = "program";
+        path = lib.concatStringsSep " " [
+          (lib.getExe authCheck)
+          "http://127.0.0.1:${toString (cfg.settings.server.port or 8317)}"
+          cfg.managementKeyFile
+        ];
+        group = "cli-proxy-api";
+        every = 5;
+        conditions = "if status != 0 then alert";
+      };
+
+      cli-proxy-api-paid-usage = lib.mkIf (cfg.paidPools != [ ]) {
+        type = "program";
+        path = "${lib.getExe paidCheck} ${lib.concatStringsSep " " cfg.paidPools}";
+        group = "cli-proxy-api";
+        every = 5;
+        conditions = "if status != 0 then alert";
+      };
     };
 
     users = {
