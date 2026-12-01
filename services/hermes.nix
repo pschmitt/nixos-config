@@ -186,7 +186,10 @@ let
     # GitHub, n8n or logged-in browsers.
     anika = profileSettings "anika" // {
       agent.system_prompt = "";
-      plugins.enabled = [ "homeassistant" ];
+      # Home Assistant only through the MCP server. The plugin is installed for
+      # the main profile alone, and a HASS_TOKEN or `homeassistant` toolset
+      # here would make every start try to install it.
+      plugins.enabled = [ ];
       mcp_servers.home-assistant = homeAssistantMcp;
       platform_toolsets.api_server = [
         "web"
@@ -195,7 +198,6 @@ let
         "todo"
         "clarify"
         "session_search"
-        "homeassistant"
         "home-assistant"
       ];
       platform_toolsets.signal = hermesProfiles.anika.platform_toolsets.api_server;
@@ -408,8 +410,6 @@ in
           MCP_HERMES_HA_URL=http://127.0.0.1:${toString hermesHaMcpPort}${
             config.sops.placeholder."hermes/home-assistant/mcp-path"
           }
-          HASS_URL=https://ha.${config.domains.main}
-          HASS_TOKEN=${config.sops.placeholder."hermes/home-assistant/llat"}
           ${(profileRouting "anika").environment}
         '';
         owner = config.services.hermes-agent.user;
