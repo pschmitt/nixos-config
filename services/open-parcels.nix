@@ -18,7 +18,7 @@ in
   };
 
   virtualisation.oci-containers.containers.open-parcels = {
-    image = "bluscream1/open-parcels:dev@sha256:a66247af6115d93ef79ee87fd67e6ccf9867bd5141941bdd117138b4a48335c4";
+    image = "bluscream1/open-parcels:dev@sha256:c093fdb0ae5c766c165ade4be0e4f32e8c0752dfb28ad558b0b3fc51f7c80ce2";
     ports = [ "127.0.0.1:${toString port}:3000" ];
     volumes = [
       "${dataDir}:/data"
