@@ -144,7 +144,7 @@ jobs:
           [[ "$fingerprint" =~ ^[a-f0-9]{64}$ ]]
           printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
       - id: build
-        uses: pschmitt/circus-extras/.github/actions/consumer-build@c98d207c8ecee049b71101bd297daec58069837f
+        uses: pschmitt/circus-extras/.github/actions/consumer-build@8f3e9dc043418508533d9684ae3c5a26258c9202
         with:
           producer: ${{ inputs.producer }}
           consumer: ${{ github.repository }}
@@ -153,7 +153,6 @@ jobs:
           plan: ${{ inputs.plan }}
           fingerprint: ${{ steps.dispatch.outputs.fingerprint }}
           pin-group: ${{ inputs.pin_group }}
-          allowed-repositories-file: services/circus/consumer-builds/repositories.json
       - uses: pschmitt/ci-workflows/.github/actions/niks3-push@main
         with:
           paths: ${{ steps.build.outputs.paths }}
