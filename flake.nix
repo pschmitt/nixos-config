@@ -267,7 +267,10 @@
       url = "github:manic-systems/circus/d874a2ec3cd734ac83272a75a290e27f51d852bc";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    circus-extras.url = "github:pschmitt/circus-extras";
+    circus-extras = {
+      url = "github:pschmitt/circus-extras";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     # Self-hosted Nix CI (rofl-14, configured in the private repo): our fork
     # of Mic92/nixbot with the changes we run (remote evaluation hooks,
