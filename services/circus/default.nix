@@ -295,7 +295,9 @@ in
             # inputs of nixos-config-private are refused and the laptops do not evaluate.
             allowed_uris = [ "gitlab:kubernetes%252Fcode/" ];
             require_locked_flake = true;
-            max_concurrent_evals = 1;
+            # Two at once: a small repository no longer waits behind a long nixos-config
+            # evaluation. Each is capped at memory_limit_mb (24 GiB); rofl-15 has 62 GiB.
+            max_concurrent_evals = 2;
             eval_workers = 1;
             # circusJobs (about 245 attributes, 26 hosts) on a shared host.
             nix_timeout = 60 * 60;
