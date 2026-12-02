@@ -34,13 +34,8 @@
       settings.encode.preferred_encoder = "x264";
     };
 
-    services = {
-      flatpak.runWithoutGui = true;
-      gnome-keyring.autoUnlockSops = true;
-    };
+    services.gnome-keyring.autoUnlockSops = true;
   };
-
-  services.flatpak.runWithoutGui = true;
 
   # Pinned per host: bumping it changes stateful service defaults.
   # https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion

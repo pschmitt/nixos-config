@@ -13,9 +13,9 @@
     ./theme.nix
 
     # services
-    ./flatpak.nix
     ./gnome-keyring.nix
     ./libvirt.nix
+    ./portal.nix
     ./services.nix
     ./snapper.nix
     ./v4l2loopback.nix

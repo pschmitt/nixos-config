@@ -17,7 +17,6 @@
     ./crypto.nix
     ./devel
     ./env.nix
-    ./flatpak.nix
     ./gpg.nix
     ./mail.nix
     ./network.nix
