@@ -116,8 +116,9 @@ in
     myl-discovery.jobsets.main = packages;
     nbx.jobsets.main = packages;
     nixos-config = {
+      # circusJobs without the aarch64 packages (flake.nix): the arm jobset has them.
       jobsets.main = {
-        expression = "circusJobs";
+        expression = "circusMainJobs";
       };
       # main cancels an older push's builds, so with frequent pushes the slow native
       # ARM builds (the phone systems, their packages) never finished. This jobset

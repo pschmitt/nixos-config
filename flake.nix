@@ -884,6 +884,15 @@
         "aarch64-linux"
       ];
 
+      # What the Circus main jobset evaluates: circusJobs without the aarch64
+      # packages, which the arm jobset evaluates on its own. Circus uses one
+      # memory_limit_mb as the evix worker's recycle threshold and its hard data
+      # limit, so the worker never recycles before a large attribute at the end
+      # (termuxpp-system-p11) hits the limit, and Nix aborts (2026-12-01/02).
+      circusMainJobs = self.circusJobs // {
+        packages = builtins.removeAttrs self.circusJobs.packages [ "aarch64-linux" ];
+      };
+
       # Devshell for bootstrapping
       # Accessible through 'nix develop' or 'nix-shell' (legacy)
       devShells = forAllSystems (
