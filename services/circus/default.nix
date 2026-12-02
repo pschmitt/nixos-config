@@ -55,11 +55,6 @@ in
         default = null;
         description = "Project enabled for exact-commit host output lookups on the tailnet.";
       };
-      jobset = lib.mkOption {
-        type = lib.types.strMatching "[a-z0-9_-]+";
-        default = "main";
-        description = "Jobset used for exact-commit host output lookups.";
-      };
     };
     projects = lib.mkOption {
       default = { };
@@ -137,7 +132,7 @@ in
                 enable = lib.mkEnableOption "publishing this project's Circus outputs to Niks3";
                 jobsets = lib.mkOption {
                   type = lib.types.listOf lib.types.str;
-                  default = [ "main" ];
+                  default = [ "x86_64" ];
                   description = "Jobsets whose package outputs the bridge publishes.";
                 };
                 publishPullRequests = lib.mkEnableOption "publishing artifacts for trusted pull requests";
