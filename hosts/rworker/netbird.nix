@@ -29,6 +29,12 @@ let
   inherit (config.services.netbird.clients.${client}) interface wrapper;
 in
 {
+  # The hardened client runs as netbird-${client} and registers its DNS
+  # resolver with systemd-resolved over D-Bus, which the nixpkgs module
+  # allows through a polkit rule. Without polkit running, NetBird DNS (and
+  # with it every domain network route, e.g. the OCI yum repo) never works.
+  security.polkit.enable = lib.mkIf config.services.resolved.enable true;
+
   services.netbird = {
     enable = true;
     clients = lib.mkForce {
