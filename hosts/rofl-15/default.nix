@@ -41,9 +41,10 @@
       kvm.enable = true;
       pullRequestAuthorIdsFile = config.sops.secrets."circus/pr-author-ids".path;
     };
-    # Publish effects after green main builds.
+    # Publish effects (ISOs, worker images, phone closures) after a green assets evaluation.
     effects = {
       enable = true;
+      jobset = "assets";
       dryRun = false;
     };
   };

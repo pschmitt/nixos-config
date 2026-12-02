@@ -673,14 +673,28 @@
         # reports them as failed evaluations instead of silently
         # dropping them from the build.
         !result.success || result.value;
-      # Cloud VMs: their Circus host jobs have a jobset of their own.
-      isCloudHost =
+      # Which Circus jobset of nixos-config evaluates a host: cloud VMs, assets
+      # (installer ISOs, the OpenStack worker images, the work sensor VM) or homelab.
+      hostJobset =
         name:
-        lib.any (prefix: lib.hasPrefix prefix name) [
-          "rofl-"
-          "oci-"
-          "rworker"
-        ];
+        if
+          lib.any (prefix: lib.hasPrefix prefix name) [
+            "rofl-"
+            "oci-"
+          ]
+        then
+          "cloud"
+        else if
+          lib.any (prefix: lib.hasPrefix prefix name) [
+            "iso"
+            "rworker"
+          ]
+          || name == "falcon-sensor-vm"
+        then
+          "assets"
+        else
+          "homelab";
+      hostsOf = jobset: lib.filterAttrs (name: _: hostJobset name == jobset) self.circusJobs.hosts;
       # Circus jobs: every host
       # system and ISO image of the given systems, supported custom packages and
       # the flake checks.
@@ -892,19 +906,22 @@
         "aarch64-linux"
       ];
 
-      # What the Circus main jobset evaluates: circusJobs without the aarch64
-      # packages, which the arm jobset evaluates on its own. Circus uses one
+      # The Circus jobsets of nixos-config split circusJobs, so that no single
+      # evaluation grows near the evaluator's memory limit. Circus uses one
       # memory_limit_mb as the evix worker's recycle threshold and its hard data
-      # limit, so the worker never recycles before a large attribute at the end
-      # (termuxpp-system-p11) hits the limit, and Nix aborts (2026-12-01/02).
-      circusMainJobs = self.circusJobs // {
+      # limit, so the worker never recycles before a large attribute late in a
+      # long run hits the limit, and Nix aborts (2026-12-01/02). The aarch64
+      # packages have the aarch64-packages jobset (circusJobs.packages.aarch64-linux).
+      circusHomelabJobs = {
+        hosts = hostsOf "homelab";
         packages = builtins.removeAttrs self.circusJobs.packages [ "aarch64-linux" ];
-        hosts = lib.filterAttrs (name: _: !isCloudHost name) self.circusJobs.hosts;
+        inherit (self.circusJobs) checks;
       };
-
-      # The cloud VMs (rofl-*, oci-*, rworker images), split from main so that
-      # neither evaluation alone grows near the evaluator's memory limit.
-      circusCloudJobs.hosts = lib.filterAttrs (name: _: isCloudHost name) self.circusJobs.hosts;
+      circusCloudJobs.hosts = hostsOf "cloud";
+      circusAssetsJobs = {
+        hosts = hostsOf "assets";
+        inherit (self.circusJobs) images;
+      };
 
       # Devshell for bootstrapping
       # Accessible through 'nix develop' or 'nix-shell' (legacy)
