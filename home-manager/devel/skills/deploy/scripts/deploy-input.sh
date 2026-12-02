@@ -151,6 +151,8 @@ upgrade() {
 }
 
 # The new version is really running: UNIT is active and its package contains TEXT.
+# A wrapProgram wrapper can keep the program in a referenced package of the same
+# name (NAME-unwrapped-VERSION), so those references are searched too.
 verify() {
   local host="$1" unit="$2" text="$3" check
 
@@ -159,7 +161,20 @@ verify() {
     [ -n "$p" ] || exit 4
     systemctl is-active --quiet '"$unit"' || exit 5
     root=${p#/nix/store/}
-    grep -rqF -- '"$(printf '%q' "$text")"' "/nix/store/${root%%/*}" || exit 6'
+    pkg=/nix/store/${root%%/*}
+    text='"$(printf '%q' "$text")"'
+    grep -rqF -- "$text" "$pkg" && exit 0
+    name=${pkg#/nix/store/*-}
+    name=${name%%-[0-9]*}
+    for ref in $(nix-store -q --references "$pkg")
+    do
+      case ${ref#/nix/store/*-} in
+        "$name"-*)
+          grep -rqF -- "$text" "$ref" && exit 0
+          ;;
+      esac
+    done
+    exit 6'
   on_host "$host" "$check"
   case "$?" in
     0)
