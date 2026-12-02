@@ -22,13 +22,13 @@ in
     enable = true;
     # Above min-free, so the mirror never relies on emergency GC.
     minFreeGiB = 125;
-    jobsetUrl = "${circus}/job/nixos-config/homelab";
+    projectUrl = "${circus}/job/nixos-config";
     repository = "https://github.com/pschmitt/nixos-config.git";
-    targets = map (host: "hosts.${host}") [
-      "ge2"
-      "gk4"
-      "lrz"
-      "x13"
+    targets = [
+      "workstations/hosts.ge2"
+      "workstations/hosts.gk4"
+      "homelab/hosts.lrz"
+      "workstations/hosts.x13"
     ];
   };
 }

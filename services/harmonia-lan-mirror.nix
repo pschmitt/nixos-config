@@ -22,9 +22,10 @@ in
 {
   options.services.harmonia.lanMirror = {
     enable = lib.mkEnableOption "keeping selected Circus outputs in the local store for LAN clients";
-    jobsetUrl = lib.mkOption {
+    projectUrl = lib.mkOption {
       type = lib.types.str;
-      description = "Circus job URL prefix including the project and jobset.";
+      example = "https://circus.example.com/job/nixos-config";
+      description = "Circus job URL prefix including the project.";
     };
     repository = lib.mkOption {
       type = lib.types.str;
@@ -37,8 +38,8 @@ in
     };
     targets = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      example = [ "hosts.ge2" ];
-      description = "Circus jobs whose successful outputs and closures are kept locally.";
+      example = [ "workstations/hosts.ge2" ];
+      description = "Circus jobs (jobset/job) whose successful outputs and closures are kept locally.";
     };
     trigger = {
       port = lib.mkOption {
@@ -91,7 +92,7 @@ in
           ExecStart = "${lib.getExe mirror} ${
             lib.escapeShellArgs (
               [
-                cfg.jobsetUrl
+                cfg.projectUrl
                 cfg.repository
               ]
               ++ cfg.targets
