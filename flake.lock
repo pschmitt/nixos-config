@@ -1518,6 +1518,26 @@
         "type": "github"
       }
     },
+    "mickey": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796255433,
+        "narHash": "sha256-btHr7mGSwOzFO8jM9jiajBu/bOp78fFhRMZcym4+j6s=",
+        "owner": "pschmitt",
+        "repo": "mickey",
+        "rev": "b643d47f8f10011f581e1f8853ed0efed24d5d3b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pschmitt",
+        "repo": "mickey",
+        "type": "github"
+      }
+    },
     "monarch": {
       "inputs": {
         "crane": "crane_7",
@@ -2505,6 +2525,7 @@
         "luciole": "luciole",
         "luks-mount": "luks-mount",
         "luks-ssh-unlock": "luks-ssh-unlock",
+        "mickey": "mickey",
         "monarch": "monarch",
         "myl": "myl",
         "myl-discovery": "myl-discovery_2",
