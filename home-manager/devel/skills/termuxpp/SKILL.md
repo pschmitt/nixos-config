@@ -11,7 +11,7 @@ Load `rworker` before builds or substantial tests, `adb` and `brkn-infra` before
 
 ## Builds
 
-Maven Central rate-limits the workers (HTTP 429, mostly Robolectric artifacts in the unit tests). Pre-seed `~/.m2` and pass the `mavenLocal` init script from the rworker skill's [android-gradle reference](../rworker/references/android-gradle.md) **before the first Gradle run** on a fresh worker instead of waiting for the failure.
+TermuxPP resolves Gradle dependencies and Robolectric's runtimes from Google's Maven Central mirror first (termuxpp 46b4d81c), so the workers' HTTP 429s from Maven Central no longer apply: no `~/.m2` seeding or `mavenLocal` init script is needed. Other Android projects may still need the rworker skill's [android-gradle reference](../rworker/references/android-gradle.md).
 
 Follow the repository's `AGENTS.md`: run Gradle on a remote worker in its Android Nix development shell, including an APK assembly when validating Android builds. Java-only tests do not prove the APK builds. Build guest Nix packages remotely; do not build on a phone or the local workstation.
 

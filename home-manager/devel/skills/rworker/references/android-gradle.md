@@ -2,6 +2,11 @@
 
 ## Maven Central rate limits (HTTP 429)
 
+The lasting fix is in the project: list Google's mirror
+(`https://maven-central.storage-download.googleapis.com/maven2/`) before `mavenCentral()` in every
+repository block (`pluginManagement` too) and pass `robolectric.dependency.repo.url` with it to the
+test JVMs, as termuxpp does since 46b4d81c. For a project without that, seed `~/.m2` as follows.
+
 Maven Central rate-limits the workers' egress addresses. A Gradle run then fails with
 `Could not GET 'https://repo.maven.apache.org/...' Received status code 429`, and Robolectric
 tests fail with `Failed to fetch maven artifact org.robolectric:android-all-instrumented:...`
