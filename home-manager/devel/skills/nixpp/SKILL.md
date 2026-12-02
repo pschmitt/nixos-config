@@ -75,8 +75,6 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      `<sha>` must be the full 40-character hash (`git rev-parse`): the
      `github:` fetcher takes a short one for a branch name and fails with
      `HTTP error 422` from `api.github.com/.../commits/<short>`.
-     For native ARM builds after a nixpp source change, see
-     [Build the Android runtime prerequisite](#build-the-android-runtime-prerequisite).
    - **Built elsewhere (an rworker, by hand):** push the closure with
      `niks3 push` (worker tokens cannot move the `gh-main-*` pins), then on the
      phone copy it with `nix --refresh copy --from <cache store>`, using the
@@ -119,25 +117,17 @@ exit-info dev.pschmitt.termux` gives Android's reason (for example
 nor Tailscale: anything that needs a mesh route to an OpenStack worker fails
 there ("does not accept SSH").
 
-### Build the Android runtime prerequisite
+### The Android executables build on aarch64
 
-The guest system includes an Android/AArch64 `nixpp-runtime-termux` built
-with the x86_64 Android NDK. A nixpp source change can invalidate this
-runtime and its bootstrap seed. If the published guest system is still
-pending, build and cache this prerequisite on an x86_64 rworker before
-starting the native ARM guest builds. An ARM-only worker cannot build it.
-A platform mismatch on `nixpp-runtime-termux`, the bootstrap seed or its
-`manifest.json` derivation is a sign that the prerequisite is missing.
-
-Build and push them from the exact nixos-config commit that pins the
-TermuxPP change, in the same worker job as the termuxpp bump and before
-pushing it: [references/prerequisites.md](references/prerequisites.md).
-
-After the upload succeeds, run
-`nixpp upgrade --rworker --flake 'github:pschmitt/nixos-config/<sha>'`
-on the claimed phones and verify that the worker profile is `gh-aarch64`.
-If a previous attempt looked up the runtime before it was published, set
-the Nix option `narinfo-cache-negative-ttl = 0` in `NIX_CONFIG` for the retry.
+The runtime `nixpp-runtime-termux`, its bootstrap seed, the launcher and
+`rbw-termux` are Android/AArch64 executables. nixos-config takes them from
+TermuxPP's packages for the aarch64 nixpkgs (nixpkgs' clang and lld against the
+NDK sysroot; the NDK's own toolchain only runs on x86_64), so the whole guest
+system builds on a native ARM lease or Circus ARM builder with no x86_64
+prerequisite (since nixos-config 0ab1e29b, 2026-12-02). A "platform mismatch"
+asking for `x86_64-linux` means an x86_64 package crept back into the closure:
+find it with the check in nixos-config `docs/termuxpp/system.md` instead of
+building it by hand on an x86_64 worker.
 
 ### Launcher updates
 
@@ -161,10 +151,8 @@ Build on rworkers, never on the workstation or a phone, and push every result
 with `nix path-info -r PATH | niks3 push --stdin`. The procedures live in the
 docs; follow them instead of improvising:
 
-- Guest systems (p11, zf10) and the x86_64 `nixpp-runtime-termux`
-  prerequisite: nixos-config `docs/termuxpp/system.md`, "Build on a native
-  aarch64 rworker" (systems on a `gh-aarch64` lease, prerequisite on an x86_64
-  worker first after a TermuxPP or nixpkgs bump).
+- Guest systems (p11, zf10): nixos-config `docs/termuxpp/system.md`, "Build
+  on a native aarch64 rworker" (on a `gh-aarch64` lease).
 - Bootstrap zip and debug APK: termuxpp `docs/en/aarch64-bootstrap.md`
   (`termuxpp-outer-bootstrap` from the termuxpp flake with nixos-config's
   `termuxpp-setup-conf` as `setupConfig`; Gradle in the Android dev shell on an
@@ -216,11 +204,9 @@ only with the user's explicit approval for that device.
    resumes.
 5. Open a new session (exit the seed session) and check `nixpp status`.
 
-A build failure on the lease about `nixpp-runtime-termux` or the seed means
-the x86_64 prerequisite is not cached: see
-[Build the Android runtime prerequisite](#build-the-android-runtime-prerequisite).
-Before a setup or upgrade test, build that prerequisite and the host's system
-for the current `main` (nixos-config `docs/termuxpp/system.md`, "Build on a
+A "platform mismatch" on the lease: see
+[The Android executables build on aarch64](#the-android-executables-build-on-aarch64).
+Before a setup or upgrade test, build the host's system for the current `main` (nixos-config `docs/termuxpp/system.md`, "Build on a
 native aarch64 rworker") and push them: the phone then copies from the signed
 cache instead of through the controller relay. Never redeploy the controller
 host while a phone copies through its relay: the switch cuts the connection
