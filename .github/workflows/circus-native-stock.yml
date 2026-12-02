@@ -62,6 +62,11 @@ jobs:
           extra-conf: |
             # Private sources can be published while this runner is still serving builds.
             narinfo-cache-negative-ttl = 30
+            # The queue runner's own cache: outputs that exist only on the Circus host.
+            # The agent passes it to its stdio nix-daemon too, but as a non-root user that
+            # daemon only relays to this system daemon, which never sees the setting.
+            extra-substituters = ${{ vars.CIRCUS_NATIVE_CACHE_URL }}
+            extra-trusted-public-keys = ${{ vars.CIRCUS_NATIVE_CACHE_KEY }}
             ${{ inputs.worker_kind == 'kvm' && 'extra-system-features = kvm nixos-test' || '' }}
             ${{ inputs.worker_kind == 'kvm' && 'extra-sandbox-paths = /dev/kvm' || '' }}
       - uses: pschmitt/ci-workflows/.github/actions/netbird-connect@main
