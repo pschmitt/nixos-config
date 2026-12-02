@@ -674,7 +674,8 @@
         # dropping them from the build.
         !result.success || result.value;
       # Which Circus jobset of nixos-config evaluates a host: cloud VMs, assets
-      # (installer ISOs, the OpenStack worker images, the work sensor VM) or homelab.
+      # (installer ISOs, the OpenStack worker images, the work sensor VM),
+      # workstations or homelab.
       hostJobset =
         name:
         if
@@ -685,6 +686,14 @@
         then
           "cloud"
         else if
+          lib.elem name [
+            "ge2"
+            "gk4"
+            "x13"
+          ]
+        then
+          "workstations"
+        else if
           lib.any (prefix: lib.hasPrefix prefix name) [
             "iso"
             "rworker"
@@ -694,6 +703,14 @@
           "assets"
         else
           "homelab";
+      isAndroidPackage =
+        name:
+        lib.any (prefix: lib.hasPrefix prefix name) [
+          "termuxpp-"
+          "nixpp-"
+          "tpp-"
+        ]
+        || lib.hasSuffix "-termux" name;
       hostsOf = jobset: lib.filterAttrs (name: _: hostJobset name == jobset) self.circusJobs.hosts;
       # Circus jobs: every host
       # system and ISO image of the given systems, supported custom packages and
@@ -910,8 +927,7 @@
       # evaluation grows near the evaluator's memory limit. Circus uses one
       # memory_limit_mb as the evix worker's recycle threshold and its hard data
       # limit, so the worker never recycles before a large attribute late in a
-      # long run hits the limit, and Nix aborts (2026-12-01/02). The aarch64
-      # packages have the aarch64-packages jobset (circusJobs.packages.aarch64-linux).
+      # long run hits the limit, and Nix aborts (2026-12-01/02).
       circusHomelabJobs = {
         hosts = hostsOf "homelab";
         packages = builtins.removeAttrs self.circusJobs.packages [ "aarch64-linux" ];
@@ -922,6 +938,14 @@
         hosts = hostsOf "assets";
         inherit (self.circusJobs) images;
       };
+      circusWorkstationsJobs.hosts = hostsOf "workstations";
+      # The phones' TermuxPP systems and their Termux-side packages.
+      circusAndroidJobs = lib.filterAttrs (
+        name: _: isAndroidPackage name
+      ) self.circusJobs.packages.aarch64-linux;
+      circusAarch64Jobs = lib.filterAttrs (
+        name: _: !isAndroidPackage name
+      ) self.circusJobs.packages.aarch64-linux;
 
       # Devshell for bootstrapping
       # Accessible through 'nix develop' or 'nix-shell' (legacy)
