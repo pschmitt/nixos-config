@@ -8,6 +8,7 @@ let
     (import ./matrix-synapse.nix { inherit final prev; })
     (import ./onnxruntime.nix { inherit prev; })
     (import ./redis-dawarich.nix { inherit prev; })
+    (import ./segger-jlink.nix { inherit prev; })
     (import ./squeekboard.nix { inherit prev; })
     (import ./tmux.nix { inherit prev; })
   ];

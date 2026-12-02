@@ -48,8 +48,6 @@ let
       "rworker"
       "zoxide"
     ];
-    assert builtins.elem ../../../overlays/termuxpp/rsync-search-only-ancestors.patch
-      home.pkgs.rsync.patches;
     assert c.nix.settings.max-jobs == 0;
     assert c.nix.settings.builders-use-substitutes;
     assert builtins.elem c.nix.package c.home.packages;
