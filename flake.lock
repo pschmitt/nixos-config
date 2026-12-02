@@ -2987,11 +2987,11 @@
         "rbw-src": "rbw-src"
       },
       "locked": {
-        "lastModified": 1796207156,
-        "narHash": "sha256-mX0SpM5P+xTu3iMQIRsDeUe/OC7QSVOFvr83vPcMq2o=",
+        "lastModified": 1796208964,
+        "narHash": "sha256-YpLUPz13k4z7xdaQkdDm0NWVwHiKTsYhphBDNifvvqw=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "961a50d2781ce645f4c287869af8b6212fb8f334",
+        "rev": "c6c8ff71d61f9b174ca847708fc8023afe259f11",
         "type": "github"
       },
       "original": {
