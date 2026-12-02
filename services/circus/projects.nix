@@ -118,11 +118,6 @@ in
     nixos-config = {
       jobsets =
         let
-          # homelab cancels an older push's builds, so with frequent pushes the
-          # slow native ARM builds (the phone systems, their packages) never
-          # finished. The aarch64 jobsets never cancel their builds. Not interval
-          # jobsets: Circus builds those with --rebuild (a reproducibility check),
-          # which fails on fresh GitHub runners.
           aarch64 = expression: {
             inherit expression;
             # The expression only has aarch64 packages; the systems are what their
@@ -134,7 +129,6 @@ in
               "aarch64-linux"
               "x86_64-linux"
             ];
-            onlyBuildLatest = false;
           };
         in
         {
@@ -147,7 +141,13 @@ in
           workstations.expression = "circusWorkstationsJobs";
           cloud.expression = "circusCloudJobs";
           assets.expression = "circusAssetsJobs";
-          android = aarch64 "circusAndroidJobs";
+          # A newer push cancels older builds, so with frequent pushes the slow
+          # native ARM phone systems never finished: android never cancels its
+          # builds. Not an interval jobset: Circus builds those with --rebuild (a
+          # reproducibility check), which fails on fresh GitHub runners.
+          android = aarch64 "circusAndroidJobs" // {
+            onlyBuildLatest = false;
+          };
           aarch64-pkgs = aarch64 "circusAarch64Jobs";
         };
       workers = armWorkers // kvmWorkers;

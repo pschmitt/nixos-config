@@ -33,9 +33,10 @@ def main_commit(repository):
     return commit
 
 
-def build_path(jobset, target, commit):
-    """The successful job output for this main commit, if available."""
-    url = f"{jobset.rstrip('/')}/{quote(target, safe='')}/latest?{urlencode({'commit': commit})}"
+def build_path(project, target, commit):
+    """The successful output of TARGET (jobset/job) for this main commit, if available."""
+    jobset, job = target.split("/", 1)
+    url = f"{project.rstrip('/')}/{quote(jobset, safe='')}/{quote(job, safe='')}/latest?{urlencode({'commit': commit})}"
     try:
         with urlopen(url, timeout=30) as response:
             path = json.load(response)
@@ -66,13 +67,13 @@ def available():
 
 
 def main():
-    jobset, repository, *targets = sys.argv[1:]
+    project, repository, *targets = sys.argv[1:]
     commit = main_commit(repository)
     wanted = {}
     failed = []
     for target in targets:
         try:
-            path = build_path(jobset, target, commit)
+            path = build_path(project, target, commit)
         except (URLError, TimeoutError, ValueError) as error:
             print(f"Could not look up {target}: {error}", flush=True)
             failed.append(target)
