@@ -90,7 +90,7 @@ in
   virtualisation.oci-containers.containers.podsync = {
     autoStart = true;
     # renovate: depType=automerge
-    image = "ghcr.io/mxpv/podsync:nightly@sha256:aa3a3d37d46e4390ea225a0fd96b247a956027e5f93ac38c316134f429a0c0ea";
+    image = "ghcr.io/mxpv/podsync:nightly@sha256:a80889844d7865c853446faf7b5c3595cc814928b345e9db065f5446a43fc88d";
     pull = "always";
     ports = [
       "127.0.0.1:${toString listenPort}:${toString containerPort}"
