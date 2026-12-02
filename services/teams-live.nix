@@ -70,6 +70,9 @@ in
     "opsgenie/gksv3-on-call/api-key" = hostSecret;
     "opsgenie/gksv3-support-schedule/api-key" = hostSecret;
     "opsgenie/edge-stack/api-key" = hostSecret;
+    # Where a dashboard visitor creates their own API key, per OpsGenie team.
+    "teams-live/opsgenie-on-call-key-url" = hostSecret;
+    "teams-live/opsgenie-support-key-url" = hostSecret;
     "browser-daemon/cluster-secret" = serviceSecret { };
     "home-assistant/token" = serviceSecret { sopsFile = config.sops.defaultSopsFile; };
   };
@@ -195,6 +198,8 @@ in
           on_call_key = secretValue "opsgenie/gksv3-on-call/api-key";
           support_key = secretValue "opsgenie/gksv3-support-schedule/api-key";
           edge_key = secretValue "opsgenie/edge-stack/api-key";
+          on_call_key_url = secretValue "teams-live/opsgenie-on-call-key-url";
+          support_key_url = secretValue "teams-live/opsgenie-support-key-url";
         };
 
         home_assistant = {
