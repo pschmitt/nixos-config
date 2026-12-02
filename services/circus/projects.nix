@@ -126,7 +126,15 @@ in
       # reproducibility check), which fails on fresh GitHub runners.
       jobsets.arm = {
         expression = "circusJobs.packages.aarch64-linux";
-        systems = [ "aarch64-linux" ];
+        # The expression only has aarch64 packages; the systems are what their
+        # dependencies may be built for. Circus drops dependencies of a system
+        # not listed here, so an x86_64 cross-compiler output of an aarch64
+        # package would land on an ARM builder and fail (platform mismatch).
+        # Listed explicitly: Circus keeps a jobset's stored systems when unset.
+        systems = [
+          "aarch64-linux"
+          "x86_64-linux"
+        ];
         onlyBuildLatest = false;
       };
       workers = armWorkers // kvmWorkers;
