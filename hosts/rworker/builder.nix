@@ -14,8 +14,8 @@
   ];
 
   networking = {
-    # Each worker is named by its creator; netbird.nix sets that OpenStack
-    # name as the (transient) hostname at boot.
+    # Each worker is named by its creator; rworker-bootstrap (workerControl)
+    # sets that OpenStack name as the (transient) hostname at boot.
     hostName = "";
     useNetworkd = true;
   };
@@ -25,7 +25,7 @@
     # No passwords anywhere; logins by SSH key only, and the main user's keys
     # work for every account. nix-remote-builder serves nixbot; rworker, the
     # login of every rworker worker (rworker's nixosModules.workerImage), also
-    # takes the creator's key from the user-data (netbird.nix); the main user
+    # takes the creator's key from the user-data (workerControl); the main user
     # (with sudo) is for debugging and reads and writes the jobs too.
     allowNoPasswordLogin = true;
     groups.nix-remote-builder = { };
@@ -39,7 +39,7 @@
       # The account itself (group, shell, job directory) comes from rworker's
       # worker module.
       rworker = {
-        # Plus the creator's keys from the user-data (netbird.nix).
+        # Plus the creator's keys from the user-data (workerControl).
         openssh.authorizedKeys.keys = config.mainUser.authorizedKeys;
         packages = [
           pkgs.git
@@ -62,7 +62,7 @@
 
   services.openssh = {
     enable = true;
-    # Reachable over NetBird only (netbird.nix).
+    # Reachable over the overlays only (workerControl).
     openFirewall = false;
     hostKeys = [
       {
@@ -80,10 +80,8 @@
         config.mainUser.username
       ];
     };
-    # Keys handed over in the user-data, written at boot (netbird.nix).
-    # sshd reads them as the target user, so every path component must be
-    # traversable by it (not /run/rworker, which holds the LUKS key).
-    authorizedKeysFiles = [ "/run/ssh-authorized-keys/%u" ];
+    # Plus the keys handed over in the user-data, written at boot to
+    # /run/ssh-authorized-keys/%u (rworker's workerControl module).
   };
 
   # Cross-arch builds (e.g. the aarch64 oci-* hosts) through qemu-user. This
@@ -149,29 +147,8 @@
     };
   };
 
-  # Print the SSH host key to the serial console. The autoscaler fetches it
-  # through the OpenStack API (console log), so it never has to trust a key
-  # on first use.
-  systemd.services.rworker-announce-host-key = {
-    description = "Print the SSH host key to the serial console";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "sshd.service" ];
-    wants = [ "sshd.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      StandardOutput = "tty";
-      TTYPath = "/dev/ttyS0";
-    };
-    script = ''
-      key=/etc/ssh/ssh_host_ed25519_key.pub
-      for _ in $(seq 1 60)
-      do
-        [[ -s $key ]] && break
-        sleep 1
-      done
-      printf 'NIXBOT-WORKER-HOSTKEY %s\n' "$(cut -d' ' -f1,2 "$key")"
-    '';
-  };
+  # rworker's workerControl module prints the SSH host key to the serial
+  # console, where the autoscaler and rworker read and pin it.
 
   # Homes (ad-hoc work trees, caches) and temporary files live on the
   # encrypted partition too: the root is a 16 GiB tmpfs in RAM, which big

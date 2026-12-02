@@ -73,10 +73,9 @@ in
     circus-join = {
       description = "Fetch the Circus agent join token from the user-data";
       wantedBy = [ "multi-user.target" ];
-      # After it for /run/rworker/metadata.json. A failed NetBird join must
-      # not keep the agent from starting: Tailscale may work.
-      after = [ "rworker-netbird-up.service" ];
-      wants = [ "rworker-netbird-up.service" ];
+      # After it for /run/rworker/metadata.json (rworker's workerControl).
+      after = [ "rworker-bootstrap.service" ];
+      wants = [ "rworker-bootstrap.service" ];
       before = [ "circus-agent.service" ];
       path = [
         config.systemd.package
@@ -120,7 +119,7 @@ in
         fi
         # The worker's OpenStack name, unique in the pool, as agent name
         # (Circus refuses a second agent under a name in use). From the
-        # metadata rworker-netbird-up wrote; `hostname` is not on this
+        # metadata rworker-bootstrap wrote; `hostname` is not on this
         # unit's PATH, and an empty name must fail here, not in the agent.
         name=$(jq -er '.name | strings | select(length > 0)' /run/rworker/metadata.json)
         printf 'CIRCUS_AGENT_NAME=%s\n' "$name" > ${joinDir}/env

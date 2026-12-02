@@ -67,7 +67,7 @@ boot() {
     fi
     sleep 2
   done
-  # rworker-netbird-up got its name and wrote the metadata (joining
+  # rworker-bootstrap got its name and wrote the metadata (joining
   # NetBird itself cannot work without internet).
   local named=""
   for _ in $(seq 1 60)
@@ -83,7 +83,7 @@ boot() {
   then
     echo "boot ${n}: worker did not take its name from the metadata service" >&2
     sed -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$log" | tr -d '\r' \
-      | grep -a -i -E 'netbird-up|hostname|metadata|fail' >&2 || true
+      | grep -a -i -E 'bootstrap|netbird-up|hostname|metadata|fail' >&2 || true
     kill "$pid" 2>/dev/null || true
     return 1
   fi
