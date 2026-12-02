@@ -192,7 +192,8 @@ in
         };
       }
       // lib.optionalAttrs (cfg.rworkerPool.enable && cfg.hostOutputs.project != null) {
-        "~ ^/job/${cfg.hostOutputs.project}/${cfg.hostOutputs.jobset}/hosts\\.[a-z0-9-]+/latest$" = {
+        # Any of the project's jobsets: its hosts are split across several.
+        "~ ^/job/${cfg.hostOutputs.project}/[a-z0-9_-]+/hosts\\.[a-z0-9-]+/latest$" = {
           proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.autoscaler.port}";
           authelia = false;
           extraConfig = ''

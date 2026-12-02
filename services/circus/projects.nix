@@ -25,96 +25,96 @@ in
   services.circus.projects = {
     alles = {
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers // kvmWorkers;
     };
     anika-blue = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers // kvmWorkers;
     };
-    augh.jobsets.main = checks;
+    augh.jobsets.x86_64 = checks;
     browser-daemon = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers;
     };
     bruvtab = {
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers;
     };
-    bunq-sh.jobsets.main = packages;
-    circus-extras.jobsets.main = packages;
-    codex-ha-bridge.jobsets.main = packages;
+    bunq-sh.jobsets.x86_64 = packages;
+    circus-extras.jobsets.x86_64 = packages;
+    codex-ha-bridge.jobsets.x86_64 = packages;
     console = {
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers;
     };
     declaroid = {
-      jobsets.main = hydra;
+      jobsets.x86_64 = hydra;
       artifactBridge = {
         enable = true;
-        jobsets = [ "main" ];
+        jobsets = [ "x86_64" ];
       };
     };
-    docker-compose-bulk.jobsets.main = packages;
-    Gadgetbridge.jobsets.master = job "master" "devShells.x86_64-linux";
-    homeassistant-hrworks.jobsets.main = packages;
-    jcalapi.jobsets.main = packages;
+    docker-compose-bulk.jobsets.x86_64 = packages;
+    Gadgetbridge.jobsets.x86_64 = job "master" "devShells.x86_64-linux";
+    homeassistant-hrworks.jobsets.x86_64 = packages;
+    jcalapi.jobsets.x86_64 = packages;
     jellysync = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers;
     };
-    jollyfin.jobsets.main = checks;
-    ldifj.jobsets.main = packages;
+    jollyfin.jobsets.x86_64 = checks;
+    ldifj.jobsets.x86_64 = packages;
     luks-mount-sh = {
       repository = "pschmitt/luks-mount.sh";
-      jobsets.main = packages;
+      jobsets.x86_64 = packages;
     };
     luks-ssh-unlock = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers // kvmWorkers;
     };
     monarch = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers // kvmWorkers;
       artifactBridge = {
         enable = true;
         jobsets = [
-          "main"
-          "main-arm"
+          "x86_64"
+          "aarch64"
         ];
       };
     };
-    myl.jobsets.main = packages;
-    myl-discovery.jobsets.main = packages;
-    nbx.jobsets.main = packages;
+    myl.jobsets.x86_64 = packages;
+    myl-discovery.jobsets.x86_64 = packages;
+    nbx.jobsets.x86_64 = packages;
     nixos-config = {
       jobsets =
         let
@@ -152,81 +152,81 @@ in
         };
       workers = armWorkers // kvmWorkers;
     };
-    noctalia-plugins.jobsets.main = hydra;
-    nyetbox.jobsets.main = checks;
-    obs-cli.jobsets.main = packages;
-    poor-tools.jobsets.main = packages;
-    printlabel.jobsets.main = packages;
+    noctalia-plugins.jobsets.x86_64 = hydra;
+    nyetbox.jobsets.x86_64 = checks;
+    obs-cli.jobsets.x86_64 = packages;
+    poor-tools.jobsets.x86_64 = packages;
+    printlabel.jobsets.x86_64 = packages;
     pschmitt-dev = {
       repository = "pschmitt/pschmitt.dev";
-      jobsets.main = packages;
+      jobsets.x86_64 = packages;
     };
-    pywax.jobsets.main = packages;
+    pywax.jobsets.x86_64 = packages;
     rbw = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers;
     };
-    roombapy.jobsets.main = job "main" "devShells.x86_64-linux";
-    ruamel-fmt.jobsets.main = packages;
+    roombapy.jobsets.x86_64 = job "main" "devShells.x86_64-linux";
+    ruamel-fmt.jobsets.x86_64 = packages;
     rworker = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers;
     };
-    sendmyl.jobsets.main = packages;
-    shelly-ble-rpc.jobsets.main = packages;
-    slack-react.jobsets.main = packages;
+    sendmyl.jobsets.x86_64 = packages;
+    shelly-ble-rpc.jobsets.x86_64 = packages;
+    slack-react.jobsets.x86_64 = packages;
     stricknani = {
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers // kvmWorkers;
       artifactBridge = {
         enable = true;
         jobsets = [
-          "main"
-          "main-arm"
+          "x86_64"
+          "aarch64"
         ];
         publishPullRequests = true;
         pullRequestChecks = "build-and-e2e";
       };
     };
-    syncwich.jobsets.main = checks;
+    syncwich.jobsets.x86_64 = checks;
     tagesschau = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers;
     };
-    tdc.jobsets.main = packages;
+    tdc.jobsets.x86_64 = packages;
     teams-live = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers;
     };
     termuxpp = {
       consumerBuild.enable = true;
       jobsets = {
-        main = hydra;
-        main-arm = arm;
+        x86_64 = hydra;
+        aarch64 = arm;
       };
       workers = armWorkers;
     };
-    tmux-slay.jobsets.main = packages;
-    tsvtool.jobsets.main = packages;
-    vodafone-station-cli.jobsets.main = packages;
+    tmux-slay.jobsets.x86_64 = packages;
+    tsvtool.jobsets.x86_64 = packages;
+    vodafone-station-cli.jobsets.x86_64 = packages;
   };
 }
