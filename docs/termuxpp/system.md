@@ -54,33 +54,21 @@ the top-level path, then let the phones substitute (`nixpp upgrade`). The
 `packages.aarch64-linux.termuxpp-system-<host>` outputs alias
 `termuxppConfigurations.<host>.system`.
 
-One derivation of each system is `x86_64-linux`: the Android runtime
-`nixpp-runtime-termux` (and its bootstrap seed), which this flake builds with
-the x86_64 nixpkgs. An ARM lease substitutes it from the cache but cannot
-build it, so after a TermuxPP or nixpkgs bump build it first on an x86_64
-worker and push it:
-
-```sh
-w=$(rworker up --ttl 1h --topic "nixpp runtime $rev" --json | jq -r .name)
-rworker start "$w" -- "nix build --accept-flake-config --no-link --print-out-paths --expr '
-  let f = builtins.getFlake \"github:pschmitt/nixos-config/$rev\";
-  in (f.inputs.termuxpp.lib.nixpp.packagesFor f.inputs.nixpkgs.legacyPackages.x86_64-linux).nixpp-runtime-termux
-' > rt.path && nix path-info -r \$(cat rt.path) | niks3 push --stdin"
-```
-
-To find what crosses that boundary for a system, list the `x86_64-linux`
-derivations an `aarch64-linux` derivation uses directly (an evaluation: run it
-in a checkout on a worker):
+The whole system builds on `aarch64-linux`, the Android executables included:
+`profiles/specializations/termuxpp/systems.nix` takes the runtime
+`nixpp-runtime-termux`, its bootstrap seed, the launcher and `rbw-termux` from
+TermuxPP's packages for the aarch64 nixpkgs, which link with nixpkgs' clang and
+lld against the NDK's Bionic sysroot (the NDK's own toolchain runs on x86_64
+only). An ARM lease or a Circus ARM builder therefore needs no x86_64
+prerequisite after a TermuxPP or nixpkgs bump. To check that nothing crosses
+to x86_64, list the `x86_64-linux` derivations in a system's closure (an
+evaluation: run it in a checkout on a worker; it prints nothing when none is
+left):
 
 ```sh
 nix derivation show -r "$(nix eval --raw .#packages.aarch64-linux.termuxpp-system-zf10.drvPath)" |
-  jq -r '(.derivations // .) as $d
-    | [$d[] | select(.system == "aarch64-linux") | (.inputs.drvs // .inputDrvs) | keys[]]
-    | unique[] | select($d[.].system == "x86_64-linux")'
+  jq -r '(.derivations // .) | to_entries[] | select(.value.system == "x86_64-linux") | .key'
 ```
-
-The runtime itself also builds on aarch64 hosts (nixpkgs' clang and lld with
-the NDK sysroot), but this flake keeps using the x86_64 build for now.
 
 `nixpp setup` on a phone performs the same native build itself: it leases a
 `gh-aarch64` worker with the phone's key and builds there.

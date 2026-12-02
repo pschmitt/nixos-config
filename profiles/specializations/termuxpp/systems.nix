@@ -24,6 +24,13 @@ builtins.mapAttrs (
       )
       (
         { config, ... }:
+        let
+          # TermuxPP's Android/AArch64 executables (runtime, seed, launcher,
+          # rbw). Built on aarch64 Linux, where termuxpp links with nixpkgs'
+          # clang against the NDK's Bionic sysroot: the whole guest system then
+          # builds on native ARM builders, without x86_64 prerequisites.
+          android = inputs.termuxpp.lib.nixpp.packagesFor inputs.nixpkgs.legacyPackages.aarch64-linux;
+        in
         {
           networking.hostName = hostname;
           sops.defaultSopsFile = inputs.nixos-config-private.outPath + "/hosts/${hostname}/secrets.sops.yaml";
@@ -33,21 +40,16 @@ builtins.mapAttrs (
           };
           system = {
             stateVersion = "1";
-            # The Android NDK only runs on x86_64 Linux; the result is still the
-            # Android/AArch64 executable.
-            nativeNixpp =
-              (inputs.termuxpp.lib.nixpp.packagesFor inputs.nixpkgs.legacyPackages.x86_64-linux)
-              .nixpp-runtime-termux;
-            # Cross-built like nativeNixpp, with the syscall stub at the address
+            nativeNixpp = android.nixpp-runtime-termux;
+            # Built like nativeNixpp, with the syscall stub at the address
             # of the host's runtime (system.launcherStub); the daemon only
             # installs a launcher that still runs when exec'd under the current
             # one's filter.
-            nativeLauncher = (inputs.termuxpp.lib.nixpp.packagesFor inputs.nixpkgs.legacyPackages.x86_64-linux).nixpp-runtime-termux-seed.launcher.withStub config.system.launcherStub;
+            nativeLauncher = android.nixpp-runtime-termux-seed.launcher.withStub config.system.launcherStub;
             # TermuxPP's own files in the native prefix. The seed must be the
             # one nativeNixpp was built with (its hash is compiled in).
             nativePrefix =
               let
-                android = inputs.termuxpp.lib.nixpp.packagesFor inputs.nixpkgs.legacyPackages.x86_64-linux;
                 seed = "${android.nixpp-runtime-termux-seed}/share/nixpp";
                 rbw = "${android.rbw-termux}";
                 setupConf = import ./setup-config.nix {
@@ -98,10 +100,7 @@ builtins.mapAttrs (
               ];
             # The seed's static tools, so their fixes reach installed runtimes.
             bootstrapTools = {
-              inherit
-                ((inputs.termuxpp.lib.nixpp.packagesFor inputs.nixpkgs.legacyPackages.x86_64-linux)
-                  .nixpp-runtime-termux-seed
-                )
+              inherit (android.nixpp-runtime-termux-seed)
                 busybox
                 nix
                 ;
