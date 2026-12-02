@@ -36,9 +36,6 @@ in
       (old: {
         patches = (old.patches or [ ]) ++ [ ./neovim-treesitter-async-tests.patch ];
       });
-  rsync = prev.rsync.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./rsync-search-only-ancestors.patch ];
-  });
   iputils = prev.iputils.overrideAttrs (old: {
     mesonFlags = old.mesonFlags ++ [ "-DUSE_CAP=false" ];
   });
