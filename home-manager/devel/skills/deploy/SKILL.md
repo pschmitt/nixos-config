@@ -140,6 +140,19 @@ the unit hangs the same way (2026-11-20, fnuc and gk4). Do not wait it out:
    `home-manager-path`, `etc`), add `--option max-jobs 2`, otherwise build them on the worker
    first.
 
+### Silent hang on a store lock
+
+A different hang: the journal stops after local `building '...drv'...` lines (no `ssh-ng`), the
+upgrade's `nix` uses no CPU and has no child processes, and a restart stops at the same spot.
+Then another process holds the lock of a store path the upgrade needs. List the holders of
+`/nix/store/*.lock` files: for each `WRITE` line of `sudo cat /proc/locks`, match its inode
+with `sudo stat -L -c %i /proc/<pid>/fd/*` of that pid. On 2026-12-02 (rofl-15) it was a root
+`nix-daemon <pid>` worker serving a ten-hour-old `circus-agent` `nix-daemon --stdio` session,
+idle on its socket, locking a path that was never created. Killing that worker (`kill -9`; it
+ignored SIGTERM) and its session let the upgrade go on within seconds. On the Circus agent hosts,
+`circus-store-lock-reaper.timer` now ends such sessions after 15 idle minutes; a hang there that
+lasts longer means the holder is something else.
+
 ## CI
 
 Waiting for CI is optional at this stage. The deploy is the check: do not hold it back for the
