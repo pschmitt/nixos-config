@@ -117,16 +117,18 @@ in
     nbx.jobsets.main = packages;
     nixos-config = {
       jobsets = {
-        # circusJobs without the aarch64 packages (the arm jobset has them) and
-        # without the cloud hosts (the cloud jobset), see flake.nix.
-        main.expression = "circusMainJobs";
+        # circusJobs split up (flake.nix): home servers, desktops and Pis with the
+        # checks and x86_64 packages; the cloud VMs; installer ISOs, OpenStack
+        # worker images and the sensor VM.
+        homelab.expression = "circusHomelabJobs";
         cloud.expression = "circusCloudJobs";
-        # main cancels an older push's builds, so with frequent pushes the slow native
+        assets.expression = "circusAssetsJobs";
+        # homelab cancels an older push's builds, so with frequent pushes the slow native
         # ARM builds (the phone systems, their packages) never finished. This jobset
         # evaluates the ARM packages on every push and never cancels their builds.
         # Not an interval jobset: Circus builds those with --rebuild (a
         # reproducibility check), which fails on fresh GitHub runners.
-        arm = {
+        aarch64-packages = {
           expression = "circusJobs.packages.aarch64-linux";
           # The expression only has aarch64 packages; the systems are what their
           # dependencies may be built for. Circus drops dependencies of a system
