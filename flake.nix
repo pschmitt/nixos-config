@@ -673,6 +673,14 @@
         # reports them as failed evaluations instead of silently
         # dropping them from the build.
         !result.success || result.value;
+      # Cloud VMs: their Circus host jobs have a jobset of their own.
+      isCloudHost =
+        name:
+        lib.any (prefix: lib.hasPrefix prefix name) [
+          "rofl-"
+          "oci-"
+          "rworker"
+        ];
       # Circus jobs: every host
       # system and ISO image of the given systems, supported custom packages and
       # the flake checks.
@@ -891,7 +899,12 @@
       # (termuxpp-system-p11) hits the limit, and Nix aborts (2026-12-01/02).
       circusMainJobs = self.circusJobs // {
         packages = builtins.removeAttrs self.circusJobs.packages [ "aarch64-linux" ];
+        hosts = lib.filterAttrs (name: _: !isCloudHost name) self.circusJobs.hosts;
       };
+
+      # The cloud VMs (rofl-*, oci-*, rworker images), split from main so that
+      # neither evaluation alone grows near the evaluator's memory limit.
+      circusCloudJobs.hosts = lib.filterAttrs (name: _: isCloudHost name) self.circusJobs.hosts;
 
       # Devshell for bootstrapping
       # Accessible through 'nix develop' or 'nix-shell' (legacy)

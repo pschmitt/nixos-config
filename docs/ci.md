@@ -3,9 +3,9 @@
 ## Builds
 
 Circus evaluates [`circusJobs`](../flake.nix) for x86_64 and aarch64,
-including host systems, images, packages and flake checks. The `main` jobset
-takes `circusMainJobs` (without the aarch64 packages), the `arm` jobset the
-aarch64 packages. It dispatches native
+including host systems, images, packages and flake checks. The `cloud` jobset
+takes the cloud hosts (`circusCloudJobs`: rofl-*, oci-*, rworker-*), the `arm`
+jobset the aarch64 packages, and `main` the rest (`circusMainJobs`). It dispatches native
 ARM jobs to ephemeral GitHub Actions builders and reports results to GitHub.
 The publishing runner publishes built ISO and worker images from the cache.
 

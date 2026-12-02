@@ -116,27 +116,29 @@ in
     myl-discovery.jobsets.main = packages;
     nbx.jobsets.main = packages;
     nixos-config = {
-      # circusJobs without the aarch64 packages (flake.nix): the arm jobset has them.
-      jobsets.main = {
-        expression = "circusMainJobs";
-      };
-      # main cancels an older push's builds, so with frequent pushes the slow native
-      # ARM builds (the phone systems, their packages) never finished. This jobset
-      # evaluates the ARM packages on every push and never cancels their builds.
-      # Not an interval jobset: Circus builds those with --rebuild (a
-      # reproducibility check), which fails on fresh GitHub runners.
-      jobsets.arm = {
-        expression = "circusJobs.packages.aarch64-linux";
-        # The expression only has aarch64 packages; the systems are what their
-        # dependencies may be built for. Circus drops dependencies of a system
-        # not listed here, so an x86_64 cross-compiler output of an aarch64
-        # package would land on an ARM builder and fail (platform mismatch).
-        # Listed explicitly: Circus keeps a jobset's stored systems when unset.
-        systems = [
-          "aarch64-linux"
-          "x86_64-linux"
-        ];
-        onlyBuildLatest = false;
+      jobsets = {
+        # circusJobs without the aarch64 packages (the arm jobset has them) and
+        # without the cloud hosts (the cloud jobset), see flake.nix.
+        main.expression = "circusMainJobs";
+        cloud.expression = "circusCloudJobs";
+        # main cancels an older push's builds, so with frequent pushes the slow native
+        # ARM builds (the phone systems, their packages) never finished. This jobset
+        # evaluates the ARM packages on every push and never cancels their builds.
+        # Not an interval jobset: Circus builds those with --rebuild (a
+        # reproducibility check), which fails on fresh GitHub runners.
+        arm = {
+          expression = "circusJobs.packages.aarch64-linux";
+          # The expression only has aarch64 packages; the systems are what their
+          # dependencies may be built for. Circus drops dependencies of a system
+          # not listed here, so an x86_64 cross-compiler output of an aarch64
+          # package would land on an ARM builder and fail (platform mismatch).
+          # Listed explicitly: Circus keeps a jobset's stored systems when unset.
+          systems = [
+            "aarch64-linux"
+            "x86_64-linux"
+          ];
+          onlyBuildLatest = false;
+        };
       };
       workers = armWorkers // kvmWorkers;
     };
