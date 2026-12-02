@@ -15,6 +15,12 @@ projects:
   bruvtab:
     url: https://github.com/pschmitt/bruvtab.git
     path: ~/devel/private/pschmitt/bruvtab.git
+  browser-daemon:
+    url: https://github.com/pschmitt/browser-daemon.git
+    path: ~/devel/private/pschmitt/browser-daemon.git
+  circus-extras:
+    url: https://github.com/pschmitt/circus-extras.git
+    path: ~/devel/private/pschmitt/circus-extras.git
   clouds-yaml-generator:
     url: https://github.com/pschmitt/clouds-yaml-generator
     path: ~/devel/private/pschmitt/clouds-yaml-generator.git
