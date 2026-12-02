@@ -34,7 +34,7 @@ let
 in
 {
   # local pkgs
-  mickey = pkgs.callPackage ./mickey { };
+  mickey = pkgs.callPackage "${inputs.mickey}/nix/package.nix" { };
   android-skills = pkgs.callPackage ./android-skills { };
   agent-secret-guard = pkgs.callPackage ./local/agent-secret-guard { };
   agent-secret-scan = pkgs.callPackage ./local/agent-secret-scan { };

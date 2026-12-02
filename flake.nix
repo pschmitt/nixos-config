@@ -7,6 +7,11 @@
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.05";
     nixpkgs-master.url = "github:nixos/nixpkgs/master";
 
+    mickey = {
+      url = "github:pschmitt/mickey";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Old nixpkgs revisions pinned for legacy tool versions (overlays.old-packages).
     # https://lazamar.co.uk/nix-versions/?channel=nixpkgs-unstable&package=kubectl
     nixpkgs-kubectl-123 = {
