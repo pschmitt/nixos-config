@@ -116,32 +116,40 @@ in
     myl-discovery.jobsets.main = packages;
     nbx.jobsets.main = packages;
     nixos-config = {
-      jobsets = {
-        # circusJobs split up (flake.nix): home servers, desktops and Pis with the
-        # checks and x86_64 packages; the cloud VMs; installer ISOs, OpenStack
-        # worker images and the sensor VM.
-        homelab.expression = "circusHomelabJobs";
-        cloud.expression = "circusCloudJobs";
-        assets.expression = "circusAssetsJobs";
-        # homelab cancels an older push's builds, so with frequent pushes the slow native
-        # ARM builds (the phone systems, their packages) never finished. This jobset
-        # evaluates the ARM packages on every push and never cancels their builds.
-        # Not an interval jobset: Circus builds those with --rebuild (a
-        # reproducibility check), which fails on fresh GitHub runners.
-        aarch64-packages = {
-          expression = "circusJobs.packages.aarch64-linux";
-          # The expression only has aarch64 packages; the systems are what their
-          # dependencies may be built for. Circus drops dependencies of a system
-          # not listed here, so an x86_64 cross-compiler output of an aarch64
-          # package would land on an ARM builder and fail (platform mismatch).
-          # Listed explicitly: Circus keeps a jobset's stored systems when unset.
-          systems = [
-            "aarch64-linux"
-            "x86_64-linux"
-          ];
-          onlyBuildLatest = false;
+      jobsets =
+        let
+          # homelab cancels an older push's builds, so with frequent pushes the
+          # slow native ARM builds (the phone systems, their packages) never
+          # finished. The aarch64 jobsets never cancel their builds. Not interval
+          # jobsets: Circus builds those with --rebuild (a reproducibility check),
+          # which fails on fresh GitHub runners.
+          aarch64 = expression: {
+            inherit expression;
+            # The expression only has aarch64 packages; the systems are what their
+            # dependencies may be built for. Circus drops dependencies of a system
+            # not listed here, so an x86_64 cross-compiler output of an aarch64
+            # package would land on an ARM builder and fail (platform mismatch).
+            # Listed explicitly: Circus keeps a jobset's stored systems when unset.
+            systems = [
+              "aarch64-linux"
+              "x86_64-linux"
+            ];
+            onlyBuildLatest = false;
+          };
+        in
+        {
+          # circusJobs split up (flake.nix) so that no evaluation nears the
+          # evaluator's memory limit: home servers and Pis with the checks and
+          # x86_64 packages; ge2, gk4, x13; the cloud VMs; installer ISOs,
+          # OpenStack worker images and the sensor VM; the phones' packages; the
+          # other aarch64 packages.
+          homelab.expression = "circusHomelabJobs";
+          workstations.expression = "circusWorkstationsJobs";
+          cloud.expression = "circusCloudJobs";
+          assets.expression = "circusAssetsJobs";
+          android = aarch64 "circusAndroidJobs";
+          aarch64-pkgs = aarch64 "circusAarch64Jobs";
         };
-      };
       workers = armWorkers // kvmWorkers;
     };
     noctalia-plugins.jobsets.main = hydra;
