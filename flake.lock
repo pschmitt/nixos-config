@@ -1585,11 +1585,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796282527,
-        "narHash": "sha256-LUGrw/5Q+ZDbouYNqTLtU+YkwSaHh/fuin4Q+QuCpvk=",
+        "lastModified": 1796283042,
+        "narHash": "sha256-4WRcKij0NWPUDuvgE7d1aygzXf8HsZBRdGBZE60C+GY=",
         "owner": "pschmitt",
         "repo": "mesh-dns",
-        "rev": "e565046e8a731e0d8e06bebc77e4f4cd5a1c5bce",
+        "rev": "a0a19cc696c3c737e97a60d7f92c914891b899c2",
         "type": "github"
       },
       "original": {
@@ -1907,11 +1907,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796282543,
-        "narHash": "sha256-jo1+xho6zyHX3Q5/60i2+VT9rtMAUU7yaqC8mH6biJ0=",
+        "lastModified": 1796283059,
+        "narHash": "sha256-if2nMKBhb6jReP4ZEP85NkLXA/W9S5Fm7+TRWJqyfyE=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "b319df349a08b75d950e1ea81e28fcf76e94c5fe",
+        "rev": "df958f12cb10b17a6e8eed85a73513736694c0ad",
         "type": "github"
       },
       "original": {
