@@ -33,6 +33,8 @@ re_haapps="${start}ha[[:space:]]+(apps|addons)[[:space:]]+info"
 re_hacheck="${start}ha[[:space:]]+core[[:space:]]+check"
 re_ansible='(ansible-playbook|just[[:space:]]+(wrt|openwrt))[^|]*--diff'
 re_trim='\|[[:space:]]*(tail|head|grep)'
+# zsh MULTIOS: "cmd 2>&1 >/dev/null | x" pipes stdout too (it goes to both).
+re_multios='2>&1[[:space:]]*1?>[[:space:]]*/dev/null[^|;&]*\|'
 
 # Home Assistant stores: whole entry lines carry passwords, OAuth tokens, API keys.
 if [[ "$command" =~ $re_ha_store ]] &&
@@ -99,6 +101,11 @@ fi
 if [[ "$command" =~ $re_ansible ]] && [[ ! "$command" =~ $re_trim ]]
 then
   deny "ansible --diff prints rendered templates with credentials. Drop --diff or pipe through grep for task names only."
+fi
+
+if [[ "$command" =~ $re_multios ]]
+then
+  deny "in zsh, 'cmd 2>&1 >/dev/null | ...' does not discard stdout (MULTIOS sends it to the pipe too). Use 'cmd > /dev/null' and check the exit status, write stderr to a file ('2> FILE'), or run the line with 'bash -c'."
 fi
 
 exit 0
