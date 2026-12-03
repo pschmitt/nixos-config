@@ -27,13 +27,13 @@ let
 in
 buildPythonApplication rec {
   pname = "withoutbg";
-  version = "1.5.0";
+  version = "1.6.0";
 
   src = fetchFromGitHub {
     owner = "withoutbg";
     repo = "withoutbg";
     rev = "v${version}";
-    hash = "sha256-1+0scHVQGmO/Awi7vBk/BoV7N+c8SfxXbkyRxAi5mSU=";
+    hash = "sha256-sdSUEsAKxJHtOYszIrGL7aVLEO+Wkcf5dTrapk3nFB4=";
   };
 
   pyproject = true;
