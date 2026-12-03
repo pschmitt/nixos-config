@@ -408,9 +408,21 @@ placeholder_window() {
 skip_reason() {
   local win="$1"
   local existing="$2"
+  local running="$3"
   local key
 
-  # Running restore twice must not duplicate windows
+  # Agent windows: skip when their sessions already run somewhere in tmux.
+  # Agents rename their windows, so names are no use here.
+  if jq -e 'any(.[]; .agent)' <<<"$win" >/dev/null
+  then
+    if jq -e --arg running "$running" '($running | split("\n")) as $r | all(.[] | select(.agent); .agent.id as $id | $r | index($id))' <<<"$win" >/dev/null
+    then
+      printf 'agent already running'
+    fi
+    return 0
+  fi
+
+  # Other windows: running restore twice must not duplicate them
   key="$(jq -r '.[0] | "\(.name)\t\(.cwd)"' <<<"$win")"
   if grep -qxF -- "$key" <<<"$existing"
   then
@@ -431,9 +443,15 @@ focus_session() {
 }
 
 do_restore() {
-  local snap session created placeholder windows win_index panes existing reason focus count restored=0
+  local snap session created placeholder windows win_index panes existing reason focus count running="" restored=0
   snap="$(resolve_snapshot "${1:-}")" || return 1
   printf 'Restoring %s\n' "$snap" >&2
+
+  # Agent sessions already running in this tmux server
+  if tmux list-sessions >/dev/null 2>&1
+  then
+    running="$(snapshot_json | jq -r '.panes[].agent.id // empty')"
+  fi
 
   # The tmux config may create sessions (main, bg) when the server starts
   run_tmux start-server
@@ -454,14 +472,12 @@ do_restore() {
     while read -r win_index
     do
       panes="$(jq -c ".[$win_index]" <<<"$windows")"
-      if [[ -z "$created" ]]
+      # A session is only created once one of its windows needs restoring
+      reason="$(skip_reason "$panes" "$existing" "$running")"
+      if [[ -n "$reason" ]]
       then
-        reason="$(skip_reason "$panes" "$existing")"
-        if [[ -n "$reason" ]]
-        then
-          printf 'Skipping %s:%s (%s)\n' "$session" "$(jq -r '.[0].name' <<<"$panes")" "$reason" >&2
-          continue
-        fi
+        printf 'Skipping %s:%s (%s)\n' "$session" "$(jq -r '.[0].name' <<<"$panes")" "$reason" >&2
+        continue
       fi
       restore_window "$session" "$panes" "$created"
       created=""
