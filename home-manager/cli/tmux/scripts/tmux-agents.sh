@@ -74,14 +74,26 @@ claude_agent() {
 
   cfg="$(proc_env "$pid" CLAUDE_CONFIG_DIR)"
   cfg="${cfg:-$HOME/.claude}"
+  # Claude's per-process session file is authoritative (it follows /clear);
+  # the --session-id/--resume argument is the fallback. The claude wrapper
+  # passes --session-id to every new interactive session.
   sid="$(jq -r '.sessionId // empty' "$cfg/sessions/$pid.json" 2>/dev/null)"
 
   proc_args "$pid" args
   for arg in "${args[@]:1}"
   do
+    case "$arg" in
+      --resume=*|--session-id=*)
+        sid="${sid:-${arg#*=}}"
+        ;;
+    esac
     case "$prev" in
       --resume|-r|--session-id)
-        sid="${sid:-$arg}"
+        # A bare -r/--resume opens the picker: the next word is no ID
+        if [[ "$arg" != -* ]]
+        then
+          sid="${sid:-$arg}"
+        fi
         ;;
       --model|--permission-mode)
         keep+=("$prev" "$arg")

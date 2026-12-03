@@ -23,8 +23,8 @@ let
     runtimeInputs = [ codexModel ];
     text = ''exec codex-model sol --subagent-family terra "$@"'';
   };
-  claudeCodePackage = pkgs.symlinkJoin {
-    name = "claude-code-yolo";
+  claudeCodeYolo = pkgs.symlinkJoin {
+    name = "claude-code-yolo-unwrapped";
     version = pkgs.llm-agents.claude-code.version;
     paths = [ pkgs.llm-agents.claude-code ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -32,6 +32,25 @@ let
       wrapProgram "$out/bin/claude" \
         --add-flags "--dangerously-skip-permissions --remote-control"
     '';
+    meta.mainProgram = "claude";
+  };
+  # New interactive sessions get an explicit --session-id, which puts the
+  # ID in the command line (fallback for tmux-agents)
+  claudeSessionId = pkgs.writeShellApplication {
+    name = "claude";
+    text = ''
+      CLAUDE_BIN=${lib.getExe claudeCodeYolo}
+    ''
+    + builtins.readFile ./scripts/claude-session-id.sh;
+  };
+  # symlinkJoin: the first path wins, so bin/claude is the session-id shim
+  claudeCodePackage = pkgs.symlinkJoin {
+    name = "claude-code-yolo";
+    inherit (claudeCodeYolo) version;
+    paths = [
+      claudeSessionId
+      claudeCodeYolo
+    ];
     meta.mainProgram = "claude";
   };
   domainName = config.domains.main;
