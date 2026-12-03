@@ -36,8 +36,6 @@
 
     services.gnome-keyring.autoUnlockSops = true;
 
-    # Temporary: test imke-configuration MR 413 (oidc exec user) end to end.
-    programs.kubeconfigSnapshot.cksBranch = "fix/CKS-0000-split-kubeconfig-oidc-exec";
   };
 
   # Pinned per host: bumping it changes stateful service defaults.
