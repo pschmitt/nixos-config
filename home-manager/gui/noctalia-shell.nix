@@ -17,17 +17,9 @@ let
   };
 
   mickeyEnabled = config.programs.mickey.enable or false;
-  mickeyPlugin = pkgs.runCommand "noctalia-mickey" { } ''
-    mkdir -p "$out/mickey"
-    cp ${./noctalia-mickey/plugin.toml} "$out/mickey/plugin.toml"
-    cp ${config.programs.mickey.package}/share/icons/hicolor/256x256/apps/mickey.png "$out/mickey/mickey.png"
-    cp ${./noctalia-mickey/cursor.luau} "$out/mickey/cursor.luau"
-    substitute ${./noctalia-mickey/service.luau} "$out/mickey/service.luau" \
-      --replace-fail '@mickey@' '${lib.getExe config.programs.mickey.package}' \
-      --replace-fail '@hyprctl@' '${lib.getExe' pkgs.hyprland "hyprctl"}'
-    substitute ${./noctalia-mickey/lockscreen.luau} "$out/mickey/lockscreen.luau" \
-      --replace-fail '@mickey@' '${lib.getExe config.programs.mickey.package}'
-  '';
+  mickeyPlugin = pkgs.callPackage "${inputs.noctalia-plugins}/pkgs/noctalia-mickey" {
+    mickey = config.programs.mickey.package;
+  };
 
   # Noctalia's built-in "sticker" widget (used for the lockscreen avatar
   # below) has no rounding/mask setting of its own -- just image_path and
@@ -428,7 +420,7 @@ in
               ++ lib.optional mickeyEnabled {
                 name = "pschmitt-mickey";
                 kind = "path";
-                location = "${mickeyPlugin}";
+                location = "${mickeyPlugin}/share/noctalia-plugins";
                 enabled = true;
               };
             };
