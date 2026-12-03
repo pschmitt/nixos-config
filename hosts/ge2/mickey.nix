@@ -5,6 +5,9 @@
 
     programs.mickey = {
       enable = true;
+      handoffAnimation = true;
+      awayCursorIndicator = true;
+      settings.interface.handoff_animation_style = "edge-pulse";
       peers.gk4 = {
         address = "gk4.${config.domains.vpn}:4242";
         position = [

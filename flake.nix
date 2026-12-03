@@ -8,7 +8,7 @@
     nixpkgs-master.url = "github:nixos/nixpkgs/master";
 
     mickey = {
-      url = "github:EduardoMG12/mickey";
+      url = "github:pschmitt/mickey";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
