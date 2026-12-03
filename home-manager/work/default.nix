@@ -13,6 +13,7 @@
     ./hashicorp.nix
     ./jcalapi.nix
     ./k8s.nix
+    ./openstack.nix
     ./timetracking.nix
     inputs.nixos-config-private.homeManagerModules.default
   ];
