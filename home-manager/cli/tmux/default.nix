@@ -21,7 +21,7 @@ let
     if builtins.match "[0-9]+" color != null then "colour${color}" else color;
   hostAlias =
     if config.dotfiles.promptHostAlias != null then config.dotfiles.promptHostAlias else hostname;
-  sessionLabel = "#{?#{==:#S,main},,#{?#{==:#S,bg},#[fg=##6c7570#,bold]bg ,#{?#{==:#S,scratchpad},#[fg=##035728#,bold]📔 ,#[fg=red#,bold]#S }}}";
+  sessionLabel = "#{?#{==:#S,main},,#{?#{==:#S,bg},#[fg=##6c7570#,bold]bg ,#{?#{==:#S,scratchpad},#[fg=##8FBCBB]📔 ,#[fg=##D08770]#S }}}";
 
   windowIcons = import ./window-icons.nix;
   windowIcon = lib.foldr (
