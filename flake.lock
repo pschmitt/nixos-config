@@ -1605,11 +1605,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796291195,
-        "narHash": "sha256-gz+2zzXXNi5ZHWnVmfBGRXtw94fJ8Yc5c2yTxXlF9t8=",
+        "lastModified": 1796293180,
+        "narHash": "sha256-Rx+mNm0fzDF7Q8sC0pN7ofuTxeR//2xLVXrrzN120cc=",
         "owner": "pschmitt",
         "repo": "mickey",
-        "rev": "594fdbdb1a4a25bc22eaca8ce8bbe8810186da9f",
+        "rev": "3a9864bad914deec93617a8502eb1583d812a6ba",
         "type": "github"
       },
       "original": {
@@ -2289,11 +2289,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796289492,
-        "narHash": "sha256-nzMkS0A40L3W6ogWWI42KkNrT4zm3qSceGBNhV1HuJc=",
+        "lastModified": 1796293168,
+        "narHash": "sha256-BVaXtpQ/wrUMBLRWC6NynzHDCzFpYex7GkbvhsvLFp0=",
         "owner": "pschmitt",
         "repo": "noctalia-plugins",
-        "rev": "0c6b6a63d28e565a68d5bb81a9192b390da1abdd",
+        "rev": "cb4372acd5d4d87faf807a848ac8d0110c7c5449",
         "type": "github"
       },
       "original": {
