@@ -1605,15 +1605,15 @@
         ]
       },
       "locked": {
-        "lastModified": 1796277135,
-        "narHash": "sha256-Hc/c6GyHRSyj/9kQek2YExK33zE8/0kijMYk+pyW6WA=",
-        "owner": "EduardoMG12",
+        "lastModified": 1796291195,
+        "narHash": "sha256-gz+2zzXXNi5ZHWnVmfBGRXtw94fJ8Yc5c2yTxXlF9t8=",
+        "owner": "pschmitt",
         "repo": "mickey",
-        "rev": "719122b54d56d4d0b4782411189522249f7cdf60",
+        "rev": "594fdbdb1a4a25bc22eaca8ce8bbe8810186da9f",
         "type": "github"
       },
       "original": {
-        "owner": "EduardoMG12",
+        "owner": "pschmitt",
         "repo": "mickey",
         "type": "github"
       }
