@@ -8,12 +8,12 @@
     ./ai.nix
     ./netbox.nix
     ./browser.nix
+    ./ctxpick.nix
     ./devel.nix
     ./glab.nix
     ./hashicorp.nix
     ./jcalapi.nix
     ./k8s.nix
-    ./openstack.nix
     ./timetracking.nix
     inputs.nixos-config-private.homeManagerModules.default
   ];

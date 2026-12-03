@@ -1,0 +1,1114 @@
+"""Pick a Kubernetes context or an OpenStack cloud in a TUI (for `kc`, `osp`).
+
+  ctxpick MODE pick [QUERY]     pick one in a TUI, print its name
+  ctxpick MODE preview NAME     what is in one (cached)
+  ctxpick MODE list             the names, one per line: NAME<TAB>GROUP
+  ctxpick MODE warm             fetch every entry whose cache is stale
+
+MODE is kubernetes (k8s, kube) or openstack (os). What an entry holds
+(nodes and namespaces of a cluster; servers, DNS zones and buckets of a
+cloud) is cached for --max-age seconds, so a preview is instant once `warm`
+(which `pick` starts in the background) has run.
+"""
+
+import argparse
+import concurrent.futures as cf
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+MAX_AGE = 600
+
+# The look of the other TUIs (rworker, browser-daemon, resume): the terminal's
+# own palette, cyan accent, rounded panels, a gray selection bar, and a key
+# bar of cyan keys with dim descriptions.
+ACCENT = "cyan"
+SELECTED = "#303030"
+# The other tool's mark: a cluster for openstack, a cloud for kubernetes.
+LINK = "magenta"
+# One per group, in config order (cyan and magenta are taken).
+GROUP_COLORS = ("blue", "green", "yellow", "red", "bright_blue", "bright_green")
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def ago(seconds):
+    seconds = int(seconds)
+    if seconds < 60:
+        return "just now"
+    if seconds < 3600:
+        return f"{seconds // 60}m ago"
+    return f"{seconds // 3600}h ago"
+
+
+def size(n):
+    if n is None:
+        return ""
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if n < 1024 or unit == "TiB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+    return ""
+
+
+def short_error(error):
+    text = str(error).strip().splitlines()
+    text = text[0] if text else type(error).__name__
+    if "not present in the service catalog" in text:
+        return "not offered by this cloud"
+    return text[:120]
+
+
+def matches(query, name, extra=""):
+    """The spans of NAME that the words of QUERY match, or None when a word
+    is in neither NAME nor EXTRA (a group, say)."""
+    spans = []
+    lower, extra = name.lower(), extra.lower()
+    for word in query.lower().split():
+        start = lower.find(word)
+        if start >= 0:
+            spans.append((start, start + len(word)))
+        elif word not in extra:
+            return None
+    return spans
+
+
+def k8s_key(context):
+    """What a context is called without decoration: "<icon> site (direct)"
+    -> "site", "name-admin@name" -> "name"."""
+    key = re.sub(r"^[^\w]+", "", context or "")
+    key = re.sub(r"\s*\(.*\)\s*$", "", key).strip()
+    if "@" in key:
+        key = key.rsplit("@", 1)[1]
+    return key
+
+
+def related(cloud, key):
+    """Whether the OpenStack CLOUD belongs to the Kubernetes cluster KEY."""
+    return bool(cloud and key) and (cloud == key or cloud.endswith("-" + key))
+
+
+def heading(out, title, items, color):
+    """A section title with its count; False when there is nothing below."""
+    out.append(f"\n{title}", style=f"bold {color}")
+    if isinstance(items, dict):
+        out.append("\n")
+        out.append(f"  unavailable: {items.get('error')}\n", style="bright_black")
+        return False
+    out.append(f" {len(items)}\n", style="bright_black")
+    if not items:
+        out.append("  none\n", style="bright_black")
+        return False
+    return True
+
+
+def cut(text, width):
+    text = text or ""
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
+# ---------------------------------------------------------------- providers
+
+
+class Provider:
+    mode = ""
+    noun = ""
+
+    def __init__(self, group_order=()):
+        self.entries = self.load()
+        groups = list(dict.fromkeys(self.group(n) for n in self.entries))
+        wanted = [g for g in group_order if g in groups]
+        groups = wanted + [g for g in groups if g not in wanted]
+        self.order = {g: i for i, g in enumerate(groups)}
+        self.names = sorted(self.entries, key=lambda n: (self.order[self.group(n)], self.sort_key(n)))
+        self.group_color = {g: GROUP_COLORS[i % len(GROUP_COLORS)] for g, i in self.order.items()}
+
+    # What a provider defines.
+    def load(self):
+        """{name: conf}, in config order."""
+        raise NotImplementedError
+
+    def group(self, name):
+        raise NotImplementedError
+
+    def sort_key(self, name):
+        return name
+
+    def current(self):
+        raise NotImplementedError
+
+    def link(self):
+        """(icon, the other tool's current entry, the names related to it)."""
+        return None, None, []
+
+    def fetch(self, name):
+        raise NotImplementedError
+
+    def auto_fetch(self, name):
+        """Whether NAME may be fetched without being asked (no login)."""
+        return True
+
+    def label(self, name, style):
+        """The list row of NAME (without its marker), as textual Content."""
+        from textual.content import Content
+
+        return Content.styled(name, style) if style else Content(name)
+
+    def preview(self, name, data, width):
+        raise NotImplementedError
+
+    # Shared: the cache.
+    def cache_dir(self):
+        base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+        path = pathlib.Path(base) / "ctxpick" / self.mode
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        return path
+
+    def cache_file(self, name):
+        return self.cache_dir() / (re.sub(r"[^A-Za-z0-9._@-]", "_", name) + ".json")
+
+    def cached(self, name, max_age):
+        try:
+            data = json.loads(self.cache_file(name).read_text())
+        except (OSError, ValueError):
+            return None
+        if data.get("name") != name or time.time() - data.get("fetched", 0) > max_age:
+            return None
+        return data
+
+    def store(self, data):
+        path = self.cache_file(data["name"])
+        # Per process: the picker and a background warm may write the same.
+        tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f)
+        tmp.replace(path)
+
+    def refresh(self, name):
+        data = self.fetch(name)
+        data.update(name=name, fetched=time.time())
+        self.store(data)
+        return data
+
+    def header(self, out, name, details, extra=None, data=None):
+        """The preview's first lines: NAME, the colored DETAILS (text, style)
+        pairs, an EXTRA dim line and the age of DATA."""
+        out.append(f"{name}\n", style=f"bold {ACCENT}")
+        first = True
+        for text, style in details:
+            if not text:
+                continue
+            if not first:
+                out.append(" · ", style="bright_black")
+            out.append(str(text), style=style)
+            first = False
+        out.append("\n")
+        if extra:
+            out.append(f"{extra}\n", style="bright_black")
+        if data:
+            out.append(f"updated {ago(time.time() - data['fetched'])}\n", style="bright_black")
+
+
+class OpenStack(Provider):
+    mode = "openstack"
+    noun = "Clouds"
+    STATUS = {
+        "ACTIVE": "green",
+        "SHUTOFF": "bright_black",
+        "ERROR": "bold red",
+        "PAUSED": "yellow",
+        "SUSPENDED": "yellow",
+    }
+
+    def load(self):
+        import yaml
+
+        path = os.environ.get("OS_CLIENT_CONFIG_FILE") or os.path.expanduser(
+            "~/.config/openstack/clouds.yaml"
+        )
+        with open(path) as f:
+            return {n: c or {} for n, c in ((yaml.safe_load(f) or {}).get("clouds") or {}).items()}
+
+    def group(self, name):
+        conf = self.entries[name]
+        group = conf.get("group") or ((conf.get("auth") or {}).get("user_domain_name") or "").lower()
+        return str(group or "other")
+
+    def current(self):
+        return os.environ.get("OS_CLOUD")
+
+    def link(self):
+        try:
+            out = subprocess.run(
+                ["kubectl", "config", "current-context"],
+                capture_output=True, text=True, timeout=5, check=True,
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return "⎈", None, []
+        key = k8s_key(out)
+        return "⎈", key or None, [n for n in self.names if related(n, key)]
+
+    def label(self, name, style):
+        from textual.content import Content
+
+        # The region prefix most names share says nothing: dim it.
+        region = self.entries[name].get("region_name") or ""
+        if not style and region and name.startswith(region + "-"):
+            return Content.assemble((region + "-", "dim"), name[len(region) + 1:])
+        return super().label(name, style)
+
+    def fetch(self, name):
+        import openstack  # slow to import: only when something is fetched
+
+        data = {}
+        try:
+            conn = openstack.connect(cloud=name)
+            conn.authorize()
+        except Exception as error:  # noqa: BLE001 - shown to the user
+            return {"error": short_error(error)}
+
+        def listed_servers():
+            # Every project's where the login may (a site's admin), else its own.
+            try:
+                return list(conn.compute.servers(all_projects=True))
+            except Exception:  # noqa: BLE001 - forbidden for most logins
+                return list(conn.compute.servers())
+
+        def servers():
+            result = []
+            for s in listed_servers():
+                addresses = []
+                for net in (s.addresses or {}).values():
+                    for a in net:
+                        floating = a.get("OS-EXT-IPS:type") == "floating"
+                        addresses.append((not floating, a.get("addr")))
+                flavor = s.flavor or {}
+                flavor = getattr(flavor, "original_name", None) or (
+                    flavor.get("original_name") or flavor.get("name")
+                    if isinstance(flavor, dict)
+                    else None
+                )
+                result.append(
+                    {
+                        "name": s.name,
+                        "status": s.status,
+                        "flavor": flavor,
+                        "addresses": [a for _, a in sorted(addresses) if a],
+                    }
+                )
+            return sorted(result, key=lambda s: s["name"] or "")
+
+        def zones():
+            return sorted(
+                ({"name": z.name, "status": z.status} for z in conn.dns.zones()),
+                key=lambda z: z["name"],
+            )
+
+        def buckets():
+            return sorted(
+                (
+                    {
+                        "name": c.name,
+                        "objects": getattr(c, "count", None),
+                        "bytes": getattr(c, "bytes", None),
+                    }
+                    for c in conn.object_store.containers()
+                ),
+                key=lambda b: b["name"],
+            )
+
+        parts = {"servers": servers, "zones": zones, "buckets": buckets}
+        with cf.ThreadPoolExecutor(len(parts)) as pool:
+            futures = {key: pool.submit(fn) for key, fn in parts.items()}
+            for key, future in futures.items():
+                try:
+                    data[key] = future.result()
+                except Exception as error:  # noqa: BLE001 - shown to the user
+                    data[key] = {"error": short_error(error)}
+        return data
+
+    def preview(self, name, data, width):
+        from rich.text import Text
+
+        conf = self.entries.get(name) or {}
+        auth = conf.get("auth") or {}
+        group = self.group(name)
+        color = self.group_color.get(group, "blue")
+        out = Text(no_wrap=True, overflow="ellipsis")
+        self.header(
+            out, name,
+            [(group, f"bold {color}"), (auth.get("user_domain_name"), color),
+             (conf.get("region_name"), f"dim {color}")],
+            auth.get("project_id"), data,
+        )
+        if data is None:
+            out.append("\nloading…", style="bright_black")
+            return out
+        if "error" in data:
+            out.append(f"\n✗ {data['error']}\n", style="red")
+            return out
+
+        servers = data.get("servers", [])
+        if heading(out, "Servers", servers, "green"):
+            status_w = max(len(x["status"] or "") for x in servers)
+            flavor_w = max(len(x["flavor"] or "") for x in servers)
+            # The name gets what the other columns leave, cut with "…".
+            room = width - (4 + 2 + status_w + 2 + flavor_w)
+            name_w = max(12, min(max(len(x["name"] or "") for x in servers), 32, room))
+            # The IPs go on a line of their own when the row would not fit.
+            inline = 2 + 2 + name_w + 2 + status_w + 2 + flavor_w + 2 + 15 <= width
+            for x in servers:
+                style = self.STATUS.get(x["status"], "yellow")
+                ips = ", ".join(x["addresses"][:2])
+                out.append("  ● ", style=style)
+                out.append(f"{cut(x['name'], name_w):<{name_w}}  ")
+                out.append(f"{(x['status'] or '').lower():<{status_w}}  ", style=style)
+                out.append(f"{x['flavor'] or '':<{flavor_w}}", style="bright_black")
+                if inline:
+                    out.append(f"  {ips}\n")
+                else:
+                    out.append(f"\n    {ips}\n", style="bright_black")
+
+        zones = data.get("zones", [])
+        if heading(out, "DNS zones", zones, "yellow"):
+            for z in zones:
+                out.append(f"  {z['name']}")
+                if z["status"] != "ACTIVE":
+                    out.append(f"  {z['status'].lower()}", style="yellow")
+                out.append("\n")
+
+        buckets = data.get("buckets", [])
+        if heading(out, "Buckets", buckets, "blue"):
+            name_w = max(len(b["name"]) for b in buckets)
+            for b in buckets:
+                objects = "" if b["objects"] is None else f"{b['objects']} objects"
+                out.append(f"  {b['name']:<{name_w}}  ")
+                out.append(f"{objects:>14}  {size(b['bytes']):>10}\n", style="bright_black")
+        out.rstrip()
+        return out
+
+
+class Kubernetes(Provider):
+    mode = "kubernetes"
+    noun = "Contexts"
+    APPEARANCE = "pschmitt.dev/appearance"
+
+    def load(self):
+        out = subprocess.run(
+            ["kubectl", "config", "view", "-o", "json"],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        config = json.loads(out or "{}")
+        self._current = config.get("current-context")
+        clusters = {c["name"]: c.get("cluster") or {} for c in config.get("clusters") or []}
+        # Only whether a user logs in through a program: nothing else of it.
+        exec_users = {u["name"] for u in config.get("users") or [] if "exec" in (u.get("user") or {})}
+        entries = {}
+        for c in config.get("contexts") or []:
+            ctx = c.get("context") or {}
+            look = next(
+                (e.get("extension") or {} for e in ctx.get("extensions") or []
+                 if e.get("name") == self.APPEARANCE),
+                {},
+            )
+            entries[c["name"]] = {
+                "cluster": ctx.get("cluster"),
+                "namespace": ctx.get("namespace"),
+                "server": (clusters.get(ctx.get("cluster")) or {}).get("server"),
+                "exec": ctx.get("user") in exec_users,
+                "type": look.get("type"),
+                "color": look.get("color"),
+                "background": look.get("background"),
+            }
+        return entries
+
+    def group(self, name):
+        return self.entries[name].get("type") or "other"
+
+    def sort_key(self, name):
+        # Without the leading icon.
+        return re.sub(r"^[^\w]+", "", name).lower()
+
+    def current(self):
+        return self._current
+
+    def link(self):
+        cloud = os.environ.get("OS_CLOUD")
+        return "☁", cloud, [n for n in self.names if related(cloud, k8s_key(n))]
+
+    @staticmethod
+    def hex_color(value):
+        return value if isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value) else None
+
+    def label(self, name, style):
+        from textual.content import Content
+
+        conf = self.entries[name]
+        icon, rest = "", name
+        if name and not name[0].isalnum():
+            icon, rest = name.split(" ", 1) if " " in name else (name[0], name[1:])
+            icon += " "
+        color = self.hex_color(conf.get("color"))
+        background = self.hex_color(conf.get("background"))
+        icon_style = " ".join(filter(None, [color, background and f"on {background}"]))
+        # The decoration after the cluster's name says little: dim it.
+        m = re.match(r"^(.*?)(\s*\(.*\)|-admin@.*)$", rest)
+        main, tail = (m.group(1), m.group(2)) if m else (rest, "")
+        parts = [(icon, icon_style), (main, style)]
+        if tail:
+            parts.append((tail, style or "dim"))
+        return Content.assemble(*parts)
+
+    def auto_fetch(self, name):
+        # An exec login may open a browser: only when asked (^r).
+        return not self.entries.get(name, {}).get("exec")
+
+    def fetch(self, name):
+        def kubectl(*args, output="json"):
+            out = subprocess.run(
+                ["kubectl", "--context", name, "--request-timeout=8s", *args, "-o", output],
+                capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL,
+            )
+            if out.returncode:
+                raise RuntimeError(re.sub(r"^error:\s*", "", out.stderr.strip()) or "kubectl failed")
+            return json.loads(out.stdout) if output == "json" else out.stdout
+
+        def version():
+            return (kubectl("version").get("serverVersion") or {}).get("gitVersion")
+
+        def nodes():
+            result = []
+            for n in kubectl("get", "nodes").get("items", []):
+                meta, spec, status = n["metadata"], n.get("spec") or {}, n.get("status") or {}
+                ready = next(
+                    (c.get("status") == "True" for c in status.get("conditions") or [] if c.get("type") == "Ready"),
+                    False,
+                )
+                roles = sorted(
+                    k.split("/", 1)[1]
+                    for k in (meta.get("labels") or {})
+                    if k.startswith("node-role.kubernetes.io/")
+                )
+                ip = next(
+                    (a["address"] for a in status.get("addresses") or [] if a.get("type") == "InternalIP"),
+                    "",
+                )
+                result.append(
+                    {
+                        "name": meta["name"],
+                        "ready": ready,
+                        "cordoned": bool(spec.get("unschedulable")),
+                        "roles": ",".join(roles) or "worker",
+                        "version": (status.get("nodeInfo") or {}).get("kubeletVersion"),
+                        "ip": ip,
+                    }
+                )
+            return sorted(result, key=lambda n: n["name"])
+
+        def namespaces():
+            return sorted(
+                ({"name": n["metadata"]["name"], "phase": (n.get("status") or {}).get("phase")}
+                 for n in kubectl("get", "namespaces").get("items", [])),
+                key=lambda n: n["name"],
+            )
+
+        def pods():
+            """Counts per state, and the pods that are not well: a jsonpath
+            of a few fields, as full pod JSON is large on a big cluster."""
+            fields = "\t".join(
+                "{%s}" % f for f in (
+                    ".metadata.namespace", ".metadata.name", ".status.phase",
+                    ".status.reason",
+                    ".status.containerStatuses[*].state.waiting.reason",
+                    ".status.containerStatuses[*].state.terminated.reason",
+                    ".status.containerStatuses[*].ready",
+                    ".status.containerStatuses[*].restartCount",
+                )
+            )
+            text = kubectl("get", "pods", "--all-namespaces",
+                           output="jsonpath={range .items[*]}" + fields + "{\"\\n\"}{end}")
+            counts = {"running": 0, "succeeded": 0, "pending": 0, "failing": 0}
+            bad = []
+            for line in text.splitlines():
+                cols = (line.split("\t") + [""] * 8)[:8]
+                ns, pod, phase, reason, waiting, terminated, ready, restarts = cols
+                ready = ready.split()
+                waiting = [w for w in waiting.split() if w not in STARTING]
+                restarts = sum(int(r) for r in restarts.split() if r.isdigit())
+                if phase == "Succeeded":
+                    counts["succeeded"] += 1
+                    continue
+                if phase == "Running" and ready and all(r == "true" for r in ready):
+                    counts["running"] += 1
+                    continue
+                state = reason or (waiting[0] if waiting else "")
+                if not state and phase == "Running":
+                    state = f"{ready.count('true')}/{len(ready)} ready"
+                    if terminated.split():
+                        state += f", {terminated.split()[0]}"
+                if phase == "Pending" and not state:
+                    counts["pending"] += 1
+                    state = "pending"
+                else:
+                    counts["failing"] += 1
+                bad.append({
+                    "namespace": ns,
+                    "name": pod,
+                    "state": state or phase.lower(),
+                    "restarts": restarts,
+                })
+            bad.sort(key=lambda p: (-p["restarts"], p["namespace"], p["name"]))
+            return {"counts": counts, "bad": bad[:50], "more": max(0, len(bad) - 50)}
+
+        data = {}
+        parts = {"version": version, "nodes": nodes, "namespaces": namespaces, "pods": pods}
+        with cf.ThreadPoolExecutor(len(parts)) as pool:
+            futures = {key: pool.submit(fn) for key, fn in parts.items()}
+            errors = []
+            for key, future in futures.items():
+                try:
+                    data[key] = future.result()
+                except Exception as error:  # noqa: BLE001 - shown to the user
+                    errors.append(short_error(error))
+                    data[key] = {"error": errors[-1]}
+        # Unreachable or no login: one error instead of one per section.
+        if len(errors) == len(parts):
+            return {"error": errors[0]}
+        return data
+
+    def preview(self, name, data, width):
+        from rich.text import Text
+
+        conf = self.entries.get(name) or {}
+        group = self.group(name)
+        color = self.group_color.get(group, "blue")
+        version = (data or {}).get("version")
+        out = Text(no_wrap=True, overflow="ellipsis")
+        self.header(
+            out, name,
+            [(group, f"bold {color}"), (conf.get("cluster"), color),
+             (conf.get("namespace"), f"dim {color}"),
+             (version if isinstance(version, str) else None, "bright_black")],
+            conf.get("server"), data,
+        )
+        if data is None:
+            if self.auto_fetch(name):
+                out.append("\nloading…", style="bright_black")
+            else:
+                out.append("\nexec login: ^r to fetch", style="bright_black")
+            return out
+        if "error" in data:
+            out.append(f"\n✗ {data['error']}\n", style="red")
+            return out
+
+        nodes = data.get("nodes", [])
+        if heading(out, "Nodes", nodes, "green"):
+            roles_w = max(len(n["roles"]) for n in nodes)
+            version_w = max(len(n["version"] or "") for n in nodes)
+            # The name gets what the other columns (the IP included) leave;
+            # only when that is too little do the IPs get a line of their own.
+            longest = min(max(len(n["name"]) for n in nodes), 56)
+            room = width - (4 + 2 + 9 + 2 + roles_w + 2 + version_w + 2 + 15)
+            inline = room >= min(longest, 20)
+            if not inline:
+                room += 2 + 15
+            name_w = max(12, min(longest, room))
+            for n in nodes:
+                state = "ready" if n["ready"] else "not ready"
+                style = "green" if n["ready"] else "bold red"
+                if n["cordoned"]:
+                    state, style = "cordoned", "yellow"
+                out.append("  ● ", style=style)
+                out.append(f"{cut(n['name'], name_w):<{name_w}}  ")
+                out.append(f"{state:<9}  ", style=style)
+                out.append(f"{n['roles']:<{roles_w}}  {n['version'] or '':<{version_w}}", style="bright_black")
+                if inline:
+                    out.append(f"  {n['ip']}\n")
+                else:
+                    out.append(f"\n    {n['ip']}\n", style="bright_black")
+
+        pods = data.get("pods", {})
+        if isinstance(pods, dict) and "counts" in pods:
+            counts = pods["counts"]
+            out.append("\nPods", style="bold magenta")
+            out.append(f" {sum(counts.values())}\n  ", style="bright_black")
+            first = True
+            for what, style in (("running", "green"), ("succeeded", "bright_black"),
+                                ("pending", "yellow"), ("failing", "bold red")):
+                if not counts.get(what):
+                    continue
+                if not first:
+                    out.append(" · ", style="bright_black")
+                out.append(f"{counts[what]} {what}", style=style)
+                first = False
+            out.append("\n")
+            bad = pods.get("bad") or []
+            if bad:
+                state_w = min(24, max(len(p["state"]) for p in bad))
+                longest = max(len(p["namespace"]) + 1 + len(p["name"]) for p in bad)
+                name_w = max(16, min(longest, width - (4 + 2 + state_w + 2 + 6)))
+                for p in bad:
+                    style = "yellow" if p["state"] == "pending" else "red"
+                    out.append("  ● ", style=style)
+                    out.append(f"{p['namespace']}/", style="bright_black")
+                    room = max(8, name_w - len(p["namespace"]) - 1)
+                    out.append(f"{cut(p['name'], room):<{room}}  ")
+                    out.append(f"{cut(p['state'], state_w):<{state_w}}", style=style)
+                    if p["restarts"]:
+                        out.append(f"  ↻{p['restarts']}", style="bright_black")
+                    out.append("\n")
+                if pods.get("more"):
+                    out.append(f"  … {pods['more']} more\n", style="bright_black")
+        elif pods:
+            heading(out, "Pods", pods, "magenta")
+
+        namespaces = data.get("namespaces", [])
+        if heading(out, "Namespaces", namespaces, "yellow"):
+            for ns in namespaces:
+                out.append(f"  {ns['name']}")
+                if ns["phase"] and ns["phase"] != "Active":
+                    out.append(f"  {ns['phase'].lower()}", style="yellow")
+                out.append("\n")
+        out.rstrip()
+        return out
+
+
+# Waiting reasons of a pod that is only starting.
+STARTING = {"ContainerCreating", "PodInitializing"}
+
+PROVIDERS = {
+    "kubernetes": Kubernetes,
+    "k8s": Kubernetes,
+    "kube": Kubernetes,
+    "openstack": OpenStack,
+    "os": OpenStack,
+}
+
+
+# ----------------------------------------------------------------- commands
+
+
+def cmd_list(provider, _args):
+    for name in provider.names:
+        print(f"{name}\t{provider.group(name)}")
+
+
+def cmd_preview(provider, args):
+    from rich.console import Console
+
+    if args.name not in provider.entries:
+        print(f"no {provider.mode} entry {args.name!r}", file=sys.stderr)
+        return 1
+    data = provider.refresh(args.name) if args.refresh else provider.cached(args.name, args.max_age)
+    if data is None:
+        data = provider.refresh(args.name)
+    color = (sys.stdout.isatty() or os.environ.get("FZF_PREVIEW_COLUMNS")) and not os.environ.get("NO_COLOR")
+    console = Console(force_terminal=bool(color), no_color=not color, highlight=False)
+    console.print(provider.preview(args.name, data, console.width))
+    return 0
+
+
+def cmd_warm(provider, args):
+    import fcntl
+
+    # One at a time: each pick would otherwise start another.
+    lock = open(provider.cache_dir() / "warm.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0
+    stale = [n for n in provider.names if provider.auto_fetch(n) and provider.cached(n, args.max_age) is None]
+    with cf.ThreadPoolExecutor(args.jobs) as pool:
+        list(pool.map(provider.refresh, stale))
+    return 0
+
+
+def choose(provider, chosen, args):
+    if args.output:
+        pathlib.Path(args.output).write_text(chosen + "\n")
+    else:
+        print(chosen, flush=True)
+
+
+def cmd_pick(provider, args):
+    query = args.query or ""
+    # As fzf's --select-1: a query that leaves one entry needs no TUI.
+    if args.select_1 and query.strip():
+        found = [n for n in provider.names if matches(query, n, provider.group(n)) is not None]
+        if len(found) == 1:
+            choose(provider, found[0], args)
+            return 0
+
+    from rich.text import Text
+    from textual.app import App
+    from textual.binding import Binding
+    from textual.containers import Container, Horizontal, VerticalScroll
+    from textual.content import Content
+    from textual.widgets import Input, OptionList, Static
+    from textual.widgets.option_list import Option
+
+    names = provider.names
+    current = provider.current()
+    link_icon, link_name, near = provider.link()
+
+    def ansi(color):
+        """A color as textual's markup names it: the terminal's palette,
+        where rich's names would become fixed RGB in the option list."""
+        return f"ansi_{color}"
+
+    def keybar(*keys):
+        bar = Text(" ")
+        for i, (key, what) in enumerate(keys):
+            if i:
+                bar.append(" · ", style="bright_black")
+            bar.append(key, style=f"bold {ACCENT}")
+            bar.append(f" {what}", style="bright_black")
+        return bar
+
+    class Picker(App):
+        ENABLE_COMMAND_PALETTE = False
+        HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (110, "-wide")]
+        CSS = f"""
+        /* No scrollbars: the borders say where you are instead. */
+        * {{ scrollbar-size: 0 0; }}
+        Screen {{ background: ansi_default; layout: vertical; }}
+        #title {{ height: 1; }}
+        #body {{ height: 1fr; layout: horizontal; }}
+        .panel {{
+            background: ansi_default;
+            border: round ansi_bright_black;
+            border-title-color: ansi_default;
+            border-title-style: bold;
+            border-subtitle-color: ansi_bright_black;
+            padding: 0 1;
+        }}
+        #left {{ width: 40%; min-width: 30; layout: vertical; border: round ansi_{ACCENT}; }}
+        #prompt {{ height: 1; layout: horizontal; margin-bottom: 1; }}
+        #caret {{ width: 2; color: ansi_{ACCENT}; text-style: bold; }}
+        Input {{
+            border: none; height: 1; padding: 0; width: 1fr;
+            background: ansi_default; color: ansi_default;
+        }}
+        Input:focus {{ border: none; background: ansi_default; }}
+        Input > .input--placeholder {{ color: ansi_bright_black; }}
+        Input > .input--cursor {{ background: ansi_{ACCENT}; color: ansi_black; }}
+        OptionList {{
+            border: none; padding: 0; height: 1fr; background: ansi_default;
+            text-wrap: nowrap; text-overflow: ellipsis;
+        }}
+        OptionList:focus {{ border: none; background-tint: transparent; }}
+        OptionList > .option-list--option {{ padding: 0; }}
+        OptionList > .option-list--option-highlighted {{
+            background: {SELECTED}; color: ansi_default; text-style: bold;
+        }}
+        OptionList:focus > .option-list--option-highlighted {{
+            background: {SELECTED}; color: ansi_default; text-style: bold;
+        }}
+        OptionList > .option-list--option-disabled {{ color: ansi_default; }}
+        OptionList > .option-list--option-hover {{ background: ansi_default; }}
+        #preview-box {{ width: 1fr; }}
+        #preview {{ text-wrap: nowrap; text-overflow: ellipsis; }}
+        #title {{ text-wrap: nowrap; text-overflow: ellipsis; }}
+        #keys {{ height: 1; }}
+        Screen.-narrow #body {{ layout: vertical; }}
+        Screen.-narrow #left {{ width: 100%; height: 45%; min-height: 8; }}
+        Screen.-narrow #preview-box {{ width: 100%; height: 1fr; }}
+        """
+        BINDINGS = [
+            Binding("enter", "choose", priority=True),
+            Binding("escape", "cancel"),
+            Binding("ctrl+c", "cancel", priority=True),
+            Binding("ctrl+r", "refresh"),
+            Binding("ctrl+l", "link", priority=True),
+            Binding("down", "move(1)", priority=True),
+            Binding("up", "move(-1)", priority=True),
+            Binding("ctrl+n", "move(1)", priority=True),
+            Binding("ctrl+p", "move(-1)", priority=True),
+            Binding("pagedown", "move(10)", priority=True),
+            Binding("pageup", "move(-10)", priority=True),
+        ]
+
+        def __init__(self):
+            # The terminal's own palette, as the other TUIs use.
+            super().__init__(ansi_color=True)
+            self.shown = []
+            self.shown_at = {}
+            self.current_preview = None
+
+        def compose(self):
+            yield Static(id="title")
+            with Container(id="body"):
+                with Container(id="left", classes="panel"):
+                    with Horizontal(id="prompt"):
+                        yield Static("›", id="caret")
+                        yield Input(value=query, placeholder="filter")
+                    yield OptionList()
+                with VerticalScroll(id="preview-box", classes="panel"):
+                    yield Static(id="preview")
+            keys = [("↑↓", "move"), ("⏎", "switch")]
+            if near:
+                keys.append(("^l", "linked"))
+            keys += [("^r", "refresh"), ("esc", "cancel")]
+            yield Static(keybar(*keys), id="keys")
+
+        def on_mount(self):
+            self.query_one("#left").border_title = f" {provider.noun} "
+            self.query_one("#preview-box").border_title = " Details "
+            self.query_one(OptionList).can_focus = False
+            self.fill()
+            self.query_one(Input).focus()
+            self.warm()
+
+        def title_bar(self):
+            bar = Text()
+            bar.append(f" {provider.mode} ", style=f"bold black on {ACCENT}")
+            if link_name:
+                bar.append(f"  {link_icon} ", style=LINK)
+                bar.append(link_name, style=LINK if near else "bright_black")
+            if current:
+                bar.append("  ● ", style=ACCENT)
+                bar.append(current, style=ACCENT)
+            self.query_one("#title", Static).update(bar)
+
+        # ---------------------------------------------------------- the list
+
+        def fill(self):
+            self.title_bar()
+            text = self.query_one(Input).value
+            options = []
+            self.shown = []
+            group = None
+            for name in names:
+                tag = provider.group(name)
+                spans = matches(text, name, tag) if text.strip() else []
+                if spans is None:
+                    continue
+                if tag != group:
+                    group = tag
+                    if options:
+                        options.append(Option(Content(""), disabled=True))
+                    color = ansi(provider.group_color[tag])
+                    options.append(Option(Content.styled(f"  {tag}", f"bold {color}"), disabled=True))
+                if name == current:
+                    marker, style = Content.styled("● ", ansi(ACCENT)), ansi(ACCENT)
+                elif name in near:
+                    marker, style = Content.styled(f"{link_icon} ", ansi(LINK)), ansi(LINK)
+                else:
+                    marker, style = Content("  "), ""
+                label = provider.label(name, style)
+                for start, end in spans:
+                    label = label.stylize(f"bold {ansi(ACCENT)}", start, end)
+                options.append(Option(marker + label, id=name))
+                self.shown.append(name)
+            listing = self.query_one(OptionList)
+            listing.clear_options()
+            listing.add_options(options)
+            self.counter()
+            if self.shown:
+                # The current entry first, else the one linked to the other
+                # tool's: switching to it is the likely reason to be here.
+                first = self.shown[0]
+                if not text.strip():
+                    for wanted in [current, *near]:
+                        if wanted in self.shown:
+                            first = wanted
+                            break
+                self.highlight(first)
+            else:
+                self.current_preview = None
+                self.query_one("#preview", Static).update(Text("no match", style="bright_black"))
+
+        def on_input_changed(self, _event):
+            self.fill()
+
+        def action_move(self, by):
+            if not self.shown:
+                return
+            name = self.selected()
+            index = self.shown.index(name) if name in self.shown else 0
+            self.highlight(self.shown[max(0, min(len(self.shown) - 1, index + by))])
+
+        def counter(self):
+            """Where the selection is, in the list's bottom border."""
+            name = self.selected()
+            total = len(self.shown)
+            at = self.shown.index(name) + 1 if name in self.shown else 0
+            filtered = "" if total == len(names) else f" of {len(names)}"
+            self.query_one("#left").border_subtitle = f" {at}/{total}{filtered} "
+
+        def more(self):
+            """"↓ more" in the preview's bottom border while it overflows."""
+            box = self.query_one("#preview-box")
+            below = box.max_scroll_y - box.scroll_y > 0
+            box.border_subtitle = " ↓ more " if below else ""
+
+        def on_mouse_scroll_down(self, _event):
+            self.call_after_refresh(self.more)
+
+        def on_mouse_scroll_up(self, _event):
+            self.call_after_refresh(self.more)
+
+        def highlight(self, name):
+            listing = self.query_one(OptionList)
+            listing.highlighted = listing.get_option_index(name)
+            # Again once laid out: right after start the list has no size yet.
+            listing.scroll_to_highlight()
+            self.call_after_refresh(listing.scroll_to_highlight)
+            self.show(name)
+            self.counter()
+
+        def selected(self):
+            listing = self.query_one(OptionList)
+            if listing.highlighted is None:
+                return None
+            return listing.get_option_at_index(listing.highlighted).id
+
+        def on_option_list_option_highlighted(self, event):
+            if event.option.id and event.option.id != self.current_preview:
+                self.show(event.option.id)
+
+        def on_option_list_option_selected(self, event):
+            if event.option.id:
+                self.exit(event.option.id)
+
+        # ------------------------------------------------------- the preview
+
+        def show(self, name, refresh=False):
+            self.current_preview = name
+            data = None if refresh else provider.cached(name, args.max_age)
+            if data is None:
+                data = None if refresh else provider.cached(name, 10**9)
+                if refresh or provider.auto_fetch(name):
+                    self.run_worker(lambda: self.load(name), thread=True, group=name)
+            self.render_preview(name, data)
+            self.query_one("#preview-box").scroll_home(animate=False)
+            # The pane's width is only known once laid out.
+            self.call_after_refresh(self.rerender)
+
+        def render_preview(self, name, data):
+            box = self.query_one("#preview-box")
+            if data is not None:
+                self.shown_at[name] = data["fetched"]
+            width = max(20, box.size.width - 4)
+            self.query_one("#preview", Static).update(provider.preview(name, data, width))
+            self.call_after_refresh(self.more)
+
+        def rerender(self):
+            if self.current_preview:
+                self.render_preview(self.current_preview, provider.cached(self.current_preview, 10**9))
+
+        def on_resize(self, _event):
+            # After the new layout has been applied.
+            self.set_timer(0.1, self.rerender)
+
+        def load(self, name):
+            provider.refresh(name)
+            self.call_from_thread(self.loaded, name)
+
+        def loaded(self, name):
+            if self.current_preview == name:
+                self.render_preview(name, provider.cached(name, 10**9))
+
+        def warm(self):
+            """Fill the cache of every entry in a process of its own: it goes
+            on after the pick, and nothing waits for it."""
+            if all(provider.cached(n, args.max_age) is not None for n in names if provider.auto_fetch(n)):
+                return
+            try:
+                subprocess.Popen(
+                    [sys.executable, os.path.abspath(sys.argv[0]),
+                     "--max-age", str(args.max_age), provider.mode, "warm"],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, start_new_session=True,
+                )
+            except OSError:
+                pass
+            # What it fetches shows up when the selection gets there; and
+            # the selected entry now, as soon as its file is written.
+            self.set_interval(2, self.poll)
+
+        def poll(self):
+            name = self.current_preview
+            if not name:
+                return
+            data = provider.cached(name, 10**9)
+            if data and self.shown_at.get(name, 0) < data["fetched"]:
+                self.render_preview(name, data)
+
+        # ------------------------------------------------------------ actions
+
+        def action_choose(self):
+            name = self.selected()
+            if name:
+                self.exit(name)
+
+        def action_link(self):
+            shown = [n for n in near if n in self.shown]
+            if not shown:
+                return
+            name = self.selected()
+            # Again: the next one, when several match.
+            index = (shown.index(name) + 1) % len(shown) if name in shown else 0
+            self.highlight(shown[index])
+
+        def action_cancel(self):
+            self.exit(None)
+
+        def action_refresh(self):
+            if self.current_preview:
+                self.show(self.current_preview, refresh=True)
+
+    chosen = Picker().run()
+    if chosen:
+        choose(provider, chosen, args)
+    # Without waiting for a preview still being fetched: its cache file is
+    # written atomically, an abandoned fetch leaves nothing behind.
+    os._exit(0 if chosen else 1)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog="\n".join(__doc__.splitlines()[2:]),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--max-age", type=int, default=MAX_AGE)
+    parser.add_argument(
+        "--group-order", default="",
+        help="comma-separated groups to list first (default: config order)",
+    )
+    parser.add_argument("mode", choices=sorted(PROVIDERS))
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("list").set_defaults(fn=cmd_list)
+    preview = sub.add_parser("preview")
+    preview.add_argument("name")
+    preview.add_argument("--refresh", action="store_true")
+    preview.set_defaults(fn=cmd_preview)
+    warm = sub.add_parser("warm")
+    warm.add_argument("--jobs", type=int, default=8)
+    warm.set_defaults(fn=cmd_warm)
+    pick = sub.add_parser("pick")
+    pick.add_argument("query", nargs="?")
+    pick.add_argument("--output", help="write the choice here, not to stdout")
+    pick.add_argument("-1", "--select-1", action="store_true", help="no TUI when the query leaves one entry")
+    pick.set_defaults(fn=cmd_pick)
+    args = parser.parse_args()
+    try:
+        provider = PROVIDERS[args.mode]([g for g in args.group_order.split(",") if g])
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        print(f"ctxpick: {args.mode}: {short_error(error)}", file=sys.stderr)
+        return 1
+    try:
+        return args.fn(provider, args) or 0
+    except BrokenPipeError:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
