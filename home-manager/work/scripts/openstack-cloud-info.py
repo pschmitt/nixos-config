@@ -365,6 +365,17 @@ STATUS_STYLE = {
 
 
 K8S = "magenta"
+# One per group, in clouds.yaml order (cyan and magenta are taken).
+GROUP_COLORS = ("blue", "green", "yellow", "red", "bright_blue", "bright_green")
+
+
+def ansi(color):
+    """A color as textual's markup names it: the terminal's palette, where
+    rich's names would become fixed RGB in the option list."""
+    return f"ansi_{color}"
+
+
+SECTION_COLORS = {"Servers": "green", "DNS zones": "yellow", "Buckets": "blue"}
 
 
 def k8s_context():
@@ -396,17 +407,28 @@ def related(cloud, key):
     return bool(key) and (cloud == key or cloud.endswith("-" + key))
 
 
-def rich_preview(cloud, conf, data, width):
-    """The preview as rich Text, laid out for WIDTH columns (no wrapping)."""
+def rich_preview(cloud, conf, data, width, color="blue", group=None):
+    """The preview as rich Text, laid out for WIDTH columns (no wrapping).
+    COLOR is the cloud's group's."""
     from rich.text import Text
 
     auth = conf.get("auth") or {}
     out = Text(no_wrap=True, overflow="ellipsis")
     out.append(f"{cloud}\n", style=f"bold {ACCENT}")
-    where = " · ".join(
-        x for x in (conf.get("group"), auth.get("user_domain_name"), conf.get("region_name")) if x
-    )
-    out.append(f"{where}\n", style="bright_black")
+    parts = [
+        (group or conf.get("group"), f"bold {color}"),
+        (auth.get("user_domain_name"), color),
+        (conf.get("region_name"), f"dim {color}"),
+    ]
+    first = True
+    for text, style in parts:
+        if not text:
+            continue
+        if not first:
+            out.append(" · ", style="bright_black")
+        out.append(str(text), style=style)
+        first = False
+    out.append("\n")
     if auth.get("project_id"):
         out.append(f"{auth['project_id']}\n", style="bright_black")
     out.append(f"updated {ago(time.time() - data['fetched'])}\n", style="bright_black")
@@ -416,7 +438,7 @@ def rich_preview(cloud, conf, data, width):
         return out
 
     def heading(title, items):
-        out.append(f"\n{title}", style="bold")
+        out.append(f"\n{title}", style=f"bold {SECTION_COLORS.get(title, ACCENT)}")
         if isinstance(items, dict):
             out.append("\n")
             out.append(f"  unavailable: {items.get('error')}\n", style="bright_black")
@@ -475,6 +497,7 @@ def cmd_pick(args):
     from textual.app import App
     from textual.binding import Binding
     from textual.containers import Container, Horizontal, VerticalScroll
+    from textual.content import Content
     from textual.widgets import Input, OptionList, Static
     from textual.widgets.option_list import Option
 
@@ -494,6 +517,7 @@ def cmd_pick(args):
     # Grouped (clouds.yaml "group", else the domain), in clouds.yaml order.
     order = {t: i for i, t in enumerate(dict.fromkeys(tag_of(n) for n in all_clouds))}
     names = sorted(all_clouds, key=lambda n: (order[tag_of(n)], n))
+    group_color = {t: GROUP_COLORS[i % len(GROUP_COLORS)] for t, i in order.items()}
 
     def keybar(*keys):
         bar = Text(" ")
@@ -533,6 +557,7 @@ def cmd_pick(args):
         Input > .input--cursor {{ background: ansi_{ACCENT}; color: ansi_black; }}
         OptionList {{
             border: none; padding: 0; height: 1fr; background: ansi_default;
+            text-wrap: nowrap; text-overflow: ellipsis;
         }}
         OptionList:focus {{ border: none; background-tint: transparent; }}
         OptionList > .option-list--option {{ padding: 0; }}
@@ -590,7 +615,7 @@ def cmd_pick(args):
 
         def on_mount(self):
             self.query_one("#left").border_title = " Clouds "
-            self.query_one("#preview-box").border_title = " Contents "
+            self.query_one("#preview-box").border_title = " Details "
             self.query_one(OptionList).can_focus = False
             self.fill()
             self.query_one(Input).focus()
@@ -623,20 +648,18 @@ def cmd_pick(args):
                 if tag != group:
                     group = tag
                     if options:
-                        options.append(Option(Text(""), disabled=True))
-                    options.append(Option(Text(f"  {tag}", style="bold dim"), disabled=True))
-                label = Text(no_wrap=True, overflow="ellipsis")
+                        options.append(Option(Content(""), disabled=True))
+                    options.append(Option(Content.styled(f"  {tag}", f"bold {ansi(group_color[tag])}"), disabled=True))
                 if name == current:
-                    label.append("● ", style=ACCENT)
+                    marker, style = Content.styled("● ", ansi(ACCENT)), ansi(ACCENT)
                 elif name in near:
-                    label.append("⎈ ", style=K8S)
+                    marker, style = Content.styled("⎈ ", ansi(K8S)), ansi(K8S)
                 else:
-                    label.append("  ")
-                text = Text(name, style=ACCENT if name == current else K8S if name in near else "")
+                    marker, style = Content("  "), ""
+                text = Content.styled(name, style) if style else Content(name)
                 for start, end in spans:
-                    text.stylize(f"bold {ACCENT}", start, end)
-                label.append_text(text)
-                options.append(Option(label, id=name))
+                    text = text.stylize(f"bold {ansi(ACCENT)}", start, end)
+                options.append(Option(marker + text, id=name))
                 self.shown.append(name)
             listing = self.query_one(OptionList)
             listing.clear_options()
@@ -729,7 +752,10 @@ def cmd_pick(args):
                 preview.update(Text.assemble((cloud, f"bold {ACCENT}"), ("\n\nloading…", "bright_black")))
                 return
             width = max(20, box.size.width - 4)
-            preview.update(rich_preview(cloud, all_clouds.get(cloud) or {}, data, width))
+            tag = tag_of(cloud)
+            preview.update(
+                rich_preview(cloud, all_clouds.get(cloud) or {}, data, width, group_color[tag], tag)
+            )
             self.call_after_refresh(self.more)
 
         def rerender(self):
