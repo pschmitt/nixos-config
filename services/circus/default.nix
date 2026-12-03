@@ -429,6 +429,8 @@ in
         enable = true;
         circusUrl = "http://127.0.0.1:${toString serverPort}";
         userSessions = true;
+        # Index for narinfo prefix lookups and a higher LimitNOFILE for circus-server.
+        serverTuning.enable = true;
         # Reused builds point at the producing build's log, which Circus stops serving
         # once that build is pruned: the dashboard reads the file itself.
         circusLogs.group = "circus-logs";
