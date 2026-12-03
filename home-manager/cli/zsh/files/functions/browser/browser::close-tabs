@@ -1,11 +1,12 @@
 emulate -L zsh -o extended_glob
 
-local help dry_run urlmatch
-local usage="usage: $0 [--dry-run] [--url] TITLE"
+local help dry_run urlmatch force
+local usage="usage: $0 [--dry-run] [--force] [--url] TITLE"
 
 zparseopts -D -K -E -- \
   {h,-help}=help \
   {k,-dry-run,-dryrun}=dry_run \
+  {f,-force}=force \
   {u,-url}=urlmatch
 
 if [[ -n "$help" ]]
@@ -54,7 +55,7 @@ do
   fi
 
   echo_info "Closing tab '$title' (ID: $id)"
-  if ! browser-daemon tabs --local close "$id" 2>/dev/null
+  if ! browser-daemon tabs --local close ${force:+--force} "$id" 2>/dev/null
   then
     echo_error "Failed to close tab '$title' (ID: $id)"
   fi
