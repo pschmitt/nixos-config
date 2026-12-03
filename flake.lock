@@ -264,23 +264,23 @@
         ],
         "nixpkgs": [
           "nixos-config-private",
-          "nixpkgs"
+          "nixpkgs-cluster-operator"
         ]
       },
       "locked": {
         "host": "git.wiit.one",
-        "lastModified": 1796312785,
-        "narHash": "sha256-iQP2FUPUGmS8yeF/joo9lymxuYx3SZa8r+/xZNgrXhI=",
+        "lastModified": 1796313484,
+        "narHash": "sha256-M8LTKzo2t0tqYQ6+AsNSpGnM6Kdspmyx1niuAaqzHJg=",
         "owner": "kubernetes%2Fcode",
         "repo": "cluster-operator",
-        "rev": "b366033703e86eda54f61ded6ff3bc0d4bf5fa7c",
+        "rev": "148c5707b954f610400c61ef04940ebe1c91d3c6",
         "type": "gitlab"
       },
       "original": {
         "host": "git.wiit.one",
         "owner": "kubernetes%2Fcode",
         "repo": "cluster-operator",
-        "rev": "b366033703e86eda54f61ded6ff3bc0d4bf5fa7c",
+        "rev": "148c5707b954f610400c61ef04940ebe1c91d3c6",
         "type": "gitlab"
       }
     },
@@ -1902,16 +1902,17 @@
         "nixpkgs": [
           "nixpkgs"
         ],
+        "nixpkgs-cluster-operator": "nixpkgs-cluster-operator",
         "pre-commit-hooks": [
           "pre-commit-hooks"
         ]
       },
       "locked": {
-        "lastModified": 1796312812,
-        "narHash": "sha256-ZTe6Xz1nmHbL8FjL/mV+Vl0+tGBNs3ZzC1qxyDmOroc=",
+        "lastModified": 1796313705,
+        "narHash": "sha256-kcn4DhDG3Nwi2JOyj/fNIvvNL28u/JORKIuIc9BWrkY=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "bf53f920512a892855c9fc970b97492e69390243",
+        "rev": "dff3df016f43737ab08d5cbe6c8e44f55933f33c",
         "type": "github"
       },
       "original": {
@@ -2052,6 +2053,22 @@
       },
       "original": {
         "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs-cluster-operator": {
+      "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
         "ref": "nixos-unstable",
         "repo": "nixpkgs",
         "type": "github"
