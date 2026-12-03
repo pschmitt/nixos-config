@@ -181,7 +181,7 @@ pane_agent() {
         codex_agent "$pid" && return 0
         ;;
     esac
-  done < <(descendants "$pane_pid")
+  done < <(printf '%s\n' "$pane_pid" && descendants "$pane_pid")
   return 1
 }
 
