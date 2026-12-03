@@ -158,7 +158,8 @@ def cached(cloud, max_age):
 
 def store(data):
     path = cache_file(data["cloud"])
-    tmp = path.with_suffix(".tmp")
+    # Per process: the picker and a background warm may write the same cloud.
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         json.dump(data, f)
@@ -331,6 +332,14 @@ def cmd_preview(args):
 
 
 def cmd_warm(args):
+    import fcntl
+
+    # One at a time: each osp start would otherwise add another.
+    lock = open(cache_dir() / "warm.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0
     stale = [c for c in clouds() if cached(c, args.max_age) is None]
     with cf.ThreadPoolExecutor(args.jobs) as pool:
         for data in pool.map(fetch, stale):
@@ -595,6 +604,7 @@ def cmd_pick(args):
             # The terminal's own palette, as the other TUIs use.
             super().__init__(ansi_color=True)
             self.shown = []
+            self.shown_at = {}
             self.current_preview = None
 
         def compose(self):
@@ -619,7 +629,7 @@ def cmd_pick(args):
             self.query_one(OptionList).can_focus = False
             self.fill()
             self.query_one(Input).focus()
-            self.run_worker(self.warm, thread=True)
+            self.warm()
 
         def title_bar(self):
             bar = Text()
@@ -751,6 +761,7 @@ def cmd_pick(args):
             if data is None:
                 preview.update(Text.assemble((cloud, f"bold {ACCENT}"), ("\n\nloading…", "bright_black")))
                 return
+            self.shown_at[cloud] = data["fetched"]
             width = max(20, box.size.width - 4)
             tag = tag_of(cloud)
             preview.update(
@@ -776,11 +787,33 @@ def cmd_pick(args):
                 self.render_preview(cloud, cached(cloud, 10**9))
 
         def warm(self):
-            stale = [c for c in names if cached(c, args.max_age) is None]
-            with cf.ThreadPoolExecutor(4) as pool:
-                for data in pool.map(fetch, stale):
-                    store(data)
-                    self.call_from_thread(self.loaded, data["cloud"])
+            """Fill the cache of every cloud in a process of its own: it goes
+            on after the pick, and nothing waits for it."""
+            import subprocess
+
+            if all(cached(c, args.max_age) is not None for c in names):
+                return
+            try:
+                subprocess.Popen(
+                    [sys.executable, os.path.abspath(sys.argv[0]),
+                     "--max-age", str(args.max_age), "warm"],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, start_new_session=True,
+                )
+            except OSError:
+                pass
+            # What it fetches shows up when the selection gets there; and
+            # the selected cloud now, as soon as its file is written.
+            self.set_interval(2, self.poll)
+
+        def poll(self):
+            cloud = self.current_preview
+            if cloud and self.shown_at.get(cloud, 0) < self.fetched_at(cloud):
+                self.render_preview(cloud, cached(cloud, 10**9))
+
+        def fetched_at(self, cloud):
+            data = cached(cloud, 10**9)
+            return data["fetched"] if data else 0
 
         # ------------------------------------------------------------ actions
 
@@ -806,13 +839,14 @@ def cmd_pick(args):
                 self.show(self.current_preview, refresh=True)
 
     chosen = Picker().run()
-    if not chosen:
-        return 1
-    if args.output:
-        pathlib.Path(args.output).write_text(chosen + "\n")
-    else:
-        print(chosen)
-    return 0
+    if chosen:
+        if args.output:
+            pathlib.Path(args.output).write_text(chosen + "\n")
+        else:
+            print(chosen, flush=True)
+    # Without waiting for a preview still being fetched: its cache file is
+    # written atomically, an abandoned fetch leaves nothing behind.
+    os._exit(0 if chosen else 1)
 
 
 def main():
