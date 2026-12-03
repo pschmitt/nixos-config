@@ -269,18 +269,18 @@
       },
       "locked": {
         "host": "git.wiit.one",
-        "lastModified": 1796311333,
-        "narHash": "sha256-8Xph42F85niueBSaSy70+lHl/M26AeZ5pmzsItuiT28=",
+        "lastModified": 1796312785,
+        "narHash": "sha256-iQP2FUPUGmS8yeF/joo9lymxuYx3SZa8r+/xZNgrXhI=",
         "owner": "kubernetes%2Fcode",
         "repo": "cluster-operator",
-        "rev": "14ee4e63f752381ef8ad6cf8f0fdbe0e66ec768b",
+        "rev": "b366033703e86eda54f61ded6ff3bc0d4bf5fa7c",
         "type": "gitlab"
       },
       "original": {
         "host": "git.wiit.one",
         "owner": "kubernetes%2Fcode",
         "repo": "cluster-operator",
-        "rev": "14ee4e63f752381ef8ad6cf8f0fdbe0e66ec768b",
+        "rev": "b366033703e86eda54f61ded6ff3bc0d4bf5fa7c",
         "type": "gitlab"
       }
     },
@@ -1907,11 +1907,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796311936,
-        "narHash": "sha256-tPWdMjPhrlvFZ41j/aB5L5JdHJdBbOtM3RupAzyCE30=",
+        "lastModified": 1796312812,
+        "narHash": "sha256-ZTe6Xz1nmHbL8FjL/mV+Vl0+tGBNs3ZzC1qxyDmOroc=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "8a99145b0413b897954bc6b8472b2207694e793d",
+        "rev": "bf53f920512a892855c9fc970b97492e69390243",
         "type": "github"
       },
       "original": {
