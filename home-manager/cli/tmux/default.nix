@@ -141,6 +141,15 @@ in
           run-shell -b 'while read -r load _ </proc/loadavg && tmux set -g @load1 "$load"; do sleep 5; done'
         }
       '';
+      # Sourced last by config/tmux.conf: a starting server restores the
+      # windows and agent sessions from before the reboot (once per boot,
+      # see tmux-agents autorestore). Config reloads skip it.
+      "tmux/agents.conf".text = ''
+        if -F "#{!:#{@tmux-agents-autorestore}}" {
+          set -g @tmux-agents-autorestore 1
+          run-shell -b ${lib.escapeShellArg "${lib.getExe tmuxAgents} autorestore"}
+        }
+      '';
       "tmux/plugins-nix.conf".text = lib.concatMapStrings (p: ''
         run-shell ${lib.escapeShellArg "${pluginDir}/${p.name}/${baseNameOf p.plugin.rtp}"}
       '') plugins;
