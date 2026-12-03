@@ -97,6 +97,13 @@ in
       };
       workers = armWorkers // kvmWorkers;
     };
+    mesh-dns = {
+      jobsets = {
+        x86_64 = hydra;
+        aarch64 = arm;
+      };
+      workers = armWorkers;
+    };
     monarch = {
       consumerBuild.enable = true;
       jobsets = {
