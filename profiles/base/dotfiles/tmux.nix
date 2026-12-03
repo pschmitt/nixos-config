@@ -16,7 +16,6 @@ in
   programs.tmux = {
     enable = true;
     clock24 = true;
-    newSession = true;
     terminal = "tmux-direct";
     aggressiveResize = true;
     # Set prefix to Ctrl-a
