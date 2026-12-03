@@ -29,6 +29,25 @@ let
     "#{?#{m/r:^(${lib.concatStringsSep "|" entry.commands})$,#{pane_current_command}},${entry.icon},${rest}}"
   ) windowIcons.default windowIcons.icons;
 
+  # Saves the windows and the Claude Code/Codex sessions in them; restores
+  # them (resuming each conversation) after a reboot
+  tmuxAgents = pkgs.writeShellApplication {
+    name = "tmux-agents";
+    runtimeInputs = with pkgs; [
+      coreutils
+      diffutils
+      findutils
+      gawk
+      gnugrep
+      gnused
+      jq
+      procps
+      tmux
+      util-linux
+    ];
+    text = builtins.readFile ./scripts/tmux-agents.sh;
+  };
+
   # $TMUX_PLUGIN_MANAGER_PATH with tpm's directory names
   pluginDir = pkgs.linkFarm "tmux-plugins" (
     map (p: {
@@ -38,6 +57,28 @@ let
   );
 in
 {
+  home.packages = [ tmuxAgents ];
+
+  # Snapshots every few minutes cover unplanned reboots too; unchanged
+  # layouts are not written again, and restore picks the last pre-boot one.
+  systemd.user = {
+    services.tmux-agents-save = {
+      Unit.Description = "Snapshot tmux windows and agent sessions";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${lib.getExe tmuxAgents} save --quiet";
+      };
+    };
+    timers.tmux-agents-save = {
+      Unit.Description = "Snapshot tmux windows and agent sessions periodically";
+      Timer = {
+        OnBootSec = "5min";
+        OnUnitActiveSec = "5min";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+  };
+
   # Mouse scrolling in less, man and bat inside tmux
   programs.zsh.initContent = lib.mkOrder 1450 ''
     if [[ -n "$TMUX" ]]
