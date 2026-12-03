@@ -833,6 +833,7 @@ def cmd_pick(provider, args):
             border-left: solid ansi_bright_black; padding-left: 1;
         }}
         #prompt {{ height: 1; layout: horizontal; }}
+        #count {{ width: auto; }}
         #caret {{ width: 2; color: ansi_{ACCENT}; text-style: bold; }}
         Input {{
             border: none; height: 1; padding: 0; width: 1fr;
@@ -898,15 +899,16 @@ def cmd_pick(provider, args):
             yield Static(id="title")
             with Container(id="body"):
                 with Container(id="left"):
-                    with Horizontal(id="prompt"):
-                        yield Static("›", id="caret")
-                        yield Input(value=query, placeholder="filter")
-                    yield Static(id="list-head", classes="head")
                     yield OptionList()
                 with Container(id="right"):
                     yield Static(id="details-head", classes="head")
                     with VerticalScroll(id="preview-box"):
                         yield Static(id="preview")
+            # The filter at the bottom, as in fzf, with the count on its right.
+            with Horizontal(id="prompt"):
+                yield Static("›", id="caret")
+                yield Input(value=query, placeholder=f"filter {provider.noun.lower()}")
+                yield Static(id="count")
             yield Static(id="keys")
 
         def on_mount(self):
@@ -1012,15 +1014,15 @@ def cmd_pick(provider, args):
             self.highlight(self.shown[max(0, min(len(self.shown) - 1, index + by))])
 
         def counter(self):
-            """The list's header: what it lists, and where the selection is."""
+            """Where the selection is, right of the filter."""
             name = self.selected()
             total = len(self.shown)
             at = self.shown.index(name) + 1 if name in self.shown else 0
             filtered = "" if total == len(names) else f" of {len(names)}"
-            head = Text.assemble((provider.noun, "bold"), (f"  {at}/{total}{filtered}", "bright_black"))
-            if self.one_panel():
-                head.append("  ^o details", style="bright_black")
-            self.query_one("#list-head", Static).update(head)
+            count = Text(f" {at}/{total}{filtered} ", style="bright_black")
+            if self.one_panel() and not self.screen.has_class("-details"):
+                count.append("^o details ", style="bright_black")
+            self.query_one("#count", Static).update(count)
 
         def details_head(self):
             """The preview's header, with "↓ more" while it overflows."""
@@ -1156,6 +1158,7 @@ def cmd_pick(provider, args):
         def details(self, on):
             self.screen.set_class(on, "-details")
             self.details_head()
+            self.counter()
             if on:
                 self.call_after_refresh(self.rerender)
             else:
