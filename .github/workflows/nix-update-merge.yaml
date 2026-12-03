@@ -1,8 +1,12 @@
 name: Merge checked package updates
 
 on:
+  # Circus reports each jobset's result as a check run (GitHub App), Lint as a
+  # workflow; the last of them to finish lets the merge go ahead.
+  check_run:
+    types: [completed]
   workflow_run:
-    workflows: ["Nix build", "Lint"]
+    workflows: ["Lint"]
     types: [completed]
   schedule:
     # Also catches labels added just after CI finished, without holding a runner.
@@ -18,7 +22,13 @@ concurrency:
 
 jobs:
   merge:
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request') }}
+    if: >-
+      ${{
+        (github.event_name == 'check_run' && startsWith(github.event.check_run.name, 'circus / ') && github.event.check_run.conclusion == 'success' && github.event.check_run.pull_requests[0] != null)
+        || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request')
+        || github.event_name == 'schedule'
+        || github.event_name == 'workflow_dispatch'
+      }}
     runs-on: ubuntu-latest
     # Shared across workflows and PRs; queued jobs do not occupy runners.
     concurrency:

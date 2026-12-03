@@ -32,23 +32,30 @@ check_and_merge() {
     return 1
   fi
   result="$(jq -r \
-    --arg package "$package" \
     '
       def check_buckets($workflow; $name):
         [.[] | select(.workflow == $workflow and .name == $name) | .bucket];
+      def circus: [.[] | select(.workflow == "" and (.name | startswith("circus")))];
 
-      # Circus reports package builds for both systems as commit statuses.
+      # Each Circus jobset reports one check run per evaluation once all its
+      # builds are done; homelab holds the x86_64 packages, aarch64-pkgs the
+      # others. Per-job statuses (circus/packages.<system>.<name>) only exist
+      # for jobs built in that evaluation, not for cached ones, so they are
+      # not required, but every Circus result present must pass.
       [
         check_buckets("Lint"; "nix / nixfmt"),
         check_buckets("Lint"; "nix / statix"),
         check_buckets("Lint"; "nix / deadnix"),
         check_buckets("NixOS systemPackages diff"; "pr-systempackages-diff"),
-        check_buckets(""; "circus/packages.x86_64-linux." + $package),
-        check_buckets(""; "circus/packages.aarch64-linux." + $package)
+        check_buckets(""; "circus / homelab"),
+        check_buckets(""; "circus / aarch64-pkgs")
       ] as $required
-      | if any($required[]; any(.[]; . == "fail" or . == "cancel")) then
+      | [circus[].bucket] as $circus
+      | if any($required[]; any(.[]; . == "fail" or . == "cancel"))
+          or any($circus[]; . == "fail" or . == "cancel") then
           "fail"
-        elif all($required[]; length > 0 and all(.[]; . == "pass")) then
+        elif all($required[]; length > 0 and all(.[]; . == "pass"))
+          and all($circus[]; . == "pass" or . == "skipping") then
           "pass"
         else
           "pending"
@@ -57,7 +64,7 @@ check_and_merge() {
 
   case "$result" in
     pass)
-      printf 'Required checks passed for PR #%s at %s; merging.\n' "$pr_number" "$current_head"
+      printf 'Required checks passed for PR #%s (%s) at %s; merging.\n' "$pr_number" "$package" "$current_head"
       gh pr merge "$pr_number" \
         --squash \
         --delete-branch \
@@ -65,11 +72,11 @@ check_and_merge() {
       return 0
       ;;
     fail)
-      printf 'A required check failed for PR #%s; leaving it open.\n' "$pr_number" >&2
+      printf 'A required check failed for PR #%s (%s); leaving it open.\n' "$pr_number" "$package" >&2
       return 0
       ;;
     pending)
-      printf 'Package checks pending for PR #%s; a later event will retry.\n' "$pr_number"
+      printf 'Checks pending for PR #%s (%s); a later event will retry.\n' "$pr_number" "$package"
       return 0
       ;;
     *)
