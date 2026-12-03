@@ -69,6 +69,8 @@ S = Style()
 def short_error(error):
     text = str(error).strip().splitlines()
     text = text[0] if text else type(error).__name__
+    if "not present in the service catalog" in text:
+        return "not offered by this cloud"
     return text[:120]
 
 
@@ -84,9 +86,16 @@ def fetch(cloud):
         data["error"] = short_error(error)
         return data
 
+    def listed_servers():
+        # Every project's where the login may (a site's admin), else its own.
+        try:
+            return list(conn.compute.servers(all_projects=True))
+        except Exception:  # noqa: BLE001 - forbidden for most logins
+            return list(conn.compute.servers())
+
     def servers():
         result = []
-        for s in conn.compute.servers():
+        for s in listed_servers():
             addresses = []
             for net in (s.addresses or {}).values():
                 for a in net:
@@ -341,16 +350,139 @@ def matches(query, name):
     return spans
 
 
+# The look of the other TUIs (rworker, browser-daemon, resume): the terminal's
+# own palette, cyan accent, rounded panels, a gray selection bar, and a key
+# bar of cyan keys with dim descriptions.
+ACCENT = "cyan"
+SELECTED = "#303030"
+STATUS_STYLE = {
+    "ACTIVE": "green",
+    "SHUTOFF": "bright_black",
+    "ERROR": "bold red",
+    "PAUSED": "yellow",
+    "SUSPENDED": "yellow",
+}
+
+
+K8S = "magenta"
+
+
+def k8s_context():
+    """The current kubectl context, or None."""
+    import subprocess
+
+    try:
+        out = subprocess.run(
+            ["kubectl", "config", "current-context"],
+            capture_output=True, text=True, timeout=5, check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
+
+
+def k8s_key(context):
+    """What a context is called without decoration: "<icon> site (direct)"
+    -> "site", "name-admin@name" -> "name"."""
+    key = re.sub(r"^[^\w]+", "", context or "")
+    key = re.sub(r"\s*\(.*\)\s*$", "", key).strip()
+    if "@" in key:
+        key = key.rsplit("@", 1)[1]
+    return key
+
+
+def related(cloud, key):
+    """Whether CLOUD belongs to the Kubernetes cluster KEY."""
+    return bool(key) and (cloud == key or cloud.endswith("-" + key))
+
+
+def rich_preview(cloud, conf, data, width):
+    """The preview as rich Text, laid out for WIDTH columns (no wrapping)."""
+    from rich.text import Text
+
+    auth = conf.get("auth") or {}
+    out = Text(no_wrap=True, overflow="ellipsis")
+    out.append(f"{cloud}\n", style=f"bold {ACCENT}")
+    where = " · ".join(
+        x for x in (conf.get("group"), auth.get("user_domain_name"), conf.get("region_name")) if x
+    )
+    out.append(f"{where}\n", style="bright_black")
+    if auth.get("project_id"):
+        out.append(f"{auth['project_id']}\n", style="bright_black")
+    out.append(f"updated {ago(time.time() - data['fetched'])}\n", style="bright_black")
+
+    if "error" in data:
+        out.append(f"\n✗ {data['error']}\n", style="red")
+        return out
+
+    def heading(title, items):
+        out.append(f"\n{title}", style="bold")
+        if isinstance(items, dict):
+            out.append("\n")
+            out.append(f"  unavailable: {items.get('error')}\n", style="bright_black")
+            return False
+        out.append(f" {len(items)}\n", style="bright_black")
+        if not items:
+            out.append("  none\n", style="bright_black")
+            return False
+        return True
+
+    servers = data.get("servers", [])
+    if heading("Servers", servers):
+        status_w = max(len(x["status"] or "") for x in servers)
+        flavor_w = max(len(x["flavor"] or "") for x in servers)
+        # The name gets what the other columns leave, cut with "…".
+        room = width - (4 + 2 + status_w + 2 + flavor_w)
+        name_w = max(12, min(max(len(x["name"] or "") for x in servers), 32, room))
+        # The IPs go on a line of their own when the row would not fit.
+        inline = 2 + 2 + name_w + 2 + status_w + 2 + flavor_w + 2 + 15 <= width
+        for x in servers:
+            style = STATUS_STYLE.get(x["status"], "yellow")
+            ips = ", ".join(x["addresses"][:2])
+            out.append("  ● ", style=style)
+            name = x["name"] or ""
+            if len(name) > name_w:
+                name = name[: name_w - 1] + "…"
+            out.append(f"{name:<{name_w}}  ")
+            out.append(f"{(x['status'] or '').lower():<{status_w}}  ", style=style)
+            out.append(f"{x['flavor'] or '':<{flavor_w}}", style="bright_black")
+            if inline:
+                out.append(f"  {ips}\n")
+            else:
+                out.append(f"\n    {ips}\n", style="bright_black")
+
+    zones = data.get("zones", [])
+    if heading("DNS zones", zones):
+        for z in zones:
+            out.append(f"  {z['name']}")
+            if z["status"] != "ACTIVE":
+                out.append(f"  {z['status'].lower()}", style="yellow")
+            out.append("\n")
+
+    buckets = data.get("buckets", [])
+    if heading("Buckets", buckets):
+        name_w = max(len(b["name"]) for b in buckets)
+        for b in buckets:
+            objects = "" if b["objects"] is None else f"{b['objects']} objects"
+            out.append(f"  {b['name']:<{name_w}}  ")
+            out.append(f"{objects:>14}  {size(b['bytes']):>10}\n", style="bright_black")
+    out.rstrip()
+    return out
+
+
 def cmd_pick(args):
     from rich.text import Text
     from textual.app import App
     from textual.binding import Binding
-    from textual.containers import Container, VerticalScroll
-    from textual.widgets import Footer, Input, OptionList, Static
+    from textual.containers import Container, Horizontal, VerticalScroll
+    from textual.widgets import Input, OptionList, Static
     from textual.widgets.option_list import Option
 
     all_clouds = clouds()
     current = os.environ.get("OS_CLOUD")
+    context = k8s_context()
+    key = k8s_key(context)
+    near = [n for n in all_clouds if related(n, key)]
 
     def tag_of(name):
         conf = all_clouds[name] or {}
@@ -359,71 +491,135 @@ def cmd_pick(args):
             return str(group)
         return domain_tag((conf.get("auth") or {}).get("user_domain_name")) or "other"
 
-    # Grouped (clouds.yaml "group", else the domain), in clouds.yaml order (the logins' priority).
+    # Grouped (clouds.yaml "group", else the domain), in clouds.yaml order.
     order = {t: i for i, t in enumerate(dict.fromkeys(tag_of(n) for n in all_clouds))}
     names = sorted(all_clouds, key=lambda n: (order[tag_of(n)], n))
-    colors = {t: TAG_COLORS[i % len(TAG_COLORS)] for i, t in enumerate(order)}
+
+    def keybar(*keys):
+        bar = Text(" ")
+        for i, (key, what) in enumerate(keys):
+            if i:
+                bar.append(" · ", style="bright_black")
+            bar.append(key, style=f"bold {ACCENT}")
+            bar.append(f" {what}", style="bright_black")
+        return bar
 
     class Picker(App):
-        TITLE = "OpenStack clouds"
-        CSS = """
-        Screen { layout: vertical; }
-        #query { margin: 0 1; border: round $accent; height: 3; }
-        #body { layout: horizontal; height: 1fr; }
-        #clouds {
-            width: 40%; min-width: 30; height: 1fr;
-            border: round $panel-lighten-2; border-title-color: $text-muted;
-        }
-        #preview-box {
-            width: 1fr; height: 1fr; padding: 0 1;
-            border: round $panel-lighten-2; border-title-color: $text-muted;
-        }
-        #clouds > .option-list--option-highlighted {
-            background: $accent 35%; text-style: bold;
-        }
-        #clouds > .option-list--option-disabled { color: $text; }
-        Screen.-narrow #body { layout: vertical; }
-        Screen.-narrow #clouds { width: 100%; height: 45%; min-height: 6; }
-        Screen.-narrow #preview-box { width: 100%; height: 1fr; }
+        ENABLE_COMMAND_PALETTE = False
+        HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (110, "-wide")]
+        CSS = f"""
+        * {{
+            scrollbar-size-vertical: 1;
+            scrollbar-size-horizontal: 0;
+            scrollbar-background: ansi_default;
+            scrollbar-background-hover: ansi_default;
+            scrollbar-background-active: ansi_default;
+            scrollbar-color: ansi_bright_black;
+            scrollbar-color-hover: ansi_{ACCENT};
+            scrollbar-color-active: ansi_{ACCENT};
+            scrollbar-corner-color: ansi_default;
+        }}
+        Screen {{ background: ansi_default; layout: vertical; }}
+        #title {{ height: 1; }}
+        #body {{ height: 1fr; layout: horizontal; }}
+        .panel {{
+            background: ansi_default;
+            border: round ansi_bright_black;
+            border-title-color: ansi_default;
+            border-title-style: bold;
+            border-subtitle-color: ansi_bright_black;
+            padding: 0 1;
+        }}
+        #left {{ width: 40%; min-width: 30; layout: vertical; border: round ansi_{ACCENT}; }}
+        #prompt {{ height: 1; layout: horizontal; margin-bottom: 1; }}
+        #caret {{ width: 2; color: ansi_{ACCENT}; text-style: bold; }}
+        Input {{
+            border: none; height: 1; padding: 0; width: 1fr;
+            background: ansi_default; color: ansi_default;
+        }}
+        Input:focus {{ border: none; background: ansi_default; }}
+        Input > .input--placeholder {{ color: ansi_bright_black; }}
+        Input > .input--cursor {{ background: ansi_{ACCENT}; color: ansi_black; }}
+        OptionList {{
+            border: none; padding: 0; height: 1fr; background: ansi_default;
+        }}
+        OptionList:focus {{ border: none; background-tint: transparent; }}
+        OptionList > .option-list--option {{ padding: 0; }}
+        OptionList > .option-list--option-highlighted {{
+            background: {SELECTED}; color: ansi_default; text-style: bold;
+        }}
+        OptionList:focus > .option-list--option-highlighted {{
+            background: {SELECTED}; color: ansi_default; text-style: bold;
+        }}
+        OptionList > .option-list--option-disabled {{ color: ansi_default; }}
+        OptionList > .option-list--option-hover {{ background: ansi_default; }}
+        #preview-box {{ width: 1fr; }}
+        #preview {{ text-wrap: nowrap; text-overflow: ellipsis; }}
+        #title {{ text-wrap: nowrap; text-overflow: ellipsis; }}
+        #keys {{ height: 1; }}
+        Screen.-narrow #body {{ layout: vertical; }}
+        Screen.-narrow #left {{ width: 100%; height: 45%; min-height: 8; }}
+        Screen.-narrow #preview-box {{ width: 100%; height: 1fr; }}
         """
         BINDINGS = [
-            Binding("enter", "choose", "switch", priority=True),
-            Binding("escape", "cancel", "cancel"),
-            Binding("ctrl+c", "cancel", "cancel", show=False, priority=True),
-            Binding("ctrl+r", "refresh", "refresh preview"),
-            Binding("down", "move(1)", "down", show=False, priority=True),
-            Binding("up", "move(-1)", "up", show=False, priority=True),
-            Binding("pagedown", "move(10)", show=False, priority=True),
-            Binding("pageup", "move(-10)", show=False, priority=True),
+            Binding("enter", "choose", priority=True),
+            Binding("escape", "cancel"),
+            Binding("ctrl+c", "cancel", priority=True),
+            Binding("ctrl+r", "refresh"),
+            Binding("ctrl+k", "k8s", priority=True),
+            Binding("down", "move(1)", priority=True),
+            Binding("up", "move(-1)", priority=True),
+            Binding("ctrl+n", "move(1)", priority=True),
+            Binding("ctrl+p", "move(-1)", priority=True),
+            Binding("pagedown", "move(10)", priority=True),
+            Binding("pageup", "move(-10)", priority=True),
         ]
 
-        HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (110, "-wide")]
-
         def __init__(self):
-            super().__init__()
+            # The terminal's own palette, as the other TUIs use.
+            super().__init__(ansi_color=True)
             self.shown = []
-            self.chosen = None
             self.current_preview = None
 
         def compose(self):
-            yield Input(value=args.query or "", placeholder="search clouds", id="query")
+            yield Static(id="title")
             with Container(id="body"):
-                yield OptionList(id="clouds")
-                with VerticalScroll(id="preview-box"):
+                with Container(id="left", classes="panel"):
+                    with Horizontal(id="prompt"):
+                        yield Static("›", id="caret")
+                        yield Input(value=args.query or "", placeholder="filter")
+                    yield OptionList()
+                with VerticalScroll(id="preview-box", classes="panel"):
                     yield Static(id="preview")
-            yield Footer()
+            keys = [("↑↓", "move"), ("⏎", "switch")]
+            if near:
+                keys.append(("^k", "k8s"))
+            keys += [("^r", "refresh"), ("esc", "cancel")]
+            yield Static(keybar(*keys), id="keys")
 
         def on_mount(self):
-            self.query_one("#clouds").border_title = "Clouds"
-            self.query_one("#preview-box").border_title = "Contents"
-            self.query_one("#clouds").can_focus = False
+            self.query_one("#left").border_title = " Clouds "
+            self.query_one("#preview-box").border_title = " Contents "
+            self.query_one(OptionList).can_focus = False
             self.fill()
             self.query_one(Input).focus()
-            self.run_worker(self.warm, thread=True, exclusive=False)
+            self.run_worker(self.warm, thread=True)
+
+        def title_bar(self):
+            bar = Text()
+            bar.append(" osp ", style=f"bold black on {ACCENT}")
+            if key:
+                bar.append("  ⎈ ", style=K8S)
+                bar.append(key, style=K8S if near else "bright_black")
+            if current:
+                bar.append("  ● ", style=ACCENT)
+                bar.append(current, style=ACCENT)
+            self.query_one("#title", Static).update(bar)
 
         # ---------------------------------------------------------- the list
 
         def fill(self):
+            self.title_bar()
             query = self.query_one(Input).value
             options = []
             self.shown = []
@@ -435,25 +631,39 @@ def cmd_pick(args):
                 tag = tag_of(name)
                 if tag != group:
                     group = tag
-                    header = Text(f" {tag}", style=f"bold {colors[tag]}")
-                    options.append(Option(header, disabled=True))
-                label = Text()
-                label.append("● " if name == current else "  ", style="bold yellow")
-                text = Text(name, style="bold yellow" if name == current else "")
+                    if options:
+                        options.append(Option(Text(""), disabled=True))
+                    options.append(Option(Text(f"  {tag}", style="bold dim"), disabled=True))
+                label = Text(no_wrap=True, overflow="ellipsis")
+                if name == current:
+                    label.append("● ", style=ACCENT)
+                elif name in near:
+                    label.append("⎈ ", style=K8S)
+                else:
+                    label.append("  ")
+                text = Text(name, style=ACCENT if name == current else K8S if name in near else "")
                 for start, end in spans:
-                    text.stylize("bold green underline", start, end)
+                    text.stylize(f"bold {ACCENT}", start, end)
                 label.append_text(text)
                 options.append(Option(label, id=name))
                 self.shown.append(name)
             listing = self.query_one(OptionList)
             listing.clear_options()
             listing.add_options(options)
-            listing.border_subtitle = f"{len(self.shown)}/{len(names)}"
+            self.query_one("#left").border_subtitle = f" {len(self.shown)}/{len(names)} "
             if self.shown:
-                first = current if current in self.shown and not query.strip() else self.shown[0]
+                # The cloud of the kubectl context first: switching to it is
+                # the likely reason to be here.
+                first = self.shown[0]
+                if not query.strip():
+                    for wanted in [*near, current]:
+                        if wanted in self.shown:
+                            first = wanted
+                            break
                 self.highlight(first)
             else:
-                self.show_text(Text("no match", style="dim"))
+                self.current_preview = None
+                self.query_one("#preview", Static).update(Text("no match", style="bright_black"))
 
         def on_input_changed(self, _event):
             self.fill()
@@ -461,15 +671,16 @@ def cmd_pick(args):
         def action_move(self, by):
             if not self.shown:
                 return
-            selected = self.selected()
-            index = self.shown.index(selected) if selected in self.shown else 0
-            index = max(0, min(len(self.shown) - 1, index + by))
-            self.highlight(self.shown[index])
+            cloud = self.selected()
+            index = self.shown.index(cloud) if cloud in self.shown else 0
+            self.highlight(self.shown[max(0, min(len(self.shown) - 1, index + by))])
 
         def highlight(self, cloud):
             listing = self.query_one(OptionList)
             listing.highlighted = listing.get_option_index(cloud)
+            # Again once laid out: right after start the list has no size yet.
             listing.scroll_to_highlight()
+            self.call_after_refresh(listing.scroll_to_highlight)
             self.show(cloud)
 
         def selected(self):
@@ -484,28 +695,38 @@ def cmd_pick(args):
 
         def on_option_list_option_selected(self, event):
             if event.option.id:
-                self.chosen = event.option.id
-                self.exit(self.chosen)
+                self.exit(event.option.id)
 
         # ------------------------------------------------------- the preview
 
-        def show_text(self, text):
-            self.query_one("#preview", Static).update(text)
-
         def show(self, cloud, refresh=False):
             self.current_preview = cloud
-            conf = all_clouds.get(cloud) or {}
             data = None if refresh else cached(cloud, args.max_age)
             if data is None:
                 data = None if refresh else cached(cloud, 10**9)
                 self.run_worker(lambda: self.load(cloud), thread=True, group=cloud)
-            if data is not None:
-                self.show_text(Text.from_ansi(preview_text(cloud, conf, data)))
-                self.query_one("#preview-box").scroll_home(animate=False)
-            else:
-                self.show_text(
-                    Text.assemble((cloud, "bold yellow"), ("\n\nloading…", "dim"))
-                )
+            self.render_preview(cloud, data)
+            self.query_one("#preview-box").scroll_home(animate=False)
+            # The pane's width is only known once laid out.
+            self.call_after_refresh(self.rerender)
+
+        def render_preview(self, cloud, data):
+            box = self.query_one("#preview-box")
+            preview = self.query_one("#preview", Static)
+            box.border_subtitle = ""
+            if data is None:
+                preview.update(Text.assemble((cloud, f"bold {ACCENT}"), ("\n\nloading…", "bright_black")))
+                return
+            width = max(20, box.size.width - 4)
+            preview.update(rich_preview(cloud, all_clouds.get(cloud) or {}, data, width))
+
+        def rerender(self):
+            if self.current_preview:
+                self.render_preview(self.current_preview, cached(self.current_preview, 10**9))
+
+        def on_resize(self, _event):
+            # After the new layout has been applied.
+            self.set_timer(0.1, self.rerender)
 
         def load(self, cloud):
             data = fetch(cloud)
@@ -513,8 +734,8 @@ def cmd_pick(args):
             self.call_from_thread(self.loaded, cloud)
 
         def loaded(self, cloud):
-            if self.selected() == cloud:
-                self.show(cloud)
+            if self.current_preview == cloud:
+                self.render_preview(cloud, cached(cloud, 10**9))
 
         def warm(self):
             stale = [c for c in names if cached(c, args.max_age) is None]
@@ -528,16 +749,23 @@ def cmd_pick(args):
         def action_choose(self):
             cloud = self.selected()
             if cloud:
-                self.chosen = cloud
                 self.exit(cloud)
+
+        def action_k8s(self):
+            shown = [n for n in near if n in self.shown]
+            if not shown:
+                return
+            cloud = self.selected()
+            # Again: the next one, when several clouds match.
+            index = (shown.index(cloud) + 1) % len(shown) if cloud in shown else 0
+            self.highlight(shown[index])
 
         def action_cancel(self):
             self.exit(None)
 
         def action_refresh(self):
-            cloud = self.selected()
-            if cloud:
-                self.show(cloud, refresh=True)
+            if self.current_preview:
+                self.show(self.current_preview, refresh=True)
 
     chosen = Picker().run()
     if not chosen:
