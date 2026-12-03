@@ -11,7 +11,9 @@ Usage: $(basename "$0") ACTION [OPTIONS]
 Actions:
   save [--quiet]       Snapshot the running tmux server (skipped when unchanged)
   restore [SNAPSHOT]   Recreate sessions from a snapshot. Default: the newest
-                       snapshot taken before the current boot, else the newest
+                       snapshot taken before the current boot, else the newest.
+                       Windows already there are skipped, so rerunning is safe;
+                       inside tmux it switches to the restored session
   show [SNAPSHOT]      Print what a snapshot would restore
   list                 List snapshots
 
@@ -402,8 +404,34 @@ placeholder_window() {
   fi
 }
 
+# Why a window should not be appended to an existing session, if it shouldn't
+skip_reason() {
+  local win="$1"
+  local existing="$2"
+  local key
+
+  # Running restore twice must not duplicate windows
+  key="$(jq -r '.[0] | "\(.name)\t\(.cwd)"' <<<"$win")"
+  if grep -qxF -- "$key" <<<"$existing"
+  then
+    printf 'already there'
+    return 0
+  fi
+  # A bare shell in $HOME carries nothing worth a window
+  if jq -e --arg home "$HOME" 'all(.[]; .agent == null and .command == null and .cwd == $home)' <<<"$win" >/dev/null
+  then
+    printf 'idle shell in ~'
+  fi
+}
+
+# The session to show afterwards: the one with the most agents
+focus_session() {
+  local snap="$1"
+  jq -r '[.panes[] | select(.agent)] | group_by(.session) | max_by(length) | .[0].session // empty' "$snap"
+}
+
 do_restore() {
-  local snap session created placeholder windows win_index panes
+  local snap session created placeholder windows win_index panes existing reason focus count restored=0
   snap="$(resolve_snapshot "${1:-}")" || return 1
   printf 'Restoring %s\n' "$snap" >&2
 
@@ -414,26 +442,48 @@ do_restore() {
   do
     created=1
     placeholder=""
+    existing=""
+    count=0
     if tmux has-session -t "=$session" 2>/dev/null
     then
-      printf 'Session %s exists, appending its windows\n' "$session" >&2
       created=""
       placeholder="$(placeholder_window "$session")"
+      existing="$(tmux list-windows -t "=$session" -F $'#{window_name}\t#{pane_current_path}')"
     fi
     windows="$(jq -c --arg s "$session" '[.panes[] | select(.session == $s)] | group_by(.window) | map(sort_by(.pane))' "$snap")"
     while read -r win_index
     do
       panes="$(jq -c ".[$win_index]" <<<"$windows")"
+      if [[ -z "$created" ]]
+      then
+        reason="$(skip_reason "$panes" "$existing")"
+        if [[ -n "$reason" ]]
+        then
+          printf 'Skipping %s:%s (%s)\n' "$session" "$(jq -r '.[0].name' <<<"$panes")" "$reason" >&2
+          continue
+        fi
+      fi
       restore_window "$session" "$panes" "$created"
       created=""
+      count=$((count + 1))
     done < <(jq -r 'keys[]' <<<"$windows")
-    if [[ -n "$placeholder" ]]
+    if [[ -n "$placeholder" && $count -gt 0 ]]
     then
       run_tmux kill-window -t "$placeholder"
     fi
+    restored=$((restored + count))
   done < <(jq -r '[.panes[].session] | unique[]' "$snap")
 
-  printf 'Done. Attach with: tmux attach\n' >&2
+  printf 'Restored %s windows.\n' "$restored" >&2
+  focus="$(focus_session "$snap")"
+  if [[ -n "${TMUX:-}" && -n "$focus" ]]
+  then
+    # Run from inside tmux: bring the restored session into this client
+    run_tmux switch-client -t "=$focus" 2>/dev/null || true
+  elif [[ -n "$focus" ]]
+  then
+    printf 'Attach with: tmux attach -t %s\n' "$focus" >&2
+  fi
 }
 
 main() {
