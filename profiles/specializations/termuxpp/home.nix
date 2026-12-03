@@ -77,6 +77,8 @@ in
     ../../../home-manager/cli/zsh/plugins
     ../../../home-manager/cli/workstation-tools.nix
     ../../../home-manager/cli/zsh/tools/termux/home-assistant-cli.nix
+    # kc and osp (the kubectl and openstack zsh functions) pick with it.
+    ../../../home-manager/work/ctxpick.nix
     ../../../home-manager/gui/home-assistant-secrets.nix
   ];
 

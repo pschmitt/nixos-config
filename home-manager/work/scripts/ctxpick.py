@@ -28,6 +28,8 @@ MAX_AGE = 600
 # bar of cyan keys with dim descriptions.
 ACCENT = "cyan"
 SELECTED = "#303030"
+# Below this, preview rows take two lines: the name, then the rest.
+STACK = 60
 # Below these, the panels stack (NARROW columns) and lose spare rows (SHORT).
 NARROW = 110
 SHORT = 24
@@ -108,6 +110,30 @@ def heading(out, title, items, color):
         out.append("  none\n", style="bright_black")
         return False
     return True
+
+
+def stacked(out, style, name, width, details):
+    """A row for a narrow preview (a phone): the name on a line of its own,
+    the other columns below it as "a · b · c". DETAILS are (text, style)."""
+    out.append("  ● ", style=style)
+    out.append(f"{cut(name, width - 4)}\n")
+    # The details wrap between items, not within one.
+    used = None
+    for text, detail_style in details:
+        if not text:
+            continue
+        text = cut(str(text), width - 4)
+        if used is None or used + 3 + len(text) > width:
+            if used is not None:
+                out.append("\n")
+            out.append("    ")
+            used = 4
+        else:
+            out.append(" · ", style="bright_black")
+            used += 3
+        out.append(text, style=detail_style)
+        used += len(text)
+    out.append("\n")
 
 
 def cut(text, width):
@@ -369,6 +395,11 @@ class OpenStack(Provider):
             for x in servers:
                 style = self.STATUS.get(x["status"], "yellow")
                 ips = ", ".join(x["addresses"][:2])
+                if width < STACK:
+                    stacked(out, style, x["name"], width, [
+                        ((x["status"] or "").lower(), style),
+                        (x["flavor"], "bright_black"), (ips, "")])
+                    continue
                 out.append("  ● ", style=style)
                 out.append(f"{cut(x['name'], name_w):<{name_w}}  ")
                 out.append(f"{(x['status'] or '').lower():<{status_w}}  ", style=style)
@@ -627,6 +658,11 @@ class Kubernetes(Provider):
                 style = "green" if n["ready"] else "bold red"
                 if n["cordoned"]:
                     state, style = "cordoned", "yellow"
+                if width < STACK:
+                    stacked(out, style, n["name"], width, [
+                        (state, style), (n["roles"], "bright_black"),
+                        (n["version"], "bright_black"), (n["ip"], "")])
+                    continue
                 out.append("  ● ", style=style)
                 out.append(f"{cut(n['name'], name_w):<{name_w}}  ")
                 out.append(f"{state:<9}  ", style=style)
@@ -658,6 +694,11 @@ class Kubernetes(Provider):
                 name_w = max(16, min(longest, width - (4 + 2 + state_w + 2 + 6)))
                 for p in bad:
                     style = "yellow" if p["state"] == "pending" else "red"
+                    if width < STACK:
+                        stacked(out, style, p["name"], width, [
+                            (p["namespace"], "bright_black"), (p["state"], style),
+                            (f"↻{p['restarts']}" if p["restarts"] else None, "bright_black")])
+                        continue
                     out.append("  ● ", style=style)
                     out.append(f"{p['namespace']}/", style="bright_black")
                     room = max(8, name_w - len(p["namespace"]) - 1)
@@ -864,24 +905,39 @@ def cmd_pick(provider, args):
                     yield OptionList()
                 with VerticalScroll(id="preview-box", classes="panel"):
                     yield Static(id="preview")
-            keys = [("↑↓", "move"), ("⏎", "switch")]
-            if near:
-                keys.append(("^l", "linked"))
-            keys += [("^r", "refresh"), ("esc", "cancel")]
-            yield Static(keybar(*keys), id="keys")
+            yield Static(id="keys")
 
         def on_mount(self):
             self.query_one("#left").border_title = f" {provider.noun} "
             self.query_one("#preview-box").border_title = " Details "
             self.query_one(OptionList).can_focus = False
             self.fill()
+            self.key_bar()
             self.query_one(Input).focus()
             self.warm()
 
+        def key_bar(self):
+            """The keys that fit: less said the narrower it gets."""
+            keys = [("↑↓", "move"), ("⏎", "switch")]
+            if near:
+                keys.append(("^l", "linked"))
+            keys += [("^r", "refresh"), ("esc", "cancel")]
+            width = self.size.width
+            bar = keybar(*keys)
+            for drop in ("↑↓", "esc", "^r"):
+                if bar.cell_len <= width:
+                    break
+                keys = [k for k in keys if k[0] != drop]
+                bar = keybar(*keys)
+            self.query_one("#keys", Static).update(bar)
+
         def title_bar(self):
             bar = Text()
-            bar.append(f" {provider.mode} ", style=f"bold black on {ACCENT}")
-            if link_name:
+            narrow = self.size.width < STACK
+            mode = {"kubernetes": "k8s", "openstack": "os"}.get(provider.mode, provider.mode) if narrow else provider.mode
+            bar.append(f" {mode} ", style=f"bold black on {ACCENT}")
+            # On a phone the current entry matters more than the linked one.
+            if link_name and not narrow:
                 bar.append(f"  {link_icon} ", style=LINK)
                 bar.append(link_name, style=LINK if near else "bright_black")
             if current:
@@ -1016,7 +1072,8 @@ def cmd_pick(provider, args):
             box = self.query_one("#preview-box")
             if data is not None:
                 self.shown_at[name] = data["fetched"]
-            width = max(20, box.size.width - 4)
+            # The content's width: without the border and the padding.
+            width = max(20, box.size.width)
             self.query_one("#preview", Static).update(provider.preview(name, data, width))
             self.call_after_refresh(self.more)
 
@@ -1031,6 +1088,8 @@ def cmd_pick(provider, args):
             if not self.one_panel():
                 self.details(False)
             self.counter()
+            self.title_bar()
+            self.key_bar()
             # After the new layout has been applied.
             self.set_timer(0.1, self.rerender)
 
