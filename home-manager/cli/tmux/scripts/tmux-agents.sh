@@ -14,6 +14,8 @@ Actions:
                        snapshot taken before the current boot, else the newest.
                        Windows already there are skipped, so rerunning is safe;
                        inside tmux it switches to the restored session
+  autorestore          Restore the last pre-boot snapshot once per boot (run by
+                       the tmux config when the server starts)
   show [SNAPSHOT]      Print what a snapshot would restore
   list                 List snapshots
 
@@ -236,6 +238,20 @@ do_save() {
 
   if ! tmux list-sessions >/dev/null 2>&1
   then
+    # A server that was killed on purpose must not come back after the next
+    # reboot: record an empty layout. Not while shutting down, though: the
+    # server dies then too, and the last real snapshot is what we want.
+    latest="$STATE_DIR/latest.json"
+    if [[ -e "$latest" ]] && jq -e '.panes | length > 0' "$latest" >/dev/null 2>&1 &&
+      [[ "$(systemctl is-system-running 2>/dev/null)" != stopping ]]
+    then
+      file="$STATE_DIR/$(date +%Y%m%dT%H%M%S).json"
+      jq -n --arg host "$(uname -n)" --arg at "$(date -Iseconds)" \
+        '{host: $host, saved_at: $at, panes: []}' >"$file" || return 1
+      ln -sfn "$(basename "$file")" "$latest"
+      [[ -z "$quiet" ]] && printf 'No tmux server running, recorded an empty layout\n' >&2
+      return 0
+    fi
     [[ -z "$quiet" ]] && printf 'No tmux server running, nothing saved\n' >&2
     return 0
   fi
@@ -269,8 +285,9 @@ do_save() {
 }
 
 # Newest snapshot older than this boot (an auto-save after boot would
-# otherwise shadow the one we want), else the newest one
+# otherwise shadow the one we want), else the newest one unless PRE_BOOT_ONLY
 default_snapshot() {
+  local pre_boot_only="${1:-}"
   local boot f
   boot="$(awk '/^btime/ {print $2}' /proc/stat)"
   while read -r f
@@ -281,14 +298,17 @@ default_snapshot() {
       return 0
     fi
   done < <(find "$STATE_DIR" -maxdepth 1 -name '2*.json' 2>/dev/null | sort -r)
-  find "$STATE_DIR" -maxdepth 1 -name '2*.json' 2>/dev/null | sort -r | head -n 1
+  if [[ -z "$pre_boot_only" ]]
+  then
+    find "$STATE_DIR" -maxdepth 1 -name '2*.json' 2>/dev/null | sort -r | head -n 1
+  fi
 }
 
 resolve_snapshot() {
   local snap="${1:-}"
   if [[ -z "$snap" ]]
   then
-    snap="$(default_snapshot)"
+    snap="$(default_snapshot "${AUTO:-}")"
   elif [[ ! -e "$snap" && -e "$STATE_DIR/$snap" ]]
   then
     snap="$STATE_DIR/$snap"
@@ -492,7 +512,11 @@ do_restore() {
 
   printf 'Restored %s windows.\n' "$restored" >&2
   focus="$(focus_session "$snap")"
-  if [[ -n "${TMUX:-}" && -n "$focus" ]]
+  if [[ -n "${AUTO:-}" ]]
+  then
+    # Started by the server itself: no client to switch
+    return 0
+  elif [[ -n "${TMUX:-}" && -n "$focus" ]]
   then
     # Run from inside tmux: bring the restored session into this client
     run_tmux switch-client -t "=$focus" 2>/dev/null || true
@@ -500,6 +524,49 @@ do_restore() {
   then
     printf 'Attach with: tmux attach -t %s\n' "$focus" >&2
   fi
+}
+
+# Run by the tmux config when a server starts: restore the last pre-boot
+# snapshot, at most once per boot (config reloads and a server started
+# again after `tmux kill-server` do nothing)
+do_autorestore() {
+  local boot marker log summary started
+  boot="$(cat /proc/sys/kernel/random/boot_id)"
+  marker="$STATE_DIR/restored-boot"
+  log="$STATE_DIR/autorestore.log"
+
+  if [[ "$(cat "$marker" 2>/dev/null)" == "$boot" ]]
+  then
+    return 0
+  fi
+  mkdir -p "$STATE_DIR" || return 1
+  # Mark first: a failing restore must not retry on every server start
+  printf '%s\n' "$boot" >"$marker" || return 1
+
+  # Only a server that just started: a config reload into a server that
+  # has been running for a while (Home Manager switches do that) is no
+  # reason to restore anything
+  started="$(tmux display-message -p '#{start_time}' 2>/dev/null || true)"
+  if [[ -z "$started" || $(($(date +%s) - started)) -gt 60 ]]
+  then
+    return 0
+  fi
+
+  # Let the client that started the server create its session first
+  sleep "${TMUX_AGENTS_AUTORESTORE_DELAY:-2}"
+
+  printf '== %s\n' "$(date -Iseconds)" >>"$log"
+  if AUTO=1 do_restore "" >>"$log" 2>&1
+  then
+    summary="$(grep -o 'Restored [0-9]* windows' "$log" | tail -n 1)"
+    if [[ -n "$summary" && "$summary" != "Restored 0 windows" ]]
+    then
+      tmux display-message -d 5000 "tmux-agents: ${summary,} from before the reboot (log: $log)" 2>/dev/null || true
+    fi
+  else
+    tmux display-message -d 5000 "tmux-agents: restore failed, see $log" 2>/dev/null || true
+  fi
+  return 0
 }
 
 main() {
@@ -553,6 +620,9 @@ main() {
       ;;
     restore)
       do_restore "$snap"
+      ;;
+    autorestore)
+      do_autorestore
       ;;
     show)
       do_show "$snap"
