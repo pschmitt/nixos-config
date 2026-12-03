@@ -28,6 +28,9 @@ MAX_AGE = 600
 # bar of cyan keys with dim descriptions.
 ACCENT = "cyan"
 SELECTED = "#303030"
+# Below these, the panels stack (NARROW columns) and lose spare rows (SHORT).
+NARROW = 110
+SHORT = 24
 # The other tool's mark: a cluster for openstack, a cloud for kubernetes.
 LINK = "magenta"
 # One per group, in config order (cyan and magenta are taken).
@@ -773,7 +776,8 @@ def cmd_pick(provider, args):
 
     class Picker(App):
         ENABLE_COMMAND_PALETTE = False
-        HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (110, "-wide")]
+        HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (NARROW, "-wide")]
+        VERTICAL_BREAKPOINTS = [(0, "-short"), (SHORT, "-tall")]
         CSS = f"""
         /* No scrollbars: the borders say where you are instead. */
         * {{ scrollbar-size: 0 0; }}
@@ -819,12 +823,21 @@ def cmd_pick(provider, args):
         Screen.-narrow #body {{ layout: vertical; }}
         Screen.-narrow #left {{ width: 100%; height: 45%; min-height: 8; }}
         Screen.-narrow #preview-box {{ width: 100%; height: 1fr; }}
+        /* Short: no spare rows. Short and narrow: one panel at a time,
+           ^o flips between the list and the details. */
+        Screen.-short #prompt {{ margin-bottom: 0; }}
+        Screen.-short #keys {{ display: none; }}
+        Screen.-short.-narrow #left {{ height: 1fr; min-height: 0; }}
+        Screen.-short.-narrow #preview-box {{ display: none; }}
+        Screen.-short.-narrow.-details #left {{ display: none; }}
+        Screen.-short.-narrow.-details #preview-box {{ display: block; height: 1fr; }}
         """
         BINDINGS = [
             Binding("enter", "choose", priority=True),
             Binding("escape", "cancel"),
             Binding("ctrl+c", "cancel", priority=True),
             Binding("ctrl+r", "refresh"),
+            Binding("ctrl+o", "details", priority=True),
             Binding("ctrl+l", "link", priority=True),
             Binding("down", "move(1)", priority=True),
             Binding("up", "move(-1)", priority=True),
@@ -878,8 +891,15 @@ def cmd_pick(provider, args):
 
         # ---------------------------------------------------------- the list
 
-        def fill(self):
+        def short(self):
+            return self.size.height < SHORT
+
+        def one_panel(self):
+            return self.short() and self.size.width < NARROW
+
+        def fill(self, keep=None):
             self.title_bar()
+            self.compact = self.short()
             text = self.query_one(Input).value
             options = []
             self.shown = []
@@ -891,7 +911,7 @@ def cmd_pick(provider, args):
                     continue
                 if tag != group:
                     group = tag
-                    if options:
+                    if options and not self.compact:
                         options.append(Option(Content(""), disabled=True))
                     color = ansi(provider.group_color[tag])
                     options.append(Option(Content.styled(f"  {tag}", f"bold {color}"), disabled=True))
@@ -913,8 +933,8 @@ def cmd_pick(provider, args):
             if self.shown:
                 # The current entry first, else the one linked to the other
                 # tool's: switching to it is the likely reason to be here.
-                first = self.shown[0]
-                if not text.strip():
+                first = keep if keep in self.shown else self.shown[0]
+                if not text.strip() and keep not in self.shown:
                     for wanted in [current, *near]:
                         if wanted in self.shown:
                             first = wanted
@@ -940,7 +960,8 @@ def cmd_pick(provider, args):
             total = len(self.shown)
             at = self.shown.index(name) + 1 if name in self.shown else 0
             filtered = "" if total == len(names) else f" of {len(names)}"
-            self.query_one("#left").border_subtitle = f" {at}/{total}{filtered} "
+            hint = " · ^o details" if self.one_panel() else ""
+            self.query_one("#left").border_subtitle = f" {at}/{total}{filtered}{hint} "
 
         def more(self):
             """"↓ more" in the preview's bottom border while it overflows."""
@@ -1004,6 +1025,12 @@ def cmd_pick(provider, args):
                 self.render_preview(self.current_preview, provider.cached(self.current_preview, 10**9))
 
         def on_resize(self, _event):
+            # The group spacers come and go with the height.
+            if getattr(self, "compact", None) is not None and self.compact != self.short():
+                self.fill(keep=self.selected())
+            if not self.one_panel():
+                self.details(False)
+            self.counter()
             # After the new layout has been applied.
             self.set_timer(0.1, self.rerender)
 
@@ -1057,7 +1084,23 @@ def cmd_pick(provider, args):
             index = (shown.index(name) + 1) % len(shown) if name in shown else 0
             self.highlight(shown[index])
 
+        def details(self, on):
+            box = self.query_one("#preview-box")
+            self.screen.set_class(on, "-details")
+            box.border_title = " Details · ^o list " if on else " Details "
+            if on:
+                self.call_after_refresh(self.rerender)
+            else:
+                self.query_one(Input).focus()
+
+        def action_details(self):
+            if self.one_panel():
+                self.details(not self.screen.has_class("-details"))
+
         def action_cancel(self):
+            if self.screen.has_class("-details"):
+                self.details(False)
+                return
             self.exit(None)
 
         def action_refresh(self):
