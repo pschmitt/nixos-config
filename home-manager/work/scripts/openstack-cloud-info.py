@@ -508,17 +508,8 @@ def cmd_pick(args):
         ENABLE_COMMAND_PALETTE = False
         HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (110, "-wide")]
         CSS = f"""
-        * {{
-            scrollbar-size-vertical: 1;
-            scrollbar-size-horizontal: 0;
-            scrollbar-background: ansi_default;
-            scrollbar-background-hover: ansi_default;
-            scrollbar-background-active: ansi_default;
-            scrollbar-color: ansi_bright_black;
-            scrollbar-color-hover: ansi_{ACCENT};
-            scrollbar-color-active: ansi_{ACCENT};
-            scrollbar-corner-color: ansi_default;
-        }}
+        /* No scrollbars: the borders say where you are instead. */
+        * {{ scrollbar-size: 0 0; }}
         Screen {{ background: ansi_default; layout: vertical; }}
         #title {{ height: 1; }}
         #body {{ height: 1fr; layout: horizontal; }}
@@ -650,7 +641,7 @@ def cmd_pick(args):
             listing = self.query_one(OptionList)
             listing.clear_options()
             listing.add_options(options)
-            self.query_one("#left").border_subtitle = f" {len(self.shown)}/{len(names)} "
+            self.counter()
             if self.shown:
                 # The cloud of the kubectl context first: switching to it is
                 # the likely reason to be here.
@@ -675,6 +666,26 @@ def cmd_pick(args):
             index = self.shown.index(cloud) if cloud in self.shown else 0
             self.highlight(self.shown[max(0, min(len(self.shown) - 1, index + by))])
 
+        def counter(self):
+            """Where the selection is, in the list's bottom border."""
+            cloud = self.selected()
+            total = len(self.shown)
+            at = self.shown.index(cloud) + 1 if cloud in self.shown else 0
+            filtered = "" if total == len(names) else f" of {len(names)}"
+            self.query_one("#left").border_subtitle = f" {at}/{total}{filtered} "
+
+        def more(self):
+            """"↓ more" in the preview's bottom border while it overflows."""
+            box = self.query_one("#preview-box")
+            below = box.max_scroll_y - box.scroll_y > 0
+            box.border_subtitle = " ↓ more " if below else ""
+
+        def on_mouse_scroll_down(self, _event):
+            self.call_after_refresh(self.more)
+
+        def on_mouse_scroll_up(self, _event):
+            self.call_after_refresh(self.more)
+
         def highlight(self, cloud):
             listing = self.query_one(OptionList)
             listing.highlighted = listing.get_option_index(cloud)
@@ -682,6 +693,7 @@ def cmd_pick(args):
             listing.scroll_to_highlight()
             self.call_after_refresh(listing.scroll_to_highlight)
             self.show(cloud)
+            self.counter()
 
         def selected(self):
             listing = self.query_one(OptionList)
@@ -713,12 +725,12 @@ def cmd_pick(args):
         def render_preview(self, cloud, data):
             box = self.query_one("#preview-box")
             preview = self.query_one("#preview", Static)
-            box.border_subtitle = ""
             if data is None:
                 preview.update(Text.assemble((cloud, f"bold {ACCENT}"), ("\n\nloading…", "bright_black")))
                 return
             width = max(20, box.size.width - 4)
             preview.update(rich_preview(cloud, all_clouds.get(cloud) or {}, data, width))
+            self.call_after_refresh(self.more)
 
         def rerender(self):
             if self.current_preview:
