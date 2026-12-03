@@ -24,7 +24,7 @@ import time
 MAX_AGE = 600
 
 # The look of the other TUIs (rworker, browser-daemon, resume): the terminal's
-# own palette, cyan accent, rounded panels, a gray selection bar, and a key
+# own palette, cyan accent, a gray selection bar, and a key
 # bar of cyan keys with dim descriptions.
 ACCENT = "cyan"
 SELECTED = "#303030"
@@ -820,21 +820,19 @@ def cmd_pick(provider, args):
         HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (NARROW, "-wide")]
         VERTICAL_BREAKPOINTS = [(0, "-short"), (SHORT, "-tall")]
         CSS = f"""
-        /* No scrollbars: the borders say where you are instead. */
+        /* No borders and no scrollbars: a header line per pane says what
+           it is and where you are, a thin rule separates the panes. */
         * {{ scrollbar-size: 0 0; }}
         Screen {{ background: ansi_default; layout: vertical; }}
-        #title {{ height: 1; }}
+        #title {{ height: 1; text-wrap: nowrap; text-overflow: ellipsis; }}
         #body {{ height: 1fr; layout: horizontal; }}
-        .panel {{
-            background: ansi_default;
-            border: round ansi_bright_black;
-            border-title-color: ansi_default;
-            border-title-style: bold;
-            border-subtitle-color: ansi_bright_black;
-            padding: 0 1;
+        .head {{ height: 1; text-wrap: nowrap; text-overflow: ellipsis; }}
+        #left {{ width: 40%; min-width: 30; layout: vertical; background: ansi_default; }}
+        #right {{
+            width: 1fr; layout: vertical; background: ansi_default;
+            border-left: solid ansi_bright_black; padding-left: 1;
         }}
-        #left {{ width: 40%; min-width: 30; layout: vertical; border: round ansi_{ACCENT}; }}
-        #prompt {{ height: 1; layout: horizontal; margin-bottom: 1; }}
+        #prompt {{ height: 1; layout: horizontal; }}
         #caret {{ width: 2; color: ansi_{ACCENT}; text-style: bold; }}
         Input {{
             border: none; height: 1; padding: 0; width: 1fr;
@@ -857,21 +855,22 @@ def cmd_pick(provider, args):
         }}
         OptionList > .option-list--option-disabled {{ color: ansi_default; }}
         OptionList > .option-list--option-hover {{ background: ansi_default; }}
-        #preview-box {{ width: 1fr; }}
+        #preview-box {{ height: 1fr; background: ansi_default; }}
         #preview {{ text-wrap: nowrap; text-overflow: ellipsis; }}
-        #title {{ text-wrap: nowrap; text-overflow: ellipsis; }}
         #keys {{ height: 1; }}
         Screen.-narrow #body {{ layout: vertical; }}
-        Screen.-narrow #left {{ width: 100%; height: 45%; min-height: 8; }}
-        Screen.-narrow #preview-box {{ width: 100%; height: 1fr; }}
-        /* Short: no spare rows. Short and narrow: one panel at a time,
+        Screen.-narrow #left {{ width: 100%; height: 45%; min-height: 6; }}
+        Screen.-narrow #right {{
+            width: 100%; height: 1fr; padding-left: 0;
+            border-left: none; border-top: solid ansi_bright_black;
+        }}
+        /* Short: no spare rows. Short and narrow: one pane at a time,
            ^o flips between the list and the details. */
-        Screen.-short #prompt {{ margin-bottom: 0; }}
         Screen.-short #keys {{ display: none; }}
         Screen.-short.-narrow #left {{ height: 1fr; min-height: 0; }}
-        Screen.-short.-narrow #preview-box {{ display: none; }}
+        Screen.-short.-narrow #right {{ display: none; }}
         Screen.-short.-narrow.-details #left {{ display: none; }}
-        Screen.-short.-narrow.-details #preview-box {{ display: block; height: 1fr; }}
+        Screen.-short.-narrow.-details #right {{ display: block; border-top: none; }}
         """
         BINDINGS = [
             Binding("enter", "choose", priority=True),
@@ -898,18 +897,20 @@ def cmd_pick(provider, args):
         def compose(self):
             yield Static(id="title")
             with Container(id="body"):
-                with Container(id="left", classes="panel"):
+                with Container(id="left"):
                     with Horizontal(id="prompt"):
                         yield Static("›", id="caret")
                         yield Input(value=query, placeholder="filter")
+                    yield Static(id="list-head", classes="head")
                     yield OptionList()
-                with VerticalScroll(id="preview-box", classes="panel"):
-                    yield Static(id="preview")
+                with Container(id="right"):
+                    yield Static(id="details-head", classes="head")
+                    with VerticalScroll(id="preview-box"):
+                        yield Static(id="preview")
             yield Static(id="keys")
 
         def on_mount(self):
-            self.query_one("#left").border_title = f" {provider.noun} "
-            self.query_one("#preview-box").border_title = " Details "
+            self.details_head()
             self.query_one(OptionList).can_focus = False
             self.fill()
             self.key_bar()
@@ -1011,19 +1012,28 @@ def cmd_pick(provider, args):
             self.highlight(self.shown[max(0, min(len(self.shown) - 1, index + by))])
 
         def counter(self):
-            """Where the selection is, in the list's bottom border."""
+            """The list's header: what it lists, and where the selection is."""
             name = self.selected()
             total = len(self.shown)
             at = self.shown.index(name) + 1 if name in self.shown else 0
             filtered = "" if total == len(names) else f" of {len(names)}"
-            hint = " · ^o details" if self.one_panel() else ""
-            self.query_one("#left").border_subtitle = f" {at}/{total}{filtered}{hint} "
+            head = Text.assemble((provider.noun, "bold"), (f"  {at}/{total}{filtered}", "bright_black"))
+            if self.one_panel():
+                head.append("  ^o details", style="bright_black")
+            self.query_one("#list-head", Static).update(head)
+
+        def details_head(self):
+            """The preview's header, with "↓ more" while it overflows."""
+            box = self.query_one("#preview-box")
+            head = Text("Details", style="bold")
+            if box.max_scroll_y - box.scroll_y > 0:
+                head.append("  ↓ more", style="bright_black")
+            if self.screen.has_class("-details"):
+                head.append("  ^o list", style="bright_black")
+            self.query_one("#details-head", Static).update(head)
 
         def more(self):
-            """"↓ more" in the preview's bottom border while it overflows."""
-            box = self.query_one("#preview-box")
-            below = box.max_scroll_y - box.scroll_y > 0
-            box.border_subtitle = " ↓ more " if below else ""
+            self.details_head()
 
         def on_mouse_scroll_down(self, _event):
             self.call_after_refresh(self.more)
@@ -1072,7 +1082,7 @@ def cmd_pick(provider, args):
             box = self.query_one("#preview-box")
             if data is not None:
                 self.shown_at[name] = data["fetched"]
-            # The content's width: without the border and the padding.
+            # The content's width (no border, no padding).
             width = max(20, box.size.width)
             self.query_one("#preview", Static).update(provider.preview(name, data, width))
             self.call_after_refresh(self.more)
@@ -1144,9 +1154,8 @@ def cmd_pick(provider, args):
             self.highlight(shown[index])
 
         def details(self, on):
-            box = self.query_one("#preview-box")
             self.screen.set_class(on, "-details")
-            box.border_title = " Details · ^o list " if on else " Details "
+            self.details_head()
             if on:
                 self.call_after_refresh(self.rerender)
             else:
