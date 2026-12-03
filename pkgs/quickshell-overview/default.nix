@@ -10,13 +10,13 @@
 
 stdenvNoCC.mkDerivation (_finalAttrs: {
   pname = "quickshell-overview";
-  version = "unstable-2026-11-06";
+  version = "unstable-2026-12-02";
 
   src = fetchFromGitHub {
     owner = "Shanu-Kumawat";
     repo = "quickshell-overview";
-    rev = "b327c1adcf1cb7e0b26cce1f91e9faa0e9eac8d1";
-    hash = "sha256-afv3gXBGYtwC0adZkiMlPcDGxpn5rhTgnAr9UzW2+UA=";
+    rev = "4fc131d7eedb594cf9b4c2a081e65b82a036751f";
+    hash = "sha256-L4kGuFhn7Sq2JEIiQEblS6GV1KQbOhs4e5iiPj9Mw+w=";
   };
 
   dontConfigure = true;
