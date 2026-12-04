@@ -331,6 +331,11 @@ class Provider:
         """(icon, the other tool's current entry, the names related to it)."""
         return None, None, []
 
+    def link_exact(self, name, other):
+        """Whether NAME is exactly the one OTHER (the other tool's current
+        entry) names, not only related to it."""
+        return False
+
     def fetch(self, name):
         raise NotImplementedError
 
@@ -476,6 +481,9 @@ class OpenStack(Provider):
             return "⎈", None, []
         key = k8s_key(out)
         return "⎈", key or None, [n for n in self.names if related(n, key)]
+
+    def link_exact(self, name, other):
+        return name == other
 
     def label(self, name, style):
         from textual.content import Content
@@ -760,6 +768,9 @@ class Kubernetes(Provider):
     def link(self):
         cloud = os.environ.get("OS_CLOUD")
         return "☁", cloud, [n for n in self.names if related(cloud, k8s_key(n))]
+
+    def link_exact(self, name, other):
+        return k8s_key(name) == other
 
     @staticmethod
     def hex_color(value):
@@ -1100,7 +1111,25 @@ def choose(provider, chosen, args):
         print(chosen, flush=True)
 
 
+def cmd_linked(provider, args):
+    """No TUI: the entry linked to the other tool's current one (kc --auto,
+    osp --auto). Of several, the one with exactly its name, then one of the
+    current entry's group (direct stays direct), then the first in order."""
+    _icon, other, near = provider.link()
+    if not near:
+        print(f"ctxpick: nothing linked to {other or 'the other tool (none current)'}", file=sys.stderr)
+        return 1
+    current = provider.current()
+    group = provider.group(current) if current in provider.entries else None
+    chosen = min(near, key=lambda n: (not provider.link_exact(n, other), provider.group(n) != group,
+                                      provider.names.index(n)))
+    choose(provider, chosen, args)
+    return 0
+
+
 def cmd_pick(provider, args):
+    if args.linked:
+        return cmd_linked(provider, args)
     query = args.query or ""
     # As fzf's --select-1: a query that leaves one entry needs no TUI.
     if args.select_1 and query.strip():
@@ -1761,6 +1790,8 @@ def main():
     pick.add_argument("query", nargs="?")
     pick.add_argument("--output", help="write the choice here, not to stdout")
     pick.add_argument("-1", "--select-1", action="store_true", help="no TUI when the query leaves one entry")
+    pick.add_argument("--linked", action="store_true",
+                      help="no TUI: the entry linked to the other tool's current one")
     pick.set_defaults(fn=cmd_pick)
     args = parser.parse_args()
     try:
