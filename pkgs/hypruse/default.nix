@@ -14,11 +14,11 @@
 
 buildPythonApplication rec {
   pname = "hypruse";
-  version = "0.15.2";
+  version = "0.16.1";
 
   src = fetchurl {
     url = "https://github.com/IlyasKhallouki/hypruse/archive/refs/tags/v${version}.tar.gz";
-    hash = "sha256-exSmJL6DuL4IygHfKTPQTR+E8hBHaOhEBWLwOTMNDB8=";
+    hash = "sha256-TSaAyb/QljP/GzLYhUrizvfBuOcyqbUb6bs1u6+TRvg=";
   };
 
   pyproject = true;
