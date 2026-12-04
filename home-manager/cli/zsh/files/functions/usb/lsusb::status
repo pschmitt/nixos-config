@@ -560,6 +560,30 @@ then
   done
   # Four more columns, each preceded by two spaces
   (( rest = ${(j:+:)widths} + 4 * 2 ))
+
+  # Names get up to name_min characters before USED BY (down to 8) and
+  # HEALTH (down to 14) are shortened; only then are names cut further.
+  local -i name_min=24 need=0 over reduce
+  local -a parts
+  if (( cols > 0 ))
+  then
+    for line in $prow
+    do
+      parts=("${(@ps:$sep:)${line%%$'\t'*}}")
+      # parts: kind, tree+port+icon, name, suffix
+      w=$(( ${#parts[2]} + (${#parts[3]} < name_min ? ${#parts[3]} : name_min) ))
+      (( w > need )) && need=w
+    done
+    (( over = need + rest - cols ))
+    for k in 3 4
+    do
+      (( over > 0 )) || break
+      (( reduce = widths[k] - (k == 4 ? 14 : 8) ))
+      (( reduce > over )) && reduce=over
+      (( reduce > 0 )) || continue
+      (( widths[k] -= reduce, over -= reduce, rest -= reduce ))
+    done
+  fi
   # Colors for the parts of the first column and the health column
   local c_tree c_port c_dim c_dev c_hub c_ctrl c_warn c_ok c_icon r
   if [[ -t 1 && -z ${NO_COLOR:-} ]]
@@ -574,6 +598,11 @@ then
   for line in $prow
   do
     fields=("${(@ps:\t:)line}")
+    # Shortened USED BY / HEALTH cells end with an ellipsis
+    for k in 4 5
+    do
+      (( ${#fields[k]} > widths[k-1] )) && fields[k]="${fields[k][1,widths[k-1]-1]}…"
+    done
     kind=${fields[1]%%$sep*}
     fields[1]=${fields[1]#*$sep}
     ltree=${fields[1]%%$sep*}
