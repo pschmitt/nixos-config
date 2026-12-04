@@ -51,7 +51,7 @@ in
   pinentry-guess = pkgs.callPackage ./local/pinentry-guess { };
   pycolumn = pkgs.callPackage ./local/pycolumn { };
   teams-messages = pkgs.callPackage ./local/teams-messages { inherit inputs; };
-  update-and-deploy = pkgs.callPackage ./local/update-and-deploy { };
+  yup = pkgs.callPackage ./local/yup { };
   obs-control = pkgs.callPackage ./local/obs-control {
     inherit
       inputs
