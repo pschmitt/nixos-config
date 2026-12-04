@@ -297,6 +297,9 @@ struct Viewports {
     preview: Rect,
     menu: Rect,
     menu_offset: usize,
+    /// The key hints in the bottom lines: a tap does what they say (a phone
+    /// has no Ctrl at hand).
+    taps: Vec<(Rect, KeyEvent)>,
 }
 
 struct Hit {
@@ -668,11 +671,15 @@ impl App {
                 self.focus = Focus::List;
                 let position = self.list.offset() + usize::from(point.y - self.viewports.list.y);
                 if let Some(hit) = self.hits.get(position) {
+                    // A tap on the session already selected resumes it: a
+                    // double tap is hard to hit on a phone.
+                    let again = self.list.selected() == Some(position);
                     self.list.select(Some(position));
                     let click = (hit.index, Instant::now());
                     if self.last_click.replace(click).is_some_and(|(index, at)| {
                         index == hit.index && at.elapsed() <= Duration::from_millis(400)
-                    }) {
+                    }) || again
+                    {
                         return Action::Resume(hit.index);
                     }
                 } else {
@@ -683,6 +690,13 @@ impl App {
             self.last_click = None;
             if self.viewports.input.contains(point) {
                 self.focus = Focus::List;
+            } else if let Some(&(_, key)) = self
+                .viewports
+                .taps
+                .iter()
+                .find(|(area, _)| area.contains(point))
+            {
+                return self.key(key);
             }
         }
         Action::Continue
@@ -790,12 +804,16 @@ impl App {
             Block::default().style(Style::default().bg(BASE).fg(TEXT)),
             area,
         );
+        // Short (a phone with its keyboard up): no key bar, the essential
+        // keys go on the status line. Tiny: no title, the query on one line.
+        let short = area.height < 24;
+        let tiny = area.height < 16;
         let [top, query, content, status, keys] = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Length(3),
+            Constraint::Length(u16::from(!tiny)),
+            Constraint::Length(if tiny { 1 } else { 3 }),
             Constraint::Min(3),
             Constraint::Length(1),
-            Constraint::Length(1),
+            Constraint::Length(u16::from(!short)),
         ])
         .areas(area);
         let scope = if self.scope == Scope::Messages {
@@ -826,6 +844,7 @@ impl App {
             } else {
                 "Find a session"
             },
+            !tiny,
         );
         let (left, right) = if content.width >= 105 {
             let [left, right] =
@@ -862,37 +881,64 @@ impl App {
         } else {
             ""
         };
-        frame.render_widget(
-            Paragraph::new(Line::from(vec![
-                accent(format!("  {} / {}", self.hits.len(), self.rows.len()), MINT),
-                dim(format!("  ·  {agent}  ·  {folder}{state}")),
-            ])),
-            status,
-        );
+        let narrow = area.width < 70;
+        let mut line = vec![accent(
+            format!("  {} / {}", self.hits.len(), self.rows.len()),
+            MINT,
+        )];
+        if !narrow || self.filters.agent.is_some() || self.filters.cwd.is_some() {
+            line.push(dim(format!("  ·  {agent}  ·  {folder}{state}")));
+        } else {
+            line.push(dim(state.to_string()));
+        }
         let other_scope = if self.scope == Scope::Messages {
             "sessions"
         } else {
             "messages"
         };
-        let mut shortcuts = vec![("Enter", "resume"), ("^T", other_scope)];
+        let ctrl = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL);
+        let plain = |code| KeyEvent::new(code, KeyModifiers::NONE);
+        // Most important first: what does not fit goes from the end.
+        let mut shortcuts = vec![("Enter", "resume", plain(KeyCode::Enter))];
+        shortcuts.push(("^G", "agent", ctrl('g')));
+        shortcuts.push(("^D", "cwd", ctrl('d')));
+        shortcuts.push(("^T", other_scope, ctrl('t')));
         if self.scope == Scope::Sessions {
-            shortcuts.push(("^S", "sort"));
+            shortcuts.push(("^S", "sort", ctrl('s')));
         }
-        shortcuts.extend([("Tab", "focus"), ("Pg↑/↓", "page")]);
-        if area.width >= 90 {
-            shortcuts.extend([("^G", "agent"), ("^D", "cwd"), ("Alt+U/D", "preview")]);
+        if !self.viewports.preview.is_empty() {
+            shortcuts.push(("Tab", "focus", plain(KeyCode::Tab)));
         }
-        frame.render_widget(
-            Paragraph::new(Line::from(
-                shortcuts
-                    .into_iter()
-                    .flat_map(|(key, label)| {
-                        [accent(format!("  {key}"), VIOLET), dim(format!(" {label}"))]
-                    })
-                    .collect::<Vec<_>>(),
-            )),
-            keys,
-        );
+        shortcuts.push(("Pg↑/↓", "page", plain(KeyCode::PageDown)));
+        if !self.viewports.preview.is_empty() {
+            shortcuts.push((
+                "Alt+U/D",
+                "preview",
+                KeyEvent::new(KeyCode::Char('d'), KeyModifiers::ALT),
+            ));
+        }
+        shortcuts.push(("Esc", "quit", plain(KeyCode::Esc)));
+        let (row, mut spans) = if short {
+            (status, line)
+        } else {
+            frame.render_widget(Paragraph::new(Line::from(line)), status);
+            (keys, Vec::new())
+        };
+        let mut x = spans.iter().map(Span::width).sum::<usize>();
+        for (key, label, event) in shortcuts {
+            let width = 2 + key.width() + 1 + label.width();
+            if x + width > usize::from(row.width) {
+                break;
+            }
+            self.viewports.taps.push((
+                Rect::new(row.x + x as u16 + 2, row.y, (width - 2) as u16, 1),
+                event,
+            ));
+            spans.push(accent(format!("  {key}"), VIOLET));
+            spans.push(dim(format!(" {label}")));
+            x += width;
+        }
+        frame.render_widget(Paragraph::new(Line::from(spans)), row);
         if let Some(menu) = &self.menu {
             let (list, offset) = self.draw_menu(frame, menu, area);
             self.viewports.menu = list;
@@ -951,11 +997,18 @@ impl App {
             } else {
                 " "
             };
+            // Narrow (a phone): the glyph says which agent, the name
+            // would take a third of the row.
+            let name = if inner.width >= 70 {
+                format!(" {}  ", row.key.0)
+            } else {
+                " ".to_string()
+            };
             let mut spans = vec![
                 accent(live, MINT),
                 dim(format!(" {:>8}  ", sessions::relative_time(row.stamp))),
                 accent(icon, color),
-                Span::styled(format!(" {}  ", row.key.0), Style::default().fg(TEXT)),
+                Span::styled(name, Style::default().fg(TEXT)),
             ];
             if inner.width >= 52 {
                 spans.push(dim(format!("{}  ", truncate(row.folder(), 16))));
@@ -1087,7 +1140,7 @@ impl App {
             FilterKind::Agent => "Filter agents",
             FilterKind::Directory => "Filter directories",
         };
-        if let Some((x, y)) = draw_input(frame, input, &menu.input, prompt) {
+        if let Some((x, y)) = draw_input(frame, input, &menu.input, prompt, true) {
             frame.set_cursor_position((x, y));
         }
         let mut state = ListState::default().with_selected(Some(menu.cursor));
@@ -1212,10 +1265,18 @@ fn draw_input(
     area: Rect,
     input: &Input,
     placeholder: &str,
+    boxed: bool,
 ) -> Option<(u16, u16)> {
-    let panel = block("", VIOLET);
-    let inner = panel.inner(area);
-    frame.render_widget(panel, area);
+    let inner = if boxed {
+        let panel = block("", VIOLET);
+        let inner = panel.inner(area);
+        frame.render_widget(panel, area);
+        inner
+    } else {
+        // No room for the box: the panel colour still marks the field.
+        frame.render_widget(Block::default().style(Style::default().bg(PANEL)), area);
+        area
+    };
     if inner.width < 3 || inner.height == 0 {
         return None;
     }
