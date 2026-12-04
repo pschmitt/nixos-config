@@ -197,17 +197,21 @@ let
       plugins.enabled = [ "homeassistant" ];
       # Tools only: the main profile owns the Home Assistant event connection.
       platforms.homeassistant.enabled = false;
-      platform_toolsets.api_server = [
-        "web"
-        "vision"
-        "memory"
-        "skills"
-        "todo"
-        "clarify"
-        "session_search"
-        "homeassistant"
-      ];
-      platform_toolsets.signal = hermesProfiles.anika.platform_toolsets.api_server;
+      platform_toolsets = {
+        api_server = [
+          "web"
+          "vision"
+          "memory"
+          "skills"
+          "cronjob"
+          "todo"
+          "clarify"
+          "session_search"
+          "homeassistant"
+        ];
+        signal = hermesProfiles.anika.platform_toolsets.api_server;
+        cron = hermesProfiles.anika.platform_toolsets.api_server;
+      };
     };
   };
   hermesProfileFiles = lib.mapAttrs (
@@ -420,6 +424,7 @@ in
           API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/anikaKey"}
           HASS_URL=https://ha.${config.domains.main}
           HASS_TOKEN=${config.sops.placeholder."hermes/home-assistant/llat"}
+          SIGNAL_HOME_CHANNEL=${config.sops.placeholder."hermes/signal/anika-user-id"}
           ${(profileRouting "anika").environment}
         '';
         owner = config.services.hermes-agent.user;
