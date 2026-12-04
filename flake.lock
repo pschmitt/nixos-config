@@ -3118,11 +3118,11 @@
         "rbw-src": "rbw-src"
       },
       "locked": {
-        "lastModified": 1796218753,
-        "narHash": "sha256-2uYJ/xGU3DPHAbyZ0IWJ7qiEdNYIKsTu3jkAUrShYoI=",
+        "lastModified": 1796399467,
+        "narHash": "sha256-rVQHhXg8atykV0ul7TbyZU36YNEYtdrqswS3XA0/r1Q=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "931819a20a3eb577ce08cd123d061f3cc2d03eb5",
+        "rev": "18b482ae9f8573bedb4a23cb26e08e337d0e5701",
         "type": "github"
       },
       "original": {
