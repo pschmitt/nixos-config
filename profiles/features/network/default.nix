@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 {
   imports = [
     ./dns.nix
@@ -10,11 +10,14 @@
 
   environment.systemPackages = with pkgs; [
     bind # dig
-    (pkgs.curl.override {
-      http3Support = true;
-      ldapSupport = true;
-      websocketSupport = true;
-    })
+    # Replaces the curl every system gets (system-path), without a collision warning.
+    (lib.hiPrio (
+      pkgs.curl.override {
+        http3Support = true;
+        ldapSupport = true;
+        websocketSupport = true;
+      }
+    ))
     fping
     nethogs
     nmap

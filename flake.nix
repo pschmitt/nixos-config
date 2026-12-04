@@ -600,7 +600,16 @@
               ./home-manager
             ]
             ++ nixpkgs.lib.optionals isServer [
-              inputs.srvos.nixosModules.mixins-terminfo
+              # srvos' terminfo set, unless the host installs all terminfo anyway:
+              # both would add ghostty's, and system-path warns about the collision.
+              (
+                { config, lib, ... }@args:
+                {
+                  environment.systemPackages = lib.mkIf (
+                    !config.environment.enableAllTerminfo
+                  ) (import "${inputs.srvos}/nixos/mixins/terminfo.nix" args).environment.systemPackages;
+                }
+              )
             ];
         };
 

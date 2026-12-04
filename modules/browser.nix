@@ -73,10 +73,8 @@ in
 
     systemPackages = lib.mkOption {
       type = lib.types.listOf lib.types.package;
-      default = with pkgs; [
-        firefox
-        chromium
-      ];
+      # Firefox comes from programs.firefox, wrapped with the policies.
+      default = with pkgs; [ chromium ];
       description = "System-wide browser packages to install.";
     };
 
