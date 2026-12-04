@@ -292,7 +292,7 @@ power_action() {
 
   if [[ -z "$host" ]]
   then
-    systemctl "$action"
+    sudo systemctl "$action"
     return
   fi
 
