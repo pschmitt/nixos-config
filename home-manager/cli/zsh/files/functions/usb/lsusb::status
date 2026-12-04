@@ -402,8 +402,8 @@ then
     REPLY=$n
   }
 
-  # Nerd Font icons for the device type (from the USB interface classes
-  # and the name) and, where Nerd Fonts has one, the manufacturer's logo.
+  # Nerd Font icon: the manufacturer's logo where Nerd Fonts has one,
+  # otherwise the device type (from the USB interface classes and the name).
   __lsusb_icons() {
     local d=$1 cls=" ${f_cls[$1]} " id=${f_id[$1]} t b
     local n="${f_own[$1]} ${f_name[$1]}"
@@ -450,7 +450,8 @@ then
     [[ -z $b && $n == *(#i)nabu\ casa* ]] && b=$'\U000f07d0'  # md-home_assistant
     # Android phones without a logo of their own
     [[ -z $b && $t == $'\U000f011c' && $cls == *' ff/42/01 '* ]] && b=$'\U000f0032'
-    REPLY="${t}${b:+ $b} "
+    # One glyph only: the logo when there is one, else the type
+    REPLY="${b:-$t} "
   }
 
   # Port number of a device on its hub: N-x.y.P -> P, N-P -> P
