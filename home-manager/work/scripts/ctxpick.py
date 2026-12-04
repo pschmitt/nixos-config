@@ -237,6 +237,10 @@ class Provider:
     def sort_key(self, name):
         return name
 
+    def keywords(self, name):
+        """What the filter matches besides NAME: its group by default."""
+        return self.group(name)
+
     def current(self):
         raise NotImplementedError
 
@@ -517,6 +521,11 @@ class Kubernetes(Provider):
     mode = "kubernetes"
     noun = "Contexts"
     APPEARANCE = "pschmitt.dev/appearance"
+    # Set by the kubeconfig collector (hm/kubeconfig in nixos-config-private):
+    # the platform team's view of the cluster, and where the config came from.
+    TEAM = "cks.wiit-cloud.io/cluster"
+    SOURCE = "pschmitt.dev/source"
+    STAGE_STYLES = {"prod": "bold red", "preprod": "yellow", "dev": "green"}
 
     def load(self):
         out = subprocess.run(
@@ -531,11 +540,11 @@ class Kubernetes(Provider):
         entries = {}
         for c in config.get("contexts") or []:
             ctx = c.get("context") or {}
-            look = next(
-                (e.get("extension") or {} for e in ctx.get("extensions") or []
-                 if e.get("name") == self.APPEARANCE),
-                {},
-            )
+            ext = {
+                e.get("name"): e.get("extension") for e in ctx.get("extensions") or []
+                if isinstance(e, dict) and isinstance(e.get("extension"), dict)
+            }
+            look = ext.get(self.APPEARANCE) or {}
             entries[c["name"]] = {
                 "cluster": ctx.get("cluster"),
                 "namespace": ctx.get("namespace"),
@@ -544,8 +553,80 @@ class Kubernetes(Provider):
                 "type": look.get("type"),
                 "color": look.get("color"),
                 "background": look.get("background"),
+                "team": ext.get(self.TEAM) or {},
+                "source": ext.get(self.SOURCE) or {},
             }
         return entries
+
+    def meta(self, out, name, width):
+        """The team's role/stage/region and the provenance: one line when
+        they fit, two when not; nothing without the extensions."""
+        from rich.text import Text
+
+        line = Text()
+        for text, style in self.team_line(name):
+            if not text:
+                continue
+            if line:
+                line.append(" · ", style="bright_black")
+            line.append(str(text), style=style)
+        origin = self.provenance(name)
+        origin = Text(origin, style="italic bright_black") if origin else None
+        if line and origin and line.cell_len + 3 + origin.cell_len <= width:
+            line.append(" · ", style="bright_black")
+            line.append_text(origin)
+            origin = None
+        for part in (line, origin):
+            if part:
+                part.truncate(max(1, width), overflow="ellipsis")
+                out.append_text(part)
+                out.append("\n")
+
+    def keywords(self, name):
+        conf = self.entries[name]
+        team, source = conf.get("team") or {}, conf.get("source") or {}
+        words = [self.group(name), team.get("role"), team.get("stage"), team.get("region"),
+                 "legacy" if team.get("legacy") else None, conf.get("cluster")]
+        words += [str(v) for k, v in source.items() if isinstance(v, str) and k != "itemId"]
+        return " ".join(w for w in words if w)
+
+    def team_line(self, name):
+        """Role, stage, region of the platform team's extension, as (text,
+        style) pairs."""
+        team = self.entries[name].get("team") or {}
+        stage = team.get("stage")
+        return [
+            (team.get("role"), "bold"),
+            (stage, self.STAGE_STYLES.get(stage, "")),
+            (team.get("region"), ""),
+            ("legacy", "yellow") if team.get("legacy") else (None, ""),
+        ]
+
+    def provenance(self, name):
+        """Where the kubeconfig came from, in a few words."""
+        src = self.entries[name].get("source") or {}
+        kind = src.get("source")
+        if kind == "wlc":
+            mgmt = src.get("managementContext")
+            text = f"wlc {src.get('clusterName') or src.get('workloadClusterObject') or ''}"
+            if src.get("namespace"):
+                text += f" · {src['namespace']}"
+            if mgmt:
+                text += f" via {mgmt}"
+            if src.get("nat64Rewrite"):
+                text += " · NAT64"
+            return text
+        if kind == "rancher":
+            return " · ".join(filter(None, [src.get("serverName"), src.get("clusterId")]))
+        if kind == "cks-mgmt":
+            repo = (src.get("repo") or "").rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
+            commit = (src.get("commit") or "")[:7]
+            return f"{repo or 'cks-mgmt'}{' @' + commit if commit else ''}"
+        if kind == "vault":
+            return "vault " + "/".join(filter(None, [src.get("vaultPath"), src.get("vaultKey")]))
+        if kind == "bitwarden":
+            return f"bitwarden “{src.get('itemName')}”" if src.get("itemName") else "bitwarden"
+        return None
 
     def group(self, name):
         return self.entries[name].get("type") or "other"
@@ -710,6 +791,7 @@ class Kubernetes(Provider):
              (version if isinstance(version, str) else None, "bright_black")],
             conf.get("server"), data, width,
         )
+        self.meta(out, name, width)
         if data is None:
             if self.auto_fetch(name):
                 out.append("\nloading…", style="italic bright_black")
@@ -903,7 +985,7 @@ def cmd_pick(provider, args):
     query = args.query or ""
     # As fzf's --select-1: a query that leaves one entry needs no TUI.
     if args.select_1 and query.strip():
-        found = [n for n in provider.names if matches(query, n, provider.group(n)) is not None]
+        found = [n for n in provider.names if matches(query, n, provider.keywords(n)) is not None]
         if len(found) == 1:
             choose(provider, found[0], args)
             return 0
@@ -959,6 +1041,9 @@ def cmd_pick(provider, args):
     class Divider(Static):
         """The rule between the list and the details: a vertical line side
         by side, a horizontal one stacked. Dragging it resizes the panes."""
+
+        # A drag here resizes: it must not start a text selection too.
+        ALLOW_SELECT = False
 
         def render(self):
             if self.screen.has_class("-narrow"):
@@ -1169,7 +1254,7 @@ def cmd_pick(provider, args):
             group = None
             for name in names:
                 tag = provider.group(name)
-                spans = matches(text, name, tag) if text.strip() else []
+                spans = matches(text, name, provider.keywords(name)) if text.strip() else []
                 if spans is None:
                     continue
                 if tag != group:
