@@ -75,6 +75,17 @@ and a short hash only. Use the file by path from the shell (`"$(cat FILE)"`
 into a secrets tool such as `sops set`), never print it. Only on the sites the
 tool description lists (`--allow-export`).
 
+A secret the site hands out as a **download** (a GitHub App private key
+`.pem`, a recovery-codes file) never passes through a tool answer either. Click
+the button, then save the file from the shell straight into a `0700`
+directory: `browser-daemon session downloads SESSION` lists it (find SESSION
+with `browser-daemon session list`), and `browser-daemon session download
+SESSION NAME -o DIR/FILE` saves it. Check only its first line or size, pipe it
+into the secret store, then `shred -u` the file. Each click on such a button
+makes a new key on the site, so if the download shows `canceled` (browser-daemon
+before 0.23.12 cancelled every download a Playwright client started), delete
+the orphaned key on the site before trying again.
+
 ## Rules
 
 - Never type a secret with `browser_type`, `browser_fill_form` or
