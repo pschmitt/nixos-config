@@ -46,6 +46,12 @@ dozens of credentials. Claude Code blocks such commands. Instead:
 - Validate with `zsh -lc 'zhj hass::check-config'`, not `ha core check` (which
   expands the resolved config, including `!secret` values). Read `ha core logs`
   through `grep` on a pattern, and `ha apps info` through `jq` on named fields.
+- `ha_get_app(slug=...)` returns the app's options unmasked, `password`-format
+  fields (API keys, sharing keys, broker passwords) included. Use
+  `ha_get_app(source="installed")` for state and version, and read a single
+  option through `ha_manage_app` proxy or a `python_transform` that drops
+  secrets. On 2026-12-04 a slug lookup put an AIS-catcher sharing key into
+  the transcript.
 
 ## Repairs and stale warnings
 
