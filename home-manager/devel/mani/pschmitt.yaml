@@ -108,9 +108,6 @@ projects:
   tdc:
     url: https://github.com/pschmitt/tdc.git
     path: ~/devel/private/pschmitt/tdc.git
-  yadm-init:
-    url: https://github.com/pschmitt/yadm-init
-    path: ~/devel/private/pschmitt/yadm-init.git
 
   # android apps
   augh:

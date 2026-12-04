@@ -166,8 +166,8 @@ out with `nix shell PKG -c sh -c 'cp "$(readlink -f "$(command -v X)")" ~/X'`.
 
 ## Enroll a phone from scratch
 
-`nixpp setup` replaces yadm-init's `--nixpp` path (yadm-init now hands over to
-it). Clearing the app's data wipes the native prefix and the whole guest:
+`nixpp setup` is the only enrollment path (it replaced yadm-init, which is
+archived). Clearing the app's data wipes the native prefix and the whole guest:
 only with the user's explicit approval for that device.
 
 1. Install a debug APK whose aarch64 bootstrap is the slim outer
