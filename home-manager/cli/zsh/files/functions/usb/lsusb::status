@@ -1,15 +1,18 @@
-# Show what is connected to which USB port, with power and stability data.
+# Show what is connected to which USB port, grouped per hub, with power and
+# stability data.
 #
-# Prints a tree of all USB devices (root hubs, hubs and their children) with
-# speed, the current each device declares (bMaxPower), runtime power
-# management state, the bound driver, uptime and how often the kernel logged a
-# disconnect, a reset or a fresh enumeration for that port (this boot by
-# default, see --since). A second table sums up each hub: self- or
-# bus-powered, ports in use, the current its children request and any port
-# over-current events.
+# Prints a tree with one node per physical hub: a USB 3 hub enumerates twice
+# (a USB 2 and a USB 3 hub on companion ports, e.g. 1-2.2 and 2-2.2) and the
+# root hubs of one controller likewise (usb1 + usb2); both halves are merged
+# so everything plugged into the same box sits under the same node. Each hub
+# line sums up the hub (self- or bus-powered, ports in use, the current its
+# devices request, over-current events); each device line shows speed, the
+# current it declares (bMaxPower), runtime power management state, the bound
+# driver ("usbfs" = claimed by userspace or a VM), uptime and how often the
+# kernel logged a disconnect, a reset or a fresh enumeration for that port
+# (this boot by default, see --since).
 #
-# A USB 3 hub appears as two hubs (one per bus) on companion ports; COMBINED
-# adds up what both halves' children request from the same physical hub.
+# --hubs prints a flat table of the physical hubs instead.
 #
 # bMaxPower is what a device *declares*, not what it draws: Linux cannot
 # measure real USB current. Use a USB power meter for that. "self"/"bus"
@@ -17,13 +20,12 @@
 
 emulate -L zsh -o extended_glob
 
-local usage="usage: $0 [--since TIME] [--hubs|--tree]"
-local help since_opt hubs_only tree_only
+local usage="usage: $0 [--since TIME] [--hubs]"
+local help since_opt hubs_only
 zparseopts -D -F -K -- \
   {h,-help}=help \
   {s,-since}:=since_opt \
-  -hubs=hubs_only \
-  -tree=tree_only || {
+  -hubs=hubs_only || {
   echo "$usage" >&2
   return 2
 }
@@ -33,8 +35,7 @@ then
   echo "$usage"
   echo
   echo "  -s, --since TIME  count disconnects/resets since TIME (journalctl syntax, default: this boot)"
-  echo "      --hubs        only print the per-hub summary"
-  echo "      --tree        only print the device tree"
+  echo "      --hubs        print a flat table of the physical hubs instead of the tree"
   return 0
 fi
 
@@ -69,43 +70,20 @@ __lsusb_attr() {
   REPLY=${REPLY## #}
 }
 
-# Collect devices and sort them by bus, then by port path numerically.
-# Keys are digits only: locale collation ignores punctuation and spaces.
+# Per-device facts, keyed by sysfs name (usb1, 1-2, 1-2.2.1, ...)
+local -A f_id f_name f_speed f_power f_pm f_drv f_up f_stats f_oc
+local -A f_ports f_self f_mA f_ctrl peer
 local -a devs
-local -A by_key
-local dev name key
+local dev name dpath kv intf vend prod speed up attrs version
+local port_dir upstream peer_port mA
+local -a drivers
+local -A props
+
 for dev in $sysfs/usb[0-9]##(N) $sysfs/[0-9]##-[0-9.]##(N)
 do
   name=${dev:t}
-  if [[ $name == usb* ]]
-  then
-    key=$(printf '%03d' ${name#usb})
-  else
-    key=$(printf '%03d' ${name%%-*})
-    for part in ${(s:.:)${name#*-}}
-    do
-      key+=$(printf '%03d' $part)
-    done
-  fi
-  by_key[$key]=$name
-done
-for key in ${(ok)by_key}
-do
-  devs+=($by_key[$key])
-done
-
-local -A props
-local -a tree_rows hub_rows
-local dpath bus devnum vid pid vend prod speed version maxpower attrs
-local rpm control drivers up depth indent upstream port_dir oc label
-local -a hub_children
-local mA sum used total self child cmA c_oc part kv intf pdir stats per note peer_port
-# A USB 3 hub shows up twice (a USB 2 and a USB 3 hub on companion ports).
-local -A peer hub_sum hub_info
-
-for name in $devs
-do
   dpath=$sysfs/$name
+  devs+=($name)
 
   # Names: udev hwdb (as lsusb) first, then the device's own strings.
   props=()
@@ -113,24 +91,22 @@ do
   do
     props[${kv%%=*}]=${kv#*=}
   done
-  __lsusb_attr $dpath/idVendor; vid=$REPLY
-  __lsusb_attr $dpath/idProduct; pid=$REPLY
+  __lsusb_attr $dpath/idVendor; f_id[$name]=$REPLY
+  __lsusb_attr $dpath/idProduct; f_id[$name]+=:$REPLY
   __lsusb_attr $dpath/manufacturer
   vend=${props[ID_VENDOR_FROM_DATABASE]:-$REPLY}
   __lsusb_attr $dpath/product
   prod=${props[ID_MODEL_FROM_DATABASE]:-$REPLY}
-  [[ $name == usb* ]] && prod="${REPLY:-root hub}"
+  if [[ $name == usb* ]]
+  then
+    prod=${REPLY:-root hub}
+    vend=
+    # Root hubs of one controller share its PCI device.
+    f_ctrl[$name]=${dpath:A:h}
+  fi
+  f_name[$name]="${vend:+$vend }${prod}"
 
-  __lsusb_attr $dpath/busnum; bus=$REPLY
-  __lsusb_attr $dpath/devnum; devnum=$REPLY
   __lsusb_attr $dpath/speed; speed=$REPLY
-  __lsusb_attr $dpath/version; version=$REPLY
-  __lsusb_attr $dpath/bMaxPower; maxpower=$REPLY
-  __lsusb_attr $dpath/bmAttributes; attrs=$REPLY
-  __lsusb_attr $dpath/power/runtime_status; rpm=$REPLY
-  __lsusb_attr $dpath/power/control; control=$REPLY
-  __lsusb_attr $dpath/power/connected_duration; up=$REPLY
-
   case $speed in
     1.5) speed="1.5M" ;;
     12) speed="12M" ;;
@@ -140,6 +116,12 @@ do
     20000) speed="20G" ;;
     *) [[ -n $speed ]] && speed="${speed}M" ;;
   esac
+  f_speed[$name]=$speed
+
+  __lsusb_attr $dpath/bMaxPower; f_power[$name]=$REPLY
+  __lsusb_attr $dpath/power/runtime_status; f_pm[$name]=$REPLY
+  __lsusb_attr $dpath/power/control
+  [[ -n $REPLY ]] && f_pm[$name]+=" ($REPLY)"
 
   # Interface drivers, deduplicated ("usbfs" = claimed by userspace/VM).
   drivers=()
@@ -147,9 +129,10 @@ do
   do
     [[ -e $intf/driver ]] && drivers+=(${${:-$intf/driver}:A:t})
   done
-  drivers=(${(u)drivers})
+  f_drv[$name]=${(j:,:)${(u)drivers}}
 
   # Uptime from connected_duration (ms)
+  __lsusb_attr $dpath/power/connected_duration; up=$REPLY
   if [[ -n $up ]]
   then
     (( up /= 1000 ))
@@ -166,11 +149,14 @@ do
       up="${up}s"
     fi
   fi
+  f_up[$name]=$up
 
-  # Upstream port: <parent>:1.0/<parent>-portN, holds over-current counter.
-  oc=
   if [[ $name != usb* ]]
   then
+    f_stats[$name]="${n_disc[$name]:-0}/${n_reset[$name]:-0}/${n_enum[$name]:-0}"
+
+    # Upstream port: <parent>:1.0/<parent>-portN (root: N-0:1.0/usbN-portM),
+    # holds the over-current counter and the companion ("peer") port.
     if [[ $name == *.* ]]
     then
       upstream=${name%.*}
@@ -179,7 +165,7 @@ do
       upstream=usb${name%%-*}
       port_dir=$sysfs/$upstream/${name%%-*}-0:1.0/usb${name%%-*}-port${name#*-}
     fi
-    __lsusb_attr $port_dir/over_current_count; oc=$REPLY
+    __lsusb_attr $port_dir/over_current_count; f_oc[$name]=$REPLY
 
     # Companion port on the other bus: usbN-portM -> N-M, X-portM -> X.M
     peer_port=
@@ -193,99 +179,169 @@ do
     fi
   fi
 
-  # Tree label: indent by depth
-  if [[ $name == usb* ]]
+  # Hubs: ports, power source, current requested by their children
+  __lsusb_attr $dpath/maxchild
+  if (( REPLY > 0 ))
   then
-    label=$name
-  else
-    depth=${#${name#*-}//[^.]/}
-    label="${(l:$(( depth * 3 )):: :)}└─ $name"
-  fi
-
-  stats="${n_disc[$name]:-0}/${n_reset[$name]:-0}/${n_enum[$name]:-0}"
-  tree_rows+=("${label}\t${bus}:${devnum}\t${vid}:${pid}\t${vend}\t${prod}\t${speed}\t${maxpower}\t${rpm}${control:+ ($control)}\t${(j:,:)drivers}\t${up}\t${stats}\t${oc:-}")
-
-  # Hub summary
-  __lsusb_attr $dpath/maxchild; total=$REPLY
-  if (( total > 0 ))
-  then
+    f_ports[$name]=$REPLY
+    __lsusb_attr $dpath/bmAttributes; attrs=$REPLY
     if [[ $name == usb* ]]
     then
-      hub_children=($sysfs/${name#usb}-[0-9]##(N))
-    else
-      hub_children=($sysfs/${name}.[0-9]##(N))
-    fi
-    used=${#hub_children}
-    sum=0
-    for child in $hub_children
-    do
-      __lsusb_attr $child/bMaxPower
-      cmA=${REPLY%mA}
-      (( sum += ${cmA:-0} ))
-    done
-
-    if [[ $name == usb* ]]
-    then
-      self="root"
+      f_self[$name]=root
     elif (( 16#${attrs:-0} & 16#40 ))
     then
-      self="self"
+      f_self[$name]=self
     else
-      self="bus"
+      f_self[$name]=bus
     fi
-
-    # Over-current events on any of this hub's ports
-    c_oc=0
-    for pdir in $dpath/*:1.0/*-port[0-9]##(N)
-    do
-      __lsusb_attr $pdir/over_current_count
-      (( c_oc += ${REPLY:-0} ))
-    done
-
-    # Per-port budget: USB 2 500 mA, USB 3 900 mA, bus-powered hub 100 mA.
-    per=500
-    [[ $version == 3* ]] && per=900
-    [[ $self == bus ]] && per=100
-    hub_sum[$name]=$sum
-    hub_info[$name]="${name}\t${vid}:${pid}\t${vend} ${prod}\t${speed}\t${self}\t${used}/${total}\t${sum} mA\t${per} mA\t${c_oc}"
   fi
 done
-unfunction __lsusb_attr
 
-# Hub rows, in tree order, with the companion hub and the combined load.
-local comp total_mA
+# Merge the halves of each physical hub: the lower-numbered half is the
+# node (canon), the other one an alias of it.
+local -A canon members
+local other
+for name in ${(k)f_ports}
+do
+  other=
+  if [[ $name == usb* ]]
+  then
+    for dev in ${(k)f_ctrl}
+    do
+      [[ $dev != $name && ${f_ctrl[$dev]} == ${f_ctrl[$name]} ]] && other=$dev
+    done
+  else
+    other=${peer[$name]:-}
+    (( $+f_ports[$other] )) || other=
+  fi
+  # Bus number: usbN -> N, N-x.y -> N
+  if [[ -n $other ]] && (( ${${other#usb}%%-*} < ${${name#usb}%%-*} ))
+  then
+    canon[$name]=$other
+  else
+    canon[$name]=$name
+  fi
+done
+for name in ${(k)canon}
+do
+  members[${canon[$name]}]+="${members[${canon[$name]}]:+ }$name"
+done
+
+# Children of each physical hub, and the current they request.
+local -A children
+local parent
 for name in $devs
 do
-  (( $+hub_info[$name] )) || continue
-  comp=${peer[$name]:-}
-  (( $+hub_sum[$comp] )) || comp=
-  total_mA=$(( hub_sum[$name] + ${hub_sum[$comp]:-0} ))
-  note=
-  if [[ ${hub_info[$name]} == *$'\t'bus$'\t'* ]] && (( total_mA > 400 ))
+  [[ $name == usb* ]] && continue
+  # The other half of a merged hub is not a device of its own.
+  [[ -n ${canon[$name]:-} && ${canon[$name]} != $name ]] && continue
+  if [[ $name == *.* ]]
   then
-    note="bus-powered, children request ${total_mA} mA (max ~400)"
-  elif [[ -n $comp ]]
-  then
-    note="same physical hub as ${comp}"
+    parent=${name%.*}
+  else
+    parent=usb${name%%-*}
   fi
-  hub_rows+=("${hub_info[$name]}\t${comp}\t${comp:+${total_mA} mA}\t${note}")
+  parent=${canon[$parent]:-$parent}
+  children[$parent]+="${children[$parent]:+ }$name"
+  mA=${f_power[$name]%mA}
+  (( f_mA[$parent] += ${mA:-0} ))
 done
 
-if [[ -z $hubs_only ]]
+# Sort key for a device: its port number on the hub, then the bus.
+__lsusb_sorted() {
+  local -A k
+  local c n
+  for c in "$@"
+  do
+    n=${c##*[.-]}
+    k[$(printf '%03d%03d' $n ${c%%-*})]=$c
+  done
+  reply=()
+  for n in ${(ok)k}
+  do
+    reply+=($k[$n])
+  done
+}
+
+# One-line summary of a physical hub
+__lsusb_hub_summary() {
+  local node=$1 m used=0 total=0 oc=0 self pdir
+  for m in ${(s: :)members[$node]}
+  do
+    (( total += f_ports[$m] ))
+    self=${f_self[$m]}
+    for pdir in $sysfs/$m/*:1.0/*-port[0-9]##(N)
+    do
+      __lsusb_attr $pdir/over_current_count
+      (( oc += ${REPLY:-0} ))
+    done
+  done
+  used=${#${(s: :)children[$node]}}
+  REPLY="${self}-powered, ${used}/${total} ports, ${f_mA[$node]:-0} mA requested"
+  (( oc > 0 )) && REPLY+=", ${oc} over-current events"
+  if [[ $self == bus ]] && (( f_mA[$node] > 400 ))
+  then
+    REPLY+=" (!) bus-powered hub over ~400 mA"
+  fi
+}
+
+if [[ -n $hubs_only ]]
 then
   {
-    print -r -- $'PORT\tBUS:DEV\tID\tVENDOR\tPRODUCT\tSPEED\tMAXPOWER\tPM\tDRIVER\tUP\tDISC/RST/ENUM\tOC'
-    print -r -- ${(F)tree_rows//\\t/$'\t'}
+    print -r -- $'HUB\tNAME\tSPEED\tSUMMARY'
+    for name in ${(k)members}
+    do
+      __lsusb_hub_summary $name
+      print -r -- "${members[$name]// / + }"$'\t'"${f_name[$name]}"$'\t'"${f_speed[$name]}"$'\t'"$REPLY"
+    done | sort -V
   } | tsvtool pretty -E -F
+  unfunction __lsusb_attr __lsusb_sorted __lsusb_hub_summary
+  return 0
 fi
 
-if [[ -z $tree_only ]]
-then
-  [[ -z $hubs_only ]] && echo
-  {
-    print -r -- $'HUB\tID\tNAME\tSPEED\tPOWERED\tPORTS\tREQUESTED\tPER PORT\tOC\tCOMPANION\tCOMBINED\tNOTE'
-    print -r -- ${(F)hub_rows//\\t/$'\t'}
-  } | tsvtool pretty -E -F
-fi
+# Depth-first walk, drawing the tree into the first column.
+local -a rows
+__lsusb_walk() {
+  local node=$1 prefix=$2 connector=$3 child_prefix=$4
+  local -a kids
+  local i n label
+
+  if (( $+members[$node] ))
+  then
+    __lsusb_hub_summary $node
+    label="${prefix}${connector}${members[$node]// / + }"
+    rows+=("${label}"$'\t'"${f_id[$node]}"$'\t'"${f_name[$node]}"$'\t'"${f_speed[$node]}"$'\t'"${f_power[$node]}"$'\t'"${f_pm[$node]}"$'\t'"${f_drv[$node]}"$'\t'"${f_up[$node]}"$'\t'"${f_stats[$node]}"$'\t'"${f_oc[$node]}"$'\t'"${REPLY}")
+  else
+    label="${prefix}${connector}${node}"
+    rows+=("${label}"$'\t'"${f_id[$node]}"$'\t'"${f_name[$node]}"$'\t'"${f_speed[$node]}"$'\t'"${f_power[$node]}"$'\t'"${f_pm[$node]}"$'\t'"${f_drv[$node]}"$'\t'"${f_up[$node]}"$'\t'"${f_stats[$node]}"$'\t'"${f_oc[$node]}"$'\t')
+    return
+  fi
+
+  __lsusb_sorted ${(s: :)children[$node]}
+  kids=($reply)
+  for (( i = 1; i <= $#kids; i++ ))
+  do
+    n=${kids[i]}
+    if (( i == $#kids ))
+    then
+      __lsusb_walk $n "${prefix}${child_prefix}" "└─ " "   "
+    else
+      __lsusb_walk $n "${prefix}${child_prefix}" "├─ " "│  "
+    fi
+  done
+}
+
+local root
+for root in ${(on)${(k)members}:#[0-9]*}
+do
+  __lsusb_walk $root "" "" ""
+done
+
+{
+  print -r -- $'PORT\tID\tNAME\tSPEED\tMAXPOWER\tPM\tDRIVER\tUP\tDISC/RST/ENUM\tOVERCURRENT\tHUB'
+  print -rl -- $rows
+} | tsvtool pretty -E -F
+
+unfunction __lsusb_attr __lsusb_sorted __lsusb_hub_summary __lsusb_walk
 
 # vim: set ft=zsh et ts=2 sw=2 :
