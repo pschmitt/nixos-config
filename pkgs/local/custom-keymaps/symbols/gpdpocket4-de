@@ -8,7 +8,7 @@ xkb_symbols "basic" {
   key <CAPS> { [ Tab ] };
 
   // ESC key
-  key <ESC> { [escape, dead_circumflex, dead_circumflex, escape] };
+  key <ESC> { [Escape, dead_circumflex, dead_circumflex, Escape] };
 
   // ` / ~ key becomes dead grave / (dead) tilde
   // key <TLDE> { [ dead_grave, dead_tilde ] };
@@ -27,7 +27,7 @@ xkb_symbols "basic" {
   key <AD10> { [ p, P, numbersign, any ] };
 
   // l / L / ' / ...
-  key <AC09> { [ l, L, apostrophe, Apotrophe ] };
+  key <AC09> { [ l, L, apostrophe, apostrophe ] };
 
   // e / E / é / É
   key <AD03> { [ e, E, eacute, Eacute ] };

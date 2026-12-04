@@ -42,11 +42,11 @@ xkb_symbols "basic" {
   key <AD03> { [ e, E, eacute, Eacute ] };
 
   // ESC key
-  key <ESC> { [escape, dead_circumflex, dead_circumflex, escape] };
+  key <ESC> { [Escape, dead_circumflex, dead_circumflex, Escape] };
 
   // ` / ~ key becomes dead grave / (dead) tilde
   // key <TLDE> { [ dead_grave, dead_tilde ] };
-  key <TLDE> { [ dead_grave, tilde ] };
+  key <TLDE> { [ dead_grave, asciitilde ] };
 };
 
 // vim: set ft=xkb :
