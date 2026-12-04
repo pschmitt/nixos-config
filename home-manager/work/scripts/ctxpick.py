@@ -258,8 +258,8 @@ ROLE_ICONS = {
     "controlplane": "\U000f01a5",
     "master": "\U000f01a5",
     "etcd": "\U000f01bc",  # md-database
-    "worker": "\U000f0493",  # md-cog
-    "compute": "\U000f0493",
+    "worker": "\U000f05b5",  # md-account_hard_hat
+    "compute": "\U000f05b5",
     "storage-controller": "\U000f02ca",  # md-harddisk
     "storage": "\U000f02ca",
     "loadbalancer": "\U000f05d1",  # md-scale_balance
