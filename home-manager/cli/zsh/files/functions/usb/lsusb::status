@@ -322,18 +322,20 @@ then
 
   __lsusb_speed() {
     case $1 in
-      1.5M) REPLY="USB 1 (low)" ;;
-      12M) REPLY="USB 1.1" ;;
-      480M) REPLY="USB 2" ;;
-      5G) REPLY="USB 3 (5G)" ;;
-      10G) REPLY="USB 3 (10G)" ;;
-      20G) REPLY="USB 3 (20G)" ;;
+      1.5M) REPLY="1 low" ;;
+      12M) REPLY="1.1" ;;
+      480M) REPLY="2" ;;
+      5G) REPLY="3 5G" ;;
+      10G) REPLY="3 10G" ;;
+      20G) REPLY="3 20G" ;;
       *) REPLY=$1 ;;
     esac
   }
 
-  # Device row: port label, speed, power, user, uptime, health
+  # Rows: the first column is "<tree + port>\x1f<name>\x1f<suffix>" so the
+  # name alone can be shortened to fit the terminal later.
   local -a prow
+  local sep=$'\x1f'
   __lsusb_device_row() {
     local d=$1 label=$2 user health
     local -a problems
@@ -350,21 +352,21 @@ then
     else
       user="no driver"
     fi
-    (( disc > 0 )) && problems+=("${disc}x disconnected")
-    (( enum > disc + 1 )) && problems+=("${enum}x re-enumerated")
-    (( rst > 3 )) && problems+=("${rst}x reset")
-    (( ${f_oc[$d]:-0} > 0 )) && problems+=("${f_oc[$d]}x over-current")
+    (( disc > 0 )) && problems+=("${disc} drops")
+    (( enum > disc + 1 )) && problems+=("${enum} re-enum")
+    (( rst > 3 )) && problems+=("${rst} resets")
+    (( ${f_oc[$d]:-0} > 0 )) && problems+=("${f_oc[$d]} over-current")
     if (( $#problems ))
     then
       health="(!) ${(j:, :)problems}"
     elif [[ ${f_pm[$d]} == suspended* ]]
     then
-      health="ok (asleep)"
+      health="ok, asleep"
     else
       health="ok"
     fi
     __lsusb_speed ${f_speed[$d]}
-    prow+=("${label}"$'\t'"${REPLY}"$'\t'"${f_power[$d]/mA/ mA}"$'\t'"${user}"$'\t'"${f_up[$d]}"$'\t'"${health}")
+    prow+=("${label}"$'\t'"${REPLY}"$'\t'"${f_power[$d]/mA/ mA}"$'\t'"${user}"$'\t'"${health}")
   }
 
   # Human name: drop corporate suffixes, fall back to the USB ID.
@@ -397,7 +399,7 @@ then
     if ! (( $+members[$node] ))
     then
       __lsusb_short $node
-      __lsusb_device_row $node "${prefix}${connector}${portlabel}${REPLY}"
+      __lsusb_device_row $node "${prefix}${connector}${portlabel}${sep}${REPLY}${sep}"
       return
     fi
 
@@ -409,20 +411,20 @@ then
 
     if [[ $self == root ]]
     then
-      label="USB controller ${f_ctrl[$node]:t} (${(j:, :)${(@)${(s: :)members[$node]}}})"
+      label="controller ${${f_ctrl[$node]:t}#0000:}${sep}${sep}"
     else
       __lsusb_short $node
-      label="${portlabel}${REPLY} (${nports} ports, ${self}-powered)"
+      label="${portlabel}${sep}${REPLY}${sep} (${nports} ports, ${self}-powered)"
     fi
     health=
     if [[ $self == bus ]] && (( f_mA[$node] > 400 ))
     then
-      health="(!) bus-powered hub, devices need more than it can supply"
+      health="(!) over bus power budget"
     elif [[ $self == self ]] && (( f_mA[$node] > 1500 ))
     then
-      health="(!) heavy load, check the hub's power supply"
+      health="(!) heavy load, check PSU"
     fi
-    prow+=("${prefix}${connector}${label}"$'\t\t'"${f_mA[$node]:-0} mA total"$'\t\t'"${f_up[$node]}"$'\t'"${health}")
+    prow+=("${prefix}${connector}${label}"$'\t\t'"${f_mA[$node]:-0} mA"$'\t\t'"${health}")
 
     for c in ${(s: :)children[$node]}
     do
@@ -449,7 +451,7 @@ then
       c=${at[$n]:-}
       if [[ -z $c ]]
       then
-        prow+=("${prefix}${child_prefix}${last[1]}port ${n}: -"$'\t\t\t\t\t')
+        prow+=("${prefix}${child_prefix}${last[1]}port ${n}: ${sep}-${sep}"$'\t\t\t\t')
         continue
       fi
       local where="port ${n}: "
@@ -464,10 +466,53 @@ then
     __lsusb_phys $root "" "" "" ""
   done
 
+  # Fit the terminal: shorten names in the middle ("Future Tech…UART) IC").
+  local -a fields out
+  local -i cols=0 rest=0 w budget k
+  local -a widths=(0 0 0 0)
+  local head='WHERE / WHAT'$'\t''USB'$'\t''POWER'$'\t''USED BY'$'\t''HEALTH'
+  [[ -t 1 ]] && cols=${COLUMNS:-$(tput cols 2>/dev/null)}
+  for line in $head $prow
+  do
+    fields=("${(@ps:\t:)line}")
+    for k in {2..5}
+    do
+      (( ${#fields[k]} > widths[k-1] )) && widths[k-1]=${#fields[k]}
+    done
+  done
+  # Four more columns, each preceded by two spaces
+  (( rest = ${(j:+:)widths} + 4 * 2 ))
+  local ltree lname lsuffix
+  for line in $prow
+  do
+    fields=("${(@ps:\t:)line}")
+    ltree=${fields[1]%%$sep*}
+    lname=${${fields[1]#*$sep}%$sep*}
+    lsuffix=${fields[1]##*$sep}
+    if (( cols > 0 ))
+    then
+      (( budget = cols - rest - ${#ltree} - ${#lsuffix} ))
+      if (( budget < ${#lname} && budget < 12 ))
+      then
+        # Drop the hub details before squeezing the name further
+        (( budget += ${#lsuffix} ))
+        lsuffix=
+      fi
+      (( budget < 8 )) && budget=8
+      if (( ${#lname} > budget ))
+      then
+        (( w = (budget - 1) / 2 ))
+        lname="${lname[1,budget - 1 - w]}…${lname[-w,-1]}"
+      fi
+    fi
+    fields[1]="${ltree}${lname}${lsuffix}"
+    out+=("${(pj:\t:)fields}")
+  done
+
   {
-    print -r -- $'WHERE / WHAT\tSPEED\tPOWER\tUSED BY\tUP\tHEALTH'
-    print -rl -- $prow
-  } | tsvtool pretty -E -F
+    print -r -- $head
+    print -rl -- $out
+  } | tsvtool pretty -E -F -w
 
   unfunction __lsusb_attr __lsusb_sorted __lsusb_hub_summary __lsusb_speed \
     __lsusb_device_row __lsusb_portnum __lsusb_phys __lsusb_short
