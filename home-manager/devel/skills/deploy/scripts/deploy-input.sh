@@ -98,14 +98,15 @@ bump() {
 # Restart the upgrade and wait for it to leave "activating" (the oneshot stays
 # activating for the whole upgrade).
 upgrade() {
-  local host="$1" timeout="$2" before after started state invocation_before invocation result
+  local host="$1" timeout="$2" before after started state since result
 
   before="$(on_host "$host" 'readlink -f /run/current-system')" || {
     printf '%s: unreachable\n' "$host" >&2
     return 1
   }
-  invocation_before="$(on_host "$host" 'systemctl show -P InvocationID nixos-upgrade.service')"
   started="$(date +%s)"
+  # The host's clock, for the journal: only this run's lines count.
+  since="$(on_host "$host" 'date +%s')"
   on_host "$host" 'sudo -n systemctl restart --no-block nixos-upgrade.service' || return 1
   log "$host: upgrade started"
 
@@ -126,21 +127,19 @@ upgrade() {
     sleep 15
   done
 
-  # Judge this run by the unit's own result, not by grepping the journal tail:
-  # a run that was stopped early logs only a few lines, so the tail still held
-  # the previous run's "Finished NixOS Upgrade" and a killed upgrade passed as
-  # "system unchanged" (2026-12-04, gk4).
-  invocation="$(on_host "$host" 'systemctl show -P InvocationID nixos-upgrade.service')"
+  # Judge this run only by its own journal lines and the unit's result. The
+  # journal tail is not enough: a run that was stopped early (a reboot, on
+  # 2026-12-04 gk4) logs only a few lines, so the tail still held the previous
+  # run's "Finished NixOS Upgrade" and the killed upgrade passed as "system
+  # unchanged". InvocationID is no help: a successful oneshot is unloaded
+  # afterwards and reports an empty one. A failed run stays loaded, so a
+  # Result other than success is real.
   result="$(on_host "$host" 'systemctl show -P Result nixos-upgrade.service')"
-  if [[ "$invocation" == "$invocation_before" || "$result" != success ]]
+  if [[ "$result" != success ]] ||
+    ! on_host "$host" "journalctl -u nixos-upgrade --since @${since} --no-pager -o cat" | grep -q 'Finished NixOS Upgrade'
   then
-    if [[ "$invocation" == "$invocation_before" ]]
-    then
-      printf '%s: upgrade never started\n' "$host" >&2
-    else
-      printf '%s: upgrade failed (result: %s):\n' "$host" "$result" >&2
-    fi
-    on_host "$host" "journalctl -u nixos-upgrade --since @${started} -n 15 --no-pager -o cat" >&2
+    printf '%s: upgrade did not finish (result: %s):\n' "$host" "$result" >&2
+    on_host "$host" "journalctl -u nixos-upgrade --since @${since} -n 15 --no-pager -o cat" >&2
     return 1
   fi
   after="$(on_host "$host" 'readlink -f /run/current-system')"
