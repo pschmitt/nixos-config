@@ -1,0 +1,210 @@
+# Follow USB device additions and removals live.
+#
+# Prints the currently connected devices first (like dhcp::tail's snapshot),
+# then one columned, colored row per udev add/remove event of a USB device
+# (interfaces are skipped). Vendor and product names come from udev's hwdb,
+# the same source lsusb uses; for a remove event that lacks them, the values
+# seen at add (or snapshot) time are reused.
+#
+# --raw prints the plain `udevadm monitor` stream for USB devices instead.
+# --no-snapshot skips the list of connected devices.
+
+emulate -L zsh -o extended_glob
+
+local usage="usage: $0 [--raw] [--no-snapshot]"
+local help raw no_snapshot
+zparseopts -D -F -K -- \
+  {h,-help}=help \
+  {r,-raw}=raw \
+  {n,-no-snapshot}=no_snapshot || {
+  echo "$usage" >&2
+  return 2
+}
+
+if [[ -n $help ]]
+then
+  echo "$usage"
+  return 0
+fi
+
+if [[ -n $raw ]]
+then
+  udevadm monitor --udev --property --subsystem-match=usb/usb_device
+  return
+fi
+
+# Per-column colors (disabled when piped or NO_COLOR is set)
+local c_ts=$fg[cyan] c_add=$fg_bold[green] c_rm=$fg_bold[red]
+local c_now=$fg[default] c_bus=$fg[yellow] c_id=$fg[green]
+local c_vendor=$fg[magenta] c_product=$fg[blue]
+local c_dim=$'\e[2m' bold=$fg_bold[default] reset=$reset_color
+if [[ ! -t 1 || -n ${NO_COLOR:-} ]]
+then
+  c_ts= c_add= c_rm= c_now= c_bus= c_id= c_vendor= c_product= c_dim= bold= reset=
+fi
+
+{
+  if [[ -z $no_snapshot ]]
+  then
+    local dev
+    for dev in /sys/bus/usb/devices/[0-9]##-[0-9.]##(N) /sys/bus/usb/devices/usb[0-9]##(N)
+    do
+      udevadm info --query=property --path="${${dev:A}#/sys}" 2>/dev/null
+      print -- "ACTION=present"
+      print
+    done
+  fi
+  print -- "===STREAM==="
+  exec udevadm monitor --udev --property --subsystem-match=usb/usb_device
+} | awk \
+    -v reset="$reset" -v bold="$bold" -v c_dim="$c_dim" \
+    -v c_ts="$c_ts" -v c_add="$c_add" -v c_rm="$c_rm" -v c_now="$c_now" \
+    -v c_bus="$c_bus" -v c_id="$c_id" \
+    -v c_vendor="$c_vendor" -v c_product="$c_product" '
+      # Pad to a fixed visible width *before* wrapping in color, so escape
+      # sequences never throw off the alignment. w == 0 means no padding.
+      function colcell(text, w, color,   s)
+      {
+        if (text == "")
+        {
+          text = "N/A"
+        }
+        if (w > 0)
+        {
+          if (length(text) > w)
+          {
+            text = substr(text, 1, w)
+          }
+          s = sprintf("%-*s", w, text)
+        }
+        else
+        {
+          s = text
+        }
+        return color s reset
+      }
+
+      function pick(a, b, c)
+      {
+        if (a != "") return a
+        if (b != "") return b
+        return c
+      }
+
+      function header()
+      {
+        printf "%s%-15s  %-8s  %-7s  %-9s  %-32s  %s%s\n", \
+          bold, "TIME", "EVENT", "BUS:DEV", "ID", "VENDOR", "PRODUCT", reset
+        fflush()
+      }
+
+      function flush_event(   action, dp, bus, id, vend, prod, serial, acolor, label, vcolor, line, row, pr)
+      {
+        action = p["ACTION"]
+        dp = p["DEVPATH"]
+        if (action == "" || dp == "" || (p["DEVTYPE"] != "" && p["DEVTYPE"] != "usb_device"))
+        {
+          delete p
+          return
+        }
+        if (action != "add" && action != "remove" && action != "present")
+        {
+          delete p
+          return
+        }
+
+        bus = (p["BUSNUM"] != "") ? p["BUSNUM"] ":" p["DEVNUM"] : ""
+        id = (p["ID_VENDOR_ID"] != "") ? p["ID_VENDOR_ID"] ":" p["ID_MODEL_ID"] : ""
+        if (id == "" && p["PRODUCT"] != "")
+        {
+          # PRODUCT=vid/pid/rev without leading zeros
+          split(p["PRODUCT"], pr, "/")
+          id = sprintf("%04s:%04s", pr[1], pr[2])
+          gsub(/ /, "0", id)
+        }
+        vend = pick(p["ID_VENDOR_FROM_DATABASE"], p["ID_VENDOR"], "")
+        prod = pick(p["ID_MODEL_FROM_DATABASE"], p["ID_MODEL"], "")
+        gsub(/_/, " ", vend)
+        gsub(/_/, " ", prod)
+        serial = p["ID_SERIAL_SHORT"]
+
+        # Remember what we saw so a bare remove event still has names.
+        if (action != "remove")
+        {
+          cbus[dp] = bus; cid[dp] = id; cvend[dp] = vend
+          cprod[dp] = prod; cserial[dp] = serial
+        }
+        else if (dp in cid)
+        {
+          bus = pick(bus, cbus[dp]); id = pick(id, cid[dp])
+          vend = pick(vend, cvend[dp]); prod = pick(prod, cprod[dp])
+          serial = pick(serial, cserial[dp])
+          delete cbus[dp]; delete cid[dp]; delete cvend[dp]
+          delete cprod[dp]; delete cserial[dp]
+        }
+
+        if (action == "add")
+        {
+          acolor = c_add; label = "+ add"
+        }
+        else if (action == "remove")
+        {
+          acolor = c_rm; label = "- remove"
+        }
+        else
+        {
+          acolor = c_now; label = "= now"
+        }
+
+        vcolor = (vend == "") ? c_dim : c_vendor
+        line = prod
+        if (serial != "" && serial != id)
+        {
+          line = line " " c_dim "(" serial ")" reset c_product
+        }
+        row = sprintf("%s  %s  %s  %s  %s  %s", \
+          colcell(strftime("%b %d %H:%M:%S"), 15, c_ts), \
+          colcell(label, 8, acolor), \
+          colcell(bus, 7, c_bus), \
+          colcell(id, 9, c_id), \
+          colcell(vend, 32, vcolor), \
+          colcell(line, 0, c_product))
+        # Snapshot rows are printed sorted by bus:dev once it is complete.
+        if (action == "present")
+        {
+          snap[bus " " dp] = row
+        }
+        else
+        {
+          print row
+          fflush()
+        }
+        delete p
+      }
+
+      BEGIN { header() }
+
+      /^===STREAM===$/ {
+        PROCINFO["sorted_in"] = "@ind_str_asc"
+        for (k in snap)
+        {
+          print snap[k]
+        }
+        delete PROCINFO["sorted_in"]
+        delete snap
+        fflush()
+        delete p
+        next
+      }
+
+      # An empty line ends a property block.
+      /^$/ { flush_event(); next }
+
+      /^[A-Z_][A-Z0-9_]*=/ {
+        i = index($0, "=")
+        p[substr($0, 1, i - 1)] = substr($0, i + 1)
+        next
+      }
+    '
+
+# vim: set ft=zsh et ts=2 sw=2 :
