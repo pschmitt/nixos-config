@@ -90,7 +90,8 @@ only in the kernel's device-mapper table. Check it on a worker with
     `nixosModules.workerImage`; `agent` before): additionally the creator's keys from
     `agent_authorized_keys` in the user-data, written to
     `/run/ssh-authorized-keys/rworker`. Its home is on the encrypted partition;
-    it is a trusted Nix user so it can serve as a remote builder.
+    it is a trusted Nix user so it can serve as a remote builder, and has
+    passwordless sudo too, for debugging inside a job (gdb, `/proc`).
 - Users of ad-hoc workers: see the `rworker` skill.
 - The SSH host key is printed to the serial console as
   `NIXBOT-WORKER-HOSTKEY <type> <key>`, so the autoscaler can read it through
@@ -132,7 +133,7 @@ only provides the hooks, so a worker nobody pushed to holds nothing:
   `/run/rworker-nix/aws-credentials`, because the daemon does the substituting.
 - `rworker-nix-config.path` watches `nix.conf` and runs
   `rworker-nix-config.service`, which restarts `nix-daemon` (it reads its
-  configuration only at start, and `rworker` has no sudo).
+  configuration only at start, and the client does not use sudo).
 
 `rworker nix-cache NAME` runs on the client, and `up`/`exec` do the same by
 default when the client has an `s3://` substituter (`--no-nix-cache` skips

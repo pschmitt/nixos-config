@@ -25,8 +25,9 @@
     # No passwords anywhere; logins by SSH key only, and the main user's keys
     # work for every account. nix-remote-builder serves nixbot; rworker, the
     # login of every rworker worker (rworker's nixosModules.workerImage), also
-    # takes the creator's key from the user-data (workerControl); the main user
-    # (with sudo) is for debugging and reads and writes the jobs too.
+    # takes the creator's key from the user-data (workerControl); both rworker
+    # and the main user have passwordless sudo (a worker is disposable and only
+    # its creator gets in, so root there is for debugging: gdb, /proc, dmesg).
     allowNoPasswordLogin = true;
     groups.nix-remote-builder = { };
     users = {
@@ -41,6 +42,7 @@
       rworker = {
         # Plus the creator's keys from the user-data (workerControl).
         openssh.authorizedKeys.keys = config.mainUser.authorizedKeys;
+        extraGroups = [ "wheel" ];
         packages = [
           pkgs.git
           pkgs.jq
@@ -129,8 +131,8 @@
         AWS_SHARED_CREDENTIALS_FILE = "/run/rworker-nix/aws-credentials";
         NIX_USER_CONF_FILES = "/run/rworker-nix/nix.conf";
       };
-      # nix-daemon reads its configuration only at start. rworker has no sudo,
-      # so a path unit (root) restarts the daemon when the client replaces
+      # nix-daemon reads its configuration only at start. The client doesn't
+      # use sudo, so a path unit (root) restarts the daemon when it replaces
       # nix.conf. The client pushes the credentials first, nix.conf last.
       rworker-nix-config = {
         description = "Restart nix-daemon for the cache settings pushed by rworker";
@@ -189,7 +191,7 @@
     "d /run/rworker-niks3 2750 nix-remote-builder rworker -"
   ];
 
-  # The main user's sudo; there are no passwords to ask for.
+  # The sudo of the main user and rworker; there are no passwords to ask for.
   security.sudo.wheelNeedsPassword = false;
 
   documentation.enable = false;
