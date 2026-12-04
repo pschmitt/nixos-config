@@ -291,12 +291,16 @@ __lsusb_hub_summary() {
   (( oc > 0 )) && REPLY+=", ${oc} over-current events"
   if [[ $self == bus ]] && (( f_mA[$node] > 400 ))
   then
-    REPLY+=" (!) bus-powered hub over ~400 mA"
+    REPLY+=" "$'\uf071'" bus-powered hub over ~400 mA"
   fi
 }
 
 if [[ -z $long && -z $hubs_only ]]
 then
+  # Nerd Font icons
+  local i_warn=$'\uf071' i_ok=$'\uf00c' i_sleep=$'\U000f04b2'
+  local i_vm=$'\uea7a' i_host=$'\uf17c' i_user=$'\uf007' i_none=$'\uf05e'
+
   # USB devices assigned to running libvirt VMs, by vendor:product
   local -A vm_of
   local vm vid
@@ -342,15 +346,15 @@ then
     local disc=${n_disc[$d]:-0} rst=${n_reset[$d]:-0} enum=${n_enum[$d]:-0}
     if [[ -n ${vm_of[${f_id[$d]}]:-} ]]
     then
-      user="VM ${vm_of[${f_id[$d]}]}"
+      user="${i_vm} ${vm_of[${f_id[$d]}]}"
     elif [[ ${f_drv[$d]} == usbfs ]]
     then
-      user="userspace"
+      user="${i_user} userspace"
     elif [[ -n ${f_drv[$d]} ]]
     then
-      user="host (${f_drv[$d]})"
+      user="${i_host} ${f_drv[$d]}"
     else
-      user="no driver"
+      user="${i_none} no driver"
     fi
     (( disc > 0 )) && problems+=("${disc} drops")
     (( enum > disc + 1 )) && problems+=("${enum} re-enum")
@@ -358,12 +362,12 @@ then
     (( ${f_oc[$d]:-0} > 0 )) && problems+=("${f_oc[$d]} over-current")
     if (( $#problems ))
     then
-      health="(!) ${(j:, :)problems}"
+      health="${i_warn} ${(j:, :)problems}"
     elif [[ ${f_pm[$d]} == suspended* ]]
     then
-      health="ok, asleep"
+      health="${i_ok} ${i_sleep}"
     else
-      health="ok"
+      health="${i_ok}"
     fi
     __lsusb_speed ${f_speed[$d]}
     prow+=("${label}"$'\t'"${REPLY}"$'\t'"${f_power[$d]/mA/ mA}"$'\t'"${user}"$'\t'"${health}")
@@ -419,10 +423,10 @@ then
     health=
     if [[ $self == bus ]] && (( f_mA[$node] > 400 ))
     then
-      health="(!) over bus power budget"
+      health="${i_warn} over bus power budget"
     elif [[ $self == self ]] && (( f_mA[$node] > 1500 ))
     then
-      health="(!) heavy load, check PSU"
+      health="${i_warn} heavy load, check PSU"
     fi
     prow+=("${prefix}${connector}${label}"$'\t\t'"${f_mA[$node]:-0} mA"$'\t\t'"${health}")
 
