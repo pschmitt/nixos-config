@@ -89,9 +89,87 @@ def short_error(error):
     return text[:120]
 
 
+def typos(a, b, limit):
+    """The edits between A and B (a swap of two neighbours is one), or
+    LIMIT + 1 as soon as there are more than LIMIT."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    prev2, prev = None, list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        row = [i] + [0] * len(b)
+        for j, y in enumerate(b, 1):
+            row[j] = min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (x != y))
+            if i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                row[j] = min(row[j], prev2[j - 2] + 1)
+        if min(row) > limit:
+            return limit + 1
+        prev2, prev = prev, row
+    return prev[-1]
+
+
+def match_word(word, text):
+    """How well WORD matches TEXT (both lower case), as (score, spans), or
+    None. Like fzf, and then some: a substring is best (more at the start of
+    a word), then the letters in order with gaps (fzf's fuzzy match), then a
+    word of TEXT within one or two typos of WORD (rnacher: rancher), which
+    ranks above letters with gaps."""
+    start = text.find(word)
+    if start >= 0:
+        at_word = start == 0 or not text[start - 1].isalnum()
+        return 100 + 10 * at_word, [(start, start + len(word))]
+    # The letters in order: the shortest window that has them, as fzf.
+    best = None
+    for first in (i for i, c in enumerate(text) if c == word[0]):
+        positions, at = [first], first + 1
+        for c in word[1:]:
+            at = text.find(c, at)
+            if at < 0:
+                break
+            positions.append(at)
+            at += 1
+        else:
+            if best is None or positions[-1] - positions[0] < best[-1] - best[0]:
+                best = positions
+    # Only a compact one: letters strewn over a long name match anything.
+    if best is not None and len(word) > 1 and best[-1] - best[0] + 1 <= 2 * len(word) + 2:
+        gaps = best[-1] - best[0] + 1 - len(word)
+        return 60 - 5 * gaps, [(i, i + 1) for i in best]
+    # A typo or two, in a word of TEXT (or its start, for a prefix).
+    limit = 2 if len(word) >= 8 else 1 if len(word) >= 4 else 0
+    if limit:
+        for token in re.finditer(r"[a-z0-9]+", text):
+            for size in sorted({len(token[0]), *range(len(word) - limit, len(word) + limit + 1)}):
+                part = token[0][:size]
+                if size < 1 or size > len(token[0]):
+                    continue
+                edits = typos(word, part, limit)
+                if edits <= limit:
+                    # A word with a typo beats letters with gaps.
+                    return 50 - 15 * edits, [(token.start(), token.start() + size)]
+    return None
+
+
+def match(query, name, extra=""):
+    """(score, spans of NAME) for QUERY, or None when a word matches neither
+    NAME nor EXTRA (a group, a stage, ...). Higher scores are better."""
+    score, spans = 0, []
+    lower, extra = name.lower(), extra.lower()
+    for word in query.lower().split():
+        found = match_word(word, lower)
+        if found is None:
+            found = match_word(word, extra)
+            if found is None:
+                return None
+            score += found[0] // 2
+            continue
+        score += found[0]
+        spans += found[1]
+    return score, spans
+
+
 def matches(query, name, extra=""):
-    """The spans of NAME that the words of QUERY match, or None when a word
-    is in neither NAME nor EXTRA (a group, say)."""
+    """The spans of NAME that the words of QUERY match exactly, or None when
+    a word is in neither NAME nor EXTRA (a group, say)."""
     spans = []
     lower, extra = name.lower(), extra.lower()
     for word in query.lower().split():
@@ -987,7 +1065,10 @@ def cmd_pick(provider, args):
     query = args.query or ""
     # As fzf's --select-1: a query that leaves one entry needs no TUI.
     if args.select_1 and query.strip():
+        # Exact matches first; only without any, the fuzzy ones.
         found = [n for n in provider.names if matches(query, n, provider.keywords(n)) is not None]
+        if not found:
+            found = [n for n in provider.names if match(query, n, provider.keywords(n)) is not None]
         if len(found) == 1:
             choose(provider, found[0], args)
             return 0
@@ -1254,11 +1335,14 @@ def cmd_pick(provider, args):
             options = []
             self.shown = []
             group = None
-            for name in names:
+            # The best matches first within each group, as fzf ranks them.
+            found = []
+            for index, name in enumerate(names):
+                result = match(text, name, provider.keywords(name)) if text.strip() else (0, [])
+                if result is not None:
+                    found.append((provider.order[provider.group(name)], -result[0], index, name, result[1]))
+            for _, _, _, name, spans in sorted(found):
                 tag = provider.group(name)
-                spans = matches(text, name, provider.keywords(name)) if text.strip() else []
-                if spans is None:
-                    continue
                 if tag != group:
                     group = tag
                     if options and not self.compact:
