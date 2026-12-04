@@ -292,6 +292,12 @@ power_action() {
 
   if [[ -z "$host" ]]
   then
+    # YUP_POWEROFF_COMMAND overrides the local power off (e.g. a countdown)
+    if [[ "$action" == poweroff && -n "${YUP_POWEROFF_COMMAND:-}" ]]
+    then
+      bash -c "$YUP_POWEROFF_COMMAND"
+      return
+    fi
     sudo systemctl "$action"
     return
   fi
