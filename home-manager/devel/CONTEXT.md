@@ -20,6 +20,7 @@ Use this file as lightweight shared context for AI tooling in this repository.
 - Watch for toil worth capturing (the same friction twice, a rediscovered procedure, a generalizing user correction). Say so at the end of the task and propose a skill or skill update with the `self-improvement` skill; ask before creating a new skill.
 - Linkify references (MRs, PRs, tickets, docs, dashboards, local files): OSC 8 hyperlinks in terminal output, Markdown links where Markdown renders.
 - Subagents: use the harness's native subagent tool (never shell out to `codex exec` or `claude`) and a cheap model: Sonnet in Claude Code / Claude Work (never Opus), Luna in Codex, Gemini Flash in Antigravity (never Pro). `claude-auto` picks `subscription-subagent` automatically.
+- A subagent in an isolated worktree branches from the pushed `origin/<default branch>`, not from local commits. Push first, or tell it to rebase onto the local branch before it starts, or its work conflicts with yours.
 
 ## Concord
 
