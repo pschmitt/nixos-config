@@ -10,7 +10,7 @@ integrations. See [Circus Extras](https://github.com/pschmitt/circus-extras).
 | Host | Units | Notes |
 | --- | --- | --- |
 | rofl-15 | `circus-server`, `circus-evaluator`, `circus-queue-runner`, `postgresql`, nginx | `default.nix` |
-| rofl-15, rofl-16 | `circus-agent` | `agent.nix` |
+| rofl-14, rofl-15, rofl-16 | `circus-agent` | `agent.nix` |
 | GitHub Actions (opt-in) | ephemeral ARM and KVM agents | [Native worker workflow](../../.github/workflows/circus-native-stock.yml) |
 | rworker (on demand) | one x86_64 QEMU `circus-agent` for delayed ARM overflow | `hosts/rworker-circus-qemu` |
 
@@ -66,7 +66,7 @@ leave capacity for other services on the build hosts.
 | `circus/cache-signing-key` | rofl-15 | generated, public key in the private host config |
 | `circus/webhook-encryption-key` | rofl-15 | generated |
 | `circus/github-webhook-secret` | rofl-15 | the GitHub App's webhook secret |
-| `circus/agent-join-token`, `…-sha256` | rofl-15, rofl-16 | generated |
+| `circus/agent-join-token`, `…-sha256` | rofl-14, rofl-15, rofl-16 | generated |
 | `circus/github-app/app-id`, `circus/github-app/private-key` | rofl-15 | GitHub App `circus-pschmitt` (id, PEM key) |
 | `circus/github-status-token` | rofl-15 | only without `githubApp`: fine-grained token, commit statuses read/write on `pschmitt/nixos-config` |
 | `circus/s3/access-key-id`, `circus/s3/secret-access-key` | rofl-15 | private `tofu/circus-cache.tf` output |
@@ -150,5 +150,6 @@ build is pending or a fetch fails.
 ## Disable or remove
 
 Disable: remove `../../services/circus` from `hosts/rofl-15/default.nix` and
-`../../services/circus/agent.nix` from `hosts/rofl-16/default.nix`. The
-database stays in PostgreSQL on rofl-15 (`circus`), preserving build history.
+`../../services/circus/agent.nix` from `hosts/rofl-14/default.nix` and
+`hosts/rofl-16/default.nix`. The database stays in PostgreSQL on rofl-15
+(`circus`), preserving build history.
