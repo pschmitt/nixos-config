@@ -13,11 +13,12 @@ With HOST, restart nixos-upgrade.service on each host (the pushed main
 branch from GitHub) and follow its log. Several hosts run in parallel.
 
 Options:
-  -t, --tree       Deploy the working tree as it is, uncommitted changes
+  -d, --dirty      Deploy the working tree as it is, uncommitted changes
                    included: no git switch or pull locally, and remote
                    hosts build the copied tree instead of GitHub
+                   (-t, --tree are aliases)
   -u, --update     Update the flake inputs of the checkout first (implies
-                   --tree for remote hosts). The lock file is not committed
+                   --dirty for remote hosts). The lock file is not committed
       --reboot     Reboot each host after a successful update
       --poweroff   Power off each host after a successful update
   -h, --help       Show this help message
@@ -231,7 +232,7 @@ power_action() {
 update_host() {
   local host="$1"
 
-  if [[ -n "$TREE" ]]
+  if [[ -n "$DIRTY" ]]
   then
     deploy_remote_tree "$REPO_DIR" "$host" "${EXTRA_ARGS[@]}" || return 1
   else
@@ -247,7 +248,7 @@ update_host() {
 update_local() {
   local old_system
 
-  if [[ -z "$TREE" ]]
+  if [[ -z "$DIRTY" ]]
   then
     wait_for_network
     checkout_main "$REPO_DIR" || return 1
@@ -312,7 +313,7 @@ update_hosts() {
 }
 
 main() {
-  TREE=""
+  DIRTY=""
   UPDATE=""
   POWER_ACTION=""
   HOSTS=()
@@ -327,8 +328,8 @@ main() {
         usage
         return 0
         ;;
-      -t|--tree)
-        TREE=1
+      -d|--dirty|-t|--tree)
+        DIRTY=1
         shift
         ;;
       -u|-f|--update|--flake-update)
@@ -386,12 +387,12 @@ main() {
   # Remote hosts only see a fresh lock file through the copied tree.
   if [[ -n "$UPDATE" ]]
   then
-    TREE=1
+    DIRTY=1
   fi
 
-  if [[ -z "$TREE" && "${#EXTRA_ARGS[@]}" -gt 0 ]]
+  if [[ -z "$DIRTY" && "${#EXTRA_ARGS[@]}" -gt 0 ]]
   then
-    printf 'Extra arguments need --tree: nixos-upgrade.service takes none\n' >&2
+    printf 'Extra arguments need --dirty: nixos-upgrade.service takes none\n' >&2
     return 2
   fi
 
