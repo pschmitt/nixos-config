@@ -89,6 +89,11 @@ in
     environmentFiles = [
       config.sops.secrets."gitea-mirror/env".path
     ];
+    # The image's own healthcheck probes the default port 4321; we listen on
+    # PORT instead, so it would always report the container as unhealthy.
+    extraOptions = [
+      "--health-cmd=wget --no-verbose --tries=1 --spider http://127.0.0.1:${toString listenPort}/api/health || exit 1"
+    ];
     environment = {
       BETTER_AUTH_URL = primaryOrigin;
       BETTER_AUTH_TRUSTED_ORIGINS = trustedOrigins;
