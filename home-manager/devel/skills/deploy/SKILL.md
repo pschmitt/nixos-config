@@ -37,6 +37,9 @@ gotchas). This skill is the order of steps.
    `nixos-config-private`, push the private repo first, then bump `nixos-config-private`.
    browser-daemon has its own `rbw` input: after an rbw deploy, pin it to the same commit (rbw's
    `AGENTS.md`, "Deploy").
+   luks-ssh-unlock embeds `console-core`: after a console deploy, run luks-ssh-unlock's
+   `scripts/bump-console-core.sh` and push, then `nix flake update console luks-ssh-unlock` in one
+   commit (console's `AGENTS.md`, "Deploy").
 3. **Check the lock diff** before copying `flake.lock` back: only the intended input changed, and
    nobody edited the local lock meanwhile (`nix` skill). Pass `--override-input` for uncommitted
    private changes only when you really are testing, never for a deploy.
