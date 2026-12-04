@@ -1,0 +1,291 @@
+# Show what is connected to which USB port, with power and stability data.
+#
+# Prints a tree of all USB devices (root hubs, hubs and their children) with
+# speed, the current each device declares (bMaxPower), runtime power
+# management state, the bound driver, uptime and how often the kernel logged a
+# disconnect, a reset or a fresh enumeration for that port (this boot by
+# default, see --since). A second table sums up each hub: self- or
+# bus-powered, ports in use, the current its children request and any port
+# over-current events.
+#
+# A USB 3 hub appears as two hubs (one per bus) on companion ports; COMBINED
+# adds up what both halves' children request from the same physical hub.
+#
+# bMaxPower is what a device *declares*, not what it draws: Linux cannot
+# measure real USB current. Use a USB power meter for that. "self"/"bus"
+# powered is what the hub reports, and cheap hubs often claim "self".
+
+emulate -L zsh -o extended_glob
+
+local usage="usage: $0 [--since TIME] [--hubs|--tree]"
+local help since_opt hubs_only tree_only
+zparseopts -D -F -K -- \
+  {h,-help}=help \
+  {s,-since}:=since_opt \
+  -hubs=hubs_only \
+  -tree=tree_only || {
+  echo "$usage" >&2
+  return 2
+}
+
+if [[ -n $help ]]
+then
+  echo "$usage"
+  echo
+  echo "  -s, --since TIME  count disconnects/resets since TIME (journalctl syntax, default: this boot)"
+  echo "      --hubs        only print the per-hub summary"
+  echo "      --tree        only print the device tree"
+  return 0
+fi
+
+local sysfs=/sys/bus/usb/devices
+
+# Kernel log events per port path: disconnects, resets, enumerations.
+local -A n_disc n_reset n_enum
+local -a jargs=(-k -o cat --no-pager -q)
+if [[ -n ${since_opt[-1]} ]]
+then
+  jargs+=(--since "${since_opt[-1]}")
+else
+  jargs+=(-b)
+fi
+local line port
+while IFS= read -r line
+do
+  [[ $line =~ '^usb ([0-9]+-[0-9.]+): (USB disconnect|reset |new )' ]] || continue
+  port=$match[1]
+  case $match[2] in
+    USB\ disconnect) (( n_disc[$port]++ )) ;;
+    reset\ ) (( n_reset[$port]++ )) ;;
+    new\ ) (( n_enum[$port]++ )) ;;
+  esac
+done < <(journalctl "${jargs[@]}" 2>/dev/null | grep -E '^usb [0-9]+-[0-9.]+: (USB disconnect|reset |new )')
+
+# Read a sysfs attribute without forking; empty if missing.
+local REPLY
+__lsusb_attr() {
+  REPLY=
+  [[ -r $1 ]] && REPLY=$(<$1) 2>/dev/null
+  REPLY=${REPLY## #}
+}
+
+# Collect devices and sort them by bus, then by port path numerically.
+# Keys are digits only: locale collation ignores punctuation and spaces.
+local -a devs
+local -A by_key
+local dev name key
+for dev in $sysfs/usb[0-9]##(N) $sysfs/[0-9]##-[0-9.]##(N)
+do
+  name=${dev:t}
+  if [[ $name == usb* ]]
+  then
+    key=$(printf '%03d' ${name#usb})
+  else
+    key=$(printf '%03d' ${name%%-*})
+    for part in ${(s:.:)${name#*-}}
+    do
+      key+=$(printf '%03d' $part)
+    done
+  fi
+  by_key[$key]=$name
+done
+for key in ${(ok)by_key}
+do
+  devs+=($by_key[$key])
+done
+
+local -A props
+local -a tree_rows hub_rows
+local dpath bus devnum vid pid vend prod speed version maxpower attrs
+local rpm control drivers up depth indent upstream port_dir oc label
+local -a hub_children
+local mA sum used total self child cmA c_oc part kv intf pdir stats per note peer_port
+# A USB 3 hub shows up twice (a USB 2 and a USB 3 hub on companion ports).
+local -A peer hub_sum hub_info
+
+for name in $devs
+do
+  dpath=$sysfs/$name
+
+  # Names: udev hwdb (as lsusb) first, then the device's own strings.
+  props=()
+  for kv in ${(f)"$(udevadm info --query=property --path="${${dpath:A}#/sys}" 2>/dev/null)"}
+  do
+    props[${kv%%=*}]=${kv#*=}
+  done
+  __lsusb_attr $dpath/idVendor; vid=$REPLY
+  __lsusb_attr $dpath/idProduct; pid=$REPLY
+  __lsusb_attr $dpath/manufacturer
+  vend=${props[ID_VENDOR_FROM_DATABASE]:-$REPLY}
+  __lsusb_attr $dpath/product
+  prod=${props[ID_MODEL_FROM_DATABASE]:-$REPLY}
+  [[ $name == usb* ]] && prod="${REPLY:-root hub}"
+
+  __lsusb_attr $dpath/busnum; bus=$REPLY
+  __lsusb_attr $dpath/devnum; devnum=$REPLY
+  __lsusb_attr $dpath/speed; speed=$REPLY
+  __lsusb_attr $dpath/version; version=$REPLY
+  __lsusb_attr $dpath/bMaxPower; maxpower=$REPLY
+  __lsusb_attr $dpath/bmAttributes; attrs=$REPLY
+  __lsusb_attr $dpath/power/runtime_status; rpm=$REPLY
+  __lsusb_attr $dpath/power/control; control=$REPLY
+  __lsusb_attr $dpath/power/connected_duration; up=$REPLY
+
+  case $speed in
+    1.5) speed="1.5M" ;;
+    12) speed="12M" ;;
+    480) speed="480M" ;;
+    5000) speed="5G" ;;
+    10000) speed="10G" ;;
+    20000) speed="20G" ;;
+    *) [[ -n $speed ]] && speed="${speed}M" ;;
+  esac
+
+  # Interface drivers, deduplicated ("usbfs" = claimed by userspace/VM).
+  drivers=()
+  for intf in $dpath/$name:*(N)
+  do
+    [[ -e $intf/driver ]] && drivers+=(${${:-$intf/driver}:A:t})
+  done
+  drivers=(${(u)drivers})
+
+  # Uptime from connected_duration (ms)
+  if [[ -n $up ]]
+  then
+    (( up /= 1000 ))
+    if (( up >= 86400 ))
+    then
+      up="$(( up / 86400 ))d$(( up % 86400 / 3600 ))h"
+    elif (( up >= 3600 ))
+    then
+      up="$(( up / 3600 ))h$(( up % 3600 / 60 ))m"
+    elif (( up >= 60 ))
+    then
+      up="$(( up / 60 ))m$(( up % 60 ))s"
+    else
+      up="${up}s"
+    fi
+  fi
+
+  # Upstream port: <parent>:1.0/<parent>-portN, holds over-current counter.
+  oc=
+  if [[ $name != usb* ]]
+  then
+    if [[ $name == *.* ]]
+    then
+      upstream=${name%.*}
+      port_dir=$sysfs/$upstream/$upstream:1.0/$upstream-port${name##*.}
+    else
+      upstream=usb${name%%-*}
+      port_dir=$sysfs/$upstream/${name%%-*}-0:1.0/usb${name%%-*}-port${name#*-}
+    fi
+    __lsusb_attr $port_dir/over_current_count; oc=$REPLY
+
+    # Companion port on the other bus: usbN-portM -> N-M, X-portM -> X.M
+    peer_port=
+    [[ -e $port_dir/peer ]] && peer_port=${${:-$port_dir/peer}:A:t}
+    if [[ $peer_port == usb[0-9]##-port[0-9]## ]]
+    then
+      peer[$name]=${${peer_port#usb}/-port/-}
+    elif [[ -n $peer_port ]]
+    then
+      peer[$name]=${peer_port/-port/.}
+    fi
+  fi
+
+  # Tree label: indent by depth
+  if [[ $name == usb* ]]
+  then
+    label=$name
+  else
+    depth=${#${name#*-}//[^.]/}
+    label="${(l:$(( depth * 3 )):: :)}└─ $name"
+  fi
+
+  stats="${n_disc[$name]:-0}/${n_reset[$name]:-0}/${n_enum[$name]:-0}"
+  tree_rows+=("${label}\t${bus}:${devnum}\t${vid}:${pid}\t${vend}\t${prod}\t${speed}\t${maxpower}\t${rpm}${control:+ ($control)}\t${(j:,:)drivers}\t${up}\t${stats}\t${oc:-}")
+
+  # Hub summary
+  __lsusb_attr $dpath/maxchild; total=$REPLY
+  if (( total > 0 ))
+  then
+    if [[ $name == usb* ]]
+    then
+      hub_children=($sysfs/${name#usb}-[0-9]##(N))
+    else
+      hub_children=($sysfs/${name}.[0-9]##(N))
+    fi
+    used=${#hub_children}
+    sum=0
+    for child in $hub_children
+    do
+      __lsusb_attr $child/bMaxPower
+      cmA=${REPLY%mA}
+      (( sum += ${cmA:-0} ))
+    done
+
+    if [[ $name == usb* ]]
+    then
+      self="root"
+    elif (( 16#${attrs:-0} & 16#40 ))
+    then
+      self="self"
+    else
+      self="bus"
+    fi
+
+    # Over-current events on any of this hub's ports
+    c_oc=0
+    for pdir in $dpath/*:1.0/*-port[0-9]##(N)
+    do
+      __lsusb_attr $pdir/over_current_count
+      (( c_oc += ${REPLY:-0} ))
+    done
+
+    # Per-port budget: USB 2 500 mA, USB 3 900 mA, bus-powered hub 100 mA.
+    per=500
+    [[ $version == 3* ]] && per=900
+    [[ $self == bus ]] && per=100
+    hub_sum[$name]=$sum
+    hub_info[$name]="${name}\t${vid}:${pid}\t${vend} ${prod}\t${speed}\t${self}\t${used}/${total}\t${sum} mA\t${per} mA\t${c_oc}"
+  fi
+done
+unfunction __lsusb_attr
+
+# Hub rows, in tree order, with the companion hub and the combined load.
+local comp total_mA
+for name in $devs
+do
+  (( $+hub_info[$name] )) || continue
+  comp=${peer[$name]:-}
+  (( $+hub_sum[$comp] )) || comp=
+  total_mA=$(( hub_sum[$name] + ${hub_sum[$comp]:-0} ))
+  note=
+  if [[ ${hub_info[$name]} == *$'\t'bus$'\t'* ]] && (( total_mA > 400 ))
+  then
+    note="bus-powered, children request ${total_mA} mA (max ~400)"
+  elif [[ -n $comp ]]
+  then
+    note="same physical hub as ${comp}"
+  fi
+  hub_rows+=("${hub_info[$name]}\t${comp}\t${comp:+${total_mA} mA}\t${note}")
+done
+
+if [[ -z $hubs_only ]]
+then
+  {
+    print -r -- $'PORT\tBUS:DEV\tID\tVENDOR\tPRODUCT\tSPEED\tMAXPOWER\tPM\tDRIVER\tUP\tDISC/RST/ENUM\tOC'
+    print -r -- ${(F)tree_rows//\\t/$'\t'}
+  } | tsvtool pretty -E -F
+fi
+
+if [[ -z $tree_only ]]
+then
+  [[ -z $hubs_only ]] && echo
+  {
+    print -r -- $'HUB\tID\tNAME\tSPEED\tPOWERED\tPORTS\tREQUESTED\tPER PORT\tOC\tCOMPANION\tCOMBINED\tNOTE'
+    print -r -- ${(F)hub_rows//\\t/$'\t'}
+  } | tsvtool pretty -E -F
+fi
+
+# vim: set ft=zsh et ts=2 sw=2 :
