@@ -6,10 +6,10 @@ All entrypoints go through [`yup`](../scripts/yup.sh), which builds with
 | Command | What it does |
 | --- | --- |
 | `yup` | Switch this machine: check out `main`, pull, build the checkout |
-| `yup -t` | Switch this machine to the working tree as it is (no switch or pull) |
+| `yup -d` | Switch this machine to the working tree as it is (no switch or pull) |
 | `yup -u` | Like `yup`, but update the flake inputs first (the lock file is not committed) |
 | `yup HOST...` | Restart `nixos-upgrade.service` on each host (pushed `main`), in parallel |
-| `yup -t HOST...` | Copy the working tree to each host and build it there |
+| `yup -d HOST...` | Copy the working tree to each host and build it there |
 | `yup --reboot` / `--poweroff` | Reboot or power off afterwards, only on success |
 
 `yupngo` is `yup --poweroff`. On desktops, the `yup-startup` user service runs
@@ -21,7 +21,7 @@ All entrypoints go through [`yup`](../scripts/yup.sh), which builds with
 just deploy HOST
 ```
 
-This is `yup --tree HOST`: it copies the working tree to the target, builds
+This is `yup --dirty HOST`: it copies the working tree to the target, builds
 there and runs `nh os switch`. It includes uncommitted changes, so use it to test them.
 Home Manager is part of the host configuration and activates with it.
 

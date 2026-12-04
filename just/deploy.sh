@@ -7,6 +7,6 @@ set -euo pipefail
 target_host="${1:-}"
 shift || true
 
-exec "$(dirname "$0")/../scripts/yup.sh" --tree ${target_host:+"$target_host"} -- "$@"
+exec "$(dirname "$0")/../scripts/yup.sh" --dirty ${target_host:+"$target_host"} -- "$@"
 
 # vim: set ft=sh et ts=2 sw=2 :
