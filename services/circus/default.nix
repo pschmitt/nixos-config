@@ -160,7 +160,7 @@ in
     '';
 
     qemuOverflow.enable = lib.mkEnableOption ''
-      the one-worker ARM overflow fallback after the QEMU image is available
+      the ARM QEMU overflow fallback (rworker VMs) after the QEMU image is available
       in the worker pool
     '';
 
