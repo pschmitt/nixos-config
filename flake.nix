@@ -610,9 +610,10 @@
                   ...
                 }@args:
                 {
-                  environment.systemPackages = lib.mkIf (
-                    !config.environment.enableAllTerminfo
-                  ) (import "${inputs.srvos}/nixos/mixins/terminfo.nix" args).environment.systemPackages;
+                  environment.systemPackages =
+                    lib.mkIf (!config.environment.enableAllTerminfo)
+                      (import "${inputs.srvos}/nixos/mixins/terminfo.nix" (args // { inherit pkgs; }))
+                      .environment.systemPackages;
                 }
               )
             ];
