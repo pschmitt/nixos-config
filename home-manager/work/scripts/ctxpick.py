@@ -363,6 +363,10 @@ class Provider:
     def current(self):
         raise NotImplementedError
 
+    def describe(self, name):
+        """A few words about NAME, for shell completion."""
+        return self.keywords(name)
+
     def row_info(self, line):
         """(title, rich Text) about what is on preview line LINE (a node...),
         for a double click; None when there is nothing more to say."""
@@ -605,6 +609,13 @@ class OpenStack(Provider):
         words = [self.group(name), self.site(name), conf.get("region_name"),
                  (conf.get("auth") or {}).get("project_name")]
         return " ".join(w for w in words if w)
+
+    def describe(self, name):
+        conf = self.entries[name]
+        words = [self.site(name), conf.get("region_name"), (conf.get("auth") or {}).get("project_name")]
+        if "wlc" in conf:
+            words.append(f"via {conf['wlc'].get('management')}")
+        return " · ".join(dict.fromkeys(w for w in words if w))
 
     def current(self):
         return os.environ.get("OS_CLOUD")
@@ -1007,6 +1018,10 @@ class Kubernetes(Provider):
             ("legacy", "yellow") if team.get("legacy") else (None, ""),
         ]
 
+    def describe(self, name):
+        words = [text for text, _ in self.team_line(name) if text]
+        return " · ".join(words) or self.provenance(name) or self.entries[name].get("cluster") or ""
+
     def provenance(self, name):
         """Where the kubeconfig came from, in a few words."""
         src = self.entries[name].get("source") or {}
@@ -1378,6 +1393,49 @@ def cmd_list(provider, _args):
         print(f"{name}\t{provider.group(name)}")
 
 
+def plain_name(name):
+    """NAME without the icon in front (as kubeconfigs name contexts)."""
+    return re.sub(r"^[^\w]+", "", name).strip()
+
+
+def cmd_complete(provider, args):
+    """For the shell's completion (kc/osp): tab-separated lines.
+    Entries: GROUP NAME CURRENT DESCRIPTION LABEL (NAME without its icon,
+    LABEL with it), those WORD matches as the picker
+    ranks them (fuzzy), within the --only facets. --facets: FACET VALUE
+    COUNT of every facet value (for --FACET VALUE and --VALUE)."""
+    def clean(text):
+        return " ".join(str(text or "").split())
+
+    try:
+        only = resolve_only(provider, args.only or [])
+    except ValueError:
+        only = {}
+    wanted = facet_wanted(provider, only)
+    if args.facets:
+        # Counted within the filters already given (--prod --role <TAB>).
+        counts = {}
+        for name in provider.names:
+            if wanted and not wanted(name):
+                continue
+            for facet, value in provider.facets(name).items():
+                if value:
+                    counts.setdefault(facet, {}).setdefault(value, 0)
+                    counts[facet][value] += 1
+        for facet, values in counts.items():
+            for value, count in sorted(values.items()):
+                print(f"{facet}\t{clean(value)}\t{count}")
+        return 0
+    current = provider.current()
+    word = args.word or ""
+    found = [n for n, _ in ranked(provider, word, wanted)]
+    # The words as typed when they match somewhere; fuzzy only without.
+    exact = [n for n in found if matches(word, n, provider.keywords(n)) is not None]
+    for name in exact or found:
+        print(f"{provider.group(name)}\t{plain_name(name)}\t{'1' if name == current else ''}\t{clean(provider.describe(name))}\t{name}")
+    return 0
+
+
 def cmd_preview(provider, args):
     from rich.console import Console
 
@@ -1517,6 +1575,13 @@ def cmd_pick(provider, args):
             print(f"  {facet}: {' '.join(sorted(vals))}", file=sys.stderr)
         return 2
     wanted = facet_wanted(provider, only)
+    # A whole name, as completion inserts it (its icon may be left out):
+    # that one, without the TUI.
+    if args.select_1 or args.first:
+        exact = [n for n in provider.names if query.strip() in (n, plain_name(n))]
+        if len(exact) == 1:
+            choose(provider, exact[0], args)
+            return 0
     # kc -1 / osp -1: the first match, as the picker would highlight it.
     if args.first:
         if not query.strip() and not only:
@@ -2244,6 +2309,11 @@ def main():
     pick.add_argument("--linked", action="store_true",
                       help="no TUI: the entry linked to the other tool's current one")
     pick.set_defaults(fn=cmd_pick)
+    complete = sub.add_parser("complete", help="for shell completion")
+    complete.add_argument("word", nargs="?")
+    complete.add_argument("--only", action="append")
+    complete.add_argument("--facets", action="store_true")
+    complete.set_defaults(fn=cmd_complete)
     credentials = sub.add_parser("credentials", help="openstack: the clouds.yaml of a workload cluster")
     credentials.add_argument("name")
     credentials.add_argument("--refresh", action="store_true")
