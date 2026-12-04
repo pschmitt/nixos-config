@@ -1149,7 +1149,7 @@ fn provider(kind: Kind, agent: &str) -> (&'static str, Color) {
         Kind::Claude if agent == "claude-auto" => ("\u{ec82}", Color::Rgb(0, 95, 175)),
         Kind::Agy => ("󰊭", Color::Rgb(139, 181, 255)),
         Kind::Claude => ("\u{ec82}", Color::Rgb(245, 165, 130)),
-        Kind::Codex => ("\u{ec81}", VIOLET),
+        Kind::Codex => ("\u{ec81}", Color::Rgb(72, 205, 185)),
     }
 }
 
