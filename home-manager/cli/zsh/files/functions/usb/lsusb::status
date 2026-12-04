@@ -382,7 +382,9 @@ then
       health="${i_warn} ${(j:, :)problems}"
     elif [[ ${f_pm[$d]} == suspended* ]]
     then
-      health="${i_ok} ${i_sleep}"
+      # A lone glyph: kitty draws a Nerd Font glyph followed by a space
+      # two cells wide, so "<ok> <sleep>" would show a larger checkmark.
+      health="${i_sleep}"
     else
       health="${i_ok}"
     fi
@@ -653,7 +655,7 @@ then
       ltree="${glyphs}${lport}"
       case ${fields[5]} in
         ${i_warn}*) fields[5]="${c_warn}${fields[5]}${r}" ;;
-        ${i_ok}*) fields[5]="${c_ok}${fields[5]}${r}" ;;
+        ${i_ok}*|${i_sleep}*) fields[5]="${c_ok}${fields[5]}${r}" ;;
       esac
     fi
     fields[1]="${ltree}${lname}${lsuffix}"
