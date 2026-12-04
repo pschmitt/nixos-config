@@ -1,7 +1,14 @@
-# Show what is connected to which USB port, grouped per hub, with power and
-# stability data.
+# Show what is plugged in where, per hub and port, with power and stability.
 #
-# Prints a tree with one node per physical hub: a USB 3 hub enumerates twice
+# The default view follows the hardware: each USB controller and hub with its
+# numbered ports (empty ones included), what is plugged into each port, the
+# current it declares, who uses it (a libvirt VM, a host driver or
+# userspace), how long it has been connected and a plain health note
+# (disconnects, resets, over-current events this boot). A self-powered hub
+# whose devices request more than ~1.5 A in total is flagged: that is about
+# what small hub power supplies deliver.
+#
+# --long prints the technical table instead: a tree with one node per physical hub: a USB 3 hub enumerates twice
 # (a USB 2 and a USB 3 hub on companion ports, e.g. 1-2.2 and 2-2.2) and the
 # root hubs of one controller likewise (usb1 + usb2); both halves are merged
 # so everything plugged into the same box sits under the same node. Each hub
@@ -20,11 +27,12 @@
 
 emulate -L zsh -o extended_glob
 
-local usage="usage: $0 [--since TIME] [--hubs]"
-local help since_opt hubs_only
+local usage="usage: $0 [--since TIME] [--long|--hubs]"
+local help since_opt hubs_only long
 zparseopts -D -F -K -- \
   {h,-help}=help \
   {s,-since}:=since_opt \
+  {l,-long}=long \
   -hubs=hubs_only || {
   echo "$usage" >&2
   return 2
@@ -35,7 +43,8 @@ then
   echo "$usage"
   echo
   echo "  -s, --since TIME  count disconnects/resets since TIME (journalctl syntax, default: this boot)"
-  echo "      --hubs        print a flat table of the physical hubs instead of the tree"
+  echo "  -l, --long        technical table (sysfs paths, PM state, drivers, raw counters)"
+  echo "      --hubs        flat table of the physical hubs"
   return 0
 fi
 
@@ -72,7 +81,7 @@ __lsusb_attr() {
 
 # Per-device facts, keyed by sysfs name (usb1, 1-2, 1-2.2.1, ...)
 local -A f_id f_name f_speed f_power f_pm f_drv f_up f_stats f_oc
-local -A f_ports f_self f_mA f_ctrl peer
+local -A f_ports f_self f_mA f_ctrl f_ctype peer
 local -a devs
 local dev name dpath kv intf vend prod speed up attrs version
 local port_dir upstream peer_port mA
@@ -166,6 +175,7 @@ do
       port_dir=$sysfs/$upstream/${name%%-*}-0:1.0/usb${name%%-*}-port${name#*-}
     fi
     __lsusb_attr $port_dir/over_current_count; f_oc[$name]=$REPLY
+    __lsusb_attr $port_dir/connect_type; f_ctype[$name]=$REPLY
 
     # Companion port on the other bus: usbN-portM -> N-M, X-portM -> X.M
     peer_port=
@@ -284,6 +294,185 @@ __lsusb_hub_summary() {
     REPLY+=" (!) bus-powered hub over ~400 mA"
   fi
 }
+
+if [[ -z $long && -z $hubs_only ]]
+then
+  # USB devices assigned to running libvirt VMs, by vendor:product
+  local -A vm_of
+  local vm vid
+  if (( $+commands[virsh] ))
+  then
+    for vm in ${(f)"$(timeout 5 virsh -c qemu:///system list --name 2>/dev/null)"}
+    do
+      [[ -n $vm ]] || continue
+      vid=
+      for line in ${(f)"$(timeout 5 virsh -c qemu:///system dumpxml "$vm" 2>/dev/null)"}
+      do
+        if [[ $line == *"<vendor id='0x"* ]]
+        then
+          vid=${${line#*0x}%%\'*}
+        elif [[ $line == *"<product id='0x"* && -n $vid ]]
+        then
+          vm_of[$vid:${${line#*0x}%%\'*}]=$vm
+          vid=
+        fi
+      done
+    done
+  fi
+
+  __lsusb_speed() {
+    case $1 in
+      1.5M) REPLY="USB 1 (low)" ;;
+      12M) REPLY="USB 1.1" ;;
+      480M) REPLY="USB 2" ;;
+      5G) REPLY="USB 3 (5G)" ;;
+      10G) REPLY="USB 3 (10G)" ;;
+      20G) REPLY="USB 3 (20G)" ;;
+      *) REPLY=$1 ;;
+    esac
+  }
+
+  # Device row: port label, speed, power, user, uptime, health
+  local -a prow
+  __lsusb_device_row() {
+    local d=$1 label=$2 user health
+    local -a problems
+    local disc=${n_disc[$d]:-0} rst=${n_reset[$d]:-0} enum=${n_enum[$d]:-0}
+    if [[ -n ${vm_of[${f_id[$d]}]:-} ]]
+    then
+      user="VM ${vm_of[${f_id[$d]}]}"
+    elif [[ ${f_drv[$d]} == usbfs ]]
+    then
+      user="userspace"
+    elif [[ -n ${f_drv[$d]} ]]
+    then
+      user="host (${f_drv[$d]})"
+    else
+      user="no driver"
+    fi
+    (( disc > 0 )) && problems+=("${disc}x disconnected")
+    (( enum > disc + 1 )) && problems+=("${enum}x re-enumerated")
+    (( rst > 3 )) && problems+=("${rst}x reset")
+    (( ${f_oc[$d]:-0} > 0 )) && problems+=("${f_oc[$d]}x over-current")
+    if (( $#problems ))
+    then
+      health="(!) ${(j:, :)problems}"
+    elif [[ ${f_pm[$d]} == suspended* ]]
+    then
+      health="ok (asleep)"
+    else
+      health="ok"
+    fi
+    __lsusb_speed ${f_speed[$d]}
+    prow+=("${label}"$'\t'"${REPLY}"$'\t'"${f_power[$d]/mA/ mA}"$'\t'"${user}"$'\t'"${f_up[$d]}"$'\t'"${health}")
+  }
+
+  # Human name: drop corporate suffixes, fall back to the USB ID.
+  __lsusb_short() {
+    local n=${f_name[$1]}
+    n=${n//(#i)(,|) (Inc.|Corp.|Co., Ltd.|Ltd.|Ltd|Corporation)( |)/ }
+    n=${(j: :)${(s: :)n}}
+    [[ $n == *(#i)hub ]] && n="${n% *} hub"
+    # No product name in the hwdb: only the vendor is left
+    [[ -n ${f_id[$1]} && ${f_name[$1]} != *' '[^,]##(#e) || $n != *' '* ]] && n+=" (${f_id[$1]})"
+    REPLY=$n
+  }
+
+  # Port number of a device on its hub: N-x.y.P -> P, N-P -> P
+  __lsusb_portnum() {
+    if [[ $1 == *.* ]]
+    then
+      REPLY=${1##*.}
+    else
+      REPLY=${1#*-}
+    fi
+  }
+
+  __lsusb_phys() {
+    local node=$1 prefix=$2 connector=$3 child_prefix=$4 portlabel=$5
+    local m nports=0 self label health n c i last
+    local -A at
+    local -a slots
+
+    if ! (( $+members[$node] ))
+    then
+      __lsusb_short $node
+      __lsusb_device_row $node "${prefix}${connector}${portlabel}${REPLY}"
+      return
+    fi
+
+    for m in ${(s: :)members[$node]}
+    do
+      (( f_ports[$m] > nports )) && nports=${f_ports[$m]}
+      self=${f_self[$m]}
+    done
+
+    if [[ $self == root ]]
+    then
+      label="USB controller ${f_ctrl[$node]:t} (${(j:, :)${(@)${(s: :)members[$node]}}})"
+    else
+      __lsusb_short $node
+      label="${portlabel}${REPLY} (${nports} ports, ${self}-powered)"
+    fi
+    health=
+    if [[ $self == bus ]] && (( f_mA[$node] > 400 ))
+    then
+      health="(!) bus-powered hub, devices need more than it can supply"
+    elif [[ $self == self ]] && (( f_mA[$node] > 1500 ))
+    then
+      health="(!) heavy load, check the hub's power supply"
+    fi
+    prow+=("${prefix}${connector}${label}"$'\t\t'"${f_mA[$node]:-0} mA total"$'\t\t'"${f_up[$node]}"$'\t'"${health}")
+
+    for c in ${(s: :)children[$node]}
+    do
+      __lsusb_portnum $c
+      at[$REPLY]=$c
+    done
+
+    # Hubs: every port, empty ones too. Controllers: used ports only.
+    if [[ $self == root ]]
+    then
+      slots=(${(on)${(k)at}})
+    else
+      slots=({1..$nports})
+    fi
+    for (( i = 1; i <= $#slots; i++ ))
+    do
+      n=${slots[i]}
+      if (( i == $#slots ))
+      then
+        last=("└─ " "   ")
+      else
+        last=("├─ " "│  ")
+      fi
+      c=${at[$n]:-}
+      if [[ -z $c ]]
+      then
+        prow+=("${prefix}${child_prefix}${last[1]}port ${n}: -"$'\t\t\t\t\t')
+        continue
+      fi
+      local where="port ${n}: "
+      [[ ${f_ctype[$c]} == hardwired ]] && where="port ${n} (internal): "
+      __lsusb_phys $c "${prefix}${child_prefix}" "${last[1]}" "${last[2]}" "$where"
+    done
+  }
+
+  local root
+  for root in ${(on)${(k)members}:#[0-9]*}
+  do
+    __lsusb_phys $root "" "" "" ""
+  done
+
+  {
+    print -r -- $'WHERE / WHAT\tSPEED\tPOWER\tUSED BY\tUP\tHEALTH'
+    print -rl -- $prow
+  } | tsvtool pretty -E -F
+
+  unfunction __lsusb_attr __lsusb_sorted __lsusb_hub_summary __lsusb_speed \
+    __lsusb_device_row __lsusb_portnum __lsusb_phys __lsusb_short
+  return 0
+fi
 
 if [[ -n $hubs_only ]]
 then
