@@ -123,11 +123,11 @@ def heading(out, title, items, color):
     out.append(f"\n{title}", style=f"bold {color}")
     if isinstance(items, dict):
         out.append("\n")
-        out.append(f"  unavailable: {items.get('error')}\n", style="bright_black")
+        out.append(f"  unavailable: {items.get('error')}\n", style="italic bright_black")
         return False
     out.append(f" {len(items)}\n", style="bright_black")
     if not items:
-        out.append("  none\n", style="bright_black")
+        out.append("  none\n", style="italic bright_black")
         return False
     return True
 
@@ -296,7 +296,7 @@ class Provider:
         if extra:
             out.append(f"{extra}\n", style="bright_black")
         if data:
-            out.append(f"updated {ago(time.time() - data['fetched'])}\n", style="bright_black")
+            out.append(f"updated {ago(time.time() - data['fetched'])}\n", style="italic bright_black")
 
 
 class OpenStack(Provider):
@@ -432,7 +432,7 @@ class OpenStack(Provider):
             auth.get("project_id"), data,
         )
         if data is None:
-            out.append("\nloading…", style="bright_black")
+            out.append("\nloading…", style="italic bright_black")
             return out
         if "error" in data:
             out.append(f"\n✗ {data['error']}\n", style="red")
@@ -689,9 +689,9 @@ class Kubernetes(Provider):
         )
         if data is None:
             if self.auto_fetch(name):
-                out.append("\nloading…", style="bright_black")
+                out.append("\nloading…", style="italic bright_black")
             else:
-                out.append("\nexec login: ^r to fetch", style="bright_black")
+                out.append("\nexec login: ^r to fetch", style="italic bright_black")
             return out
         if "error" in data:
             out.append(f"\n✗ {data['error']}\n", style="red")
@@ -779,7 +779,7 @@ class Kubernetes(Provider):
                         out.append(f"  ↻{p['restarts']}", style="bright_black")
                     out.append("\n")
                 if pods.get("more"):
-                    out.append(f"  … {pods['more']} more\n", style="bright_black")
+                    out.append(f"  … {pods['more']} more\n", style="italic bright_black")
         elif pods:
             heading(out, "Pods", pods, "magenta")
 
@@ -1157,7 +1157,7 @@ def cmd_pick(provider, args):
                 self.highlight(first)
             else:
                 self.current_preview = None
-                self.query_one("#preview", Static).update(Text("no match", style="bright_black"))
+                self.query_one("#preview", Static).update(Text("no match", style="italic bright_black"))
 
         def on_input_changed(self, _event):
             self.fill()
@@ -1185,7 +1185,7 @@ def cmd_pick(provider, args):
             box = self.query_one("#preview-box")
             head = Text("Details", style="bold")
             if box.max_scroll_y - box.scroll_y > 0:
-                head.append("  ↓ more", style="bright_black")
+                head.append("  ↓ more", style="italic bright_black")
             if self.screen.has_class("-details"):
                 head.append("  ^o list", style="bright_black")
             self.query_one("#details-head", Static).update(head)
