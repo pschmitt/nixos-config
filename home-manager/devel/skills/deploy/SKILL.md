@@ -183,6 +183,15 @@ project's own CI is a `release` concern.)
   If upgrades already hang on `building ... on 'ssh-ng://...'`, stop them all
   (`systemctl stop nixos-upgrade`, safe before the switch) and restart in that order.
 - A deploy that touches an agent skill or `CONTEXT.md` only takes effect in new sessions.
+- **Never pipe a deploy, a build or `nix flake check` into `tail` or `head`.** The pipeline's exit
+  status is `tail`'s, so a failed build reads as success; on 2026-12-04 a failed rofl-10 build
+  went unnoticed that way. Redirect to a log file and check the command's own status
+  (`cmd >log 2>&1; echo $?`, then `tail log`), or use `set -o pipefail`.
+- **Changes that depend on each other go out in one bump.** When a project change needs a matching
+  `nixos-config-private` change (or the reverse), push both first and update both inputs in the
+  same `nixos-config` commit. Bumped alone, either half breaks the hosts: on 2026-12-04, rworker's
+  systemd hardening needed `hardening.readWritePaths` for the circus autoscalers' state
+  directories in the private config.
 - **Files that used to come from yadm.** After a config moved from yadm to Home Manager,
   `home-manager-<user>.service` can fail on the first switch: a yadm alternate symlink
   (`foo##distro.nixos`) "would be clobbered", and identical old copies are "skipped since they
