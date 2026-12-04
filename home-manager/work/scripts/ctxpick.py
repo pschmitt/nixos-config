@@ -45,6 +45,10 @@ STACK = 60
 # Below these, the panels stack (NARROW columns) and lose spare rows (SHORT).
 NARROW = 110
 SHORT = 24
+# Phones and tiny windows keep the boxes, with less around them: below PHONE
+# columns no padding, below TINY rows the filter box shrinks to its line.
+PHONE = 60
+TINY = 16
 # The other tool's mark: a cluster for openstack, a cloud for kubernetes.
 LINK = "#f5a5d0"
 # One per group, in config order (cyan and magenta are taken).
@@ -1633,11 +1637,16 @@ def cmd_pick(provider, args):
         where rich's names would become fixed RGB in the option list."""
         return f"ansi_{color}"
 
-    def keybar(*keys):
-        bar = Text()
-        for key, what in keys:
+    def keybar(*keys, bar=None, spans=None):
+        """KEY what pairs; (key, what, action) ones are tapped too: their
+        cells go to SPANS (start, end, action)."""
+        bar = bar if bar is not None else Text()
+        for key, what, *action in keys:
+            start = bar.cell_len
             bar.append(f"  {key}", style=f"bold {VIOLET}")
             bar.append(f" {what}", style=DIM)
+            if action and spans is not None:
+                spans.append((start + 2, bar.cell_len, action[0]))
         return bar
 
     split_file = provider.cache_dir().parent / "split.json"
@@ -1645,7 +1654,11 @@ def cmd_pick(provider, args):
     def load_split():
         try:
             data = json.loads(split_file.read_text())
-            return {k: v for k, v in data.items() if k in ("wide", "narrow") and isinstance(v, (int, float))}
+            split = {k: v for k, v in data.items() if k in ("wide", "narrow") and isinstance(v, (int, float))}
+            # ^o hid the details pane (not in one-pane layouts).
+            if data.get("preview") is False:
+                split["preview"] = False
+            return split
         except (OSError, ValueError, AttributeError):
             return {}
 
@@ -1774,7 +1787,8 @@ def cmd_pick(provider, args):
                     self.app.push_screen(RowInfo(*info))
 
     class Choices(OptionList):
-        """A click highlights an entry, a double click switches to it."""
+        """A click highlights an entry; a double click, or a tap on the one
+        already highlighted (phones), switches to it."""
 
         async def _on_click(self, event):
             # Not OptionList's own handler too: it selects on any click.
@@ -1782,9 +1796,40 @@ def cmd_pick(provider, args):
             option = event.style.meta.get("option")
             if option is None or self._options[option].disabled:
                 return
+            again = option == self.highlighted
             self.highlighted = option
-            if event.chain >= 2:
+            if event.chain >= 2 or again:
                 self.action_select()
+
+    class Filter(Input):
+        """The filter: "?" in an empty one is help (bindings never see
+        printable keys while an input has the focus)."""
+
+        async def _on_key(self, event):
+            if event.key == "question_mark" and not self.value:
+                event.stop()
+                event.prevent_default()
+                self.app.action_help()
+                return
+            await super()._on_key(event)
+
+    class Bar(Static):
+        """A line of hints whose keys can be tapped (no keyboard on a
+        phone): update_bar(text, [(start, end, action)])."""
+
+        ALLOW_SELECT = False
+        spans = ()
+
+        def update_bar(self, text, spans):
+            self.spans = spans
+            self.update(text)
+
+        def on_click(self, event):
+            for start, end, action in self.spans:
+                if start <= event.x < end:
+                    event.stop()
+                    self.app.call_later(self.app.run_action, action)
+                    return
 
     class Divider(Static):
         """The rule between the list and the details: a vertical line side
@@ -1867,15 +1912,22 @@ def cmd_pick(provider, args):
         #status {{ height: 1; text-wrap: nowrap; text-overflow: ellipsis; }}
         #keys {{ height: 1; text-wrap: nowrap; text-overflow: ellipsis; }}
         Screen.-narrow #body {{ layout: vertical; }}
-        Screen.-narrow #left {{ width: 100%; height: 45%; min-height: 6; }}
+        Screen.-narrow #left {{ width: 100%; height: 40%; min-height: 6; }}
         Screen.-narrow #right {{ width: 100%; height: 1fr; }}
         Screen.-narrow Divider {{ width: 100%; height: 1; }}
-        /* Short: no spare rows, no boxes. Short and narrow: one pane at a
-           time, ^o flips between the list and the details. */
+        /* Short: no key bar. Tiny: the filter on one line (still a
+           panel), no title. Short and narrow: one pane at a time, ^o flips
+           between the list and the details. Phone: no padding. The boxes
+           stay at every size. */
         Screen.-short #keys {{ display: none; }}
-        Screen.-short #prompt {{ height: 1; border: none; }}
-        Screen.-short .panel {{ border: none; }}
-        Screen.-short Divider {{ color: {BORDER}; }}
+        Screen.-nopreview #right {{ display: none; }}
+        Screen.-nopreview Divider {{ display: none; }}
+        Screen.-short.-narrow.-nopreview.-details #right {{ display: block; }}
+        Screen.-tiny #prompt {{ height: 1; border: none; }}
+        Screen.-tiny #title {{ display: none; }}
+        Screen.-phone #prompt {{ padding: 0; }}
+        Screen.-phone #right {{ padding: 0; }}
+        Screen.-phone #left {{ min-width: 0; }}
         Screen.-short.-narrow #left {{ height: 1fr; min-height: 0; }}
         Screen.-short.-narrow #right {{ display: none; }}
         Screen.-short.-narrow Divider {{ display: none; }}
@@ -1888,6 +1940,7 @@ def cmd_pick(provider, args):
             Binding("ctrl+c", "cancel", priority=True),
             Binding("ctrl+r", "refresh"),
             Binding("ctrl+o", "details", priority=True),
+            Binding("f1", "help", priority=True),
             Binding("ctrl+l", "link", priority=True),
             Binding("ctrl+t", "facets", priority=True),
             Binding("down", "move(1)", priority=True),
@@ -1910,7 +1963,7 @@ def cmd_pick(provider, args):
             with Horizontal(id="prompt"):
                 yield Static(id="facets")
                 yield Static("›", id="caret")
-                yield Input(value=query, placeholder=f"Find a {provider.noun.lower().rstrip('s')}")
+                yield Filter(value=query, placeholder=f"Find a {provider.noun.lower().rstrip('s')}")
             with Container(id="body"):
                 with Container(id="left", classes="panel"):
                     yield Choices()
@@ -1918,8 +1971,8 @@ def cmd_pick(provider, args):
                 with Container(id="right", classes="panel"):
                     with VerticalScroll(id="preview-box"):
                         yield Preview(id="preview")
-            yield Static(id="status")
-            yield Static(id="keys")
+            yield Bar(id="status")
+            yield Bar(id="keys")
 
         # ------------------------------------------------------- pane split
 
@@ -1930,7 +1983,7 @@ def cmd_pick(provider, args):
         def check_action(self, action, parameters):
             # The picker's keys (priority ones too) are not the dialog's;
             # textual's own (tab) stay.
-            own = {"choose", "cancel", "refresh", "details", "link", "move", "facets"}
+            own = {"choose", "cancel", "refresh", "details", "link", "move", "facets", "help"}
             return not (action in own and isinstance(self.screen, ModalScreen))
 
         def wanted(self, name):
@@ -1972,6 +2025,11 @@ def cmd_pick(provider, args):
             """The list's share of the body, as last dragged (in percent),
             per layout; the CSS default until then."""
             left = self.query_one("#left")
+            if self.screen.has_class("-nopreview") and not self.one_panel():
+                left.styles.width = "100%"
+                left.styles.height = "1fr"
+                self.query_one(Divider).refresh()
+                return
             narrow = self.screen.has_class("-narrow")
             value = self.split.get("narrow" if narrow else "wide")
             if narrow:
@@ -2002,6 +2060,8 @@ def cmd_pick(provider, args):
                 pass
 
         def on_mount(self):
+            self.screen.set_class(self.split.get("preview") is False, "-nopreview")
+            self.size_classes()
             self.details_head()
             self.query_one(OptionList).can_focus = False
             self.facet_bar()
@@ -2013,19 +2073,22 @@ def cmd_pick(provider, args):
 
         def key_bar(self):
             """The keys that fit: less said the narrower it gets."""
-            keys = [("↑↓", "move"), ("⏎", "switch")]
+            keys = [("↑↓", "move"), ("⏎", "switch", "choose")]
             if near:
-                keys.append(("^l", "linked"))
-            keys.append(("^t", "filter ●" if self.facet_filter else "filter"))
-            keys += [("^r", "refresh"), ("esc", "cancel")]
+                keys.append(("^l", "linked", "link"))
+            keys.append(("^t", "filter ●" if self.facet_filter else "filter", "facets"))
+            keys.append(("^o", "details" if self.screen.has_class("-nopreview") else "no details", "details"))
+            keys += [("^r", "refresh", "refresh"), ("?", "help", "help"), ("esc", "cancel", "cancel")]
             width = self.size.width
-            bar = keybar(*keys)
-            for drop in ("↑↓", "esc", "^r", "^t"):
+            spans = []
+            bar = keybar(*keys, spans=spans)
+            for drop in ("↑↓", "esc", "^r", "^o", "^t"):
                 if bar.cell_len <= width:
                     break
                 keys = [k for k in keys if k[0] != drop]
-                bar = keybar(*keys)
-            self.query_one("#keys", Static).update(bar)
+                spans = []
+                bar = keybar(*keys, spans=spans)
+            self.query_one("#keys", Bar).update_bar(bar, spans)
 
         def title_bar(self):
             bar = Text()
@@ -2107,7 +2170,7 @@ def cmd_pick(provider, args):
                 return
             name = self.selected()
             index = self.shown.index(name) if name in self.shown else 0
-            self.highlight(self.shown[max(0, min(len(self.shown) - 1, index + by))])
+            self.highlight(self.shown[max(0, min(len(self.shown) - 1, index + by))], centre=False)
 
         def counter(self):
             """Where the selection is, right of the filter."""
@@ -2115,15 +2178,25 @@ def cmd_pick(provider, args):
             total = len(self.shown)
             at = self.shown.index(name) + 1 if name in self.shown else 0
             status = Text(f"  {total} / {len(names)}", style=f"bold {MINT}")
+            spans = []
+            start = status.cell_len
             if self.facet_filter:
                 status.append("  ·  ", style=DIM)
                 status.append(" · ".join(f"{f} {','.join(sorted(v))}" for f, v in self.facet_filter.items()),
                               style=GOLD)
-            else:
+            elif not self.short():
                 status.append(f"  ·  all {provider.noun.lower()}", style=DIM)
-            if self.one_panel() and not self.screen.has_class("-details"):
-                status.append("  ·  ^o details", style=DIM)
-            self.query_one("#status", Static).update(status)
+            # A tap on the filters opens the filter dialog.
+            spans.append((start, status.cell_len, "facets"))
+            # Short: no key bar, the essential keys here, tappable.
+            if self.short():
+                keys = [("⏎", "switch", "choose")]
+                if self.one_panel():
+                    details = self.screen.has_class("-details")
+                    keys.append(("^o", "list" if details else "details", "details"))
+                keys += [("^t", "filter", "facets"), ("?", "help", "help")]
+                keybar(*keys, bar=status, spans=spans)
+            self.query_one("#status", Bar).update_bar(status, spans)
             left = self.query_one("#left")
             left.border_title = f" {provider.noun} "
             left.border_subtitle = f" {at} of {total} " if total else None
@@ -2149,14 +2222,25 @@ def cmd_pick(provider, args):
         def on_mouse_scroll_up(self, _event):
             self.call_after_refresh(self.more)
 
-        def highlight(self, name):
+        def highlight(self, name, centre=True):
             listing = self.query_one(OptionList)
             listing.highlighted = listing.get_option_index(name)
+            # A jump lands in the middle, not at the edge: what is around it
+            # shows too. Moving step by step scrolls only as needed.
             # Again once laid out: right after start the list has no size yet.
-            listing.scroll_to_highlight()
-            self.call_after_refresh(listing.scroll_to_highlight)
+            scroll = self.centre if centre else listing.scroll_to_highlight
+            scroll()
+            self.call_after_refresh(scroll)
             self.show(name)
             self.counter()
+
+        def centre(self):
+            listing = self.query_one(OptionList)
+            if listing.highlighted is None:
+                return
+            # One line per option (no wrapping).
+            room = listing.scrollable_content_region.height
+            listing.scroll_to(y=max(0, listing.highlighted - room // 2), animate=False)
 
         def selected(self):
             listing = self.query_one(OptionList)
@@ -2202,7 +2286,13 @@ def cmd_pick(provider, args):
             if self.current_preview:
                 self.render_preview(self.current_preview, provider.cached(self.current_preview, 10**9))
 
+        def size_classes(self):
+            """The finer tiers the breakpoints do not cover."""
+            self.screen.set_class(self.size.height < TINY, "-tiny")
+            self.screen.set_class(self.size.width < PHONE, "-phone")
+
         def on_resize(self, _event):
+            self.size_classes()
             # The group spacers come and go with the height.
             if getattr(self, "compact", None) is not None and self.compact != self.short():
                 self.fill(keep=self.selected())
@@ -2280,8 +2370,59 @@ def cmd_pick(provider, args):
                 self.query_one(Input).focus()
 
         def action_details(self):
+            """^o: one pane at a time flips between list and details; else
+            the details pane comes and goes (remembered)."""
             if self.one_panel():
                 self.details(not self.screen.has_class("-details"))
+                return
+            hide = not self.screen.has_class("-nopreview")
+            self.screen.set_class(hide, "-nopreview")
+            if hide:
+                self.split["preview"] = False
+            else:
+                self.split.pop("preview", None)
+            self.save_split()
+            self.apply_split()
+            self.key_bar()
+            if not hide:
+                self.call_after_refresh(self.rerender)
+
+        def action_help(self):
+            """?/F1: the keys, the taps and the shell's side."""
+            out = Text()
+
+            def section(title):
+                out.append(f"\n{title}\n" if out.plain else f"{title}\n", style=f"bold {MINT}")
+
+            def row(key, what):
+                out.append(f"  {key:<14}", style=f"bold {VIOLET}")
+                out.append(f"{what}\n", style=TEXT)
+
+            section("Keys")
+            row("type", "filter, fuzzy (typos are fine)")
+            row("↑ ↓ ^p ^n", "move; PgUp/PgDn by ten")
+            row("⏎", f"switch to the {provider.noun.lower().rstrip('s')}")
+            row("^l", "jump to the one linked to the other tool's (kc ⇄ osp)")
+            row("^t", "filter by group, stage, role, region...")
+            row("^o", "details pane on/off (one pane: list ⇄ details)")
+            row("^r", "refresh the details now")
+            row("? F1", "this help (? once the filter is empty)")
+            row("esc ^c", "cancel")
+            section("Mouse and touch")
+            row("tap", "select; tap it again (or double tap) to switch")
+            row("double tap", "on a node or server: more about it")
+            row("drag", "the gap between the panes resizes them")
+            row("tap a hint", "in the bottom lines: does what it says")
+            section("Shell")
+            tool = "kc" if provider.mode == "kubernetes" else "osp"
+            row(f"{tool} QUERY", "picker on QUERY; straight there if only one fits")
+            row(f"{tool} -1 QUERY", "the first match, no picker")
+            row(f"{tool} --prod", "any facet value as a flag: --rancher, --wlc...")
+            row(f"{tool} --region X", "a facet and its value (also --region=X)")
+            row(f"{tool} -a / -b", "the linked one / and switch the other tool too")
+            row("<TAB>", "completes names (fuzzy), flags and values")
+            out.rstrip()
+            self.push_screen(RowInfo(f"{provider.mode} · help", out))
 
         def action_cancel(self):
             if self.screen.has_class("-details"):
