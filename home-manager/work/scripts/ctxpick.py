@@ -441,8 +441,27 @@ class OpenStack(Provider):
         group = conf.get("group") or ((conf.get("auth") or {}).get("user_domain_name") or "").lower()
         return str(group or "other")
 
+    def site(self, name):
+        """The OpenStack installation a cloud signs in to, from its identity
+        endpoint: identity.openstack.de-west-01.wiit-cloud.io -> de-west-01,
+        keystone-api.btu-001.gecgo.net -> btu-001."""
+        url = (self.entries[name].get("auth") or {}).get("auth_url") or ""
+        host = re.sub(r"^[a-z]+://", "", url).split("/")[0].split(":")[0]
+        labels = [x for x in host.split(".") if x not in ("identity", "openstack", "keystone", "keystone-api")]
+        return labels[0] if labels else None
+
     def facets(self, name):
-        return {"group": self.group(name), "region": self.entries[name].get("region_name")}
+        return {
+            "group": self.group(name),
+            "site": self.site(name),
+            "region": self.entries[name].get("region_name"),
+        }
+
+    def keywords(self, name):
+        conf = self.entries[name]
+        words = [self.group(name), self.site(name), conf.get("region_name"),
+                 (conf.get("auth") or {}).get("project_name")]
+        return " ".join(w for w in words if w)
 
     def current(self):
         return os.environ.get("OS_CLOUD")
