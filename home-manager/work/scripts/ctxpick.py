@@ -525,7 +525,6 @@ class Kubernetes(Provider):
     # the platform team's view of the cluster, and where the config came from.
     TEAM = "cks.wiit-cloud.io/cluster"
     SOURCE = "pschmitt.dev/source"
-    STAGE_STYLES = {"prod": "bold red", "preprod": "yellow", "dev": "green"}
 
     def load(self):
         out = subprocess.run(
@@ -553,6 +552,7 @@ class Kubernetes(Provider):
                 "type": look.get("type"),
                 "color": look.get("color"),
                 "background": look.get("background"),
+                "stage_color": look.get("stageColor"),
                 "team": ext.get(self.TEAM) or {},
                 "source": ext.get(self.SOURCE) or {},
             }
@@ -593,11 +593,13 @@ class Kubernetes(Provider):
     def team_line(self, name):
         """Role, stage, region of the platform team's extension, as (text,
         style) pairs."""
-        team = self.entries[name].get("team") or {}
-        stage = team.get("stage")
+        conf = self.entries[name]
+        team = conf.get("team") or {}
+        # The stage's color comes with the context (pschmitt.dev/appearance).
+        stage_color = self.hex_color(conf.get("stage_color"))
         return [
             (team.get("role"), "bold"),
-            (stage, self.STAGE_STYLES.get(stage, "")),
+            (team.get("stage"), f"bold {stage_color}" if stage_color else ""),
             (team.get("region"), ""),
             ("legacy", "yellow") if team.get("legacy") else (None, ""),
         ]
