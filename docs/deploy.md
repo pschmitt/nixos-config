@@ -1,13 +1,28 @@
 # Deployment
 
+All entrypoints go through [`yup`](../scripts/yup.sh), which builds with
+[nh](https://github.com/nix-community/nh) and shows a package diff:
+
+| Command | What it does |
+| --- | --- |
+| `yup` | Switch this machine: check out `main`, pull, build the checkout |
+| `yup -t` | Switch this machine to the working tree as it is (no switch or pull) |
+| `yup -u` | Like `yup`, but update the flake inputs first (the lock file is not committed) |
+| `yup HOST...` | Restart `nixos-upgrade.service` on each host (pushed `main`), in parallel |
+| `yup -t HOST...` | Copy the working tree to each host and build it there |
+| `yup --reboot` / `--poweroff` | Reboot or power off afterwards, only on success |
+
+`yupngo` is `yup --poweroff`. On desktops, the `yup-startup` user service runs
+`yup` once a day in a pane of the `main` tmux session.
+
 ## Deploy a working tree
 
 ```sh
 just deploy HOST
 ```
 
-This copies the working tree to the target, builds there and runs
-`nixos-rebuild switch`. It includes uncommitted changes, so use it to test them.
+This is `yup --tree HOST`: it copies the working tree to the target, builds
+there and runs `nh os switch`. It includes uncommitted changes, so use it to test them.
 Home Manager is part of the host configuration and activates with it.
 
 Without a target, `just deploy` builds and switches on the local machine.
@@ -27,6 +42,8 @@ host:
 ```sh
 sudo systemctl restart nixos-upgrade.service
 ```
+
+or `yup HOST` from another machine, which follows the unit's log.
 
 The upgrade never reboots a host by itself.
 

@@ -1,13 +1,12 @@
 { lib, pkgs, ... }:
 {
-  home.packages = [ pkgs.update-and-deploy ];
+  home.packages = [ pkgs.yup ];
 
   programs.zsh = {
     shellAliases = {
       y = "nix search nixpkgs";
-      yup = "update-and-deploy";
-      yupngo = "sc-restart-with-logs nixos-upgrade.service; systemctl poweroff";
-      yupnc = "update-and-deploy --flake-update --print-build-logs";
+      yupngo = "yup --poweroff";
+      yupnc = "yup --update --print-build-logs";
     };
 
     initContent = lib.mkOrder 1150 ''

@@ -1,0 +1,415 @@
+#!/usr/bin/env bash
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") [OPTIONS] [HOST...] [-- EXTRA-ARGS...]
+
+Update NixOS hosts from the nixos-config repository.
+
+Without HOST, switch this machine to the local checkout: switch it to the
+main branch, pull, then build and activate it with nh.
+
+With HOST, restart nixos-upgrade.service on each host (the pushed main
+branch from GitHub) and follow its log. Several hosts run in parallel.
+
+Options:
+  -t, --tree       Deploy the working tree as it is, uncommitted changes
+                   included: no git switch or pull locally, and remote
+                   hosts build the copied tree instead of GitHub
+  -u, --update     Update the flake inputs of the checkout first (implies
+                   --tree for remote hosts). The lock file is not committed
+      --reboot     Reboot each host after a successful update
+      --poweroff   Power off each host after a successful update
+  -h, --help       Show this help message
+
+EXTRA-ARGS go to nh os switch (for example -L or --show-trace). With
+--store-path PATH, the prebuilt closure is activated with nixos-rebuild.
+
+The checkout is NIXOS_CONFIG_DIR, the repository this script lives in,
+/etc/nixos or ~/devel/private/pschmitt/nixos-config.git, in this order.
+EOF
+}
+
+# sops-install-secrets prints the SSH-derived GPG/age fingerprints during
+# activation. They are public identifiers, but they end up in agent
+# transcripts, so mask them.
+redact_identifiers() {
+  sed -E \
+    -e 's/(with fingerprint )[[:alnum:]]+/\1<redacted>/' \
+    -e 's/age1[a-z0-9]{50,}/age1<redacted>/g'
+}
+
+find_repo_dir() {
+  local script_dir
+
+  if [[ -n "${NIXOS_CONFIG_DIR:-}" ]]
+  then
+    printf '%s\n' "$NIXOS_CONFIG_DIR"
+    return 0
+  fi
+
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
+  if [[ "$script_dir" != /nix/store/* && -f "${script_dir}/../flake.nix" ]]
+  then
+    (cd "${script_dir}/.." && pwd -P)
+    return 0
+  fi
+
+  if [[ -e /etc/nixos/.git ]]
+  then
+    printf '%s\n' /etc/nixos
+    return 0
+  fi
+
+  printf '%s\n' "$HOME/devel/private/pschmitt/nixos-config.git"
+}
+
+wait_for_network() {
+  local host="github.com" port=443 tries=30
+
+  while (( tries-- > 0 ))
+  do
+    if (exec 3<>"/dev/tcp/${host}/${port}") 2>/dev/null
+    then
+      return 0
+    fi
+    sleep 2
+  done
+
+  printf 'Warning: network still unreachable after waiting, proceeding anyway\n' >&2
+}
+
+checkout_main() {
+  local repo_dir="$1" remote_head main_branch current_branch branch
+
+  remote_head="$(git -C "$repo_dir" symbolic-ref --quiet --short refs/remotes/origin/HEAD || true)"
+  main_branch="${remote_head#origin/}"
+
+  if [[ -z "$main_branch" ]]
+  then
+    for branch in main master
+    do
+      if git -C "$repo_dir" show-ref --verify --quiet "refs/heads/$branch"
+      then
+        main_branch="$branch"
+        break
+      fi
+    done
+  fi
+
+  if [[ -z "$main_branch" ]]
+  then
+    printf 'Unable to determine the repository main branch\n' >&2
+    return 1
+  fi
+
+  current_branch="$(git -C "$repo_dir" branch --show-current)"
+  if [[ "$current_branch" != "$main_branch" ]]
+  then
+    printf 'Switching %s to %s\n' "$repo_dir" "$main_branch"
+    git -C "$repo_dir" switch "$main_branch" || return 1
+  fi
+
+  git -C "$repo_dir" pull --rebase --autostash
+}
+
+has_store_path() {
+  local arg
+
+  for arg in "$@"
+  do
+    case "$arg" in
+      --store-path|--store-path=*)
+        return 0
+        ;;
+    esac
+  done
+
+  return 1
+}
+
+# Build the copied tree with nh on the machine that runs it. Activation output
+# goes through redact_identifiers unless a person watches a terminal.
+nh_switch_cmd() {
+  local build_dir="$1" host="$2"
+  shift 2
+
+  printf 'nh os switch %q -H %q' "path:${build_dir}" "$host"
+  if [[ -n "${NO_TTY:-}" ]]
+  then
+    printf ' --no-rom'
+  fi
+  if [[ "$#" -gt 0 ]]
+  then
+    printf ' %q' "$@"
+  fi
+  printf '\n'
+}
+
+deploy_local() {
+  local repo_dir="$1" host="$2" build_dir cmd rc=0
+  shift 2
+
+  if has_store_path "$@"
+  then
+    sudo nixos-rebuild switch --no-reexec --use-substitutes "$@" 2>&1 | redact_identifiers || rc=$?
+    return "$rc"
+  fi
+
+  build_dir="$("${repo_dir}/scripts/copy-to-nix-tmp.sh" nixos)" || return 1
+  cmd="$(nh_switch_cmd "$build_dir" "$host" "$@")"
+
+  if [[ -n "${NO_TTY:-}" ]]
+  then
+    bash -c "$cmd" 2>&1 | redact_identifiers || rc=$?
+  else
+    bash -c "$cmd" || rc=$?
+  fi
+
+  rm -rf -- "$build_dir"
+  return "$rc"
+}
+
+deploy_remote_tree() {
+  local repo_dir="$1" host="$2" build_dir cmd rc=0
+  shift 2
+
+  if has_store_path "$@"
+  then
+    ssh "$host" sudo nixos-rebuild switch --no-reexec --use-substitutes "$@" 2>&1 | redact_identifiers || rc=$?
+    return "$rc"
+  fi
+
+  build_dir="$("${repo_dir}/scripts/copy-to-nix-tmp.sh" --host "$host" nixos)" || return 1
+  NO_TTY=1
+  cmd="$(nh_switch_cmd "$build_dir" "$host" "$@")"
+
+  # The command is built (and quoted) here to run on the host.
+  # shellcheck disable=SC2029
+  ssh "$host" "$cmd" 2>&1 | redact_identifiers || rc=$?
+
+  ssh "$host" rm -rf -- "$build_dir"
+  return "$rc"
+}
+
+# Run nixos-upgrade.service (the pushed main branch) and follow its log. The
+# unit keeps running if the SSH session dies when NetworkManager restarts.
+upgrade_remote() {
+  local host="$1" rc=0
+
+  ssh "$host" sudo bash -s 2>&1 <<'EOF' | redact_identifiers || rc=$?
+old_system="$(readlink -f /run/current-system)"
+journalctl --follow --lines=0 --output=cat --unit=nixos-upgrade.service &
+journal_pid=$!
+rc=0
+systemctl restart nixos-upgrade.service || rc=$?
+sleep 1
+kill "$journal_pid" 2>/dev/null
+new_system="$(readlink -f /run/current-system)"
+if [[ "$old_system" != "$new_system" ]]
+then
+  nix store diff-closures "$old_system" "$new_system"
+fi
+exit "$rc"
+EOF
+  return "$rc"
+}
+
+power_action() {
+  local host="$1" action="$2"
+
+  if [[ -z "$host" ]]
+  then
+    systemctl "$action"
+    return
+  fi
+
+  # shellcheck disable=SC2029
+  ssh "$host" sudo systemctl "$action"
+}
+
+update_host() {
+  local host="$1"
+
+  if [[ -n "$TREE" ]]
+  then
+    deploy_remote_tree "$REPO_DIR" "$host" "${EXTRA_ARGS[@]}" || return 1
+  else
+    upgrade_remote "$host" || return 1
+  fi
+
+  if [[ -n "$POWER_ACTION" ]]
+  then
+    power_action "$host" "$POWER_ACTION"
+  fi
+}
+
+update_local() {
+  local old_system
+
+  if [[ -z "$TREE" ]]
+  then
+    wait_for_network
+    checkout_main "$REPO_DIR" || return 1
+  fi
+
+  if [[ -n "$UPDATE" ]]
+  then
+    nix flake update --flake "$REPO_DIR" || return 1
+  fi
+
+  old_system="$(readlink -f /run/current-system)"
+  deploy_local "$REPO_DIR" "$LOCAL_HOST" "${EXTRA_ARGS[@]}" || return 1
+
+  if [[ -n "$POWER_ACTION" ]]
+  then
+    if [[ "$POWER_ACTION" == reboot && "$old_system" == "$(readlink -f /run/current-system)" ]]
+    then
+      printf 'System unchanged, not rebooting\n'
+      return 0
+    fi
+    power_action "" "$POWER_ACTION"
+  fi
+}
+
+update_hosts() {
+  local host pid failed=()
+  local -A pids=()
+
+  if [[ -n "$UPDATE" ]]
+  then
+    nix flake update --flake "$REPO_DIR" || return 1
+  fi
+
+  if [[ "${#HOSTS[@]}" -eq 1 ]]
+  then
+    update_host "${HOSTS[0]}"
+    return
+  fi
+
+  for host in "${HOSTS[@]}"
+  do
+    update_host "$host" 2>&1 | sed -u "s/^/[${host}] /" &
+    pids["$host"]=$!
+  done
+
+  for host in "${HOSTS[@]}"
+  do
+    pid="${pids[$host]}"
+    if ! wait "$pid"
+    then
+      failed+=("$host")
+    fi
+  done
+
+  if [[ "${#failed[@]}" -gt 0 ]]
+  then
+    printf 'Failed: %s\n' "${failed[*]}" >&2
+    return 1
+  fi
+
+  printf 'Updated: %s\n' "${HOSTS[*]}"
+}
+
+main() {
+  TREE=""
+  UPDATE=""
+  POWER_ACTION=""
+  HOSTS=()
+  LOCAL=""
+  EXTRA_ARGS=()
+  LOCAL_HOST="$(hostname)"
+
+  while [[ "$#" -gt 0 ]]
+  do
+    case "$1" in
+      -h|--help)
+        usage
+        return 0
+        ;;
+      -t|--tree)
+        TREE=1
+        shift
+        ;;
+      -u|-f|--update|--flake-update)
+        UPDATE=1
+        shift
+        ;;
+      --reboot)
+        POWER_ACTION=reboot
+        shift
+        ;;
+      --poweroff)
+        POWER_ACTION=poweroff
+        shift
+        ;;
+      --)
+        shift
+        EXTRA_ARGS+=("$@")
+        break
+        ;;
+      -*)
+        EXTRA_ARGS+=("$1")
+        shift
+        ;;
+      *)
+        # Never SSH into the current host: update it locally instead.
+        if [[ "$1" == "$LOCAL_HOST" ]]
+        then
+          LOCAL=1
+        else
+          HOSTS+=("$1")
+        fi
+        shift
+        ;;
+    esac
+  done
+
+  if [[ ! -t 1 ]]
+  then
+    NO_TTY=1
+  fi
+
+  REPO_DIR="$(find_repo_dir)"
+  if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1
+  then
+    printf 'NixOS configuration repository not found: %s\n' "$REPO_DIR" >&2
+    return 1
+  fi
+
+  if [[ "${#HOSTS[@]}" -eq 0 ]]
+  then
+    update_local
+    return
+  fi
+
+  # Remote hosts only see a fresh lock file through the copied tree.
+  if [[ -n "$UPDATE" ]]
+  then
+    TREE=1
+  fi
+
+  if [[ -z "$TREE" && "${#EXTRA_ARGS[@]}" -gt 0 ]]
+  then
+    printf 'Extra arguments need --tree: nixos-upgrade.service takes none\n' >&2
+    return 2
+  fi
+
+  local rc=0
+  update_hosts || rc=$?
+
+  if [[ -n "$LOCAL" ]]
+  then
+    UPDATE=""
+    update_local || rc=$?
+  fi
+
+  return "$rc"
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
+then
+  main "$@"
+fi
+
+# vim: set ft=sh et ts=2 sw=2 :

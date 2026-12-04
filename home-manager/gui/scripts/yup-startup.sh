@@ -2,10 +2,10 @@
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") UPDATE-AND-DEPLOY
+Usage: $(basename "$0") YUP
 
 Once per calendar day, open a new pane in the "main" tmux session and run
-the update-and-deploy script there. Intended to run once at login, not on a
+yup there. Intended to run once at login, not on a
 recurring timer.
 EOF
 }
@@ -36,12 +36,12 @@ main() {
 
   if [[ "$#" -ne 1 ]]
   then
-    printf 'Expected the update-and-deploy executable path\n' >&2
+    printf 'Expected the yup executable path\n' >&2
     usage >&2
     return 2
   fi
 
-  local update_and_deploy="$1"
+  local yup="$1"
   local session="main"
   local marker="${XDG_STATE_HOME:-$HOME/.local/state}/yup-startup/last-run"
   local today
@@ -61,7 +61,7 @@ main() {
 
   local new_pane
   new_pane="$(tmux split-window -t "${session}:0" -P -F '#{pane_id}')"
-  tmux send-keys -t "$new_pane" "$update_and_deploy" C-m
+  tmux send-keys -t "$new_pane" "$yup" C-m
 
   mkdir -p "$(dirname "$marker")"
   printf '%s\n' "$today" > "$marker"
