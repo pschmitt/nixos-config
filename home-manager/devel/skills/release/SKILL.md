@@ -43,7 +43,10 @@ order of steps and the traps that cost rounds before.
 
 - rbw, browser-daemon, bruvtab: `just release-prepare X.Y.Z`, then `just release-tag`
   (`tools/release.sh`, shared from `pschmitt/ci-workflows`). `release-tag` waits for green CI on
-  HEAD and pushes the signed tag. The release workflow publishes, signs the extension (AMO, CRX),
+  HEAD (and for the Circus jobsets when the repository has `nixbot.toml`) and pushes the signed
+  tag. When Circus is down or never reports on the commit, `RELEASE_NIX_CI=none just release-tag`
+  tags once the GitHub workflows are green; run it in the background, as it waits without a
+  timeout. The release workflow publishes, signs the extension (AMO, CRX),
   uploads assets (xpi, crx, docs images) and commits the package hashes to
   `browser/packages/metadata.json` on `main`.
 - monarch: tag `vX.Y.Z` on `main` once CI is green; `.github/workflows/release.yml` builds amd64
