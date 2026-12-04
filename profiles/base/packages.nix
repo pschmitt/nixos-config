@@ -14,7 +14,7 @@
     grc
     htop
     hwatch
-    pinentry-curses
+    (lib.lowPrio pinentry-curses) # desktops' pinentry-gnome3 ships the same binaries
     pwgen
     systemctl-service-exec
     tmux

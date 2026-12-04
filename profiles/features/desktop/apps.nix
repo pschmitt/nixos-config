@@ -39,8 +39,7 @@
 
     # secrets
     libsecret # secret-tool
-    pinentry-curses
-    pinentry-gnome3
+    pinentry-gnome3 # with curses and tty fallbacks
 
     # misc apps
     gparted

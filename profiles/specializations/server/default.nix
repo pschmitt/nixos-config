@@ -40,10 +40,9 @@
 
   programs.nix-index-database.comma.enable = true;
 
+  # curl comes with every system, git with profiles/base.
   environment.systemPackages = with pkgs; [
-    curl
     dnsutils
-    gitMinimal
     htop
     jq
     tmux
