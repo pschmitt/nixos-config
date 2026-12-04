@@ -342,12 +342,12 @@ then
 
   __lsusb_speed() {
     case $1 in
-      1.5M) REPLY="1 low" ;;
-      12M) REPLY="1.1" ;;
-      480M) REPLY="2" ;;
-      5G) REPLY="3 5G" ;;
-      10G) REPLY="3 10G" ;;
-      20G) REPLY="3 20G" ;;
+      1.5M) REPLY="1.5 Mbps" ;;
+      12M) REPLY="12 Mbps" ;;
+      480M) REPLY="480 Mbps" ;;
+      5G) REPLY="5 Gbps" ;;
+      10G) REPLY="10 Gbps" ;;
+      20G) REPLY="20 Gbps" ;;
       *) REPLY=$1 ;;
     esac
   }
@@ -548,7 +548,7 @@ then
   local -a fields out
   local -i cols=0 rest=0 w budget k
   local -a widths=(0 0 0 0)
-  local head='DEVICE'$'\t''USB'$'\t''POWER'$'\t''USED BY'$'\t''HEALTH'
+  local head='DEVICE'$'\t''SPEED'$'\t''POWER'$'\t''USED BY'$'\t''HEALTH'
   [[ -t 1 ]] && cols=${COLUMNS:-$(tput cols 2>/dev/null)}
   for line in $head $prow
   do
