@@ -10,6 +10,7 @@ All entrypoints go through [`yup`](../scripts/yup.sh), which builds with
 | `yup -u` | Like `yup`, but update the flake inputs first (the lock file is not committed) |
 | `yup HOST...` | Restart `nixos-upgrade.service` on each host (pushed `main`), in parallel |
 | `yup -d HOST...` | Copy the working tree to each host and build it there |
+| `yup -L` | Print full build logs (nh runs only, not `nixos-upgrade.service`) |
 | `yup --reboot` / `--poweroff` | Reboot or power off afterwards, only on success |
 
 `yupngo` is `yup --poweroff`. On desktops, the `yup-startup` user service runs
