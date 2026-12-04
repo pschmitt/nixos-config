@@ -1131,6 +1131,25 @@ def cmd_pick(provider, args):
 
     FILTER_ICON = "\U000f0232"  # md-filter
 
+    class Checklist(SelectionList):
+        """A SelectionList whose boxes say it: a tick when chosen, empty when
+        not (textual draws an X in every box and only colors it)."""
+
+        def render_line(self, y):
+            from rich.segment import Segment
+            from textual.strip import Strip
+
+            strip = super().render_line(y)
+            segments, done = [], False
+            for segment in strip:
+                meta = segment.style.meta if segment.style else {}
+                if not done and segment.text == "X" and "option" in meta:
+                    chosen = self.get_option_at_index(meta["option"]).value in self._selected
+                    segment = Segment("✓" if chosen else " ", segment.style, segment.control)
+                    done = True
+                segments.append(segment)
+            return Strip(segments, strip.cell_length)
+
     class Facets(ModalScreen):
         """^t: narrow the list by facets (group, stage, role, ...): a list of
         choices per facet, any of them within a facet, all facets at once."""
@@ -1165,7 +1184,7 @@ def cmd_pick(provider, args):
                 yield Static(Text(f"{FILTER_ICON} Filter by", style=f"bold {ACCENT}"))
                 for facet, values in self.counts.items():
                     yield Static(facet, classes="facet")
-                    yield SelectionList(
+                    yield Checklist(
                         *((f"{value}  ({count})", value, value in self.chosen.get(facet, ()))
                           for value, count in sorted(values.items())),
                         id=f"facet-{facet}",
