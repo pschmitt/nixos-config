@@ -54,7 +54,7 @@ boot() {
   pid=$!
 
   local deadline=$((SECONDS + 900))
-  until grep -q '^NIXBOT-WORKER-HOSTKEY ' "$log"
+  until grep -Eq '^(RWORKER|NIXBOT-WORKER)-HOSTKEY ' "$log"
   do
     if (( SECONDS > deadline )) || ! kill -0 "$pid" 2>/dev/null \
       || grep -a -q -E 'Freezing execution|emergency mode' "$log"
@@ -96,7 +96,7 @@ boot() {
     echo "boot ${n}: data partition has no LUKS header" >&2
     return 1
   fi
-  grep -a -o '^NIXBOT-WORKER-HOSTKEY .*' "$log" | head -1 > "${out}/hostkey-${n}"
+  grep -a -E -o '^(RWORKER|NIXBOT-WORKER)-HOSTKEY .*' "$log" | head -1 > "${out}/hostkey-${n}"
   # LUKS2 UUID: 40 bytes at offset 168 of the header.
   luks_header | dd bs=1 skip=168 count=40 status=none | tr -d '\0' > "${out}/luks-uuid-${n}"
   echo "boot ${n}: $(cat "${out}/luks-uuid-${n}") $(cut -d' ' -f3 "${out}/hostkey-${n}")"

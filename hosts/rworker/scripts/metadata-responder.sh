@@ -21,7 +21,7 @@ main() {
 
   case "$method $path" in
     "GET /openstack/latest/meta_data.json")
-      respond "200 OK" '{"name": "test-worker", "uuid": "00000000-0000-4000-8000-000000000000", "availability_zone": "boot-test", "meta": {"nixbot-worker": "adhoc", "owner": "test@boot-test", "setup_key_id": "must-not-show"}}'
+      respond "200 OK" '{"name": "test-worker", "uuid": "00000000-0000-4000-8000-000000000000", "availability_zone": "boot-test", "meta": {"rworker-kind": "adhoc", "owner": "test@boot-test", "setup_key_id": "must-not-show"}}'
       ;;
     "GET /openstack/latest/user_data")
       respond "200 OK" '{"netbird_setup_key": "00000000-0000-0000-0000-000000000000", "agent_authorized_keys": []}'

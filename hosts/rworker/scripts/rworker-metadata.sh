@@ -123,7 +123,7 @@ human() {
   local -a f
   mapfile -t f < <(jq -r '
     def s(v): (v // "-") | tostring;
-    s(.name), s(.meta["nixbot-worker"]), s(.meta.owner), s(.meta.agent),
+    s(.name), s(.meta["rworker-kind"] // .meta["nixbot-worker"]), s(.meta.owner), s(.meta.agent),
     s(.meta.agent_pid), s(.meta.agent_session), s(.meta.topic),
     s(.meta.cwd), s(.uuid), s(.availability_zone),
     (.meta.created_at // 0 | tostring), (.meta.expires_at // 0 | tostring),

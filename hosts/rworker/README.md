@@ -94,14 +94,15 @@ only in the kernel's device-mapper table. Check it on a worker with
     passwordless sudo too, for debugging inside a job (gdb, `/proc`).
 - Users of ad-hoc workers: see the `rworker` skill.
 - The SSH host key is printed to the serial console as
-  `NIXBOT-WORKER-HOSTKEY <type> <key>`, so the autoscaler can read it through
+  `RWORKER-HOSTKEY <type> <key>` (`NIXBOT-WORKER-HOSTKEY` before rworker
+  renamed it), so the autoscaler can read it through
   the OpenStack API instead of trusting it on first use.
 
 ## Metadata on the worker
 
 `/run/rworker/metadata.json` (world-readable) holds what the worker knew at
 boot: its name, UUID and availability zone, the boot time, its NixOS system
-path, and the server metadata from its creation (`nixbot-worker` kind,
+path, and the server metadata from its creation (`rworker-kind`, formerly `nixbot-worker`,
 `owner`, `created_at`, `expires_at`, `max_lifetime` and the creator:
 `agent`, `agent_id`, `agent_pid`, `agent_session`, `topic`, `cwd`; ad-hoc workers only
 for the latter ones). It is written once (`"source": "initial"`); a later
