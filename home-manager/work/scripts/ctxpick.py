@@ -319,6 +319,11 @@ class Provider:
         """What the filter matches besides NAME: its group by default."""
         return self.group(name)
 
+    def facets(self, name):
+        """{facet: value} of NAME, for the facet dialog (^t); None when it
+        has none. In display order."""
+        return {"group": self.group(name)}
+
     def current(self):
         raise NotImplementedError
 
@@ -435,6 +440,9 @@ class OpenStack(Provider):
         conf = self.entries[name]
         group = conf.get("group") or ((conf.get("auth") or {}).get("user_domain_name") or "").lower()
         return str(group or "other")
+
+    def facets(self, name):
+        return {"group": self.group(name), "region": self.entries[name].get("region_name")}
 
     def current(self):
         return os.environ.get("OS_CLOUD")
@@ -659,6 +667,18 @@ class Kubernetes(Provider):
                 part.truncate(max(1, width), overflow="ellipsis")
                 out.append_text(part)
                 out.append("\n")
+
+    def facets(self, name):
+        conf = self.entries[name]
+        team, source = conf.get("team") or {}, conf.get("source") or {}
+        return {
+            "group": self.group(name),
+            "stage": team.get("stage"),
+            "role": team.get("role"),
+            "region": team.get("region"),
+            "legacy": "legacy" if team.get("legacy") else None,
+            "management": source.get("managementContext"),
+        }
 
     def keywords(self, name):
         conf = self.entries[name]
@@ -1076,9 +1096,10 @@ def cmd_pick(provider, args):
     from rich.text import Text
     from textual.app import App
     from textual.binding import Binding
-    from textual.containers import Container, Horizontal, VerticalScroll
+    from textual.containers import Container, Horizontal, Vertical, VerticalScroll
+    from textual.screen import ModalScreen
     from textual.content import Content
-    from textual.widgets import Input, OptionList, Static
+    from textual.widgets import Input, OptionList, SelectionList, Static
     from textual.widgets.option_list import Option
 
     names = provider.names
@@ -1107,6 +1128,63 @@ def cmd_pick(provider, args):
             return {k: v for k, v in data.items() if k in ("wide", "narrow") and isinstance(v, (int, float))}
         except (OSError, ValueError, AttributeError):
             return {}
+
+    FILTER_ICON = "\U000f0232"  # md-filter
+
+    class Facets(ModalScreen):
+        """^t: narrow the list by facets (group, stage, role, ...): a list of
+        choices per facet, any of them within a facet, all facets at once."""
+
+        CSS = f"""
+        Facets {{ align: center middle; background: ansi_default 60%; }}
+        #dialog {{
+            width: 64; max-width: 100%; height: auto; max-height: 100%;
+            border: round ansi_{ACCENT}; background: ansi_default; padding: 0 1;
+        }}
+        #dialog .facet {{ height: 1; color: ansi_{ACCENT}; text-style: bold; margin-top: 1; }}
+        #dialog SelectionList {{
+            height: auto; max-height: 8; border: none; padding: 0;
+            background: ansi_default;
+        }}
+        #dialog SelectionList:focus {{ background-tint: transparent; }}
+        #dialog-keys {{ height: 1; margin-top: 1; }}
+        """
+        BINDINGS = [
+            Binding("enter", "apply", priority=True),
+            Binding("ctrl+t", "apply", priority=True),
+            Binding("escape", "dismiss(None)"),
+            Binding("ctrl+x", "clear", priority=True),
+        ]
+
+        def __init__(self, counts, chosen):
+            super().__init__()
+            self.counts, self.chosen = counts, chosen
+
+        def compose(self):
+            with Vertical(id="dialog"):
+                yield Static(Text(f"{FILTER_ICON} Filter by", style=f"bold {ACCENT}"))
+                for facet, values in self.counts.items():
+                    yield Static(facet, classes="facet")
+                    yield SelectionList(
+                        *((f"{value}  ({count})", value, value in self.chosen.get(facet, ()))
+                          for value, count in sorted(values.items())),
+                        id=f"facet-{facet}",
+                    )
+                yield Static(keybar(("space", "toggle"), ("tab", "next"), ("⏎", "apply"),
+                                    ("^x", "clear"), ("esc", "cancel")), id="dialog-keys")
+
+        def on_mount(self):
+            self.query(SelectionList).first().focus()
+
+        def action_apply(self):
+            self.dismiss({
+                facet: set(self.query_one(f"#facet-{facet}", SelectionList).selected)
+                for facet in self.counts
+            })
+
+        def action_clear(self):
+            for selection in self.query(SelectionList):
+                selection.deselect_all()
 
     class Choices(OptionList):
         """A click highlights an entry, a double click switches to it."""
@@ -1168,6 +1246,7 @@ def cmd_pick(provider, args):
         Divider:hover, Divider.-dragging {{ color: ansi_{ACCENT}; }}
         #prompt {{ height: 1; layout: horizontal; }}
         #count {{ width: auto; }}
+        #facets {{ width: auto; max-width: 60%; margin-right: 1; display: none; text-wrap: nowrap; text-overflow: ellipsis; }}
         #caret {{ width: 2; color: ansi_{ACCENT}; text-style: bold; }}
         Input {{
             border: none; height: 1; padding: 0; width: 1fr;
@@ -1213,6 +1292,7 @@ def cmd_pick(provider, args):
             Binding("ctrl+r", "refresh"),
             Binding("ctrl+o", "details", priority=True),
             Binding("ctrl+l", "link", priority=True),
+            Binding("ctrl+t", "facets", priority=True),
             Binding("down", "move(1)", priority=True),
             Binding("up", "move(-1)", priority=True),
             Binding("ctrl+n", "move(1)", priority=True),
@@ -1240,6 +1320,7 @@ def cmd_pick(provider, args):
                         yield Static(id="preview")
             # The filter at the bottom, as in fzf, with the count on its right.
             with Horizontal(id="prompt"):
+                yield Static(id="facets")
                 yield Static("›", id="caret")
                 yield Input(value=query, placeholder=f"filter {provider.noun.lower()}")
                 yield Static(id="count")
@@ -1248,6 +1329,50 @@ def cmd_pick(provider, args):
         # ------------------------------------------------------- pane split
 
         split = load_split()
+        # ^t: {facet: {values}}, nothing chosen: no filter.
+        facet_filter = {}
+
+        def check_action(self, action, parameters):
+            # The picker's keys (priority ones too) are not the dialog's;
+            # textual's own (tab) stay.
+            own = {"choose", "cancel", "refresh", "details", "link", "move", "facets"}
+            return not (action in own and isinstance(self.screen, ModalScreen))
+
+        def wanted(self, name):
+            facets = provider.facets(name)
+            return all(facets.get(f) in values for f, values in self.facet_filter.items() if values)
+
+        def action_facets(self):
+            counts = {}
+            for name in names:
+                for facet, value in provider.facets(name).items():
+                    if value:
+                        counts.setdefault(facet, {}).setdefault(value, 0)
+                        counts[facet][value] += 1
+            # A facet with one value only filters nothing.
+            counts = {f: v for f, v in counts.items() if len(v) > 1}
+            self.push_screen(Facets(counts, self.facet_filter), self.facets_chosen)
+
+        def facets_chosen(self, chosen):
+            if chosen is None:
+                return
+            self.facet_filter = {f: v for f, v in chosen.items() if v}
+            self.facet_bar()
+            self.key_bar()
+            self.fill(keep=self.selected())
+
+        def facet_bar(self):
+            """The facets in use, left of the filter: unmissable."""
+            bar = self.query_one("#facets", Static)
+            if not self.facet_filter:
+                bar.display = False
+                return
+            text = Text(f" {FILTER_ICON} ", style=f"bold black on {ACCENT}")
+            text.append(" · ".join(f"{f}:{','.join(sorted(v))}" for f, v in self.facet_filter.items()),
+                        style=f"bold black on {ACCENT}")
+            text.append(" ", style=f"on {ACCENT}")
+            bar.update(text)
+            bar.display = True
 
         def apply_split(self):
             """The list's share of the body, as last dragged (in percent),
@@ -1296,10 +1421,11 @@ def cmd_pick(provider, args):
             keys = [("↑↓", "move"), ("⏎", "switch")]
             if near:
                 keys.append(("^l", "linked"))
+            keys.append(("^t", "filter ●" if self.facet_filter else "filter"))
             keys += [("^r", "refresh"), ("esc", "cancel")]
             width = self.size.width
             bar = keybar(*keys)
-            for drop in ("↑↓", "esc", "^r"):
+            for drop in ("↑↓", "esc", "^r", "^t"):
                 if bar.cell_len <= width:
                     break
                 keys = [k for k in keys if k[0] != drop]
@@ -1338,6 +1464,8 @@ def cmd_pick(provider, args):
             # The best matches first within each group, as fzf ranks them.
             found = []
             for index, name in enumerate(names):
+                if self.facet_filter and not self.wanted(name):
+                    continue
                 result = match(text, name, provider.keywords(name)) if text.strip() else (0, [])
                 if result is not None:
                     found.append((provider.order[provider.group(name)], -result[0], index, name, result[1]))
