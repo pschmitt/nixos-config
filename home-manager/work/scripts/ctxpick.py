@@ -886,6 +886,53 @@ def cmd_pick(provider, args):
             bar.append(f" {what}", style="bright_black")
         return bar
 
+    split_file = provider.cache_dir().parent / "split.json"
+
+    def load_split():
+        try:
+            data = json.loads(split_file.read_text())
+            return {k: v for k, v in data.items() if k in ("wide", "narrow") and isinstance(v, (int, float))}
+        except (OSError, ValueError, AttributeError):
+            return {}
+
+    class Choices(OptionList):
+        """A click highlights an entry, a double click switches to it."""
+
+        async def _on_click(self, event):
+            # Not OptionList's own handler too: it selects on any click.
+            event.prevent_default()
+            option = event.style.meta.get("option")
+            if option is None or self._options[option].disabled:
+                return
+            self.highlighted = option
+            if event.chain >= 2:
+                self.action_select()
+
+    class Divider(Static):
+        """The rule between the list and the details: a vertical line side
+        by side, a horizontal one stacked. Dragging it resizes the panes."""
+
+        def render(self):
+            if self.screen.has_class("-narrow"):
+                return "─" * self.size.width
+            return "\n".join("│" * self.size.height)
+
+        def on_mouse_down(self, event):
+            self.capture_mouse()
+            self.add_class("-dragging")
+            event.stop()
+
+        def on_mouse_move(self, event):
+            if self.has_class("-dragging"):
+                self.app.drag_split(event.screen_x, event.screen_y)
+
+        def on_mouse_up(self, event):
+            if self.has_class("-dragging"):
+                self.release_mouse()
+                self.remove_class("-dragging")
+                self.app.save_split()
+                event.stop()
+
     class Picker(App):
         ENABLE_COMMAND_PALETTE = False
         HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (NARROW, "-wide")]
@@ -899,10 +946,10 @@ def cmd_pick(provider, args):
         #body {{ height: 1fr; layout: horizontal; }}
         .head {{ height: 1; text-wrap: nowrap; text-overflow: ellipsis; }}
         #left {{ width: 40%; min-width: 30; layout: vertical; background: ansi_default; }}
-        #right {{
-            width: 1fr; layout: vertical; background: ansi_default;
-            border-left: solid ansi_bright_black; padding-left: 1;
-        }}
+        #right {{ width: 1fr; layout: vertical; background: ansi_default; padding-left: 1; }}
+        /* The rule between the panes: drag it with the mouse. */
+        Divider {{ width: 1; height: 1fr; background: ansi_default; color: ansi_bright_black; }}
+        Divider:hover, Divider.-dragging {{ color: ansi_{ACCENT}; }}
         #prompt {{ height: 1; layout: horizontal; }}
         #count {{ width: auto; }}
         #caret {{ width: 2; color: ansi_{ACCENT}; text-style: bold; }}
@@ -932,17 +979,16 @@ def cmd_pick(provider, args):
         #keys {{ height: 1; }}
         Screen.-narrow #body {{ layout: vertical; }}
         Screen.-narrow #left {{ width: 100%; height: 45%; min-height: 6; }}
-        Screen.-narrow #right {{
-            width: 100%; height: 1fr; padding-left: 0;
-            border-left: none; border-top: solid ansi_bright_black;
-        }}
+        Screen.-narrow #right {{ width: 100%; height: 1fr; padding-left: 0; }}
+        Screen.-narrow Divider {{ width: 100%; height: 1; }}
         /* Short: no spare rows. Short and narrow: one pane at a time,
            ^o flips between the list and the details. */
         Screen.-short #keys {{ display: none; }}
         Screen.-short.-narrow #left {{ height: 1fr; min-height: 0; }}
         Screen.-short.-narrow #right {{ display: none; }}
+        Screen.-short.-narrow Divider {{ display: none; }}
         Screen.-short.-narrow.-details #left {{ display: none; }}
-        Screen.-short.-narrow.-details #right {{ display: block; border-top: none; }}
+        Screen.-short.-narrow.-details #right {{ display: block; }}
         """
         BINDINGS = [
             Binding("enter", "choose", priority=True),
@@ -970,7 +1016,8 @@ def cmd_pick(provider, args):
             yield Static(id="title")
             with Container(id="body"):
                 with Container(id="left"):
-                    yield OptionList()
+                    yield Choices()
+                yield Divider()
                 with Container(id="right"):
                     yield Static(id="details-head", classes="head")
                     with VerticalScroll(id="preview-box"):
@@ -982,12 +1029,50 @@ def cmd_pick(provider, args):
                 yield Static(id="count")
             yield Static(id="keys")
 
+        # ------------------------------------------------------- pane split
+
+        split = load_split()
+
+        def apply_split(self):
+            """The list's share of the body, as last dragged (in percent),
+            per layout; the CSS default until then."""
+            left = self.query_one("#left")
+            narrow = self.screen.has_class("-narrow")
+            value = self.split.get("narrow" if narrow else "wide")
+            if narrow:
+                left.styles.width = None
+                left.styles.height = f"{value:.2f}%" if value and not self.one_panel() else None
+            else:
+                left.styles.height = None
+                left.styles.width = f"{value:.2f}%" if value else None
+            self.query_one(Divider).refresh()
+
+        def drag_split(self, x, y):
+            body = self.query_one("#body").region
+            if not body.width or not body.height:
+                return
+            if self.screen.has_class("-narrow"):
+                rows = min(max(y - body.y, 4), body.height - 4)
+                self.split["narrow"] = 100 * rows / body.height
+            else:
+                cols = min(max(x - body.x, 20), body.width - 20)
+                self.split["wide"] = 100 * cols / body.width
+            self.apply_split()
+            self.call_after_refresh(self.rerender)
+
+        def save_split(self):
+            try:
+                split_file.write_text(json.dumps(self.split))
+            except OSError:
+                pass
+
         def on_mount(self):
             self.details_head()
             self.query_one(OptionList).can_focus = False
             self.fill()
             self.key_bar()
             self.query_one(Input).focus()
+            self.call_after_refresh(self.apply_split)
             self.warm()
 
         def key_bar(self):
@@ -1176,6 +1261,8 @@ def cmd_pick(provider, args):
             self.counter()
             self.title_bar()
             self.key_bar()
+            # The breakpoint classes are set by now: narrow or wide split.
+            self.call_after_refresh(self.apply_split)
             # After the new layout has been applied.
             self.set_timer(0.1, self.rerender)
 
