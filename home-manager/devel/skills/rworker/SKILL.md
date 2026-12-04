@@ -6,13 +6,13 @@ description: Use a short-lived OpenStack build VM or a GitHub-hosted rworker for
 # rworker
 
 OpenStack ad-hoc workers are disposable VMs (16 vCPU / 32 GiB / 150 GiB by default)
-booted from the nixbot worker image. Everything except the boot partition
+booted from the rworker image. Everything except the boot partition
 is encrypted with a key that exists only in the worker's RAM; a reboot or
 `down` destroys the data. A worker expires on its own after its TTL
 (default 2 h, at most 24 h), so a forgotten one does not run forever; one
 still in use at expiry (SSH sessions, builds, load) is kept until it has
 been idle for 1 h, never past its maximum lifetime. At
-most 10 exist at a time, sharing a quota with nixbot's own build pool.
+most 10 exist at a time, sharing a quota with Circus's own build pool.
 
 OpenStack workers are reached over NetBird or Tailscale (both joined; the client uses whichever answers). You log in as
 `rworker` (every worker kind; older ones `agent`/`rworker-build`) with your own SSH key; jobs live in `/var/lib/rworker/jobs` (`RWORKER_JOBS_DIR`, group `rworker`); the worker's host
@@ -78,7 +78,7 @@ rworker down "$w"
 - `prune [NAME...] [--all] [--yes] [--dry-run]` deletes several ad-hoc
   workers: the named ones, else all of yours; `--all` every ad-hoc worker.
   It asks first; pass `--yes` in scripts. Pool workers are never pruned.
-- `ls` lists all workers (ad-hoc and nixbot's pool, `KIND` tells them
+- `ls` lists all workers (ad-hoc and Circus's pool, `KIND` tells them
   apart) with owner, creating agent, topic and expiry (`-o wide` adds the
   agent id, flavor, IP and cwd). `ls`, `logs` and `events` filter with the
   regexes `--agent` (claude, codex, ...), `--agent-id` (a Concord id) and
@@ -167,7 +167,7 @@ for one-shot workers, bounded watches, and other CLI equivalents.
   the repository's workload policy for deciding when to offload.
 - **Nix builds:** `nix build --max-jobs 0 --builders "$(rworker setup nix builder "$w")"
   .#pkg` builds on the worker and copies the result back. The worker
-  substitutes from cache.nixos.org and nixbot's store itself, and from the
+  substitutes from cache.nixos.org and Circus's store itself, and from the
   private S3 cache unless it was created with `--no-nix-cache`. Add
   `--option builders-use-substitutes true` so inputs are fetched on the
   worker instead of being copied up from here.

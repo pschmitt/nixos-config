@@ -22,7 +22,7 @@ Never grow the README to hold a manual.
 In this order. Drop a section only if it has nothing to say.
 
 1. **Header block** (HTML, centred): logo (`assets/…`, with `width` and `alt`), then a badge row
-   (nixbot, plus HACS or similar only if it applies), then `<h1 align="center">name</h1>`, then a
+   (Circus, plus HACS or similar only if it applies), then `<h1 align="center">name</h1>`, then a
    centred one- or two-sentence tagline. For a dashboard-like project, a `<picture>` with a dark
    and a light screenshot follows.
 2. **Pitch** (optional, rbw style): 2-4 sentences on the problem and how this project differs,
