@@ -945,7 +945,7 @@ impl App {
         *self.list.offset_mut() = start;
         let items = self.hits.iter().skip(start).take(size).map(|hit| {
             let row = &self.rows[hit.index];
-            let (icon, color) = provider(row.kind);
+            let (icon, color) = provider(row.kind, &row.key.0);
             let live = if self.active.contains_key(&row.key) {
                 "●"
             } else {
@@ -986,7 +986,7 @@ impl App {
             return;
         };
         let row = &self.rows[index];
-        let (icon, color) = provider(row.kind);
+        let (icon, color) = provider(row.kind, &row.key.0);
         let panel = block(
             " Conversation ",
             if self.focus == Focus::Preview {
@@ -1125,8 +1125,10 @@ fn search_label(row: &Session, claims: &Claims) -> String {
     )
 }
 
-fn provider(kind: Kind) -> (&'static str, Color) {
+fn provider(kind: Kind, agent: &str) -> (&'static str, Color) {
     match kind {
+        // Same violet (xterm 141) as the work account badge in the Claude status line.
+        Kind::Claude if agent == "claude-work" => ("\u{ec82}", Color::Rgb(175, 135, 255)),
         Kind::Agy => ("󰊭", Color::Rgb(139, 181, 255)),
         Kind::Claude => ("\u{ec82}", Color::Rgb(245, 165, 130)),
         Kind::Codex => ("\u{ec81}", VIOLET),
