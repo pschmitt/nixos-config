@@ -232,11 +232,6 @@ let
         lib.mapAttrsToList (name: file: ''
           # Managed Hermes homes require these directories before startup.
           install -d -m 0750 "$profiles/${name}"/{cron,sessions,logs,memories}
-          ${lib.optionalString (name == "anika") ''
-            # Share the main profile's learned HA guidance without its other skills or memories.
-            install -d -m 0750 "$profiles/${name}/skills"
-            ln -sfnT "${config.services.hermes-agent.stateDir}/.hermes/skills/ha" "$profiles/${name}/skills/ha"
-          ''}
           install -m 0640 ${file} "$profiles/${name}/config.yaml"
           install -m 0600 ${config.sops.templates."hermes/profile-${name}.env".path} "$profiles/${name}/.env"
           ${lib.optionalString (lib.elem "homeassistant" hermesProfiles.${name}.plugins.enabled) ''
