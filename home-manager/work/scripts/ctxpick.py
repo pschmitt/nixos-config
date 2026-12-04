@@ -1220,6 +1220,64 @@ def choose(provider, chosen, args):
         print(chosen, flush=True)
 
 
+def facet_values(provider):
+    """{facet: {values}} over all entries, in display order."""
+    values = {}
+    for name in provider.names:
+        for facet, value in provider.facets(name).items():
+            if value:
+                values.setdefault(facet, set()).add(value)
+    return values
+
+
+def resolve_only(provider, terms):
+    """The facet filter that --only TERMS ask for ({facet: {values}}). A
+    term is FACET=VALUE or a bare VALUE of any facet (the first that has it:
+    "prod" is a stage, "rancher" a group). Values of one facet are or'ed,
+    facets and'ed. Raises ValueError on a value no entry has."""
+    values = facet_values(provider)
+    chosen = {}
+    for term in terms:
+        for word in term.split(","):
+            facet, _, value = word.rpartition("=")
+            found = None
+            for f, vals in values.items():
+                if facet and f != facet:
+                    continue
+                hit = next((v for v in vals if v.lower() == value.lower()), None)
+                if hit:
+                    found = (f, hit)
+                    break
+            if not found:
+                raise ValueError(word)
+            chosen.setdefault(found[0], set()).add(found[1])
+    return chosen
+
+
+def facet_wanted(provider, chosen):
+    """A predicate: whether a name passes the facet filter CHOSEN."""
+    if not chosen:
+        return None
+
+    def wanted(name):
+        facets = provider.facets(name)
+        return all(facets.get(f) in vals for f, vals in chosen.items() if vals)
+    return wanted
+
+
+def ranked(provider, query, wanted=None):
+    """[(name, spans)] of the entries QUERY matches, in the order the picker
+    lists them: by group, the best matches first within one (as fzf)."""
+    found = []
+    for index, name in enumerate(provider.names):
+        if wanted and not wanted(name):
+            continue
+        result = match(query, name, provider.keywords(name)) if query.strip() else (0, [])
+        if result is not None:
+            found.append((provider.order[provider.group(name)], -result[0], index, name, result[1]))
+    return [(name, spans) for _, _, _, name, spans in sorted(found)]
+
+
 def cmd_linked(provider, args):
     """No TUI: the entry linked to the other tool's current one (kc --auto,
     osp --auto). Of several, the one with exactly its name, then one of the
@@ -1256,12 +1314,32 @@ def cmd_pick(provider, args):
     if args.linked:
         return cmd_linked(provider, args)
     query = args.query or ""
+    try:
+        only = resolve_only(provider, args.only or [])
+    except ValueError as err:
+        print(f"ctxpick: no facet has the value {err}; there are:", file=sys.stderr)
+        for facet, vals in facet_values(provider).items():
+            print(f"  {facet}: {' '.join(sorted(vals))}", file=sys.stderr)
+        return 2
+    wanted = facet_wanted(provider, only)
+    # kc -1 / osp -1: the first match, as the picker would highlight it.
+    if args.first:
+        if not query.strip() and not only:
+            print("ctxpick: --first needs a query (or --only)", file=sys.stderr)
+            return 2
+        found = ranked(provider, query, wanted)
+        if not found:
+            print(f"ctxpick: nothing matches {query!r}", file=sys.stderr)
+            return 1
+        choose(provider, found[0][0], args)
+        return 0
     # As fzf's --select-1: a query that leaves one entry needs no TUI.
     if args.select_1 and query.strip():
         # Exact matches first; only without any, the fuzzy ones.
-        found = [n for n in provider.names if matches(query, n, provider.keywords(n)) is not None]
+        pool = [n for n in provider.names if not wanted or wanted(n)]
+        found = [n for n in pool if matches(query, n, provider.keywords(n)) is not None]
         if not found:
-            found = [n for n in provider.names if match(query, n, provider.keywords(n)) is not None]
+            found = [n for n in pool if match(query, n, provider.keywords(n)) is not None]
         if len(found) == 1:
             choose(provider, found[0], args)
             return 0
@@ -1521,8 +1599,8 @@ def cmd_pick(provider, args):
         # ------------------------------------------------------- pane split
 
         split = load_split()
-        # ^t: {facet: {values}}, nothing chosen: no filter.
-        facet_filter = {}
+        # ^t: {facet: {values}}, nothing chosen: no filter; --only presets it.
+        facet_filter = only
 
         def check_action(self, action, parameters):
             # The picker's keys (priority ones too) are not the dialog's;
@@ -1531,8 +1609,7 @@ def cmd_pick(provider, args):
             return not (action in own and isinstance(self.screen, ModalScreen))
 
         def wanted(self, name):
-            facets = provider.facets(name)
-            return all(facets.get(f) in values for f, values in self.facet_filter.items() if values)
+            return facet_wanted(provider, self.facet_filter)(name)
 
         def action_facets(self):
             counts = {}
@@ -1602,6 +1679,7 @@ def cmd_pick(provider, args):
         def on_mount(self):
             self.details_head()
             self.query_one(OptionList).can_focus = False
+            self.facet_bar()
             self.fill()
             self.key_bar()
             self.query_one(Input).focus()
@@ -1654,14 +1732,7 @@ def cmd_pick(provider, args):
             self.shown = []
             group = None
             # The best matches first within each group, as fzf ranks them.
-            found = []
-            for index, name in enumerate(names):
-                if self.facet_filter and not self.wanted(name):
-                    continue
-                result = match(text, name, provider.keywords(name)) if text.strip() else (0, [])
-                if result is not None:
-                    found.append((provider.order[provider.group(name)], -result[0], index, name, result[1]))
-            for _, _, _, name, spans in sorted(found):
+            for name, spans in ranked(provider, text, self.wanted if self.facet_filter else None):
                 tag = provider.group(name)
                 if tag != group:
                     group = tag
@@ -1915,6 +1986,10 @@ def main():
     pick.add_argument("query", nargs="?")
     pick.add_argument("--output", help="write the choice here, not to stdout")
     pick.add_argument("-1", "--select-1", action="store_true", help="no TUI when the query leaves one entry")
+    pick.add_argument("--first", action="store_true",
+                      help="no TUI: the first match of the query, as the picker lists it")
+    pick.add_argument("--only", action="append", metavar="[FACET=]VALUE",
+                      help="preset the ^t filter: a value of any facet (prod, rancher, a region...); repeatable, comma-separated")
     pick.add_argument("--linked", action="store_true",
                       help="no TUI: the entry linked to the other tool's current one")
     pick.set_defaults(fn=cmd_pick)
