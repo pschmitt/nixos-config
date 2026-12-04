@@ -153,14 +153,6 @@ lib.mkMerge [
             root = inputs.pschmitt-dev.packages.${pkgs.stdenv.hostPlatform.system}.default;
           };
         };
-
-        "y.${config.domains.main}" = {
-          enableACME = true;
-          forceSSL = true;
-          locations."/" = {
-            return = "301 https://raw.githubusercontent.com/pschmitt/yadm-init/main/init.sh";
-          };
-        };
       })
       config.services.http-static.extraVirtualHosts
     ];
