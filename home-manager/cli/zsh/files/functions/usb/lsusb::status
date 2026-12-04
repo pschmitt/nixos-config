@@ -548,7 +548,7 @@ then
   local -a fields out
   local -i cols=0 rest=0 w budget k
   local -a widths=(0 0 0 0)
-  local head='WHERE / WHAT'$'\t''USB'$'\t''POWER'$'\t''USED BY'$'\t''HEALTH'
+  local head='DEVICE'$'\t''USB'$'\t''POWER'$'\t''USED BY'$'\t''HEALTH'
   [[ -t 1 ]] && cols=${COLUMNS:-$(tput cols 2>/dev/null)}
   for line in $head $prow
   do
