@@ -954,7 +954,8 @@ impl App {
             let mut spans = vec![
                 accent(live, MINT),
                 dim(format!(" {:>8}  ", sessions::relative_time(row.stamp))),
-                accent(format!("{icon} {}  ", row.key.0), color),
+                accent(icon, color),
+                Span::styled(format!(" {}  ", row.key.0), Style::default().fg(TEXT)),
             ];
             if inner.width >= 52 {
                 spans.push(dim(format!("{}  ", truncate(row.folder(), 16))));
@@ -1102,7 +1103,10 @@ impl App {
             match kind {
                 Some(kind) => {
                     let (icon, color) = provider(kind, &option);
-                    ListItem::new(Line::from(accent(format!("{icon} {option}"), color)))
+                    ListItem::new(Line::from(vec![
+                        accent(icon, color),
+                        Span::raw(format!(" {option}")),
+                    ]))
                 }
                 None => ListItem::new(Line::from(accent(option, TEXT))),
             }
