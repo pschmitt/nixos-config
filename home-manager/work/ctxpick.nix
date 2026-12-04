@@ -8,6 +8,7 @@ let
       openstacksdk
       pyyaml
       rich
+      setproctitle
       textual
     ];
     flakeIgnore = [
