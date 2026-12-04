@@ -80,7 +80,7 @@ __lsusb_attr() {
 }
 
 # Per-device facts, keyed by sysfs name (usb1, 1-2, 1-2.2.1, ...)
-local -A f_own f_hasprod
+local -A f_own f_hasprod f_cls
 local -A f_id f_name f_speed f_power f_pm f_drv f_up f_stats f_oc
 local -A f_ports f_self f_mA f_ctrl f_ctype peer
 local -a devs
@@ -144,10 +144,15 @@ do
   [[ -n $REPLY ]] && f_pm[$name]+=" ($REPLY)"
 
   # Interface drivers, deduplicated ("usbfs" = claimed by userspace/VM).
+  # and interface classes ("cc/ss/pp") for the device type icon
   drivers=()
+  f_cls[$name]=
   for intf in $dpath/$name:*(N)
   do
     [[ -e $intf/driver ]] && drivers+=(${${:-$intf/driver}:A:t})
+    __lsusb_attr $intf/bInterfaceClass; f_cls[$name]+=" $REPLY"
+    __lsusb_attr $intf/bInterfaceSubClass; f_cls[$name]+="/$REPLY"
+    __lsusb_attr $intf/bInterfaceProtocol; f_cls[$name]+="/$REPLY"
   done
   f_drv[$name]=${(j:,:)${(u)drivers}}
 
@@ -390,9 +395,62 @@ then
     n=${n//(#i)(,|) (Inc.|Corp.|Co., Ltd.|Ltd.|Ltd|Corporation)( |)/ }
     n=${(j: :)${(s: :)n}}
     [[ $n == *(#i)hub ]] && n="${${n% *}% USB[0-9.]#} hub"
+    # The Coral Edge TPU has no name strings and no hwdb product entry
+    [[ ${f_id[$1]} == (18d1:9302|1a6e:089a) ]] && (( ! $+f_hasprod[$1] )) && n="Google Coral Edge TPU" && f_hasprod[$1]=1
     # No product name anywhere: only the vendor is left
     (( $+f_hasprod[$1] )) || n+=" (${f_id[$1]})"
     REPLY=$n
+  }
+
+  # Nerd Font icons for the device type (from the USB interface classes
+  # and the name) and, where Nerd Fonts has one, the manufacturer's logo.
+  __lsusb_icons() {
+    local d=$1 cls=" ${f_cls[$1]} " id=${f_id[$1]} t b
+    local n="${f_own[$1]} ${f_name[$1]}"
+    case $n in
+      *(#i)(sdr|rtl28|dvb)*) t=$'\U000f1119' ;;                   # md-antenna
+      *(#i)(zigbee|zbt-|conbee|skyconnect|thread)*) t=$'\U000f0d41' ;; # md-zigbee
+      *(#i)(rfx|433)*) t=$'\U000f043b' ;;                          # md-radio_tower
+      *(#i)(ups|ellipse|eaton|apc )*) t=$'\U000f12a6' ;;          # md-battery_charging_high
+      *(#i)(coral|edge tpu)*) t=$'\U000f061a' ;;                   # md-chip
+      *(#i)(fingerprint|goodix|broadcom*58200|validity|elan*fp)*) t=$'\U000f0237' ;; # md-fingerprint
+    esac
+    [[ -z $t && ( $id == 18d1:9302 || $id == 1a6e:089a ) ]] && t=$'\U000f061a'
+    if [[ -z $t ]]
+    then
+      case $cls in
+        *' 09/'*) t=$'\U000f11f0' ;;                    # md-usb_port (hub)
+        *' e0/01/01 '*) t=$'\U000f00af' ;;              # md-bluetooth
+        *' ff/42/01 '*|*' 06/01/01 '*) t=$'\U000f011c' ;; # md-cellphone (adb, MTP/PTP)
+        *' 08/'*) t=$'\U000f02ca' ;;                    # md-harddisk
+        *' 0e/'*) t=$'\U000f05a0' ;;                    # md-webcam
+        *' 01/'*) t=$'\U000f04c3' ;;                    # md-speaker
+        *' 07/'*) t=$'\U000f042a' ;;                    # md-printer
+        *' 02/06/'*|*' 02/0d/'*) t=$'\U000f0200' ;;     # md-ethernet
+        *' 03/01/02 '*) t=$'\U000f037d' ;;              # md-mouse
+        *' 03/'*) t=$'\U000f030c' ;;                    # md-keyboard
+        *' 02/'*|*' 0a/'*) t=$'\U000f065c' ;;           # md-serial_port
+        *) t=$'\U000f0553' ;;                           # md-usb
+      esac
+      [[ ${f_drv[$1]} == (r8152|ax88179_178a|cdc_ether|cdc_ncm) ]] && t=$'\U000f0200'
+      [[ ${f_drv[$1]} == (ftdi_sio|cp210x|ch341|pl2303) ]] && t=$'\U000f065c'
+    fi
+    case ${id%%:*} in
+      18d1|1a6e) b=$'\U000f02ad' ;;   # md-google
+      05ac) b=$'\U000f0035' ;;        # md-apple
+      045e) b=$'\U000f0372' ;;        # md-microsoft
+      1949) b=$'\uf270' ;;            # fa-amazon
+      2e8a) b=$'\U000f043f' ;;        # md-raspberry_pi
+      054c) b=$'\U000f0414' ;;        # md-sony_playstation
+      057e) b=$'\U000f07e1' ;;        # md-nintendo_switch
+      28de) b=$'\U000f04d3' ;;        # md-steam
+      2341|2a03) b=$'\ue733' ;;       # dev-arduino
+      1d6b) b=$'\U000f033d' ;;        # md-linux
+    esac
+    [[ -z $b && $n == *(#i)nabu\ casa* ]] && b=$'\U000f07d0'  # md-home_assistant
+    # Android phones without a logo of their own
+    [[ -z $b && $t == $'\U000f011c' && $cls == *' ff/42/01 '* ]] && b=$'\U000f0032'
+    REPLY="${t}${b:+ $b} "
   }
 
   # Port number of a device on its hub: N-x.y.P -> P, N-P -> P
@@ -414,7 +472,9 @@ then
     if ! (( $+members[$node] ))
     then
       __lsusb_short $node
-      __lsusb_device_row $node "d${sep}${prefix}${connector}${portlabel}${sep}${REPLY}${sep}"
+      local dname=$REPLY
+      __lsusb_icons $node
+      __lsusb_device_row $node "d${sep}${prefix}${connector}${portlabel}${REPLY}${sep}${dname}${sep}"
       return
     fi
 
@@ -426,10 +486,12 @@ then
 
     if [[ $self == root ]]
     then
-      label="c${sep}${sep}controller ${${f_ctrl[$node]:t}#0000:}${sep}"
+      label="c${sep}"$'\U000f08ae'" ${sep}controller ${${f_ctrl[$node]:t}#0000:}${sep}"
     else
       __lsusb_short $node
-      label="h${sep}${prefix}${connector}${portlabel}${sep}${REPLY}${sep} (${nports} ports, ${self}-powered)"
+      local hname=$REPLY
+      __lsusb_icons $node
+      label="h${sep}${prefix}${connector}${portlabel}${REPLY}${sep}${hname}${sep} (${nports} ports, ${self}-powered)"
     fi
     health=
     if [[ $self == bus ]] && (( f_mA[$node] > 400 ))
@@ -498,11 +560,12 @@ then
   # Four more columns, each preceded by two spaces
   (( rest = ${(j:+:)widths} + 4 * 2 ))
   # Colors for the parts of the first column and the health column
-  local c_tree c_port c_dim c_dev c_hub c_ctrl c_warn c_ok r
+  local c_tree c_port c_dim c_dev c_hub c_ctrl c_warn c_ok c_icon r
   if [[ -t 1 && -z ${NO_COLOR:-} ]]
   then
     c_tree=$'\e[90m' c_port=$'\e[34m' c_dim=$'\e[2m' c_dev=$'\e[0;37m'
     c_hub=$'\e[1;33m' c_ctrl=$'\e[1;35m' c_warn=$'\e[1;31m' c_ok=$'\e[32m'
+    c_icon=$'\e[36m'
     r=$'\e[0m'
   fi
 
@@ -535,9 +598,20 @@ then
     then
       glyphs=${(M)ltree##[│├└─ ]#}
       lport=${ltree#$glyphs}
+      # "port N: <icons>" -> blue port, cyan icons
+      local licons=
+      if [[ $lport == *': '* ]]
+      then
+        licons=${lport#*: }
+        lport="${lport%%: *}: "
+      else
+        licons=$lport
+        lport=
+      fi
       lport=${lport/ (internal)/${r}${c_dim} (internal)${r}${c_port}}
       [[ -n $glyphs ]] && glyphs="${c_tree}${glyphs}${r}"
       [[ -n $lport ]] && lport="${c_port}${lport}${r}"
+      [[ -n ${licons// } ]] && lport+="${c_icon}${licons}${r}"
       case $kind in
         c) lname="${c_ctrl}${lname}${r}" ;;
         h) lname="${c_hub}${lname}${r}" ;;
@@ -561,7 +635,7 @@ then
   } | tsvtool pretty -E -F -w ${r:+-k}
 
   unfunction __lsusb_attr __lsusb_sorted __lsusb_hub_summary __lsusb_speed \
-    __lsusb_device_row __lsusb_portnum __lsusb_phys __lsusb_short
+    __lsusb_device_row __lsusb_portnum __lsusb_phys __lsusb_short __lsusb_icons
   return 0
 fi
 
