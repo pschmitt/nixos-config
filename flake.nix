@@ -603,7 +603,12 @@
               # srvos' terminfo set, unless the host installs all terminfo anyway:
               # both would add ghostty's, and system-path warns about the collision.
               (
-                { config, lib, ... }@args:
+                {
+                  config,
+                  lib,
+                  pkgs,
+                  ...
+                }@args:
                 {
                   environment.systemPackages = lib.mkIf (
                     !config.environment.enableAllTerminfo
