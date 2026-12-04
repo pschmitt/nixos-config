@@ -529,11 +529,11 @@ then
       c=${at[$n]:-}
       if [[ -z $c ]]
       then
-        prow+=("e${sep}${prefix}${child_prefix}${last[1]}port ${n}: ${sep}-${sep}"$'\t\t\t\t')
+        prow+=("e${sep}${prefix}${child_prefix}${last[1]}port ${n} ${sep}-${sep}"$'\t\t\t\t')
         continue
       fi
-      local where="port ${n}: "
-      [[ ${f_ctype[$c]} == hardwired ]] && where="port ${n} (internal): "
+      local where="port ${n} "
+      [[ ${f_ctype[$c]} == hardwired ]] && where="port ${n} (internal) "
       __lsusb_phys $c "${prefix}${child_prefix}" "${last[1]}" "${last[2]}" "$where"
     done
   }
@@ -628,17 +628,17 @@ then
     then
       glyphs=${(M)ltree##[│├└─ ]#}
       lport=${ltree#$glyphs}
-      # "port N: <icons>" -> blue port, cyan icons
+      # "port N <icons>" -> blue port, cyan icons
       local licons=
-      if [[ $lport == *': '* ]]
+      if [[ $lport =~ '^(port [0-9]+( \(internal\))? )(.*)$' ]]
       then
-        licons=${lport#*: }
-        lport="${lport%%: *}: "
+        lport=$match[1]
+        licons=$match[3]
       else
         licons=$lport
         lport=
       fi
-      lport=${lport/ (internal)/${r}${c_dim} (internal)${r}${c_port}}
+      lport=${lport/' (internal)'/${r}${c_dim} (internal)${r}${c_port}}
       [[ -n $glyphs ]] && glyphs="${c_tree}${glyphs}${r}"
       [[ -n $lport ]] && lport="${c_port}${lport}${r}"
       [[ -n ${licons// } ]] && lport+="${c_icon}${licons}${r}"
