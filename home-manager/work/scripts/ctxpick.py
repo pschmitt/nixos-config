@@ -1961,6 +1961,19 @@ def cmd_pick(provider, args):
     os._exit(0 if chosen else 1)
 
 
+def set_title(args):
+    """Name the process as the command that ran it (kc, osp), not
+    python3.14: tmux names windows after it."""
+    title = "ctxpick"
+    if getattr(args, "fn", None) is cmd_pick:
+        title = {"kubernetes": "kc", "openstack": "osp"}.get(args.mode, title)
+    try:
+        import setproctitle
+    except ImportError:
+        return
+    setproctitle.setproctitle(title)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__.splitlines()[0],
@@ -1998,6 +2011,7 @@ def main():
     credentials.add_argument("--refresh", action="store_true")
     credentials.set_defaults(fn=cmd_credentials)
     args = parser.parse_args()
+    set_title(args)
     try:
         provider = PROVIDERS[args.mode]([g for g in args.group_order.split(",") if g])
     except (OSError, subprocess.SubprocessError, ValueError) as error:
