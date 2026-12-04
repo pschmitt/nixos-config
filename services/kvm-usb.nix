@@ -162,6 +162,13 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
+    # The AIS SDR belongs to the VM: without this the host's DVB driver binds
+    # it on every re-enumeration before the passthrough takes it back.
+    boot.blacklistedKernelModules = lib.optionals (
+      lib.elem "0bda:2838" (lib.attrValues cfg.devices)
+      || lib.elem "0bda:2832" (lib.attrValues cfg.devices)
+    ) [ "dvb_usb_rtl28xxu" ];
+
     environment.systemPackages = [
       virtHotplug
       ensurePassthrough
