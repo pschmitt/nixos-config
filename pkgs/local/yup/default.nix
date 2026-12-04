@@ -1,6 +1,7 @@
 {
   coreutils,
   git,
+  jq,
   gnused,
   hostname,
   nh,
@@ -15,6 +16,7 @@ writeShellApplication {
   runtimeInputs = [
     coreutils
     git
+    jq
     gnused
     hostname
     nh

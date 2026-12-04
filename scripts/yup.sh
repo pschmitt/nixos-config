@@ -16,7 +16,10 @@ Options:
   -d, --dirty      Deploy the working tree as it is, uncommitted changes
                    included: no git switch or pull locally, and remote
                    hosts build the copied tree instead of GitHub
-                   (-t, --tree are aliases)
+                   (-t, --tree are aliases). Uncommitted or unpushed
+                   changes in the private checkout are included too
+      --no-private Build the private input pinned in flake.lock even when
+                   the private checkout has local changes
   -u, --update     Update the flake inputs of the checkout first (implies
                    --dirty for remote hosts). The lock file is not committed
   -L, --print-build-logs
@@ -30,7 +33,8 @@ EXTRA-ARGS go to nh os switch (for example --show-trace). With
 --store-path PATH, the prebuilt closure is activated with nixos-rebuild.
 
 The checkout is NIXOS_CONFIG_DIR, the repository this script lives in,
-/etc/nixos or ~/devel/private/pschmitt/nixos-config.git, in this order.
+/etc/nixos or ~/devel/private/pschmitt/nixos-config.git, in this order. The
+private checkout is PRIVATE_CONFIG_DIR or nixos-config-private.git next to it.
 EOF
 }
 
@@ -117,6 +121,55 @@ checkout_main() {
   git -C "$repo_dir" pull --rebase --autostash
 }
 
+find_private_dir() {
+  local repo_dir="$1"
+
+  if [[ -n "${PRIVATE_CONFIG_DIR:-}" ]]
+  then
+    printf '%s\n' "$PRIVATE_CONFIG_DIR"
+    return 0
+  fi
+
+  printf '%s/nixos-config-private.git\n' "$(dirname "$(cd "$repo_dir" && pwd -P)")"
+}
+
+# Use the private checkout instead of the locked input when it has
+# uncommitted changes or commits on top of the locked revision. A checkout
+# that is behind the lock (or diverged from it) would deploy older private
+# config, so that keeps the lock and warns.
+private_override_dir() {
+  local repo_dir="$1" private_dir locked_rev head_rev
+
+  private_dir="$(find_private_dir "$repo_dir")"
+  if ! git -C "$private_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1
+  then
+    return 0
+  fi
+
+  if [[ -n "$(git -C "$private_dir" status --porcelain)" ]]
+  then
+    printf 'Including uncommitted changes of %s\n' "$private_dir" >&2
+    printf '%s\n' "$private_dir"
+    return 0
+  fi
+
+  locked_rev="$(jq -r '.nodes["nixos-config-private"].locked.rev // empty' "${repo_dir}/flake.lock")"
+  head_rev="$(git -C "$private_dir" rev-parse HEAD)"
+  if [[ -z "$locked_rev" || "$head_rev" == "$locked_rev" ]]
+  then
+    return 0
+  fi
+
+  if git -C "$private_dir" merge-base --is-ancestor "$locked_rev" "$head_rev" 2>/dev/null
+  then
+    printf 'Including commits of %s that flake.lock does not pin yet\n' "$private_dir" >&2
+    printf '%s\n' "$private_dir"
+    return 0
+  fi
+
+  printf 'Warning: %s is not ahead of the locked revision, using flake.lock\n' "$private_dir" >&2
+}
+
 has_store_path() {
   local arg
 
@@ -160,8 +213,15 @@ deploy_local() {
     return "$rc"
   fi
 
+  local private_build_dir="" override=()
+
   build_dir="$("${repo_dir}/scripts/copy-to-nix-tmp.sh" nixos)" || return 1
-  cmd="$(nh_switch_cmd "$build_dir" "$host" "$@")"
+  if [[ -n "$PRIVATE_DIR" ]]
+  then
+    private_build_dir="$("${repo_dir}/scripts/copy-to-nix-tmp.sh" --source "$PRIVATE_DIR" nixos-private)" || return 1
+    override=(--override-input nixos-config-private "path:${private_build_dir}")
+  fi
+  cmd="$(nh_switch_cmd "$build_dir" "$host" "${override[@]}" "$@")"
 
   if [[ -n "${NO_TTY:-}" ]]
   then
@@ -170,7 +230,7 @@ deploy_local() {
     bash -c "$cmd" || rc=$?
   fi
 
-  rm -rf -- "$build_dir"
+  rm -rf -- "$build_dir" ${private_build_dir:+"$private_build_dir"}
   return "$rc"
 }
 
@@ -184,15 +244,23 @@ deploy_remote_tree() {
     return "$rc"
   fi
 
+  local private_build_dir="" override=()
+
   build_dir="$("${repo_dir}/scripts/copy-to-nix-tmp.sh" --host "$host" nixos)" || return 1
+  if [[ -n "$PRIVATE_DIR" ]]
+  then
+    private_build_dir="$("${repo_dir}/scripts/copy-to-nix-tmp.sh" --host "$host" --source "$PRIVATE_DIR" nixos-private)" || return 1
+    override=(--override-input nixos-config-private "path:${private_build_dir}")
+  fi
   NO_TTY=1
-  cmd="$(nh_switch_cmd "$build_dir" "$host" "$@")"
+  cmd="$(nh_switch_cmd "$build_dir" "$host" "${override[@]}" "$@")"
 
   # The command is built (and quoted) here to run on the host.
   # shellcheck disable=SC2029
   ssh "$host" "$cmd" 2>&1 | redact_identifiers || rc=$?
 
-  ssh "$host" rm -rf -- "$build_dir"
+  # shellcheck disable=SC2029
+  ssh "$host" rm -rf -- "$build_dir" ${private_build_dir:+"$private_build_dir"}
   return "$rc"
 }
 
@@ -320,6 +388,8 @@ main() {
   UPDATE=""
   POWER_ACTION=""
   BUILD_LOGS=""
+  NO_PRIVATE=""
+  PRIVATE_DIR=""
   HOSTS=()
   LOCAL=""
   EXTRA_ARGS=()
@@ -338,6 +408,10 @@ main() {
         ;;
       -u|-f|--update|--flake-update)
         UPDATE=1
+        shift
+        ;;
+      --no-private)
+        NO_PRIVATE=1
         shift
         ;;
       -L|--print-build-logs)
@@ -391,6 +465,11 @@ main() {
     return 1
   fi
 
+  if [[ -n "$DIRTY" && -z "$NO_PRIVATE" ]]
+  then
+    PRIVATE_DIR="$(private_override_dir "$REPO_DIR")"
+  fi
+
   if [[ "${#HOSTS[@]}" -eq 0 ]]
   then
     update_local
@@ -398,9 +477,13 @@ main() {
   fi
 
   # Remote hosts only see a fresh lock file through the copied tree.
-  if [[ -n "$UPDATE" ]]
+  if [[ -n "$UPDATE" && -z "$DIRTY" ]]
   then
     DIRTY=1
+    if [[ -z "$NO_PRIVATE" ]]
+    then
+      PRIVATE_DIR="$(private_override_dir "$REPO_DIR")"
+    fi
   fi
 
   if [[ -z "$DIRTY" && -n "$BUILD_LOGS" ]]

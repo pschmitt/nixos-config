@@ -7,10 +7,10 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." >/dev/null 2>&1; pwd -P)"
 
 usage() {
   cat <<'EOF'
-Usage: copy-to-nix-tmp.sh [--host HOST] PREFIX
+Usage: copy-to-nix-tmp.sh [--host HOST] [--source DIR] PREFIX
 
 Creates a temporary build directory under /nix/tmp/<prefix>-builds, rsyncs the
-current repository into it, and prints the resulting path.
+current repository (or DIR) into it, and prints the resulting path.
 
 Examples:
   copy-to-nix-tmp.sh hm
@@ -19,6 +19,7 @@ EOF
 }
 
 target_host=""
+source_dir="$REPO_ROOT"
 
 while [[ $# -gt 0 ]]
 do
@@ -32,6 +33,15 @@ do
       if [[ -z "$target_host" ]]
       then
         echo "Error: --host requires a value" >&2
+        exit 2
+      fi
+      shift 2
+      ;;
+    --source)
+      source_dir="${2:-}"
+      if [[ -z "$source_dir" ]]
+      then
+        echo "Error: --source requires a value" >&2
         exit 2
       fi
       shift 2
@@ -120,7 +130,7 @@ then
     --exclude 'build/' \
     --exclude 'result' \
     --exclude 'private/' \
-    "${REPO_ROOT}/" "${target_host}:${build_dir}/"
+    "${source_dir}/" "${target_host}:${build_dir}/"
 else
   build_dir="$(create_build_dir_local)"
   rsync -az --delete --delete-excluded \
@@ -129,7 +139,7 @@ else
     --exclude 'build/' \
     --exclude 'result' \
     --exclude 'private/' \
-    "${REPO_ROOT}/" "${build_dir}/"
+    "${source_dir}/" "${build_dir}/"
 fi
 
 printf '%s\n' "$build_dir"
