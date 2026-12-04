@@ -339,6 +339,9 @@
       inputs = {
         nixpkgs.follows = "nixpkgs";
         flake-utils.follows = "flake-utils";
+        # Its console-core reads /etc/console/config.toml, written for this
+        # console: build it from the same commit.
+        console.follows = "console";
       };
     };
 
