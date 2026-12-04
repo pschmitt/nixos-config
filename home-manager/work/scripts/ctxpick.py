@@ -432,14 +432,105 @@ class OpenStack(Provider):
         "SUSPENDED": "yellow",
     }
 
+    @staticmethod
+    def wlc_dir():
+        """Where the clouds.yaml of a workload cluster goes once fetched:
+        the runtime directory (memory, 0700, gone at logout)."""
+        base = os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache")
+        return pathlib.Path(base) / "ctxpick" / "wlc"
+
+    def wlc_file(self, name):
+        return self.wlc_dir() / f"{name}.yaml"
+
     def load(self):
         import yaml
 
-        path = os.environ.get("OS_CLIENT_CONFIG_FILE") or os.path.expanduser(
-            "~/.config/openstack/clouds.yaml"
-        )
+        # Not a workload cluster's file osp pointed OS_CLIENT_CONFIG_FILE at.
+        path = os.environ.get("OS_CLIENT_CONFIG_FILE") or ""
+        if not path or pathlib.Path(path).parent == self.wlc_dir():
+            path = os.path.expanduser("~/.config/openstack/clouds.yaml")
         with open(path) as f:
-            return {n: c or {} for n, c in ((yaml.safe_load(f) or {}).get("clouds") or {}).items()}
+            entries = {n: c or {} for n, c in ((yaml.safe_load(f) or {}).get("clouds") or {}).items()}
+        entries.update({n: c for n, c in self.workload_clouds().items() if n not in entries})
+        return entries
+
+    @staticmethod
+    def workload_clouds():
+        """A cloud per workload cluster of the kubeconfigs (their source
+        extension, set by the kubeconfig collector): its credentials are in
+        <cluster>-cloud-config on the management cluster, fetched when osp
+        switches to it (ctxpick openstack credentials)."""
+        try:
+            out = subprocess.run(["kubectl", "config", "view", "-o", "json"],
+                                 capture_output=True, text=True, timeout=10, check=True).stdout
+        except (OSError, subprocess.SubprocessError):
+            return {}
+        clouds = {}
+        for c in json.loads(out or "{}").get("contexts") or []:
+            ext = {e.get("name"): e.get("extension") or {} for e in (c.get("context") or {}).get("extensions") or []}
+            src, team = ext.get("pschmitt.dev/source") or {}, ext.get("cks.wiit-cloud.io/cluster") or {}
+            cluster = src.get("clusterName")
+            if src.get("source") != "wlc" or not cluster or not src.get("managementContext"):
+                continue
+            clouds[f"wlc-{cluster}"] = {
+                "group": "wlc",
+                "region_name": team.get("region"),
+                "auth": {"project_name": cluster},
+                "wlc": {
+                    "management": src["managementContext"],
+                    "namespace": f"{src.get('projectShortcut') or 'wlc'}-{src.get('workloadClusterObject')}",
+                    "secret": f"{cluster}-cloud-config",
+                    "context": c.get("name"),
+                },
+            }
+        return clouds
+
+    def credentials(self, name, refresh=False):
+        """The clouds.yaml of workload cluster NAME, fetched from its
+        management cluster (secret <cluster>-cloud-config, CAPO's identity)
+        with the cloud renamed to NAME; its path. Nothing is printed."""
+        import base64
+        import yaml
+
+        wlc = self.entries[name]["wlc"]
+        target = self.wlc_file(name)
+        if target.exists() and not refresh:
+            return target
+        contexts = subprocess.run(["kubectl", "config", "get-contexts", "-o", "name"],
+                                  capture_output=True, text=True, timeout=10, check=True).stdout.split("\n")
+        management = next((c for c in contexts if re.sub(r"^[^\w]+", "", c).strip() == wlc["management"]), None)
+        if not management:
+            raise ValueError(f"no kubeconfig context for the management cluster {wlc['management']}")
+        out = subprocess.run(
+            ["kubectl", "--context", management, "--request-timeout=20s", "--namespace", wlc["namespace"],
+             "get", "secret", wlc["secret"], "-o", "json"],
+            capture_output=True, text=True, timeout=120, check=False,
+        )
+        if out.returncode:
+            raise ValueError(f"cannot read {wlc['secret']} on {wlc['management']}: {short_error(out.stderr)}")
+        data = json.loads(out.stdout).get("data") or {}
+        clouds = (yaml.safe_load(base64.b64decode(data.get("clouds.yaml") or "")) or {}).get("clouds") or {}
+        if len(clouds) != 1:
+            raise ValueError(f"{wlc['secret']} has {len(clouds)} clouds, not one")
+        cloud = next(iter(clouds.values()))
+        directory = self.wlc_dir()
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(directory, 0o700)
+        if data.get("cacert"):
+            pem = base64.b64decode(data["cacert"])
+            # CAPO's cacert is base64 once more (LS0t... is "---").
+            if pem.startswith(b"LS0t"):
+                pem = base64.b64decode(pem)
+            if b"BEGIN CERTIFICATE" in pem:
+                cacert = directory / f"{name}.crt"
+                cacert.write_bytes(pem)
+                cloud["cacert"] = str(cacert)
+        temporary = directory / f".{name}.yaml.tmp"
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            yaml.safe_dump({"clouds": {name: cloud}}, f)
+        os.replace(temporary, target)
+        return target
 
     def group(self, name):
         conf = self.entries[name]
@@ -450,10 +541,16 @@ class OpenStack(Provider):
         """The OpenStack installation a cloud signs in to, from its identity
         endpoint: identity.openstack.de-west-01.wiit-cloud.io -> de-west-01,
         keystone-api.btu-001.gecgo.net -> btu-001."""
+        if "wlc" in self.entries[name]:
+            return self.entries[name].get("region_name")
         url = (self.entries[name].get("auth") or {}).get("auth_url") or ""
         host = re.sub(r"^[a-z]+://", "", url).split("/")[0].split(":")[0]
         labels = [x for x in host.split(".") if x not in ("identity", "openstack", "keystone", "keystone-api")]
         return labels[0] if labels else None
+
+    def auto_fetch(self, name):
+        # A workload cluster's credentials come with the switch (osp).
+        return "wlc" not in self.entries[name] or self.wlc_file(name).exists()
 
     def facets(self, name):
         return {
@@ -499,7 +596,14 @@ class OpenStack(Provider):
 
         data = {}
         try:
-            conn = openstack.connect(cloud=name)
+            if "wlc" in self.entries[name]:
+                from openstack.config import OpenStackConfig
+
+                self.credentials(name)  # ^r: fetched now if not yet
+                config = OpenStackConfig(config_files=[str(self.wlc_file(name))]).get_one(cloud=name)
+                conn = openstack.connection.Connection(config=config)
+            else:
+                conn = openstack.connect(cloud=name)
             conn.authorize()
         except Exception as error:  # noqa: BLE001 - shown to the user
             return {"error": short_error(error)}
@@ -579,7 +683,12 @@ class OpenStack(Provider):
             auth.get("project_id"), data, width,
         )
         if data is None:
-            out.append("\nloading…", style="italic bright_black")
+            wlc = self.entries[name].get("wlc")
+            if wlc and not self.auto_fetch(name):
+                out.append(f"\ncredentials from {wlc['management']} on switch; ^r fetches them now",
+                           style="italic bright_black")
+            else:
+                out.append("\nloading…", style="italic bright_black")
             return out
         if "error" in data:
             out.append(f"\n✗ {data['error']}\n", style="red")
@@ -1124,6 +1233,22 @@ def cmd_linked(provider, args):
     chosen = min(near, key=lambda n: (not provider.link_exact(n, other), provider.group(n) != group,
                                       provider.names.index(n)))
     choose(provider, chosen, args)
+    return 0
+
+
+def cmd_credentials(provider, args):
+    """osp: the clouds.yaml to use for NAME, when it is a workload cluster
+    (fetched from its management cluster): its path; nothing otherwise."""
+    if args.name not in provider.entries:
+        print(f"ctxpick: no cloud {args.name}", file=sys.stderr)
+        return 1
+    if "wlc" not in provider.entries.get(args.name, {}):
+        return 0
+    try:
+        print(provider.credentials(args.name, refresh=args.refresh))
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        print(f"ctxpick: {args.name}: {short_error(error)}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -1793,6 +1918,10 @@ def main():
     pick.add_argument("--linked", action="store_true",
                       help="no TUI: the entry linked to the other tool's current one")
     pick.set_defaults(fn=cmd_pick)
+    credentials = sub.add_parser("credentials", help="openstack: the clouds.yaml of a workload cluster")
+    credentials.add_argument("name")
+    credentials.add_argument("--refresh", action="store_true")
+    credentials.set_defaults(fn=cmd_credentials)
     args = parser.parse_args()
     try:
         provider = PROVIDERS[args.mode]([g for g in args.group_order.split(",") if g])
