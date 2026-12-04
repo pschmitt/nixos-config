@@ -161,6 +161,41 @@ def cut(text, width):
     return text if len(text) <= width else text[: width - 1] + "…"
 
 
+def cut_middle(text, width):
+    """TEXT cut in the middle: node names share their cluster's prefix and
+    differ at the end, so both ends stay."""
+    text = text or ""
+    if len(text) <= width:
+        return text
+    if width < 2:
+        return text[:width]
+    tail = (width - 1) // 2
+    return text[: width - 1 - tail] + "…" + (text[-tail:] if tail else "")
+
+
+# Node roles as a preview shows them: short, and without the ones another
+# role already implies.
+ROLE_NAMES = {
+    "control-plane": "cp",
+    "controlplane": "cp",
+    "storage-controller": "storage",
+    "loadbalancer": "lb",
+    "infrastructure": "infra",
+}
+ROLES_W = 16
+
+
+def short_roles(roles):
+    names = []
+    for role in (roles or "").split(","):
+        role = ROLE_NAMES.get(role, role)
+        if role and role not in names:
+            names.append(role)
+    if "cp" in names and "master" in names:
+        names.remove("master")
+    return cut(",".join(names), ROLES_W)
+
+
 # ---------------------------------------------------------------- providers
 
 
@@ -667,35 +702,46 @@ class Kubernetes(Provider):
             now = time.time()
             ages = {n["name"]: duration(now - n["created"]) if n.get("created") else "" for n in nodes}
             age_w = max(len(a) for a in ages.values())
-            roles_w = max(len(n["roles"]) for n in nodes)
+            roles = {n["name"]: short_roles(n["roles"]) for n in nodes}
+            roles_w = max(len(r) for r in roles.values())
             version_w = max(len(n["version"] or "") for n in nodes)
-            # The name gets what the other columns (the IP included) leave;
-            # only when that is too little do the IPs get a line of their own.
+            ip_w = max(len(n["ip"] or "") for n in nodes)
+            # One line per node: the name gets what the other columns leave,
+            # and when that is too little the IP goes, then the version,
+            # then the roles, rather than a second line.
             longest = min(max(len(n["name"]) for n in nodes), 56)
-            room = width - (4 + 2 + age_w + 2 + roles_w + 2 + version_w + 2 + 15)
-            inline = room >= min(longest, 20)
-            if not inline:
-                room += 2 + 15
-            name_w = max(12, min(longest, room))
+            columns = [("roles", roles_w), ("version", version_w), ("ip", ip_w)]
+            columns = [(c, w) for c, w in columns if w]
+            while True:
+                room = width - 4 - (age_w + 2 if age_w else 0) - sum(w + 2 for _, w in columns)
+                # The roles matter more than a longer name: a middle-cut name
+                # still tells the nodes apart.
+                need = 14 if columns[-1:] == [("roles", roles_w)] else 20
+                if room >= min(longest, need) or not columns:
+                    break
+                columns.pop()
+            shown = {c for c, _ in columns}
+            name_w = max(8, min(longest, room))
             for n in nodes:
                 # The dot says it: green ready, red not ready, yellow cordoned.
                 style = "green" if n["ready"] else "bold red"
                 if n["cordoned"]:
                     style = "yellow"
-                age = ages[n["name"]]
-                if width < STACK:
-                    stacked(out, style, n["name"], width, [
-                        (age, ""), (n["roles"], "bright_black"),
-                        (n["version"], "bright_black"), (n["ip"], "")])
-                    continue
+                cells = [(f"{cut_middle(n['name'], name_w):<{name_w}}", "")]
+                if age_w:
+                    cells.append((f"{ages[n['name']]:>{age_w}}", ""))
+                if "roles" in shown:
+                    cells.append((f"{roles[n['name']]:<{roles_w}}", "bright_black"))
+                if "version" in shown:
+                    cells.append((f"{n['version'] or '':<{version_w}}", "bright_black"))
+                if "ip" in shown:
+                    cells.append((n["ip"], ""))
                 out.append("  ● ", style=style)
-                out.append(f"{cut(n['name'], name_w):<{name_w}}  ")
-                out.append(f"{age:>{age_w}}  ")
-                out.append(f"{n['roles']:<{roles_w}}  {n['version'] or '':<{version_w}}", style="bright_black")
-                if inline:
-                    out.append(f"  {n['ip']}\n")
-                else:
-                    out.append(f"\n    {n['ip']}\n", style="bright_black")
+                for i, (text, cell_style) in enumerate(cells):
+                    # No padding after the last column.
+                    text = text.rstrip() if i == len(cells) - 1 else text
+                    out.append(("  " if i else "") + text, style=cell_style)
+                out.append("\n")
 
         pods = data.get("pods", {})
         if isinstance(pods, dict) and "counts" in pods:
