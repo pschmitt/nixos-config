@@ -27,15 +27,26 @@ MAX_AGE = 600
 # The look of the other TUIs (rworker, browser-daemon, resume): the terminal's
 # own palette, cyan accent, a gray selection bar, and a key
 # bar of cyan keys with dim descriptions.
-ACCENT = "cyan"
-SELECTED = "#303030"
+# The palette of resume (pkgs/resume): a dark slate base, panels a shade
+# lighter, violet for what is in charge, mint for counts, gold for warnings.
+BASE = "#13161f"
+PANEL = "#1a1e2b"
+PICK = "#343950"
+TEXT = "#dce2f5"
+DIM = "#919bb7"
+BORDER = "#414965"
+VIOLET = "#bea4fa"
+MINT = "#9ce0bf"
+GOLD = "#fad998"
+ACCENT = VIOLET
+SELECTED = PICK
 # Below this, preview rows take two lines: the name, then the rest.
 STACK = 60
 # Below these, the panels stack (NARROW columns) and lose spare rows (SHORT).
 NARROW = 110
 SHORT = 24
 # The other tool's mark: a cluster for openstack, a cloud for kubernetes.
-LINK = "magenta"
+LINK = "#f5a5d0"
 # One per group, in config order (cyan and magenta are taken).
 GROUP_COLORS = ("blue", "green", "yellow", "red", "bright_blue", "bright_green")
 
@@ -1623,12 +1634,10 @@ def cmd_pick(provider, args):
         return f"ansi_{color}"
 
     def keybar(*keys):
-        bar = Text(" ")
-        for i, (key, what) in enumerate(keys):
-            if i:
-                bar.append(" · ", style="bright_black")
-            bar.append(key, style=f"bold {ACCENT}")
-            bar.append(f" {what}", style="bright_black")
+        bar = Text()
+        for key, what in keys:
+            bar.append(f"  {key}", style=f"bold {VIOLET}")
+            bar.append(f" {what}", style=DIM)
         return bar
 
     split_file = provider.cache_dir().parent / "split.json"
@@ -1666,16 +1675,20 @@ def cmd_pick(provider, args):
         choices per facet, any of them within a facet, all facets at once."""
 
         CSS = f"""
-        Facets {{ align: center middle; background: ansi_default 60%; }}
+        Facets {{ align: center middle; background: {BASE} 60%; }}
         #dialog {{
             width: 64; max-width: 100%; height: auto; max-height: 100%;
-            border: round ansi_{ACCENT}; background: ansi_default; padding: 0 1;
+            border: round {VIOLET}; background: {PANEL}; padding: 0 1;
+            border-title-color: {VIOLET}; border-title-style: bold;
         }}
-        #dialog .facet {{ height: 1; color: ansi_{ACCENT}; text-style: bold; margin-top: 1; }}
+        #dialog .facet {{ height: 1; color: {MINT}; text-style: bold; margin-top: 1; }}
         #dialog SelectionList {{
             height: auto; max-height: 8; border: none; padding: 0;
-            background: ansi_default;
+            background: {PANEL};
         }}
+        #dialog SelectionList > .selection-list--button {{ background: {PANEL}; color: {DIM}; }}
+        #dialog SelectionList > .selection-list--button-selected {{ background: {PANEL}; color: {MINT}; }}
+        #dialog SelectionList > .option-list--option-highlighted {{ background: {PICK}; }}
         #dialog SelectionList:focus {{ background-tint: transparent; }}
         #dialog-keys {{ height: 1; margin-top: 1; }}
         """
@@ -1720,10 +1733,11 @@ def cmd_pick(provider, args):
         """A double click on a preview line (a node): more about it."""
 
         CSS = f"""
-        RowInfo {{ align: center middle; background: ansi_default 60%; }}
+        RowInfo {{ align: center middle; background: {BASE} 60%; }}
         #row-dialog {{
             width: 90; max-width: 100%; height: auto; max-height: 100%;
-            border: round ansi_{ACCENT}; background: ansi_default; padding: 0 1;
+            border: round {VIOLET}; background: {PANEL}; padding: 0 1;
+            border-title-color: {VIOLET}; border-title-style: bold;
         }}
         #row-body {{ height: auto; max-height: 30; }}
         #row-keys {{ height: 1; margin-top: 1; }}
@@ -1805,53 +1819,63 @@ def cmd_pick(provider, args):
         HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (NARROW, "-wide")]
         VERTICAL_BREAKPOINTS = [(0, "-short"), (SHORT, "-tall")]
         CSS = f"""
-        /* No borders and no scrollbars: a header line per pane says what
-           it is and where you are, a thin rule separates the panes. */
+        /* As resume: a breadcrumb, the filter in a box, two rounded
+           panels titled with what they hold, a status line, the keys. */
         * {{ scrollbar-size: 0 0; }}
-        Screen {{ background: ansi_default; layout: vertical; }}
+        Screen {{ background: {BASE}; color: {TEXT}; layout: vertical; }}
         #title {{ height: 1; text-wrap: nowrap; text-overflow: ellipsis; }}
-        #body {{ height: 1fr; layout: horizontal; }}
-        .head {{ height: 1; text-wrap: nowrap; text-overflow: ellipsis; }}
-        #left {{ width: 40%; min-width: 30; layout: vertical; background: ansi_default; }}
-        #right {{ width: 1fr; layout: vertical; background: ansi_default; padding-left: 1; }}
-        /* The rule between the panes: drag it with the mouse. */
-        Divider {{ width: 1; height: 1fr; background: ansi_default; color: ansi_bright_black; }}
-        Divider:hover, Divider.-dragging {{ color: ansi_{ACCENT}; }}
-        #prompt {{ height: 1; layout: horizontal; }}
-        #count {{ width: auto; }}
+        #prompt {{
+            height: 3; layout: horizontal; border: round {VIOLET};
+            background: {PANEL}; padding: 0 1;
+        }}
         #facets {{ width: auto; max-width: 60%; margin-right: 1; display: none; text-wrap: nowrap; text-overflow: ellipsis; }}
-        #caret {{ width: 2; color: ansi_{ACCENT}; text-style: bold; }}
+        #caret {{ width: 2; color: {MINT}; text-style: bold; }}
         Input {{
             border: none; height: 1; padding: 0; width: 1fr;
-            background: ansi_default; color: ansi_default;
+            background: {PANEL}; color: {TEXT};
         }}
-        Input:focus {{ border: none; background: ansi_default; }}
-        Input > .input--placeholder {{ color: ansi_bright_black; }}
-        Input > .input--cursor {{ background: ansi_{ACCENT}; color: ansi_black; }}
+        Input:focus {{ border: none; background: {PANEL}; }}
+        Input > .input--placeholder {{ color: {DIM}; }}
+        Input > .input--cursor {{ background: {MINT}; color: {BASE}; }}
+        #body {{ height: 1fr; layout: horizontal; }}
+        .panel {{
+            border: round {BORDER}; background: {PANEL};
+            border-title-color: {VIOLET}; border-title-style: bold; border-title-align: left;
+            border-subtitle-color: {DIM}; border-subtitle-align: right;
+        }}
+        #left {{ width: 45%; min-width: 30; layout: vertical; border: round {VIOLET}; }}
+        #right {{ width: 1fr; layout: vertical; padding: 0 1; }}
+        /* The gap between the panels: drag it with the mouse. */
+        Divider {{ width: 1; height: 1fr; background: {BASE}; color: {BASE}; }}
+        Divider:hover, Divider.-dragging {{ color: {VIOLET}; }}
         OptionList {{
-            border: none; padding: 0; height: 1fr; background: ansi_default;
+            border: none; padding: 0; height: 1fr; background: {PANEL}; color: {TEXT};
             text-wrap: nowrap; text-overflow: ellipsis;
         }}
         OptionList:focus {{ border: none; background-tint: transparent; }}
         OptionList > .option-list--option {{ padding: 0; }}
         OptionList > .option-list--option-highlighted {{
-            background: {SELECTED}; color: ansi_default; text-style: bold;
+            background: {PICK}; color: {TEXT}; text-style: bold;
         }}
         OptionList:focus > .option-list--option-highlighted {{
-            background: {SELECTED}; color: ansi_default; text-style: bold;
+            background: {PICK}; color: {TEXT}; text-style: bold;
         }}
-        OptionList > .option-list--option-disabled {{ color: ansi_default; }}
-        OptionList > .option-list--option-hover {{ background: ansi_default; }}
-        #preview-box {{ height: 1fr; background: ansi_default; }}
+        OptionList > .option-list--option-disabled {{ color: {TEXT}; }}
+        OptionList > .option-list--option-hover {{ background: {PANEL}; }}
+        #preview-box {{ height: 1fr; background: {PANEL}; }}
         #preview {{ text-wrap: nowrap; text-overflow: ellipsis; }}
-        #keys {{ height: 1; }}
+        #status {{ height: 1; text-wrap: nowrap; text-overflow: ellipsis; }}
+        #keys {{ height: 1; text-wrap: nowrap; text-overflow: ellipsis; }}
         Screen.-narrow #body {{ layout: vertical; }}
         Screen.-narrow #left {{ width: 100%; height: 45%; min-height: 6; }}
-        Screen.-narrow #right {{ width: 100%; height: 1fr; padding-left: 0; }}
+        Screen.-narrow #right {{ width: 100%; height: 1fr; }}
         Screen.-narrow Divider {{ width: 100%; height: 1; }}
-        /* Short: no spare rows. Short and narrow: one pane at a time,
-           ^o flips between the list and the details. */
+        /* Short: no spare rows, no boxes. Short and narrow: one pane at a
+           time, ^o flips between the list and the details. */
         Screen.-short #keys {{ display: none; }}
+        Screen.-short #prompt {{ height: 1; border: none; }}
+        Screen.-short .panel {{ border: none; }}
+        Screen.-short Divider {{ color: {BORDER}; }}
         Screen.-short.-narrow #left {{ height: 1fr; min-height: 0; }}
         Screen.-short.-narrow #right {{ display: none; }}
         Screen.-short.-narrow Divider {{ display: none; }}
@@ -1883,20 +1907,18 @@ def cmd_pick(provider, args):
 
         def compose(self):
             yield Static(id="title")
-            with Container(id="body"):
-                with Container(id="left"):
-                    yield Choices()
-                yield Divider()
-                with Container(id="right"):
-                    yield Static(id="details-head", classes="head")
-                    with VerticalScroll(id="preview-box"):
-                        yield Preview(id="preview")
-            # The filter at the bottom, as in fzf, with the count on its right.
             with Horizontal(id="prompt"):
                 yield Static(id="facets")
                 yield Static("›", id="caret")
-                yield Input(value=query, placeholder=f"filter {provider.noun.lower()}")
-                yield Static(id="count")
+                yield Input(value=query, placeholder=f"Find a {provider.noun.lower().rstrip('s')}")
+            with Container(id="body"):
+                with Container(id="left", classes="panel"):
+                    yield Choices()
+                yield Divider()
+                with Container(id="right", classes="panel"):
+                    with VerticalScroll(id="preview-box"):
+                        yield Preview(id="preview")
+            yield Static(id="status")
             yield Static(id="keys")
 
         # ------------------------------------------------------- pane split
@@ -1939,10 +1961,10 @@ def cmd_pick(provider, args):
             if not self.facet_filter:
                 bar.display = False
                 return
-            text = Text(f" {FILTER_ICON} ", style=f"bold black on {ACCENT}")
+            text = Text(f" {FILTER_ICON} ", style=f"bold {BASE} on {GOLD}")
             text.append(" · ".join(f"{f}:{','.join(sorted(v))}" for f, v in self.facet_filter.items()),
-                        style=f"bold black on {ACCENT}")
-            text.append(" ", style=f"on {ACCENT}")
+                        style=f"bold {BASE} on {GOLD}")
+            text.append(" ", style=f"on {GOLD}")
             bar.update(text)
             bar.display = True
 
@@ -2008,15 +2030,20 @@ def cmd_pick(provider, args):
         def title_bar(self):
             bar = Text()
             narrow = self.size.width < STACK
-            mode = {"kubernetes": "k8s", "openstack": "os"}.get(provider.mode, provider.mode) if narrow else provider.mode
-            bar.append(f" {mode} ", style=f"bold black on {ACCENT}")
+            tool = {"kubernetes": "Kubernetes", "openstack": "OpenStack"}.get(provider.mode, provider.mode)
+            bar.append(f"  {tool}", style=f"bold {VIOLET}")
+            if not narrow:
+                bar.append("  /  ", style=DIM)
+                bar.append(provider.noun, style=f"bold {TEXT}")
+            if current:
+                bar.append("  ·  ", style=DIM)
+                bar.append("● ", style=MINT)
+                bar.append(current, style=f"bold {MINT}")
             # On a phone the current entry matters more than the linked one.
             if link_name and not narrow:
-                bar.append(f"  {link_icon} ", style=LINK)
-                bar.append(link_name, style=LINK if near else "bright_black")
-            if current:
-                bar.append("  ● ", style=ACCENT)
-                bar.append(current, style=ACCENT)
+                bar.append("  ·  ", style=DIM)
+                bar.append(f"{link_icon} ", style=LINK)
+                bar.append(link_name, style=LINK if near else DIM)
             self.query_one("#title", Static).update(bar)
 
         # ---------------------------------------------------------- the list
@@ -2044,14 +2071,14 @@ def cmd_pick(provider, args):
                     color = ansi(provider.group_color[tag])
                     options.append(Option(Content.styled(f"  {tag}", f"bold {color}"), disabled=True))
                 if name == current:
-                    marker, style = Content.styled("● ", ansi(ACCENT)), ansi(ACCENT)
+                    marker, style = Content.styled("● ", MINT), MINT
                 elif name in near:
-                    marker, style = Content.styled(f"{link_icon} ", ansi(LINK)), ansi(LINK)
+                    marker, style = Content.styled(f"{link_icon} ", LINK), LINK
                 else:
                     marker, style = Content("  "), ""
                 label = provider.label(name, style)
                 for start, end in spans:
-                    label = label.stylize(f"bold {ansi(ACCENT)}", start, end)
+                    label = label.stylize(f"bold {GOLD}", start, end)
                 options.append(Option(marker + label, id=name))
                 self.shown.append(name)
             listing = self.query_one(OptionList)
@@ -2087,21 +2114,31 @@ def cmd_pick(provider, args):
             name = self.selected()
             total = len(self.shown)
             at = self.shown.index(name) + 1 if name in self.shown else 0
-            filtered = "" if total == len(names) else f" of {len(names)}"
-            count = Text(f" {at}/{total}{filtered} ", style="bright_black")
+            status = Text(f"  {total} / {len(names)}", style=f"bold {MINT}")
+            if self.facet_filter:
+                status.append("  ·  ", style=DIM)
+                status.append(" · ".join(f"{f} {','.join(sorted(v))}" for f, v in self.facet_filter.items()),
+                              style=GOLD)
+            else:
+                status.append(f"  ·  all {provider.noun.lower()}", style=DIM)
             if self.one_panel() and not self.screen.has_class("-details"):
-                count.append("^o details ", style="bright_black")
-            self.query_one("#count", Static).update(count)
+                status.append("  ·  ^o details", style=DIM)
+            self.query_one("#status", Static).update(status)
+            left = self.query_one("#left")
+            left.border_title = f" {provider.noun} "
+            left.border_subtitle = f" {at} of {total} " if total else None
 
         def details_head(self):
             """The preview's header, with "↓ more" while it overflows."""
             box = self.query_one("#preview-box")
-            head = Text("Details", style="bold")
+            right = self.query_one("#right")
+            right.border_title = " Details "
+            hints = []
             if box.max_scroll_y - box.scroll_y > 0:
-                head.append("  ↓ more", style="italic bright_black")
+                hints.append("↓ more")
             if self.screen.has_class("-details"):
-                head.append("  ^o list", style="bright_black")
-            self.query_one("#details-head", Static).update(head)
+                hints.append("^o list")
+            right.border_subtitle = f" {'  '.join(hints)} " if hints else None
 
         def more(self):
             self.details_head()
