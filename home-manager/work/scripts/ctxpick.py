@@ -52,6 +52,25 @@ def ago(seconds):
     return f"{seconds // 3600}h ago"
 
 
+def duration(seconds):
+    """An age as kubectl shows it: 45s, 12m, 5h, 3d, 2y."""
+    seconds = max(0, int(seconds))
+    for unit, length, limit in (("s", 1, 60), ("m", 60, 3600), ("h", 3600, 48 * 3600), ("d", 86400, 365 * 86400)):
+        if seconds < limit:
+            return f"{seconds // length}{unit}"
+    return f"{seconds // (365 * 86400)}y"
+
+
+def timestamp(value):
+    """Seconds since the epoch of an RFC 3339 time (Kubernetes'), or None."""
+    import datetime
+
+    try:
+        return datetime.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except (AttributeError, ValueError):
+        return None
+
+
 def size(n):
     if n is None:
         return ""
@@ -542,6 +561,7 @@ class Kubernetes(Provider):
                         "roles": ",".join(roles) or "worker",
                         "version": (status.get("nodeInfo") or {}).get("kubeletVersion"),
                         "ip": ip,
+                        "created": timestamp(meta.get("creationTimestamp")),
                     }
                 )
             return sorted(result, key=lambda n: n["name"])
@@ -644,29 +664,33 @@ class Kubernetes(Provider):
 
         nodes = data.get("nodes", [])
         if heading(out, "Nodes", nodes, "green"):
+            now = time.time()
+            ages = {n["name"]: duration(now - n["created"]) if n.get("created") else "" for n in nodes}
+            age_w = max(len(a) for a in ages.values())
             roles_w = max(len(n["roles"]) for n in nodes)
             version_w = max(len(n["version"] or "") for n in nodes)
             # The name gets what the other columns (the IP included) leave;
             # only when that is too little do the IPs get a line of their own.
             longest = min(max(len(n["name"]) for n in nodes), 56)
-            room = width - (4 + 2 + 9 + 2 + roles_w + 2 + version_w + 2 + 15)
+            room = width - (4 + 2 + age_w + 2 + roles_w + 2 + version_w + 2 + 15)
             inline = room >= min(longest, 20)
             if not inline:
                 room += 2 + 15
             name_w = max(12, min(longest, room))
             for n in nodes:
-                state = "ready" if n["ready"] else "not ready"
+                # The dot says it: green ready, red not ready, yellow cordoned.
                 style = "green" if n["ready"] else "bold red"
                 if n["cordoned"]:
-                    state, style = "cordoned", "yellow"
+                    style = "yellow"
+                age = ages[n["name"]]
                 if width < STACK:
                     stacked(out, style, n["name"], width, [
-                        (state, style), (n["roles"], "bright_black"),
+                        (age, ""), (n["roles"], "bright_black"),
                         (n["version"], "bright_black"), (n["ip"], "")])
                     continue
                 out.append("  ● ", style=style)
                 out.append(f"{cut(n['name'], name_w):<{name_w}}  ")
-                out.append(f"{state:<9}  ", style=style)
+                out.append(f"{age:>{age_w}}  ")
                 out.append(f"{n['roles']:<{roles_w}}  {n['version'] or '':<{version_w}}", style="bright_black")
                 if inline:
                     out.append(f"  {n['ip']}\n")
