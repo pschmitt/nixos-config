@@ -271,7 +271,7 @@ enum Order {
     Newest,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum FilterKind {
     Agent,
     Directory,
@@ -1090,7 +1090,23 @@ impl App {
             frame.set_cursor_position((x, y));
         }
         let mut state = ListState::default().with_selected(Some(menu.cursor));
-        let options = self.options(menu).into_iter().map(ListItem::new);
+        let options = self.options(menu).into_iter().map(|option| {
+            if menu.kind != FilterKind::Agent {
+                return ListItem::new(option);
+            }
+            let kind = self
+                .rows
+                .iter()
+                .find(|row| row.key.0 == option)
+                .map(|row| row.kind);
+            match kind {
+                Some(kind) => {
+                    let (icon, color) = provider(kind, &option);
+                    ListItem::new(Line::from(accent(format!("{icon} {option}"), color)))
+                }
+                None => ListItem::new(Line::from(accent(option, TEXT))),
+            }
+        });
         frame.render_stateful_widget(
             List::new(options)
                 .style(Style::default().bg(PANEL).fg(TEXT))
