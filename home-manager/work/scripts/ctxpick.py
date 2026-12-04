@@ -282,6 +282,42 @@ def short_roles(roles):
     return cut(" ".join(icons), ROLES_W)
 
 
+CONTROL_ROLES = {"control-plane", "controlplane", "master", "etcd"}
+
+
+def node_rank(node):
+    """Control plane nodes first, then the others, each by name."""
+    roles = set((node.get("roles") or "").split(","))
+    return (0 if roles & CONTROL_ROLES else 1, node["name"])
+
+
+def quantity(value):
+    """16303476Ki as 15.5 GiB; CPUs and counts as they are."""
+    m = re.fullmatch(r"(\d+)(Ki|Mi|Gi|Ti)", value or "")
+    if not m:
+        return value
+    size = int(m.group(1)) * 1024 ** ("KMGT".index(m.group(2)[0]) + 1)
+    return f"{size / 1024 ** 3:.1f} GiB"
+
+
+def info_text():
+    """(Text, field): a dialog body and how to add a "key  value" line."""
+    from rich.text import Text
+
+    out = Text(no_wrap=False)
+
+    def field(key, value, style=""):
+        if value not in (None, "", [], {}):
+            out.append(f"{key:<11}", style="bright_black")
+            out.append(f"{value}\n", style=style)
+    return out, field
+
+
+def server_rank(server):
+    """Active servers first, then the others, each by name."""
+    return (server.get("status") != "ACTIVE", server.get("name") or "")
+
+
 def version_core(version):
     """v1.24.17 of v1.24.17+rke2r1, to compare a kubelet with the API."""
     m = re.match(r"v?(\d+\.\d+\.\d+)", version or "")
@@ -326,6 +362,11 @@ class Provider:
 
     def current(self):
         raise NotImplementedError
+
+    def row_info(self, line):
+        """(title, rich Text) about what is on preview line LINE (a node...),
+        for a double click; None when there is nothing more to say."""
+        return None
 
     def link(self):
         """(icon, the other tool's current entry, the names related to it)."""
@@ -629,15 +670,41 @@ class OpenStack(Provider):
                     if isinstance(flavor, dict)
                     else None
                 )
+                raw = s.flavor if isinstance(s.flavor, dict) else (s.flavor.to_dict() if s.flavor else {})
+                image = s.image if isinstance(s.image, dict) else (s.image.to_dict() if s.image else {})
+                fault = s.fault if isinstance(s.fault, dict) else None
                 result.append(
                     {
                         "name": s.name,
                         "status": s.status,
                         "flavor": flavor,
                         "addresses": [a for _, a in sorted(addresses) if a],
+                        # For the server dialog (a double click on it).
+                        "id": s.id,
+                        "project": s.project_id,
+                        "networks": {
+                            net: [f"{a.get('addr')} ({a.get('OS-EXT-IPS:type', 'fixed')})" for a in addrs]
+                            for net, addrs in (s.addresses or {}).items()
+                        },
+                        "size": {k: raw.get(k) for k in ("vcpus", "ram", "disk") if raw.get(k) is not None},
+                        "image": image.get("name") or image.get("id"),
+                        "volumes": [v.get("id") for v in s.attached_volumes or []],
+                        "key": s.key_name,
+                        "zone": s.availability_zone,
+                        "host": s.hypervisor_hostname or s.compute_host,
+                        "power": s.power_state,
+                        "task": s.task_state,
+                        "groups": sorted({g.get("name") for g in s.security_groups or [] if g.get("name")}),
+                        "created": timestamp(s.created_at),
+                        "updated": timestamp(s.updated_at),
+                        "locked": s.is_locked,
+                        # Keys only: values may be credentials (admin_pass...),
+                        # and the cache is plain JSON on disk.
+                        "metadata": sorted(s.metadata or {}),
+                        "fault": fault and " ".join(str(fault.get(k)) for k in ("code", "message") if fault.get(k)),
                     }
                 )
-            return sorted(result, key=lambda s: s["name"] or "")
+            return sorted(result, key=server_rank)
 
         def zones():
             return sorted(
@@ -668,9 +735,74 @@ class OpenStack(Provider):
                     data[key] = {"error": short_error(error)}
         return data
 
+    def server_row(self, out, x, width, name_w, status_w, flavor_w, inline):
+        style = self.STATUS.get(x["status"], "yellow")
+        ips = ", ".join(x["addresses"][:2])
+        if width < STACK:
+            stacked(out, style, x["name"], width, [
+                ((x["status"] or "").lower(), style),
+                (x["flavor"], "bright_black"), (ips, "")])
+            return
+        out.append("  ● ", style=style)
+        out.append(f"{cut(x['name'], name_w):<{name_w}}  ")
+        out.append(f"{(x['status'] or '').lower():<{status_w}}  ", style=style)
+        out.append(f"{x['flavor'] or '':<{flavor_w}}", style="bright_black")
+        if inline:
+            out.append(f"  {ips}\n")
+        else:
+            out.append(f"\n    {ips}\n", style="bright_black")
+
+    def row_info(self, line):
+        x = getattr(self, "rows", {}).get(line)
+        if not x:
+            return None
+        out, field = info_text()
+        style = self.STATUS.get(x.get("status"), "yellow")
+        state = (x.get("status") or "").lower()
+        if x.get("task"):
+            state += f" ({x['task']})"
+        field("state", state, style)
+        field("fault", x.get("fault"), "red")
+        field("id", x.get("id"), "bright_black")
+        field("project", x.get("project"), "bright_black")
+        size = x.get("size") or {}
+        parts = [f"{size['vcpus']} vCPU" if "vcpus" in size else None,
+                 f"{size['ram'] / 1024:g} GiB" if "ram" in size else None,
+                 f"{size['disk']} GB disk" if size.get("disk") else None]
+        field("flavor", " · ".join(p for p in [x.get("flavor"), *parts] if p))
+        field("image", x.get("image"))
+        field("key", x.get("key"))
+        field("zone", x.get("zone"))
+        field("host", x.get("host"))
+        field("locked", "yes" if x.get("locked") else None, "yellow")
+        for key in ("created", "updated"):
+            if x.get(key):
+                field(key, f"{duration(time.time() - x[key])} ago ({time.strftime('%Y-%m-%d %H:%M', time.localtime(x[key]))})")
+        if x.get("networks"):
+            out.append("\nnetworks\n", style="bold")
+            for net, addrs in x["networks"].items():
+                out.append(f"  {net}  ", style="bright_black")
+                out.append(", ".join(addrs) + "\n")
+        elif x.get("addresses"):
+            field("addresses", ", ".join(x["addresses"]))
+        if x.get("groups"):
+            field("sec groups", ", ".join(x["groups"]))
+        if x.get("volumes"):
+            out.append("\nvolumes\n", style="bold")
+            for v in x["volumes"]:
+                out.append(f"  {v}\n", style="bright_black")
+        if isinstance(x.get("metadata"), list) and x["metadata"]:
+            field("metadata", ", ".join(x["metadata"]), "bright_black")
+        if "id" not in x:
+            out.append("\n^r refreshes for more about the server\n", style="italic bright_black")
+        out.rstrip()
+        return f"{x.get('name')}", out
+
     def preview(self, name, data, width):
         from rich.text import Text
 
+        # Preview line -> server, for a double click.
+        self.rows = {}
         conf = self.entries.get(name) or {}
         auth = conf.get("auth") or {}
         group = self.group(name)
@@ -695,6 +827,8 @@ class OpenStack(Provider):
             return out
 
         servers = data.get("servers", [])
+        if isinstance(servers, list):
+            servers = sorted(servers, key=server_rank)
         if heading(out, "Servers", servers, "green"):
             status_w = max(len(x["status"] or "") for x in servers)
             flavor_w = max(len(x["flavor"] or "") for x in servers)
@@ -704,21 +838,10 @@ class OpenStack(Provider):
             # The IPs go on a line of their own when the row would not fit.
             inline = 2 + 2 + name_w + 2 + status_w + 2 + flavor_w + 2 + 15 <= width
             for x in servers:
-                style = self.STATUS.get(x["status"], "yellow")
-                ips = ", ".join(x["addresses"][:2])
-                if width < STACK:
-                    stacked(out, style, x["name"], width, [
-                        ((x["status"] or "").lower(), style),
-                        (x["flavor"], "bright_black"), (ips, "")])
-                    continue
-                out.append("  ● ", style=style)
-                out.append(f"{cut(x['name'], name_w):<{name_w}}  ")
-                out.append(f"{(x['status'] or '').lower():<{status_w}}  ", style=style)
-                out.append(f"{x['flavor'] or '':<{flavor_w}}", style="bright_black")
-                if inline:
-                    out.append(f"  {ips}\n")
-                else:
-                    out.append(f"\n    {ips}\n", style="bright_black")
+                first = out.plain.count("\n")
+                self.server_row(out, x, width, name_w, status_w, flavor_w, inline)
+                for line in range(first, out.plain.count("\n")):
+                    self.rows[line] = x
 
         zones = data.get("zones", [])
         if heading(out, "DNS zones", zones, "yellow"):
@@ -803,6 +926,52 @@ class Kubernetes(Provider):
                 part.truncate(max(1, width), overflow="ellipsis")
                 out.append_text(part)
                 out.append("\n")
+
+    def row_info(self, line):
+        n = getattr(self, "rows", {}).get(line)
+        if not n:
+            return None
+        out, field = info_text()
+
+        state, style = ("ready", "green") if n.get("ready") else ("not ready", "bold red")
+        if n.get("cordoned"):
+            state, style = state + ", cordoned", "yellow"
+        field("state", state, style)
+        field("roles", n.get("roles"))
+        age = duration(time.time() - n["created"]) if n.get("created") else None
+        field("age", age and f"{age} ({time.strftime('%Y-%m-%d %H:%M', time.localtime(n['created']))})")
+        field("kubelet", n.get("version"))
+        for key, value in (n.get("system") or {}).items():
+            field(key, value)
+        resources = n.get("resources") or {}
+        for key, (cap, alloc) in resources.items():
+            if cap:
+                field(key, f"{quantity(cap)}" + (f" ({quantity(alloc)} allocatable)" if alloc and alloc != cap else ""))
+        field("zone", n.get("zone"))
+        field("type", n.get("instanceType"))
+        field("pod CIDR", n.get("podCIDR"))
+        field("provider", n.get("provider"), "bright_black")
+        addresses = n.get("addresses") or ([f"InternalIP {n['ip']}"] if n.get("ip") else [])
+        if addresses:
+            out.append("\naddresses\n", style="bold")
+            for a in addresses:
+                kind, _, addr = a.partition(" ")
+                out.append(f"  {kind:<12}", style="bright_black")
+                out.append(f"{addr}\n")
+        if n.get("taints"):
+            out.append("\ntaints\n", style="bold")
+            for t in n["taints"]:
+                out.append(f"  {t}\n", style="yellow")
+        if n.get("conditions"):
+            out.append("\nconditions\n", style="bold red")
+            for c in n["conditions"]:
+                out.append(f"  {c.get('type')}={c.get('status')}", style="red")
+                text = " ".join(x for x in (c.get("reason"), c.get("message")) if x)
+                out.append(f"  {text}\n" if text else "\n", style="bright_black")
+        if "system" not in n:
+            out.append("\n^r refreshes for more about the node\n", style="italic bright_black")
+        out.rstrip()
+        return f"{short_roles(n.get('roles', ''))} {n['name']}", out
 
     def facets(self, name):
         conf = self.entries[name]
@@ -938,18 +1107,39 @@ class Kubernetes(Provider):
                     (a["address"] for a in status.get("addresses") or [] if a.get("type") == "InternalIP"),
                     "",
                 )
+                info, labels = status.get("nodeInfo") or {}, meta.get("labels") or {}
+                capacity, allocatable = status.get("capacity") or {}, status.get("allocatable") or {}
                 result.append(
                     {
                         "name": meta["name"],
                         "ready": ready,
                         "cordoned": bool(spec.get("unschedulable")),
                         "roles": ",".join(roles) or "worker",
-                        "version": (status.get("nodeInfo") or {}).get("kubeletVersion"),
+                        "version": info.get("kubeletVersion"),
                         "ip": ip,
                         "created": timestamp(meta.get("creationTimestamp")),
+                        # For the node dialog (a double click on the node).
+                        "addresses": [f"{a.get('type')} {a.get('address')}" for a in status.get("addresses") or []],
+                        "system": {k: info.get(f) for k, f in (
+                            ("os", "osImage"), ("kernel", "kernelVersion"),
+                            ("runtime", "containerRuntimeVersion"), ("arch", "architecture"))},
+                        "resources": {k: [capacity.get(k), allocatable.get(k)] for k in ("cpu", "memory", "pods")},
+                        "conditions": [
+                            {k: c.get(k) for k in ("type", "status", "reason", "message")}
+                            for c in status.get("conditions") or []
+                            if (c.get("type") == "Ready") != (c.get("status") == "True")
+                        ],
+                        "taints": [
+                            f"{t.get('key')}{'=' + t['value'] if t.get('value') else ''}:{t.get('effect')}"
+                            for t in spec.get("taints") or []
+                        ],
+                        "zone": labels.get("topology.kubernetes.io/zone"),
+                        "instanceType": labels.get("node.kubernetes.io/instance-type"),
+                        "provider": spec.get("providerID"),
+                        "podCIDR": spec.get("podCIDR"),
                     }
                 )
-            return sorted(result, key=lambda n: n["name"])
+            return sorted(result, key=node_rank)
 
         def pods():
             """Counts per state, and the pods that are not well: a jsonpath
@@ -1018,6 +1208,8 @@ class Kubernetes(Provider):
     def preview(self, name, data, width):
         from rich.text import Text
 
+        # Preview line -> node, for a double click.
+        self.rows = {}
         conf = self.entries.get(name) or {}
         group = self.group(name)
         color = self.group_color.get(group, "blue")
@@ -1042,6 +1234,8 @@ class Kubernetes(Provider):
             return out
 
         nodes = data.get("nodes", [])
+        if isinstance(nodes, list):
+            nodes = sorted(nodes, key=node_rank)
         if heading(out, "Nodes", nodes, "green"):
             now = time.time()
             ages = {n["name"]: duration(now - n["created"]) if n.get("created") else "" for n in nodes}
@@ -1097,6 +1291,7 @@ class Kubernetes(Provider):
                     cells.append((f"{odd_version:<{version_w}}", "yellow"))
                 if "ip" in shown:
                     cells.append((n["ip"], ""))
+                self.rows[out.plain.count("\n")] = n
                 out.append("  ● ", style=style)
                 for i, (text, cell_style) in enumerate(cells):
                     # No padding after the last column.
@@ -1456,6 +1651,49 @@ def cmd_pick(provider, args):
             for selection in self.query(SelectionList):
                 selection.deselect_all()
 
+    class RowInfo(ModalScreen):
+        """A double click on a preview line (a node): more about it."""
+
+        CSS = f"""
+        RowInfo {{ align: center middle; background: ansi_default 60%; }}
+        #row-dialog {{
+            width: 90; max-width: 100%; height: auto; max-height: 100%;
+            border: round ansi_{ACCENT}; background: ansi_default; padding: 0 1;
+        }}
+        #row-body {{ height: auto; max-height: 30; }}
+        #row-keys {{ height: 1; margin-top: 1; }}
+        """
+        BINDINGS = [
+            Binding("escape", "dismiss(None)"),
+            Binding("enter", "dismiss(None)", priority=True),
+            Binding("q", "dismiss(None)"),
+        ]
+
+        def __init__(self, title, body):
+            super().__init__()
+            self.title_text, self.body = title, body
+
+        def compose(self):
+            with Vertical(id="row-dialog"):
+                yield Static(Text(self.title_text, style=f"bold {ACCENT}"))
+                with VerticalScroll(id="row-body"):
+                    yield Static(self.body)
+                yield Static(keybar(("esc", "close")), id="row-keys")
+
+        def on_click(self, event):
+            # A click beside the dialog closes it.
+            if event.widget is self:
+                self.dismiss(None)
+
+    class Preview(Static):
+        """The details: a double click on a line (a node) opens a dialog."""
+
+        def on_click(self, event):
+            if event.chain >= 2:
+                info = provider.row_info(event.y)
+                if info:
+                    self.app.push_screen(RowInfo(*info))
+
     class Choices(OptionList):
         """A click highlights an entry, a double click switches to it."""
 
@@ -1587,7 +1825,7 @@ def cmd_pick(provider, args):
                 with Container(id="right"):
                     yield Static(id="details-head", classes="head")
                     with VerticalScroll(id="preview-box"):
-                        yield Static(id="preview")
+                        yield Preview(id="preview")
             # The filter at the bottom, as in fzf, with the count on its right.
             with Horizontal(id="prompt"):
                 yield Static(id="facets")
