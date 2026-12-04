@@ -80,8 +80,11 @@ A secret the site hands out as a **download** (a GitHub App private key
 the button, then save the file from the shell straight into a `0700`
 directory: `browser-daemon session downloads SESSION` lists it (find SESSION
 with `browser-daemon session list`), and `browser-daemon session download
-SESSION NAME -o DIR/FILE` saves it. Check only its first line or size, pipe it
-into the secret store, then `shred -u` the file. Each click on such a button
+SESSION ID -o DIR/FILE` saves it (with two downloads of the same name, pass
+the newest ID). Ignore the path the MCP reports as "Downloaded file ... to":
+that copy is empty. Check only its armor line and size, pipe it into the
+secret store, and `shred -u` the file only after that succeeded (chained with
+`&&`, not `;`), or a failed check destroys the only copy. Each click on such a button
 makes a new key on the site, so if the download shows `canceled` (browser-daemon
 before 0.23.12 cancelled every download a Playwright client started), delete
 the orphaned key on the site before trying again.
