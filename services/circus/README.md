@@ -12,7 +12,7 @@ integrations. See [Circus Extras](https://github.com/pschmitt/circus-extras).
 | rofl-15 | `circus-server`, `circus-evaluator`, `circus-queue-runner`, `postgresql`, nginx | `default.nix` |
 | rofl-14, rofl-15, rofl-16 | `circus-agent` | `agent.nix` |
 | GitHub Actions (opt-in) | ephemeral ARM and KVM agents | [Native worker workflow](../../.github/workflows/circus-native-stock.yml) |
-| rworker (on demand) | one x86_64 QEMU `circus-agent` for delayed ARM overflow | `hosts/rworker-circus-qemu` |
+| rworker (on demand) | up to two x86_64 QEMU `circus-agent`s for delayed ARM overflow | `hosts/rworker-circus-qemu` |
 
 Server, evaluator and queue-runner must share one Nix store, so they run on
 one host. The server's `/nix-cache/` reads `.drv` files from the local Nix
