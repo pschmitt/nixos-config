@@ -19,6 +19,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import threading
 import time
 
 MAX_AGE = 600
@@ -1074,7 +1075,10 @@ def cmd_pick(provider, args):
             if data is None:
                 data = None if refresh else provider.cached(name, 10**9)
                 if refresh or provider.auto_fetch(name):
-                    self.run_worker(lambda: self.load(name), thread=True, group=name)
+                    # A daemon thread, not a textual thread worker: those run
+                    # in asyncio's default executor, and run() waits for it
+                    # on exit, so a pick would hang until a slow fetch ends.
+                    threading.Thread(target=self.load, args=(name,), daemon=True).start()
             self.render_preview(name, data)
             self.query_one("#preview-box").scroll_home(animate=False)
             # The pane's width is only known once laid out.
@@ -1107,7 +1111,11 @@ def cmd_pick(provider, args):
 
         def load(self, name):
             provider.refresh(name)
-            self.call_from_thread(self.loaded, name)
+            try:
+                self.call_from_thread(self.loaded, name)
+            except RuntimeError:
+                # The app is gone: the pick is done.
+                pass
 
         def loaded(self, name):
             if self.current_preview == name:
