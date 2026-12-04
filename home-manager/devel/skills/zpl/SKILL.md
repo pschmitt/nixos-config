@@ -124,6 +124,20 @@ For human-facing output, use `$fg[color]` / `$fg_bold[color]` and
 functions above over manual ANSI codes — they handle color, emoji, and level
 filtering automatically.
 
+## Nerd Font icons
+
+- Take codepoints from the official list (`glyphnames.json` in
+  ryanoasis/nerd-fonts), not from memory, and note the glyph name in a
+  comment: `i_warn=$''  # fa-warning`.
+- kitty draws a Nerd Font glyph two cells wide when a space follows it. Use
+  the same layout in every cell of a column (always `<icon> <text>`, or a
+  lone icon at the end of the cell); mixing them makes some glyphs look
+  larger. On 2026-12-04, `lsusb::status` showed `<ok> <sleep>` in HEALTH and
+  that one checkmark looked bigger than the lone ones.
+- Show one glyph per item; two glyphs side by side read as clutter.
+- Length checks (`${#var}`, `tsvtool`) count a glyph as one character, so
+  alignment stays correct.
+
 ## Workflow
 
 - Edit the source tree in the nixos-config (or private) checkout, commit, and
