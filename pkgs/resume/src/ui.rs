@@ -1145,6 +1145,8 @@ fn provider(kind: Kind, agent: &str) -> (&'static str, Color) {
     match kind {
         // Same violet (xterm 141) as the work account badge in the Claude status line.
         Kind::Claude if agent == "claude-work" => ("\u{ec82}", Color::Rgb(175, 135, 255)),
+        // Same blue (xterm 25) as the CPX badge in the Claude status line.
+        Kind::Claude if agent == "claude-auto" => ("\u{ec82}", Color::Rgb(0, 95, 175)),
         Kind::Agy => ("󰊭", Color::Rgb(139, 181, 255)),
         Kind::Claude => ("\u{ec82}", Color::Rgb(245, 165, 130)),
         Kind::Codex => ("\u{ec81}", VIOLET),
