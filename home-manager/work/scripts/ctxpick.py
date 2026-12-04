@@ -6,7 +6,7 @@
   ctxpick MODE warm             fetch every entry whose cache is stale
 
 MODE is kubernetes (k8s, kube) or openstack (os). What an entry holds
-(nodes and namespaces of a cluster; servers, DNS zones and buckets of a
+(nodes and broken pods of a cluster; servers, DNS zones and buckets of a
 cloud) is cached for --max-age seconds, so a preview is instant once `warm`
 (which `pick` starts in the background) has run.
 """
@@ -173,27 +173,41 @@ def cut_middle(text, width):
     return text[: width - 1 - tail] + "…" + (text[-tail:] if tail else "")
 
 
-# Node roles as a preview shows them: short, and without the ones another
-# role already implies.
-ROLE_NAMES = {
-    "control-plane": "cp",
-    "controlplane": "cp",
-    "storage-controller": "storage",
-    "loadbalancer": "lb",
-    "infrastructure": "infra",
+# Node roles as a preview shows them: a Nerd Font icon each (Material
+# Design), the name of a role without one. Several names mean the same role.
+ROLE_ICONS = {
+    "control-plane": "\U000f01a5",  # md-crown
+    "controlplane": "\U000f01a5",
+    "master": "\U000f01a5",
+    "etcd": "\U000f01bc",  # md-database
+    "worker": "\U000f0493",  # md-cog
+    "compute": "\U000f0493",
+    "storage-controller": "\U000f02ca",  # md-harddisk
+    "storage": "\U000f02ca",
+    "loadbalancer": "\U000f05d1",  # md-scale_balance
+    "lb": "\U000f05d1",
+    "infrastructure": "\U000f05b7",  # md-wrench
+    "infra": "\U000f05b7",
+    "ingress": "\U000f01e7",  # md-earth
+    "edge": "\U000f01e7",
 }
 ROLES_W = 16
+WARNING = "\U000f0026"  # md-alert
 
 
 def short_roles(roles):
-    names = []
+    icons = []
     for role in (roles or "").split(","):
-        role = ROLE_NAMES.get(role, role)
-        if role and role not in names:
-            names.append(role)
-    if "cp" in names and "master" in names:
-        names.remove("master")
-    return cut(",".join(names), ROLES_W)
+        icon = ROLE_ICONS.get(role, role)
+        if icon and icon not in icons:
+            icons.append(icon)
+    return cut(" ".join(icons), ROLES_W)
+
+
+def version_core(version):
+    """v1.24.17 of v1.24.17+rke2r1, to compare a kubelet with the API."""
+    m = re.match(r"v?(\d+\.\d+\.\d+)", version or "")
+    return m.group(1) if m else version
 
 
 # ---------------------------------------------------------------- providers
@@ -280,23 +294,39 @@ class Provider:
         self.store(data)
         return data
 
-    def header(self, out, name, details, extra=None, data=None):
+    def header(self, out, name, details, extra=None, data=None, width=0):
         """The preview's first lines: NAME, the colored DETAILS (text, style)
-        pairs, an EXTRA dim line and the age of DATA."""
-        out.append(f"{name}\n", style=f"bold {ACCENT}")
-        first = True
+        pairs, the dim EXTRA (an endpoint) and the age of DATA. EXTRA and the
+        age go to the right of the first two lines when WIDTH leaves room,
+        on lines of their own when it does not."""
+        from rich.text import Text
+
+        top = Text(name, style=f"bold {ACCENT}")
+        second = Text()
         for text, style in details:
             if not text:
                 continue
-            if not first:
-                out.append(" · ", style="bright_black")
-            out.append(str(text), style=style)
-            first = False
-        out.append("\n")
-        if extra:
-            out.append(f"{extra}\n", style="bright_black")
-        if data:
-            out.append(f"updated {ago(time.time() - data['fetched'])}\n", style="italic bright_black")
+            if second:
+                second.append(" · ", style="bright_black")
+            second.append(str(text), style=style)
+        rights = [
+            Text(str(extra), style="bright_black") if extra else None,
+            Text(f"updated {ago(time.time() - data['fetched'])}", style="italic bright_black") if data else None,
+        ]
+        below = []
+        for line, right in zip((top, second), rights):
+            if right is not None:
+                gap = width - line.cell_len - right.cell_len
+                if gap >= 2:
+                    line.append(" " * gap)
+                    line.append_text(right)
+                else:
+                    below.append(right)
+            out.append_text(line)
+            out.append("\n")
+        for right in below:
+            out.append_text(right)
+            out.append("\n")
 
 
 class OpenStack(Provider):
@@ -429,7 +459,7 @@ class OpenStack(Provider):
             out, name,
             [(group, f"bold {color}"), (auth.get("user_domain_name"), color),
              (conf.get("region_name"), f"dim {color}")],
-            auth.get("project_id"), data,
+            auth.get("project_id"), data, width,
         )
         if data is None:
             out.append("\nloading…", style="italic bright_black")
@@ -601,13 +631,6 @@ class Kubernetes(Provider):
                 )
             return sorted(result, key=lambda n: n["name"])
 
-        def namespaces():
-            return sorted(
-                ({"name": n["metadata"]["name"], "phase": (n.get("status") or {}).get("phase")}
-                 for n in kubectl("get", "namespaces").get("items", [])),
-                key=lambda n: n["name"],
-            )
-
         def pods():
             """Counts per state, and the pods that are not well: a jsonpath
             of a few fields, as full pod JSON is large on a big cluster."""
@@ -657,7 +680,7 @@ class Kubernetes(Provider):
             return {"counts": counts, "bad": bad[:50], "more": max(0, len(bad) - 50)}
 
         data = {}
-        parts = {"version": version, "nodes": nodes, "namespaces": namespaces, "pods": pods}
+        parts = {"version": version, "nodes": nodes, "pods": pods}
         with cf.ThreadPoolExecutor(len(parts)) as pool:
             futures = {key: pool.submit(fn) for key, fn in parts.items()}
             errors = []
@@ -685,7 +708,7 @@ class Kubernetes(Provider):
             [(group, f"bold {color}"), (conf.get("cluster"), color),
              (conf.get("namespace"), f"dim {color}"),
              (version if isinstance(version, str) else None, "bright_black")],
-            conf.get("server"), data,
+            conf.get("server"), data, width,
         )
         if data is None:
             if self.auto_fetch(name):
@@ -704,7 +727,23 @@ class Kubernetes(Provider):
             age_w = max(len(a) for a in ages.values())
             roles = {n["name"]: short_roles(n["roles"]) for n in nodes}
             roles_w = max(len(r) for r in roles.values())
-            version_w = max(len(n["version"] or "") for n in nodes)
+            # The kubelet version once, above the nodes; a node's own only
+            # when it is not the usual one.
+            import collections
+
+            versions = collections.Counter(n["version"] or "?" for n in nodes)
+            usual = versions.most_common(1)[0][0]
+            api = data.get("version") if isinstance(data.get("version"), str) else None
+            if len(versions) > 1:
+                out.append(f"  {WARNING} kubelet versions differ: ", style="bold yellow")
+                out.append(" · ".join(f"{v} ×{c}" for v, c in versions.most_common()), style="yellow")
+                out.append("\n")
+            elif api and version_core(usual) != version_core(api):
+                out.append(f"  {WARNING} kubelet {usual}, API server {api}\n", style="bold yellow")
+            else:
+                out.append(f"  kubelet {usual}\n", style="italic bright_black")
+            odd = {n["name"] for n in nodes if (n["version"] or "?") != usual}
+            version_w = max((len(n["version"] or "?") for n in nodes if n["name"] in odd), default=0)
             ip_w = max(len(n["ip"] or "") for n in nodes)
             # One line per node: the name gets what the other columns leave,
             # and when that is too little the IP goes, then the version,
@@ -733,7 +772,8 @@ class Kubernetes(Provider):
                 if "roles" in shown:
                     cells.append((f"{roles[n['name']]:<{roles_w}}", "bright_black"))
                 if "version" in shown:
-                    cells.append((f"{n['version'] or '':<{version_w}}", "bright_black"))
+                    odd_version = n["version"] or "?" if n["name"] in odd else ""
+                    cells.append((f"{odd_version:<{version_w}}", "yellow"))
                 if "ip" in shown:
                     cells.append((n["ip"], ""))
                 out.append("  ● ", style=style)
@@ -758,38 +798,46 @@ class Kubernetes(Provider):
                 out.append(f"{counts[what]} {what}", style=style)
                 first = False
             out.append("\n")
+            # The pods that are not well, one line each, worst first.
             bad = pods.get("bad") or []
-            if bad:
+            total = len(bad) + (pods.get("more") or 0)
+            out.append("\nBroken pods", style="bold red" if total else "bold green")
+            out.append(f" {total}\n", style="bright_black")
+            if not bad:
+                out.append("  none\n", style="italic bright_black")
+            else:
                 state_w = min(24, max(len(p["state"]) for p in bad))
+                restarts_w = max((len(f"↻{p['restarts']}") for p in bad if p["restarts"]), default=0)
                 longest = max(len(p["namespace"]) + 1 + len(p["name"]) for p in bad)
-                name_w = max(16, min(longest, width - (4 + 2 + state_w + 2 + 6)))
+                fixed = 4 + 2 + state_w + (2 + restarts_w if restarts_w else 0)
+                if width - fixed < 16:
+                    # Narrow: the state is cut before the name.
+                    state_w = max(8, width - 4 - 16 - 2 - (2 + restarts_w if restarts_w else 0))
+                    fixed = 4 + 2 + state_w + (2 + restarts_w if restarts_w else 0)
+                name_w = max(12, min(longest, width - fixed))
                 for p in bad:
                     style = "yellow" if p["state"] == "pending" else "red"
-                    if width < STACK:
-                        stacked(out, style, p["name"], width, [
-                            (p["namespace"], "bright_black"), (p["state"], style),
-                            (f"↻{p['restarts']}" if p["restarts"] else None, "bright_black")])
-                        continue
+                    # The namespace gives way first: the pod's name says more.
+                    ns, pod = p["namespace"], p["name"]
+                    if len(ns) + 1 + len(pod) > name_w:
+                        ns = cut(ns, max(6, name_w - 1 - len(pod)))
+                        pod = cut_middle(pod, name_w - 1 - len(ns))
                     out.append("  ● ", style=style)
-                    out.append(f"{p['namespace']}/", style="bright_black")
-                    room = max(8, name_w - len(p["namespace"]) - 1)
-                    out.append(f"{cut(p['name'], room):<{room}}  ")
-                    out.append(f"{cut(p['state'], state_w):<{state_w}}", style=style)
+                    out.append(f"{ns}/", style="bright_black")
+                    out.append(pod)
+                    out.append(" " * (name_w - len(ns) - 1 - len(pod) + 2))
+                    state = cut(p["state"], state_w)
                     if p["restarts"]:
+                        out.append(f"{state:<{state_w}}", style=style)
                         out.append(f"  ↻{p['restarts']}", style="bright_black")
+                    else:
+                        out.append(state, style=style)
                     out.append("\n")
                 if pods.get("more"):
                     out.append(f"  … {pods['more']} more\n", style="italic bright_black")
         elif pods:
             heading(out, "Pods", pods, "magenta")
 
-        namespaces = data.get("namespaces", [])
-        if heading(out, "Namespaces", namespaces, "yellow"):
-            for ns in namespaces:
-                out.append(f"  {ns['name']}")
-                if ns["phase"] and ns["phase"] != "Active":
-                    out.append(f"  {ns['phase'].lower()}", style="yellow")
-                out.append("\n")
         out.rstrip()
         return out
 
