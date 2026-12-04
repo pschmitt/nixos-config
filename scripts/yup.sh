@@ -19,11 +19,14 @@ Options:
                    (-t, --tree are aliases)
   -u, --update     Update the flake inputs of the checkout first (implies
                    --dirty for remote hosts). The lock file is not committed
+  -L, --print-build-logs
+                   Print full build logs, like nix build -L (not for
+                   nixos-upgrade.service runs: see its journal instead)
       --reboot     Reboot each host after a successful update
       --poweroff   Power off each host after a successful update
   -h, --help       Show this help message
 
-EXTRA-ARGS go to nh os switch (for example -L or --show-trace). With
+EXTRA-ARGS go to nh os switch (for example --show-trace). With
 --store-path PATH, the prebuilt closure is activated with nixos-rebuild.
 
 The checkout is NIXOS_CONFIG_DIR, the repository this script lives in,
@@ -316,6 +319,7 @@ main() {
   DIRTY=""
   UPDATE=""
   POWER_ACTION=""
+  BUILD_LOGS=""
   HOSTS=()
   LOCAL=""
   EXTRA_ARGS=()
@@ -334,6 +338,10 @@ main() {
         ;;
       -u|-f|--update|--flake-update)
         UPDATE=1
+        shift
+        ;;
+      -L|--print-build-logs)
+        BUILD_LOGS=1
         shift
         ;;
       --reboot)
@@ -371,6 +379,11 @@ main() {
     NO_TTY=1
   fi
 
+  if [[ -n "$BUILD_LOGS" ]]
+  then
+    EXTRA_ARGS=(--print-build-logs "${EXTRA_ARGS[@]}")
+  fi
+
   REPO_DIR="$(find_repo_dir)"
   if ! git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1
   then
@@ -388,6 +401,12 @@ main() {
   if [[ -n "$UPDATE" ]]
   then
     DIRTY=1
+  fi
+
+  if [[ -z "$DIRTY" && -n "$BUILD_LOGS" ]]
+  then
+    printf 'Warning: -L has no effect on nixos-upgrade.service, use --dirty for build logs\n' >&2
+    EXTRA_ARGS=("${EXTRA_ARGS[@]:1}")
   fi
 
   if [[ -z "$DIRTY" && "${#EXTRA_ARGS[@]}" -gt 0 ]]
