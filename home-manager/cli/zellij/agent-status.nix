@@ -8,6 +8,7 @@ pkgs.writeShellApplication {
     coreutils
     gawk
     jq
+    zellij
   ];
   text = builtins.readFile ./scripts/zellij-agent-status.sh;
 }

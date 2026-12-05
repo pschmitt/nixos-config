@@ -90,5 +90,46 @@ then
   fi
 fi
 
-tty=$(pane_tty) || exit 0
-printf '\033]7501;%s\007' "$body" > "$tty" 2>/dev/null || true
+if tty=$(pane_tty)
+then
+  printf '\033]7501;%s\007' "$body" > "$tty" 2>/dev/null || true
+fi
+
+# Pane frames are off, so the tab name carries the state too, as a glyph in
+# front of the name the shell gave it ("ICON COMMAND"). Only on a change:
+# tool calls repeat "working" all the time.
+state="${body%%:*}"
+state="${state#state=}"
+state_file="$state_dir/${ZELLIJ_SESSION_NAME:-default}-${ZELLIJ_PANE_ID:-0}.state"
+mkdir -p "$state_dir"
+if [[ "$(cat "$state_file" 2>/dev/null)" == "$state" ]]
+then
+  exit 0
+fi
+printf '%s\n' "$state" > "$state_file"
+[[ "$state" == "clear" ]] && rm -f "$state_file"
+
+# Nerd Font glyphs: hourglass, bell, check, cross
+glyph_working=$'\U000F051F'
+glyph_blocked=$'\uF0F3'
+glyph_done=$'\uF00C'
+glyph_error=$'\uF00D'
+case "$state" in
+  working) glyph=$glyph_working ;;
+  blocked) glyph=$glyph_blocked ;;
+  done) glyph=$glyph_done ;;
+  error) glyph=$glyph_error ;;
+  *) glyph="" ;;
+esac
+
+[[ -n "${ZELLIJ_PANE_ID:-}" ]] || exit 0
+tab=$(zellij action list-panes -t -j 2>/dev/null | jq -c --argjson id "$ZELLIJ_PANE_ID" \
+  'first(.[] | select(.is_plugin == false and .id == $id) | {id: .tab_id, name: .tab_name}) // empty')
+[[ -n "$tab" ]] || exit 0
+tab_id=$(jq -r .id <<< "$tab")
+name=$(jq -r .name <<< "$tab")
+for old in "$glyph_working" "$glyph_blocked" "$glyph_done" "$glyph_error"
+do
+  name="${name#"$old "}"
+done
+zellij action rename-tab -t "$tab_id" "${glyph:+$glyph }$name" >/dev/null 2>&1 || true

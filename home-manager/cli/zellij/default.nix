@@ -28,6 +28,14 @@ let
     printf '%s\n' "$load"
   '';
 
+  # Like the tmux status-left: the session name, unless it is main
+  sessionLabel = pkgs.writeShellScript "zjstatus-session" ''
+    if [[ "''${ZELLIJ_SESSION_NAME:-main}" != "main" ]]
+    then
+      printf '%s ' "$ZELLIJ_SESSION_NAME"
+    fi
+  '';
+
   # The same colors and host alias as the tmux status line
   fg = "#4c4d4e";
   hostColor = config.dotfiles.promptColor;
@@ -48,21 +56,19 @@ let
     )
   );
 
-  # Like the tmux status-left, the session name shows unless it is main:
-  # zjstatus has no conditionals, so main gets its own layout (see zj.sh)
-  mkLayout = showSession: ''
+  layout = ''
     layout {
         default_tab_template {
             children
             pane size=1 borderless=true {
                 plugin location="file:${zjstatus}" {
-                    format_left   "{mode}${lib.optionalString showSession "#[fg=#D08770]{session} "}#[fg=${hostColor}]${hostAlias} {tabs}"
+                    format_left   "{mode}#[fg=#D08770]{command_session}#[fg=${hostColor}]${hostAlias} {tabs}"
                     format_center ""
                     format_right  "#[fg=${fg}]{command_load} · {datetime} "
                     format_space  ""
 
                     border_enabled  "false"
-                    hide_frame_for_single_pane "true"
+                    hide_frame_for_single_pane "false"
 
                     mode_normal        ""
                     mode_tmux          "#[bg=#81A1C1,fg=#2E3440] ^A #[default] "
@@ -77,6 +83,11 @@ let
                     tab_active              "#[fg=#72c03d,bold] {name} {fullscreen_indicator}"
                     tab_fullscreen_indicator "🔍 "
                     tab_sync_indicator      "SYNC "
+
+                    command_session_command    "${sessionLabel}"
+                    command_session_format     "{stdout}"
+                    command_session_interval   "60"
+                    command_session_rendermode "static"
 
                     command_load_command    "${load1}"
                     command_load_format     "{stdout}"
@@ -101,8 +112,7 @@ in
 
   xdg.configFile = {
     "zellij/config.kdl".source = ./config.kdl;
-    "zellij/layouts/default.kdl".text = mkLayout true;
-    "zellij/layouts/main.kdl".text = mkLayout false;
+    "zellij/layouts/default.kdl".text = layout;
   };
 
   # automatic-rename: name the tab after the command of its focused pane
