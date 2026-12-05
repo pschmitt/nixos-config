@@ -195,6 +195,14 @@ in
     # pending builds itself.
     nix.settings.keep-derivations = false;
 
+    # The queue-runner streams every build's .drv closure (sources included,
+    # often over 1 GiB) to the agents, the GitHub ARM runners ~100 ms away.
+    # Under cubic, losses on that path kept each stream near 0.7 MB/s.
+    boot.kernel.sysctl = {
+      "net.core.default_qdisc" = "fq";
+      "net.ipv4.tcp_congestion_control" = "bbr";
+    };
+
     assertions = [
       {
         # Circus refuses this combination at startup, which would stop the server.
