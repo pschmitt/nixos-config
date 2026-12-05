@@ -2673,7 +2673,6 @@
         "tsvtool": "tsvtool",
         "update-systemd-resolved": "update-systemd-resolved",
         "vodafone-station-cli": "vodafone-station-cli",
-        "voxtype": "voxtype",
         "vpn-confinement": "vpn-confinement",
         "zen-browser": "zen-browser",
         "zsh-completions": "zsh-completions",
@@ -3323,30 +3322,6 @@
       "original": {
         "owner": "pschmitt",
         "repo": "vodafone-station-cli",
-        "type": "github"
-      }
-    },
-    "voxtype": {
-      "inputs": {
-        "flake-utils": [
-          "flake-utils"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1792017868,
-        "narHash": "sha256-7Djbq7nUIqL3afCEYKnPWtRnx4jXBvhY4iA1m/4w8Ak=",
-        "owner": "peteonrails",
-        "repo": "voxtype",
-        "rev": "014c56105b2f071bb3457c51a95c38be380e5124",
-        "type": "github"
-      },
-      "original": {
-        "owner": "peteonrails",
-        "ref": "v1.1.1",
-        "repo": "voxtype",
         "type": "github"
       }
     },
