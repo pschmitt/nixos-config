@@ -29,21 +29,36 @@
       icon = "";
     }
     # Nerd Fonts codicons (3.5+): cod-claude, cod-openai, cod-copilot
+    # Colors match the provider badges of the resume picker
+    # (pkgs/resume/src/ui.rs); only the current window shows them.
     {
-      commands = [
-        "claude"
-        "claude-work"
-        "claude-auto"
-      ];
+      commands = [ "claude-work" ];
       icon = "";
+      color = "af87ff";
+    }
+    {
+      commands = [ "claude-auto" ];
+      icon = "";
+      color = "005faf";
+    }
+    {
+      commands = [ "claude" ];
+      icon = "";
+      color = "f5a582";
     }
     {
       commands = [ "codex" ];
       icon = "";
+      color = "48cdb9";
     }
     {
       commands = [ "copilot" ];
       icon = "";
+    }
+    {
+      commands = [ "agy" ];
+      icon = "󰊭";
+      color = "8bb5ff";
     }
     {
       commands = [
@@ -51,7 +66,6 @@
         "mimo"
         "aider"
         "gemini"
-        "agy"
       ];
       icon = "󰚩";
     }
