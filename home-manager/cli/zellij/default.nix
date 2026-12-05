@@ -48,11 +48,21 @@ let
   hostAlias =
     if config.dotfiles.promptHostAlias != null then config.dotfiles.promptHostAlias else hostname;
 
-  # zellij-agentbar draws the tabs: the status line (as in tmux) and the
-  # sidebar that prefix e shows (compact; prefix E switches to the full
-  # column, a strip above the panes on narrow terminals). One shared plugin
-  # instance serves all of them.
-  agentbar = "${pkgs.zellij-agentbar}/${pkgs.zellij-agentbar.plugin}";
+  # zellij-agentbar draws the tabs: the status line (as in tmux, at the top
+  # while the sidebar shows) and the sidebar that prefix e shows (compact;
+  # prefix E switches to the full column, a strip above the panes on narrow
+  # terminals). One shared plugin instance serves all of them.
+  agentbarBuild = "${pkgs.zellij-agentbar}/${pkgs.zellij-agentbar.plugin}";
+  # Sessions load it from a path that stays the same across builds, so
+  # reloading them picks up a new build (see the activation below)
+  agentbarRel = "zellij/plugins/zellij-agentbar.wasm";
+  agentbar = "${config.xdg.dataHome}/${agentbarRel}";
+  agentbarPermissions = [
+    "ChangeApplicationState"
+    "ReadApplicationState"
+    "ReadCliPipes"
+    "RunCommands"
+  ];
   # The tmux window icons, `COMMAND[:AGENT] ICON [#COLOR]` rules; AGENT is
   # the claude wrapper's name (the config dir), as tmux's @agent
   windowIcons = import ../tmux/window-icons.nix;
@@ -86,6 +96,7 @@ let
   # in place.
   tabTemplate = name: children: ''
     ${name} {
+        ${agentbarPane "status-top" 1}
         ${agentbarPane "strip" 1}
         pane split_direction="vertical" {
             ${children}
@@ -93,6 +104,7 @@ let
             ${agentbarPane "full" 28}
         }
         ${agentbarPane "status" 1}
+        ${lib.concatStringsSep "\n" config.programs.zellij.extraTabPanes}
     }
   '';
   layout = ''
@@ -106,33 +118,82 @@ let
   '';
 in
 {
-  home.packages = [
-    pkgs.zellij
-    zj
-    zjad
-    zjam
-    zjSshSplit
-    agentStatus
-  ];
-
-  xdg.configFile = {
-    "zellij/config.kdl".source = ./config.kdl;
-    "zellij/layouts/default.kdl".text = layout;
+  options.programs.zellij.extraTabPanes = lib.mkOption {
+    type = lib.types.listOf lib.types.lines;
+    default = [ ];
+    description = "KDL panes appended to every tab of the default layout, below the status line.";
   };
 
-  # The plugin draws only with its permissions; grant them up front (zellij
-  # keys them by the plugin's path), dropping older builds' entries
-  home.activation.zellijAgentbarPermissions = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    perms="${config.xdg.cacheHome}/zellij/permissions.kdl"
-    run mkdir -p "$(dirname "$perms")"
-    if ! grep -qF '"${agentbar}"' "$perms" 2>/dev/null
-    then
-      tmp=$(mktemp)
-      ${lib.getExe pkgs.gawk} '/^"\/nix\/store\/[^"]*-zellij-agentbar-[^"]*" \{/ { skip = 1 } !skip { print } /^\}/ { skip = 0 }' \
-        "$perms" > "$tmp" 2>/dev/null || true
-      printf '"%s" {\n    ChangeApplicationState\n    RunCommands\n    ReadApplicationState\n}\n' ${lib.escapeShellArg agentbar} >> "$tmp"
-      run install -m 0644 "$tmp" "$perms"
-      rm -f "$tmp"
-    fi
-  '';
+  config = {
+    home.packages = [
+      pkgs.zellij
+      zj
+      zjad
+      zjam
+      zjSshSplit
+      agentStatus
+    ];
+
+    xdg.configFile = {
+      "zellij/config.kdl".source = ./config.kdl;
+      "zellij/layouts/default.kdl".text = layout;
+    };
+    xdg.dataFile.${agentbarRel}.source = agentbarBuild;
+
+    home.activation = {
+      # The plugin draws only with its permissions; grant them up front
+      # (zellij keys them by the plugin's path), dropping the entries of
+      # builds that were loaded from the store
+      zellijAgentbarPermissions = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        perms="${config.xdg.cacheHome}/zellij/permissions.kdl"
+        run mkdir -p "$(dirname "$perms")"
+        tmp=$(mktemp)
+        ${lib.getExe pkgs.gawk} -v stable=${lib.escapeShellArg ''"${agentbar}" {''} '
+          $0 == stable || /^"\/nix\/store\/[^"]*-zellij-agentbar-[^"]*" \{/ { skip = 1 }
+          !skip { print }
+          /^\}/ { skip = 0 }
+        ' "$perms" > "$tmp" 2>/dev/null || true
+        printf '"%s" {\n' ${lib.escapeShellArg agentbar} >> "$tmp"
+        printf '    %s\n' ${lib.escapeShellArgs agentbarPermissions} >> "$tmp"
+        printf '}\n' >> "$tmp"
+        if ! cmp -s "$tmp" "$perms"
+        then
+          run install -m 0644 "$tmp" "$perms"
+        fi
+        rm -f "$tmp"
+      '';
+
+      # Running sessions keep the plugin they loaded: reload it in each of
+      # them when the build changed
+      zellijAgentbarReload =
+        lib.hm.dag.entryAfter
+          [
+            "linkGeneration"
+            "zellijAgentbarPermissions"
+          ]
+          ''
+            state="${config.xdg.stateHome}/zellij-agentbar/loaded"
+            if [[ "$(cat "$state" 2>/dev/null)" != ${lib.escapeShellArg agentbarBuild} ]]
+            then
+              if [[ -z "''${XDG_RUNTIME_DIR:-}" && -d "/run/user/$(id -u)" ]]
+              then
+                export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+              fi
+              ${lib.getExe pkgs.zellij} list-sessions --no-formatting 2>/dev/null |
+                ${lib.getExe pkgs.gawk} '!/EXITED/ { print $1 }' |
+                while read -r session
+                do
+                  run ${lib.getExe' pkgs.coreutils "timeout"} 5 \
+                    ${lib.getExe pkgs.zellij} --session "$session" pipe --name agentbar -- reload \
+                    </dev/null >/dev/null 2>&1 || true
+                done
+              run mkdir -p "$(dirname "$state")"
+              if [[ -z "''${DRY_RUN:-}" ]]
+              then
+                printf '%s\n' ${lib.escapeShellArg agentbarBuild} > "$state"
+              fi
+            fi
+          '';
+    };
+  };
 }

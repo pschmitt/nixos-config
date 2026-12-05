@@ -3140,11 +3140,11 @@
         "rbw-src": "rbw-src"
       },
       "locked": {
-        "lastModified": 1796399467,
-        "narHash": "sha256-rVQHhXg8atykV0ul7TbyZU36YNEYtdrqswS3XA0/r1Q=",
+        "lastModified": 1796510103,
+        "narHash": "sha256-latbSjemQfD39mF37SlQR6ULYXUa1Win9StFjtDStJc=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "18b482ae9f8573bedb4a23cb26e08e337d0e5701",
+        "rev": "d13be8f5f1b794de8bdb75c87949e201d1fe1b91",
         "type": "github"
       },
       "original": {
@@ -3164,11 +3164,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796509777,
-        "narHash": "sha256-QsQZcqIeKdOrzazyqU/TMt90aOXRLa+lzrR1ObQN+Uc=",
+        "lastModified": 1796510624,
+        "narHash": "sha256-86dpIu3KDohpd0hAQUC7xRmOBWUYjj0cz/FGEQo6+m0=",
         "owner": "pschmitt",
         "repo": "tmux-agentbar",
-        "rev": "b5cac99318cd044e27521e9506c9bc5bf9ff91c4",
+        "rev": "7c96cf5893fd135db76e2010a77cc4106e8287f8",
         "type": "github"
       },
       "original": {

@@ -9,6 +9,8 @@
 let
   termuxpp = inputs.termuxpp.lib.nixpp.packagesFor pkgs;
   inherit (termuxpp) nixpp;
+  inherit (inputs.termuxpp.lib.zellij.packagesFor pkgs) zellij-termuxpp;
+  zellijPlugin = "${zellij-termuxpp}/share/zellij/plugins/zellij-termuxpp.wasm";
   tmad = "${lib.getExe pkgs.tmux} -f ${lib.escapeShellArg "${config.xdg.configHome}/tmux/tmux.conf"} -u new-session -A -D -s main";
   readTripleTapCommand =
     pkgs.writers.writePython3 "termuxpp-triple-tap-command"
@@ -72,6 +74,7 @@ in
     ../../../home-manager/cli/zsh/config/portable.nix
     ../../../home-manager/cli/git.nix
     ../../../home-manager/cli/tmux
+    ../../../home-manager/cli/zellij
     ../../../home-manager/cli/zsh/config/runtime.nix
     ../../../home-manager/cli/zsh/files
     ../../../home-manager/cli/zsh/plugins
@@ -142,6 +145,7 @@ in
         unzip
         xz
         yadm
+        zellij
         zip
         ;
     };
@@ -453,6 +457,14 @@ in
   news.display = "silent";
   programs = {
     home-manager.enable = true;
+    # TermuxPP's tab controls (its sidebar and window picker) below the bars
+    zellij.extraTabPanes = [
+      ''
+        pane size=1 borderless=true {
+            plugin location="file:${zellijPlugin}"
+        }
+      ''
+    ];
     rbw.package = lib.mkForce pkgs.rbw;
     rbw.settings = {
       unlockUi = "terminal";
