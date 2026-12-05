@@ -48,7 +48,8 @@ in
             "--dbname"
             "circus"
           ];
-          apply = map lib.escapeShellArgs [
+          # The SQL policy; a reload re-applies just this.
+          policy = map lib.escapeShellArgs [
             (
               pg
               ++ [
@@ -65,22 +66,24 @@ in
                 "${inputs.circus-extras}/ops/configure-pools.sql"
               ]
             )
-            (
-              [
-                tool
-                "--psql"
-                psql
-                "--policy-file"
-                poolPolicyFile
-                "--github-token-file"
-                "%d/github"
-              ]
-              ++ lib.optionals (cfg.githubActionsAgents.pullRequestAuthorIdsFile != null) [
-                "--author-file"
-                "%d/authors"
-              ]
-            )
           ];
+          # Backfills PR approvals at start. It reads a credential that only
+          # exists while the unit starts, and the webhook approves new PRs.
+          seed = lib.escapeShellArgs (
+            [
+              tool
+              "--psql"
+              psql
+              "--policy-file"
+              poolPolicyFile
+              "--github-token-file"
+              "%d/github"
+            ]
+            ++ lib.optionals (cfg.githubActionsAgents.pullRequestAuthorIdsFile != null) [
+              "--author-file"
+              "%d/authors"
+            ]
+          );
         in
         {
           description = "Apply Circus Extras worker admission policy";
@@ -109,8 +112,8 @@ in
             ++ lib.optional (
               cfg.githubActionsAgents.pullRequestAuthorIdsFile != null
             ) "authors:${cfg.githubActionsAgents.pullRequestAuthorIdsFile}";
-            ExecStart = apply;
-            ExecReload = apply;
+            ExecStart = policy ++ [ seed ];
+            ExecReload = policy;
           };
         };
 
