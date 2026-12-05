@@ -1,8 +1,12 @@
 # Handy: offline speech-to-text (Whisper/Parakeet), https://handy.computer.
 # Hold Super+V, speak, release: the text is pasted at the cursor.
-# Model, language and post-processing are set in Handy's own settings
-# window (state in ~/.local/share/com.pais.handy/).
+#
+# The model is fetched by Nix and dropped into Handy's models dir (Handy
+# treats catalog files found there as downloaded). Handy owns its settings
+# file, so the settings below are merged into it on every service start;
+# everything else stays editable in Handy's settings window.
 {
+  config,
   lib,
   pkgs,
   ...
@@ -11,9 +15,47 @@ let
   h = import ./hyprland/lua-helpers.nix { inherit lib; };
   handy = lib.getExe pkgs.handy;
   toggle = "${handy} --toggle-transcription";
+  dataDir = "${config.xdg.dataHome}/com.pais.handy";
+
+  # From Handy's model catalog (src-tauri/src/catalog/catalog.json):
+  # "Best all-around choice for English dictation", default quant.
+  model = {
+    id = "parakeet-unified-en-0.6b";
+    file = pkgs.fetchurl {
+      url = "https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/resolve/7e948f21b7bdbac698d3318db9d350f1096f3b6c/parakeet-unified-en-0.6b-Q8_0.gguf";
+      sha256 = "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795";
+    };
+  };
+
+  settings = {
+    selected_model = model.id;
+    selected_language = "en";
+    start_hidden = true;
+    onboarding_completed = true;
+    # Nix manages the version.
+    update_checks_enabled = false;
+    show_whats_new_on_update = false;
+  };
+
+  applySettings = pkgs.writeShellApplication {
+    name = "handy-apply-settings";
+    runtimeInputs = [ pkgs.jq ];
+    text = ''
+      store=${lib.escapeShellArg "${dataDir}/settings_store.json"}
+      # First start: Handy writes its defaults and auto-selects the only
+      # downloaded model; the next start applies the rest.
+      [[ -f "$store" ]] || exit 0
+      tmp="$(mktemp "$store.XXXXXX")"
+      jq --argjson s ${lib.escapeShellArg (builtins.toJSON settings)} \
+        '.settings += $s' "$store" > "$tmp"
+      mv "$tmp" "$store"
+    '';
+  };
 in
 {
   home.packages = [ pkgs.handy ];
+
+  xdg.dataFile."com.pais.handy/models/${model.file.name}".source = model.file;
 
   systemd.user.services.handy = {
     Unit = {
@@ -21,8 +63,10 @@ in
       Documentation = "https://handy.computer";
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
+      X-Restart-Triggers = [ applySettings ];
     };
     Service = {
+      ExecStartPre = lib.getExe applySettings;
       ExecStart = "${handy} --start-hidden";
       Restart = "on-failure";
       RestartSec = 5;
