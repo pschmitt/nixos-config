@@ -109,6 +109,7 @@ in
   tsvtool = inputs.tsvtool.packages.${pkgs.stdenv.hostPlatform.system}.default;
   vodafone-station-cli =
     inputs.vodafone-station-cli.packages.${pkgs.stdenv.hostPlatform.system}.vodafone-station-cli;
+  zellij-agentbar = inputs.tmux-agentbar.packages.${pkgs.stdenv.hostPlatform.system}.zellij-agentbar;
   cdpcurl = pkgs.callPackage ./cdpcurl { };
   desktui = pkgs.callPackage ./desktui { };
   inherit emoji-fzf;

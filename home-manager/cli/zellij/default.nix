@@ -9,13 +9,6 @@
   ...
 }:
 let
-  # zjstatus is not in nixpkgs; the release ships the plugin as wasm
-  zjstatusVersion = "0.25.0";
-  zjstatus = pkgs.fetchurl {
-    url = "https://github.com/dj95/zjstatus/releases/download/v${zjstatusVersion}/zjstatus.wasm";
-    sha256 = "1zmqhzpqqhsz7smzm1bxxzhw7rhz4h3kkhzsr441jvp536rflb18";
-  };
-
   agentStatus = import ./agent-status.nix { inherit pkgs; };
 
   zj = pkgs.writeShellApplication {
@@ -52,82 +45,61 @@ let
     text = builtins.readFile ./scripts/zj-ssh-split.sh;
   };
 
-  load1 = pkgs.writeShellScript "zjstatus-load1" ''
-    read -r load _ </proc/loadavg
-    printf '%s\n' "$load"
-  '';
-
-  # Like the tmux status-left: the session name, unless it is main
-  sessionLabel = pkgs.writeShellScript "zjstatus-session" ''
-    if [[ "''${ZELLIJ_SESSION_NAME:-main}" != "main" ]]
-    then
-      printf '%s ' "$ZELLIJ_SESSION_NAME"
-    fi
-  '';
-
-  # The same colors and host alias as the tmux status line
-  fg = "#4c4d4e";
-  hostColor = config.dotfiles.promptColor;
   hostAlias =
     if config.dotfiles.promptHostAlias != null then config.dotfiles.promptHostAlias else hostname;
 
-  # Window icons by command, as in the tmux status line: the shell names its
-  # tab "ICON COMMAND". Entries with an agent match the wrapper's name.
+  # zellij-agentbar draws the tabs: the status line (as in tmux) and the
+  # sidebar that prefix e shows (compact; prefix E switches to the full
+  # column, a strip above the panes on narrow terminals). One shared plugin
+  # instance serves all of them.
+  agentbar = "${pkgs.zellij-agentbar}/${pkgs.zellij-agentbar.plugin}";
+  # The tmux window icons, `COMMAND[:AGENT] ICON [#COLOR]` rules; AGENT is
+  # the claude wrapper's name (the config dir), as tmux's @agent
   windowIcons = import ../tmux/window-icons.nix;
-  iconTable = lib.concatStringsSep " " (
-    lib.unique (
-      lib.concatMap (
-        entry:
-        map (key: "[${lib.escapeShellArg key}]=${lib.escapeShellArg entry.icon}") (
-          if entry ? agent then [ entry.agent ] else entry.commands
-        )
-      ) windowIcons.icons
-    )
+  agentbarIcons = lib.concatStringsSep ";" (
+    lib.concatMap (
+      entry:
+      map (
+        command:
+        "${command}${lib.optionalString (entry ? agent) ":${entry.agent}"} ${entry.icon}${
+          lib.optionalString (entry ? color) " #${entry.color}"
+        }"
+      ) entry.commands
+    ) windowIcons.icons
   );
-
+  agentbarPane = role: size: ''
+    pane size=${toString size} borderless=true {
+        plugin location="file:${agentbar}" {
+            role "${role}"
+            icons "${agentbarIcons}"
+            default_icon "${windowIcons.default}"
+            host "${hostAlias}"
+            host_color "${config.dotfiles.promptColor}"
+            home "${config.home.homeDirectory}"
+            default_mode "hidden"
+            last_mode "compact"
+        }
+    }
+  '';
+  # A layout fills only a top-level `children` with a pane, so new tabs get
+  # their own template with the pane in place
+  tabTemplate = name: children: ''
+    ${name} {
+        ${agentbarPane "strip" 1}
+        pane split_direction="vertical" {
+            ${agentbarPane "full" 28}
+            ${agentbarPane "compact" 3}
+            ${children}
+        }
+        ${agentbarPane "status" 1}
+    }
+  '';
   layout = ''
     layout {
-        default_tab_template {
-            children
-            pane size=1 borderless=true {
-                plugin location="file:${zjstatus}" {
-                    format_left   "{mode}#[fg=#D08770]{command_session}#[fg=${hostColor}]${hostAlias} {tabs}"
-                    format_center ""
-                    format_right  "#[fg=${fg}]{command_load} · {datetime} "
-                    format_space  ""
-
-                    border_enabled  "false"
-                    hide_frame_for_single_pane "false"
-
-                    mode_normal        ""
-                    mode_tmux          "#[bg=#81A1C1,fg=#2E3440] ^A #[default] "
-                    mode_scroll        "#[bg=#EBCB8B,fg=#2E3440] COPY #[default] "
-                    mode_search        "#[bg=#EBCB8B,fg=#2E3440] COPY #[default] "
-                    mode_enter_search  "#[bg=#EBCB8B,fg=#2E3440] SEARCH #[default] "
-                    mode_rename_tab    "#[bg=#88C0D0,fg=#2E3440] RENAME #[default] "
-                    mode_rename_pane   "#[bg=#88C0D0,fg=#2E3440] RENAME #[default] "
-                    mode_session       "#[bg=#B48EAD,fg=#2E3440] SESSION #[default] "
-
-                    tab_normal              "#[fg=${fg}] {name} "
-                    tab_active              "#[fg=#72c03d,bold] {name} {fullscreen_indicator}"
-                    tab_fullscreen_indicator "🔍 "
-                    tab_sync_indicator      "SYNC "
-
-                    command_session_command    "${sessionLabel}"
-                    command_session_format     "{stdout}"
-                    command_session_interval   "60"
-                    command_session_rendermode "static"
-
-                    command_load_command    "${load1}"
-                    command_load_format     "{stdout}"
-                    command_load_interval   "5"
-                    command_load_rendermode "static"
-
-                    datetime          "{format}"
-                    datetime_format   "%H:%M:%S"
-                    datetime_timezone "Europe/Berlin"
-                }
-            }
+        ${tabTemplate "default_tab_template" "children"}
+        ${tabTemplate "new_tab_template" "pane"}
+        tab {
+            pane
         }
     }
   '';
@@ -147,32 +119,19 @@ in
     "zellij/layouts/default.kdl".text = layout;
   };
 
-  # automatic-rename: name the tab after the command of its focused pane
-  programs.zsh.initContent = lib.mkOrder 1460 ''
-    if [[ -n "$ZELLIJ" && -n "$ZELLIJ_PANE_ID" ]]
+  # The plugin draws only with its permissions; grant them up front (zellij
+  # keys them by the plugin's path), dropping older builds' entries
+  home.activation.zellijAgentbarPermissions = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    perms="${config.xdg.cacheHome}/zellij/permissions.kdl"
+    run mkdir -p "$(dirname "$perms")"
+    if ! grep -qF '"${agentbar}"' "$perms" 2>/dev/null
     then
-      typeset -gA __zj_icons=( ${iconTable} )
-      __zj_name_tab() {
-        local name=$1
-        local icon=''${__zj_icons[$name]:-${windowIcons.default}}
-        {
-          local tab
-          tab=$(command zellij action list-panes -t -j | \
-            ${lib.getExe pkgs.jq} -r --argjson id "$ZELLIJ_PANE_ID" \
-              'first(.[] | select(.is_plugin == false and .id == $id and .is_focused) | .tab_id) // empty')
-          [[ -n "$tab" ]] && command zellij action rename-tab -t "$tab" "$icon $name"
-        } &>/dev/null &!
-      }
-      __zj_preexec() {
-        local -a words=( ''${(z)1} )
-        __zj_name_tab "''${words[1]:t}"
-      }
-      __zj_precmd() {
-        __zj_name_tab zsh
-      }
-      autoload -Uz add-zsh-hook
-      add-zsh-hook preexec __zj_preexec
-      add-zsh-hook precmd __zj_precmd
+      tmp=$(mktemp)
+      ${lib.getExe pkgs.gawk} '/^"\/nix\/store\/[^"]*-zellij-agentbar-[^"]*" \{/ { skip = 1 } !skip { print } /^\}/ { skip = 0 }' \
+        "$perms" > "$tmp" 2>/dev/null || true
+      printf '"%s" {\n    ChangeApplicationState\n    RunCommands\n    ReadApplicationState\n}\n' ${lib.escapeShellArg agentbar} >> "$tmp"
+      run install -m 0644 "$tmp" "$perms"
+      rm -f "$tmp"
     fi
   '';
 }

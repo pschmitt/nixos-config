@@ -2755,6 +2755,27 @@
         "type": "github"
       }
     },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "tmux-agentbar",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796466421,
+        "narHash": "sha256-INKS/ZtvjXLYYer6IiYuZWTOlThOO5mYU5YprZkA4jc=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "3c1261f35bbe790053bfd44c4878ff968f70842e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
     "rworker": {
       "inputs": {
         "crane": "crane_10",
@@ -3139,14 +3160,15 @@
         ],
         "nixpkgs": [
           "nixpkgs"
-        ]
+        ],
+        "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796500828,
-        "narHash": "sha256-KJxd+Z2cM09Ii2YYKLxNdAlxR6G7Hhp6VIC247hN3tw=",
+        "lastModified": 1796508117,
+        "narHash": "sha256-pCJedek8Rp72RzliyCGzDr49U5mvhShGkaURjMX2YRw=",
         "owner": "pschmitt",
         "repo": "tmux-agentbar",
-        "rev": "8a50c0d75f82513efe9566234332196af927aede",
+        "rev": "f92fca1e2d3466d4027da5440c6370baaf2f578f",
         "type": "github"
       },
       "original": {
