@@ -4,7 +4,8 @@
 # numbered ports (empty ones included), what is plugged into each port, the
 # current it declares, who uses it (a libvirt VM, a host driver or
 # userspace), how long it has been connected and a plain health note
-# (disconnects, resets, over-current events this boot). A self-powered hub
+# (disconnects, resets, devices that stopped answering, over-current events
+# this boot). A self-powered hub
 # whose devices request more than ~1.5 A in total is flagged: that is about
 # what small hub power supplies deliver. Connected external displays follow
 # in their own section: DisplayPort over USB-C (alt mode) has no USB device,
@@ -53,7 +54,7 @@ fi
 local sysfs=/sys/bus/usb/devices
 
 # Kernel log events per port path: disconnects, resets, enumerations.
-local -A n_disc n_reset n_enum
+local -A n_disc n_reset n_enum n_fail
 local -a jargs=(-k -o cat --no-pager -q)
 if [[ -n ${since_opt[-1]} ]]
 then
@@ -64,14 +65,16 @@ fi
 local line port
 while IFS= read -r line
 do
-  [[ $line =~ '^usb ([0-9]+-[0-9.]+): (USB disconnect|reset |new )' ]] || continue
+  [[ $line =~ '^usb ([0-9]+-[0-9.]+): (USB disconnect|reset |new |device not accepting address)' ]] || continue
   port=$match[1]
   case $match[2] in
     USB\ disconnect) (( n_disc[$port]++ )) ;;
     reset\ ) (( n_reset[$port]++ )) ;;
+    # The device did not answer after a reset: the kernel had to retry
+    device\ not*) (( n_fail[$port]++ )) ;;
     new\ ) (( n_enum[$port]++ )) ;;
   esac
-done < <(journalctl "${jargs[@]}" 2>/dev/null | grep -E '^usb [0-9]+-[0-9.]+: (USB disconnect|reset |new )')
+done < <(journalctl "${jargs[@]}" 2>/dev/null | grep -E '^usb [0-9]+-[0-9.]+: (USB disconnect|reset |new |device not accepting address)')
 
 # Read a sysfs attribute without forking; empty if missing.
 local REPLY
@@ -180,7 +183,7 @@ do
 
   if [[ $name != usb* ]]
   then
-    f_stats[$name]="${n_disc[$name]:-0}/${n_reset[$name]:-0}/${n_enum[$name]:-0}"
+    f_stats[$name]="${n_disc[$name]:-0}/${n_reset[$name]:-0}/${n_enum[$name]:-0}/${n_fail[$name]:-0}"
 
     # Upstream port: <parent>:1.0/<parent>-portN (root: N-0:1.0/usbN-portM),
     # holds the over-current counter and the companion ("peer") port.
@@ -371,7 +374,7 @@ then
   __lsusb_device_row() {
     local d=$1 label=$2 user health fp
     local -a problems
-    local disc=${n_disc[$d]:-0} rst=${n_reset[$d]:-0} enum=${n_enum[$d]:-0}
+    local disc=${n_disc[$d]:-0} rst=${n_reset[$d]:-0} enum=${n_enum[$d]:-0} fail=${n_fail[$d]:-0}
     [[ -n $fprintd && ${f_drv[$d]} == (|usbfs) && "${f_own[$d]} ${f_name[$d]}" == ${~fp_pat} ]] && fp=1
     if [[ -n ${vm_of[${f_id[$d]}]:-} ]]
     then
@@ -390,7 +393,11 @@ then
     fi
     (( disc > 0 )) && problems+=("${disc} drops")
     (( enum > disc + 1 )) && problems+=("${enum} re-enum")
-    (( rst > 3 )) && [[ -z $fp ]] && problems+=("${rst} resets")
+    # A device that does not answer after a reset is a fault even where
+    # resets themselves are routine (fprintd); each such failure costs one
+    # extra reset, so only the resets beyond those are listed.
+    (( fail > 0 )) && problems+=("${fail} no response")
+    (( rst - fail > 3 )) && [[ -z $fp ]] && problems+=("$(( rst - fail )) resets")
     (( ${f_oc[$d]:-0} > 0 )) && problems+=("${f_oc[$d]} over-current")
     if (( $#problems ))
     then
@@ -849,7 +856,7 @@ do
 done
 
 {
-  print -r -- $'PORT\tID\tNAME\tSPEED\tMAXPOWER\tPM\tDRIVER\tUP\tDISC/RST/ENUM\tOVERCURRENT\tHUB'
+  print -r -- $'PORT\tID\tNAME\tSPEED\tMAXPOWER\tPM\tDRIVER\tUP\tDISC/RST/ENUM/FAIL\tOVERCURRENT\tHUB'
   print -rl -- $rows
 } | tsvtool pretty -E -F
 
