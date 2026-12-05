@@ -462,7 +462,6 @@ in
             inherit (cfg.githubApp) repository;
             githubTokenFile = cfg.githubApp.tokenFile;
             workerJoinTokenFile = secret "native-agent-join-token";
-            # Pull-request ARM builds may only run here (never on QEMU).
             maxWorkers = 8;
           };
         };
