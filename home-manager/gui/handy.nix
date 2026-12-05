@@ -14,7 +14,17 @@
 let
   h = import ./hyprland/lua-helpers.nix { inherit lib; };
   handy = lib.getExe pkgs.handy;
-  toggle = "${handy} --toggle-transcription";
+  # Pauses playing media while the key is held, resumes it on release.
+  ptt = lib.getExe (
+    pkgs.writeShellApplication {
+      name = "handy-ptt";
+      runtimeInputs = [
+        pkgs.handy
+        pkgs.playerctl
+      ];
+      text = builtins.readFile ./scripts/handy-ptt.sh;
+    }
+  );
   dataDir = "${config.xdg.dataHome}/com.pais.handy";
 
   # From Handy's model catalog (src-tauri/src/catalog/catalog.json):
@@ -84,7 +94,7 @@ in
   # Wayland has no global shortcuts for Handy; drive it from Hyprland.
   # Push-to-talk: toggle on press, toggle again on release.
   wayland.windowManager.hyprland.settings.bind = [
-    (h.execBind "SUPER + V" toggle)
-    (h.bindOpts "SUPER + V" (h.exec toggle) { release = true; })
+    (h.execBind "SUPER + V" "${ptt} start")
+    (h.bindOpts "SUPER + V" (h.exec "${ptt} stop") { release = true; })
   ];
 }
