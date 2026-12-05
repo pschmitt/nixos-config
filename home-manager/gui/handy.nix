@@ -33,6 +33,10 @@ let
   settings = {
     selected_model = model.id;
     selected_language = "en";
+    # The noise-suppressed mic from ./microphone.nix (node.description).
+    # The default source (soundboard.nix's meeting_source) gave Handy only
+    # digital silence.
+    selected_microphone = "Microphone (RNNoise)";
     start_hidden = true;
     onboarding_completed = true;
     # Nix manages the version.
