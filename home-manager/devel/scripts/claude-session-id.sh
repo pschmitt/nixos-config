@@ -30,8 +30,40 @@ wants_session_id() {
   return 0
 }
 
+# Tags the tmux pane with the Claude variant (claude, claude-work,
+# claude-auto: the config dir name), for the colored window icon. The pane
+# runs `claude` for all of them, so tmux cannot tell them apart otherwise.
+tag_tmux_pane() {
+  local arg agent
+
+  if [[ -z "${TMUX_PANE:-}" ]] || ! command -v tmux >/dev/null 2>&1
+  then
+    return 0
+  fi
+  for arg in "$@"
+  do
+    case "$arg" in
+      -h|--help|-v|--version|-p|--print)
+        return 0
+        ;;
+    esac
+    if [[ "$arg" =~ $SUBCOMMANDS_RE ]]
+    then
+      return 0
+    fi
+  done
+
+  agent="${CLAUDE_CONFIG_DIR:-claude}"
+  agent="${agent%/}"
+  agent="${agent##*/}"
+  agent="${agent#.}"
+  tmux set-option -p -t "$TMUX_PANE" @agent "$agent" 2>/dev/null || true
+}
+
 main() {
   local sid
+
+  tag_tmux_pane "$@"
 
   if wants_session_id "$@" && sid="$(cat /proc/sys/kernel/random/uuid 2>/dev/null)" && [[ -n "$sid" ]]
   then
