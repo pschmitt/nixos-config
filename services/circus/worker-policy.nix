@@ -48,6 +48,39 @@ in
             "--dbname"
             "circus"
           ];
+          apply = map lib.escapeShellArgs [
+            (
+              pg
+              ++ [
+                "--file"
+                "${inputs.circus-extras}/ops/arm-assignment.sql"
+              ]
+            )
+            (
+              pg
+              ++ [
+                "--set"
+                "repositories=${builtins.toJSON poolPolicy}"
+                "--file"
+                "${inputs.circus-extras}/ops/configure-pools.sql"
+              ]
+            )
+            (
+              [
+                tool
+                "--psql"
+                psql
+                "--policy-file"
+                poolPolicyFile
+                "--github-token-file"
+                "%d/github"
+              ]
+              ++ lib.optionals (cfg.githubActionsAgents.pullRequestAuthorIdsFile != null) [
+                "--author-file"
+                "%d/authors"
+              ]
+            )
+          ];
         in
         {
           description = "Apply Circus Extras worker admission policy";
@@ -61,7 +94,11 @@ in
           ];
           before = policyConsumers;
           requiredBy = policyConsumers;
-          restartTriggers = [ poolPolicyFile ];
+          # The queue runner requires this unit, so restarting it would restart
+          # the queue runner too and put every running build back in the queue.
+          # A changed policy (every circus-extras update) is applied by a reload.
+          reloadIfChanged = true;
+          reloadTriggers = [ poolPolicyFile ];
           serviceConfig = {
             Type = "oneshot";
             User = "postgres";
@@ -72,39 +109,8 @@ in
             ++ lib.optional (
               cfg.githubActionsAgents.pullRequestAuthorIdsFile != null
             ) "authors:${cfg.githubActionsAgents.pullRequestAuthorIdsFile}";
-            ExecStart = map lib.escapeShellArgs [
-              (
-                pg
-                ++ [
-                  "--file"
-                  "${inputs.circus-extras}/ops/arm-assignment.sql"
-                ]
-              )
-              (
-                pg
-                ++ [
-                  "--set"
-                  "repositories=${builtins.toJSON poolPolicy}"
-                  "--file"
-                  "${inputs.circus-extras}/ops/configure-pools.sql"
-                ]
-              )
-              (
-                [
-                  tool
-                  "--psql"
-                  psql
-                  "--policy-file"
-                  poolPolicyFile
-                  "--github-token-file"
-                  "%d/github"
-                ]
-                ++ lib.optionals (cfg.githubActionsAgents.pullRequestAuthorIdsFile != null) [
-                  "--author-file"
-                  "%d/authors"
-                ]
-              )
-            ];
+            ExecStart = apply;
+            ExecReload = apply;
           };
         };
 
