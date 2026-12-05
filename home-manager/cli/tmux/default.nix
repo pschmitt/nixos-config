@@ -24,10 +24,20 @@ let
   sessionLabel = "#{?#{==:#S,main},,#{?#{==:#S,bg},#[fg=##6c7570#,bold]bg ,#{?#{==:#S,scratchpad},#[fg=##8FBCBB]📔 ,#[fg=##D08770]#S }}}";
 
   windowIcons = import ./window-icons.nix;
-  windowIcon = lib.foldr (
-    entry: rest:
-    "#{?#{m/r:^(${lib.concatStringsSep "|" entry.commands})$,#{pane_current_command}},${entry.icon},${rest}}"
-  ) windowIcons.default windowIcons.icons;
+  # The current window colors the icon (entry.color, hex without "#");
+  # #[default] then restores window-status-current-style
+  mkWindowIcon =
+    colored:
+    lib.foldr (
+      entry: rest:
+      let
+        icon =
+          if colored && entry ? color then "#[fg=##${entry.color}]${entry.icon}#[default]" else entry.icon;
+      in
+      "#{?#{m/r:^(${lib.concatStringsSep "|" entry.commands})$,#{pane_current_command}},${icon},${rest}}"
+    ) windowIcons.default windowIcons.icons;
+  windowIcon = mkWindowIcon false;
+  windowIconCurrent = mkWindowIcon true;
 
   # Saves the windows and the Claude Code/Codex sessions in them; restores
   # them (resuming each conversation) after a reboot
@@ -132,7 +142,7 @@ in
         set -g status-left " ${sessionLabel}#[fg=${hostColor}]${hostAlias} "
         set -g status-right "#{prefix_highlight} #{@load1} · %H:%M:%S "
         set -g window-status-format "#I ${windowIcon} #W"
-        set -g window-status-current-format " #I ${windowIcon} #W #{?window_zoomed_flag,🔍 ,}"
+        set -g window-status-current-format " #I ${windowIconCurrent} #W #{?window_zoomed_flag,🔍 ,}"
 
         # The load average, from one loop per server (it ends with the server)
         # instead of a script per second
