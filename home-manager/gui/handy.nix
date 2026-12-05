@@ -19,10 +19,13 @@ let
 
   # From Handy's model catalog (src-tauri/src/catalog/catalog.json):
   # "Best all-around choice for English dictation", default quant.
-  model = {
-    id = "parakeet-unified-en-0.6b";
+  model = rec {
+    repo = "handy-computer/parakeet-unified-en-0.6b-gguf";
+    filename = "parakeet-unified-en-0.6b-Q8_0.gguf";
+    # Handy's model id is "<repo>/<filename>", not the catalog id.
+    id = "${repo}/${filename}";
     file = pkgs.fetchurl {
-      url = "https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/resolve/7e948f21b7bdbac698d3318db9d350f1096f3b6c/parakeet-unified-en-0.6b-Q8_0.gguf";
+      url = "https://huggingface.co/${repo}/resolve/7e948f21b7bdbac698d3318db9d350f1096f3b6c/${filename}";
       sha256 = "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795";
     };
   };
@@ -55,7 +58,7 @@ in
 {
   home.packages = [ pkgs.handy ];
 
-  xdg.dataFile."com.pais.handy/models/${model.file.name}".source = model.file;
+  xdg.dataFile."com.pais.handy/models/${model.filename}".source = model.file;
 
   systemd.user.services.handy = {
     Unit = {
