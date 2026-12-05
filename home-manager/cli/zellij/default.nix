@@ -116,6 +116,41 @@ let
         }
     }
   '';
+
+  # The `native` layout tries zellij's own tab bar instead of the agentbar:
+  # zellij shows the agent states (OSC 7501) as markers itself, and
+  # zj-tabnames names the tabs "ICON COMMAND", or only ICON in compact mode
+  # (prefix e)
+  tabIcons = pkgs.writeText "zj-tab-icons.tsv" (
+    lib.concatMapStrings (
+      entry:
+      lib.concatMapStrings (command: "${command}\t${entry.agent or ""}\t${entry.icon}\n") entry.commands
+    ) windowIcons.icons
+  );
+  zjTabnames = pkgs.writeShellApplication {
+    name = "zj-tabnames";
+    runtimeInputs = with pkgs; [
+      coreutils
+      jq
+      zellij
+    ];
+    runtimeEnv = {
+      ZJ_TAB_ICONS = tabIcons;
+      ZJ_TAB_DEFAULT_ICON = windowIcons.default;
+    };
+    text = builtins.readFile ./scripts/zj-tabnames.sh;
+  };
+  nativeLayout = ''
+    layout {
+        default_tab_template {
+            children
+            pane size=1 borderless=true {
+                plugin location="compact-bar"
+            }
+            ${lib.concatStringsSep "\n" config.programs.zellij.extraTabPanes}
+        }
+    }
+  '';
 in
 {
   options.programs.zellij.extraTabPanes = lib.mkOption {
@@ -132,12 +167,27 @@ in
       zjam
       zjSshSplit
       agentStatus
+      zjTabnames
     ];
 
     xdg.configFile = {
       "zellij/config.kdl".source = ./config.kdl;
       "zellij/layouts/default.kdl".text = layout;
+      "zellij/layouts/native.kdl".text = nativeLayout;
     };
+
+    # Tab names for the native layout: after each prompt, and shortly
+    # after a command starts (zellij then knows its foreground program)
+    programs.zsh.initContent = lib.mkOrder 1460 ''
+      if [[ -n "$ZELLIJ" ]]
+      then
+        __zj_tabnames_precmd() { ${lib.getExe zjTabnames} &>/dev/null &! }
+        __zj_tabnames_preexec() { { sleep 0.3; ${lib.getExe zjTabnames} } &>/dev/null &! }
+        autoload -Uz add-zsh-hook
+        add-zsh-hook precmd __zj_tabnames_precmd
+        add-zsh-hook preexec __zj_tabnames_preexec
+      fi
+    '';
     xdg.dataFile.${agentbarRel}.source = agentbarBuild;
 
     home.activation = {

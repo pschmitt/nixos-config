@@ -73,9 +73,13 @@ keybinds clear-defaults=true {
         bind "/" { SwitchToMode "EnterSearch"; SearchInput 0; }
 
         // agentbar (zellij-agentbar): e shows or hides it, E switches
-        // between compact and full; ! jumps to the next pane that needs you
+        // between compact and full; ! jumps to the next pane that needs you.
+        // In the native layout (zellij's own tab bar), e switches the tab
+        // names between "ICON COMMAND" and ICON (zj-tabnames, in an
+        // invisible floating pane; it does nothing where the agentbar runs)
         bind "e" {
             MessagePlugin { name "agentbar"; payload "toggle"; }
+            Run "zj-tabnames" "toggle" { floating true; close_on_exit true; borderless true; x "100%"; y "100%"; width 1; height 1; }
             SwitchToMode "Normal"
         }
         bind "E" {
