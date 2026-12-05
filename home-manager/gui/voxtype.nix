@@ -22,23 +22,27 @@ in
     enable = true;
     # Vulkan runs whisper on the integrated GPU.
     package = pkgs.voxtype-vulkan;
-    # Multilingual (German + English); turbo is near large-v3 quality at a
-    # fraction of the cost.
+    # Turbo is near large-v3 quality at a fraction of the cost; the
+    # multilingual model still handles the odd German dictation via
+    # whisper.language.
     model.name = "large-v3-turbo";
     service.enable = true;
     settings = {
       # Hyprland binds below handle the hotkey; evdev would need the input group.
       hotkey.enabled = false;
-      whisper.language = "auto";
+      whisper = {
+        # Mostly English; auto-detection turned short clips into Russian.
+        language = "en";
+        flash_attention = true;
+      };
       audio = {
         pause_media = true;
-        feedback = {
-          enabled = true;
-          theme = "subtle";
-        };
+        # Holding the key is cue enough; no beeps.
+        feedback.enabled = false;
       };
       # The nixpkgs package ships neither the GTK4 OSD nor the Quickshell
-      # QML, so the OSD would only crash-loop. Feedback: beeps + notification.
+      # QML, so the OSD would only crash-loop. Feedback: the transcription
+      # notification.
       osd.enabled = false;
       output = {
         mode = "type";
