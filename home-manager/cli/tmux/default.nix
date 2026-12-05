@@ -39,6 +39,19 @@ let
       in
       "#{?${cond},${icon},${rest}}"
     ) windowIcons.default windowIcons.icons;
+  # The same icons for tmux-agentbar: `COMMAND[:AGENT] ICON [#COLOR]` lines
+  agentbarIcons = pkgs.writeText "tmux-agentbar-icons" (
+    lib.concatMapStrings (
+      entry:
+      lib.concatMapStrings (
+        command:
+        "${command}${lib.optionalString (entry ? agent) ":${entry.agent}"} ${entry.icon}${
+          lib.optionalString (entry ? color) " #${entry.color}"
+        }\n"
+      ) entry.commands
+    ) windowIcons.icons
+  );
+
   windowIcon = mkWindowIcon false;
   windowIconCurrent = mkWindowIcon true;
 
@@ -163,7 +176,15 @@ in
           run-shell -b ${lib.escapeShellArg "${lib.getExe tmuxAgents} autorestore"}
         }
       '';
-      "tmux/plugins-nix.conf".text = lib.concatMapStrings (p: ''
+      # tmux-agentbar reads its options when it loads: compact by default
+      # (prefix e shows/hides, prefix E switches compact/full); the phones'
+      # one-row strip replaces the status line.
+      "tmux/plugins-nix.conf".text = ''
+        set -g @agb-default-mode compact
+        set -g @agb-hide-status strip
+        set -g @agb-icons ${agentbarIcons}
+      ''
+      + lib.concatMapStrings (p: ''
         run-shell ${lib.escapeShellArg "${pluginDir}/${p.name}/${baseNameOf p.plugin.rtp}"}
       '') plugins;
     };

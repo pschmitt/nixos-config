@@ -320,6 +320,14 @@
       };
     };
 
+    tmux-agentbar = {
+      url = "github:pschmitt/tmux-agentbar";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-utils.follows = "flake-utils";
+      };
+    };
+
     rworker = {
       url = "github:pschmitt/rworker";
       inputs = {

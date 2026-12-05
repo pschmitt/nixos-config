@@ -2668,6 +2668,7 @@
         "teams-auth-source": "teams-auth-source",
         "teams-live": "teams-live",
         "termuxpp": "termuxpp",
+        "tmux-agentbar": "tmux-agentbar",
         "tmux-slay": "tmux-slay",
         "tmux-xpanes": "tmux-xpanes",
         "tsvtool": "tsvtool",
@@ -3128,6 +3129,29 @@
       "original": {
         "owner": "pschmitt",
         "repo": "termuxpp",
+        "type": "github"
+      }
+    },
+    "tmux-agentbar": {
+      "inputs": {
+        "flake-utils": [
+          "flake-utils"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796497968,
+        "narHash": "sha256-eh6vAKqFmcfbrpDp9qpRPjIVVJWhvQju/URQcFlIuxo=",
+        "owner": "pschmitt",
+        "repo": "tmux-agentbar",
+        "rev": "475752f9d57932147e86289695fc57694689137c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pschmitt",
+        "repo": "tmux-agentbar",
         "type": "github"
       }
     },

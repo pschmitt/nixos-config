@@ -232,6 +232,14 @@ in
       };
       workers = armWorkers;
     };
+    tmux-agentbar = {
+      consumerBuild.enable = true;
+      jobsets = {
+        x86_64 = hydra;
+        aarch64 = arm;
+      };
+      workers = armWorkers;
+    };
     tmux-slay.jobsets.x86_64 = packages;
     tsvtool.jobsets.x86_64 = packages;
     vodafone-station-cli.jobsets.x86_64 = packages;

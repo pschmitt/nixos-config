@@ -11,6 +11,8 @@ let
   agentSecretScan = pkgs.agent-secret-scan;
   concord = lib.getExe' pkgs.concord-mcp "concord";
   aiMemory = pkgs.llm-agents.ai-memory;
+  # Agent states for the tmux sidebar (see home-manager/devel/tmux-agentbar.nix)
+  agentbarHook = "${lib.getExe pkgs.tmux-agentbar} hook";
   aiMemoryDataDir = "${config.mainUser.homeDirectory}/.local/share/ai-memory";
   aiMemoryServerUrl = "https://ai-memory.${config.domains.main}";
   aiMemoryHook =
@@ -24,6 +26,7 @@ let
       agentTmuxContextHook
       aiMemory
       pkgs.concord-mcp
+      pkgs.tmux-agentbar
     ];
   };
 in
@@ -43,6 +46,11 @@ in
     command = "${concord} inbox register --from-hook --provider codex"
     statusMessage = "Concord: inbox register"
 
+    [[hooks.SessionStart.hooks]]
+    type = "command"
+    command = "${agentbarHook}"
+    statusMessage = "tmux-agentbar: SessionStart"
+
     [[hooks.UserPromptSubmit]]
     [[hooks.UserPromptSubmit.hooks]]
     type = "command"
@@ -53,6 +61,11 @@ in
     type = "command"
     command = "${aiMemoryHook "user-prompt-submit"}"
     statusMessage = "ai-memory: user prompt submit"
+
+    [[hooks.UserPromptSubmit.hooks]]
+    type = "command"
+    command = "${agentbarHook}"
+    statusMessage = "tmux-agentbar: UserPromptSubmit"
 
     [[hooks.PreToolUse]]
     matcher = "^Bash$"
@@ -85,6 +98,11 @@ in
     command = "${concord} inbox drain --from-hook --provider codex --format post-tool-use"
     statusMessage = "Concord: inbox drain (post-tool)"
 
+    [[hooks.PostToolUse.hooks]]
+    type = "command"
+    command = "${agentbarHook}"
+    statusMessage = "tmux-agentbar: PostToolUse"
+
     [[hooks.PreCompact]]
     [[hooks.PreCompact.hooks]]
     type = "command"
@@ -102,10 +120,20 @@ in
     command = "${concord} inbox drain --from-hook --provider codex --format stop"
     statusMessage = "Concord: inbox drain"
 
+    [[hooks.Stop.hooks]]
+    type = "command"
+    command = "${agentbarHook}"
+    statusMessage = "tmux-agentbar: Stop"
+
     [[hooks.SessionEnd]]
     [[hooks.SessionEnd.hooks]]
     type = "command"
     command = "${aiMemoryHook "session-end"}"
     statusMessage = "ai-memory: session end"
+
+    [[hooks.SessionEnd.hooks]]
+    type = "command"
+    command = "${agentbarHook}"
+    statusMessage = "tmux-agentbar: SessionEnd"
   '';
 }
