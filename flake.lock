@@ -3164,11 +3164,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796508117,
-        "narHash": "sha256-pCJedek8Rp72RzliyCGzDr49U5mvhShGkaURjMX2YRw=",
+        "lastModified": 1796508788,
+        "narHash": "sha256-Ouq9PkOdxWAl/8o9YT17wTB/nJ5w59CTf65YBJczQDw=",
         "owner": "pschmitt",
         "repo": "tmux-agentbar",
-        "rev": "f92fca1e2d3466d4027da5440c6370baaf2f578f",
+        "rev": "e3a816111dd6702a3fb61ed41d8d6506c4fc2c35",
         "type": "github"
       },
       "original": {

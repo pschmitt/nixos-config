@@ -48,10 +48,10 @@ let
   hostAlias =
     if config.dotfiles.promptHostAlias != null then config.dotfiles.promptHostAlias else hostname;
 
-  # zellij-agentbar draws the tabs: the status line (as in tmux) and the
-  # sidebar that prefix e shows (compact; prefix E switches to the full
-  # column, a strip above the panes on narrow terminals). One shared plugin
-  # instance serves all of them.
+  # zellij-agentbar draws the tabs: the status line (as in tmux; at the top
+  # while the sidebar shows) and the sidebar that prefix e shows (compact;
+  # prefix E switches to the full column, a strip above the panes on narrow
+  # terminals). One shared plugin instance serves all of them.
   agentbar = "${pkgs.zellij-agentbar}/${pkgs.zellij-agentbar.plugin}";
   # The tmux window icons, `COMMAND[:AGENT] ICON [#COLOR]` rules; AGENT is
   # the claude wrapper's name (the config dir), as tmux's @agent
@@ -81,15 +81,17 @@ let
         }
     }
   '';
-  # A layout fills only a top-level `children` with a pane, so new tabs get
-  # their own template with the pane in place
+  # The sidebar sits right of the panes. A layout fills only a top-level
+  # `children` with a pane, so new tabs get their own template with the pane
+  # in place.
   tabTemplate = name: children: ''
     ${name} {
+        ${agentbarPane "status-top" 1}
         ${agentbarPane "strip" 1}
         pane split_direction="vertical" {
-            ${agentbarPane "full" 28}
-            ${agentbarPane "compact" 3}
             ${children}
+            ${agentbarPane "compact" 3}
+            ${agentbarPane "full" 28}
         }
         ${agentbarPane "status" 1}
     }
