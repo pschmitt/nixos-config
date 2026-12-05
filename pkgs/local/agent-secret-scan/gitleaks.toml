@@ -17,6 +17,15 @@ description = "Credential passed as a command-line option"
 regex = '''(?i)--(?:passwd|password|token|secret)[= ]([^\s"'$<]{6,})'''
 secretGroup = 1
 
+# Password in a URL's userinfo, e.g. a camera stream URL that Frigate's go2rtc
+# logged on a timeout (rtsp://admin:<password>@camera/...). Placeholders such
+# as ${PW}, <password> or *** are not secrets.
+[[rules]]
+id = "url-userinfo-password"
+description = "Password in a URL's user information"
+regex = '''(?i)\b[a-z][a-z0-9+.-]{1,15}://[^\s:/@"'<>\[\]]+:([^\s/@"'<>$*{(\[][^\s/@"'<>]{3,})@[^\s/@"'<>]+'''
+secretGroup = 1
+
 [[rules]]
 id = "signed-connection-url"
 description = "Signed browser-daemon connection URL"
