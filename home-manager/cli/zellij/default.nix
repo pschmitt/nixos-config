@@ -179,7 +179,7 @@ in
               then
                 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
               fi
-              ${lib.getExe pkgs.zellij} list-sessions --no-formatting 2>/dev/null |
+              { ${lib.getExe pkgs.zellij} list-sessions --no-formatting 2>/dev/null || true; } |
                 ${lib.getExe pkgs.gawk} '!/EXITED/ { print $1 }' |
                 while read -r session
                 do
