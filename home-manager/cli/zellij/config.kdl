@@ -71,11 +71,18 @@ keybinds clear-defaults=true {
         // copy mode, scrollback
         bind "Esc" "[" { SwitchToMode "Scroll"; }
         bind "/" { SwitchToMode "EnterSearch"; SearchInput 0; }
-        bind "E" { EditScrollback; SwitchToMode "Normal"; }
 
-        // agents: jump to the next pane that needs you (prefix e showed the
-        // sidebar in tmux)
-        bind "e" { GoToNextAttention; SwitchToMode "Normal"; }
+        // agentbar (zellij-agentbar): e shows or hides it, E switches
+        // between compact and full; ! jumps to the next pane that needs you
+        bind "e" {
+            MessagePlugin { name "agentbar"; payload "toggle"; }
+            SwitchToMode "Normal"
+        }
+        bind "E" {
+            MessagePlugin { name "agentbar"; payload "cycle"; }
+            SwitchToMode "Normal"
+        }
+        bind "!" { GoToNextAttention; SwitchToMode "Normal"; }
 
         // sessions
         bind "b" "s" {
