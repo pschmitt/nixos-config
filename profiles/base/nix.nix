@@ -8,6 +8,7 @@
 {
   imports = [
     inputs.nix-index-database.nixosModules.nix-index
+    ./nix/orphan-reaper.nix
     ./nix/secrets.nix
     ./nix/overlays.nix
   ];
@@ -35,9 +36,11 @@
       !include ${config.sops.templates.nix-access-token-github.path}
     '';
 
-    # Register dependencies, but not this checkout: a self entry also places
-    # the entire repository in nix-path and changes every system on every edit.
-    registry = lib.mapAttrs (_: value: { flake = value; }) (builtins.removeAttrs inputs [ "self" ]);
+    # No registry or nix-path entries beyond the NixOS defaults (nixpkgs only,
+    # from nixpkgs.flake.source). Every entry puts that input's source in every
+    # system closure and in the drv closure Circus ships to its native workers:
+    # all flake inputs came to ~1.7 GiB, about 45 minutes per derivation on a
+    # GitHub ARM worker.
 
     gc = {
       automatic = true;
@@ -47,10 +50,6 @@
     };
 
     settings = {
-      # This will additionally add your inputs to the system's legacy channels
-      # Making legacy nix commands consistent as well, awesome!
-      nix-path = lib.mapAttrsToList (key: value: "${key}=${value.to.path}") config.nix.registry;
-
       # Enable flakes and new 'nix' command
       experimental-features = [
         "nix-command"
