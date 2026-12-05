@@ -3,6 +3,7 @@
 {
   config,
   hostname,
+  inputs,
   lib,
   pkgs,
   ...
@@ -19,8 +20,35 @@ let
 
   zj = pkgs.writeShellApplication {
     name = "zj";
-    runtimeInputs = [ pkgs.zellij ];
+    runtimeInputs = with pkgs; [
+      procps
+      zellij
+    ];
     text = builtins.readFile ./scripts/zj.sh;
+  };
+  # tmad (tmux new -A -D -s main): attach main, detaching other clients;
+  # tmam (tmux attach -t main): attach main, other clients stay
+  zjad = pkgs.writeShellScriptBin "zjad" ''
+    exec ${lib.getExe zj} -D main
+  '';
+  zjam = pkgs.writeShellScriptBin "zjam" ''
+    exec ${lib.getExe zj} main
+  '';
+
+  # tmux-ssh-split's own argument handling, sourced by zj-ssh-split
+  tmuxPlugins = import ../tmux/plugins.nix { inherit inputs pkgs; };
+  sshSplitPlugin = (lib.findFirst (p: p.name == "tmux-ssh-split") null tmuxPlugins).plugin;
+  zjSshSplit = pkgs.writeShellApplication {
+    name = "zj-ssh-split";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gawk
+      gnugrep
+      jq
+      zellij
+    ];
+    runtimeEnv.TMUX_SSH_SPLIT_LIB = "${dirOf sshSplitPlugin.rtp}/scripts/tmux-ssh-split.sh";
+    text = builtins.readFile ./scripts/zj-ssh-split.sh;
   };
 
   load1 = pkgs.writeShellScript "zjstatus-load1" ''
@@ -107,6 +135,9 @@ in
   home.packages = [
     pkgs.zellij
     zj
+    zjad
+    zjam
+    zjSshSplit
     agentStatus
   ];
 
