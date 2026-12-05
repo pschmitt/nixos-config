@@ -554,15 +554,15 @@ then
   # Displays: DRM connectors with a monitor attached. DisplayPort over USB-C
   # (alt mode) has no USB device, so the tree above cannot show it. Where
   # the firmware describes the Type-C ports (UCSI), the kernel links the
-  # connector and the USB port to the same Type-C port; otherwise a DP
-  # connector may be a USB-C port or a real DisplayPort socket.
+  # connector and the USB port to the same Type-C port; without that link
+  # the physical socket is unknown, so only the signal path is shown.
   local -A usbc_of pnp=(
     ACR Acer AOC AOC APP Apple AUS ASUS BNQ BenQ DEL Dell ENC EIZO GSM LG
     HWP HP LEN Lenovo MSI MSI PHL Philips SAM Samsung SNY Sony VSC ViewSonic
   )
   local pdir conn cname card dname dmode dlink dport dhealth mfr o b
   local -i v di
-  local -a eb drows
+  local -a eb drows aux
   for pdir in $sysfs/*/*:1.0/*-port[0-9]##(N)
   do
     [[ -e $pdir/connector ]] && usbc_of[${${:-$pdir/connector}:A}]=${pdir:t}
@@ -612,7 +612,25 @@ then
       dlink="USB-C DP alt"
     elif [[ $cname == DP-* ]]
     then
-      dlink="DP/USB-C"
+      # The connector name is the GPU's side only: an onboard or dongle
+      # converter (NUC HDMI sockets are DP->HDMI chips) still shows as DP.
+      # The DPCD tells (root only): 0x05 bit 0 = downstream port present,
+      # bits 2:1 its type, refined by the first downstream port at 0x80.
+      dlink="DP"
+      aux=(${conn}/drm_dp_aux[0-9]##(N:t))
+      if [[ -n ${aux[1]} && -r /dev/${aux[1]} ]]
+      then
+        eb=(${=${:-"$(od -An -v -tu1 -N 129 /dev/${aux[1]} 2>/dev/null)"}})
+        if (( $#eb == 129 && eb[6] & 1 ))
+        then
+          case $(( eb[6] >> 1 & 3 )):$(( eb[129] & 7 )) in
+            *:3) dlink="HDMI via DP" ;;
+            *:2) dlink="DVI via DP" ;;
+            1:*|*:1) dlink="VGA via DP" ;;
+            *) dlink="DP via branch" ;;
+          esac
+        fi
+      fi
     else
       dlink=${cname%%-*}
     fi
