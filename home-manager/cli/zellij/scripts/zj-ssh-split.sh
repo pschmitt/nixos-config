@@ -45,68 +45,55 @@ then
   exit 1
 fi
 
-# The processes of the origin pane carry its ZELLIJ_PANE_ID
-pane_pids() {
-  local env pid
-  for env in /proc/[0-9]*/environ
-  do
-    grep -qzx "ZELLIJ_PANE_ID=${origin_id}" "$env" 2>/dev/null || continue
-    grep -qzx "ZELLIJ_SESSION_NAME=${session}" "$env" 2>/dev/null || continue
-    pid="${env#/proc/}"
-    printf '%s\n' "${pid%/environ}"
-  done | sort -n
-}
+# Zellij knows the pane's foreground command ("ssh -p 2222 host") and its
+# cwd, local or reported by a remote shell with OSC 7 (is_local is tested
+# explicitly: the jq alternative operator // would replace false too)
+IFS=$'\t' read -r command is_local reported_cwd pane_cwd < <(jq -r '[
+    .pane_command // "",
+    (if .command_state.cwd == null then "true" else (.command_state.cwd.is_local | tostring) end),
+    .command_state.cwd.path // "",
+    .pane_cwd // ""
+  ] | @tsv' <<< "$origin")
+read -r program _ <<< "$command"
+program="${program##*/}"
 
-argv0() {
-  local -a argv
-  mapfile -d '' -t argv < "/proc/$1/cmdline" 2>/dev/null || return 1
-  printf '%s\n' "${argv[0]##*/}"
-}
-
-ssh_pid=""
 ignored=""
-while read -r pid
+for ignore in "${IGNORE_PROGRAMS[@]}"
 do
-  [[ -n "$pid" ]] || continue
-  name=$(argv0 "$pid") || continue
-  comm=$(cat "/proc/$pid/comm" 2>/dev/null) || continue
-  for program in "${IGNORE_PROGRAMS[@]}"
-  do
-    if [[ "$name" == "$program" || "$comm" == "$program" ]]
-    then
-      ignored=1
-    fi
-  done
-  if [[ -z "$ssh_pid" && "$name" == "ssh" ]]
-  then
-    # Skip ProxyJump/ProxyCommand children of another ssh
-    parent=$(awk '{ print $4 }' "/proc/$pid/stat" 2>/dev/null)
-    if [[ "$(argv0 "$parent" 2>/dev/null)" != "ssh" ]]
-    then
-      ssh_pid="$pid"
-    fi
-  fi
-done < <(pane_pids)
+  [[ "$program" != "$ignore" ]] || ignored=1
+done
 
-cwd_json=$(jq -c '.command_state.cwd // empty' <<< "$origin")
-local_cwd=$(jq -r '.pane_cwd // empty' <<< "$origin")
+local_cwd="$pane_cwd"
 remote_cwd=""
-if [[ -n "$cwd_json" ]]
+if [[ "$is_local" == "true" ]]
 then
-  if [[ "$(jq -r .is_local <<< "$cwd_json")" == "true" ]]
-  then
-    local_cwd=$(jq -r .path <<< "$cwd_json")
-  else
-    remote_cwd=$(jq -r .path <<< "$cwd_json")
-  fi
+  local_cwd="${reported_cwd:-$pane_cwd}"
+else
+  remote_cwd="$reported_cwd"
 fi
 [[ -d "$local_cwd" ]] || local_cwd="$HOME"
 
+# The ssh process of the pane, for its exact arguments: the only processes
+# to look at are ssh's, and the pane's carry its ZELLIJ_PANE_ID
+ssh_pid() {
+  local pid parent
+  while read -r pid
+  do
+    grep -qzx "ZELLIJ_PANE_ID=${origin_id}" "/proc/${pid}/environ" 2>/dev/null || continue
+    grep -qzx "ZELLIJ_SESSION_NAME=${session}" "/proc/${pid}/environ" 2>/dev/null || continue
+    # Skip ProxyJump/ProxyCommand children of another ssh
+    parent=$(awk '{ print $4 }' "/proc/${pid}/stat" 2>/dev/null)
+    [[ "$(cat "/proc/${parent}/comm" 2>/dev/null)" != "ssh" ]] || continue
+    printf '%s\n' "$pid"
+    return 0
+  done < <(pgrep -u "$(id -u)" -x ssh)
+  return 1
+}
+
 start_cmd=""
-if [[ -n "$ssh_pid" && -z "$ignored" ]]
+if [[ "$program" == "ssh" && -z "$ignored" ]] && pid=$(ssh_pid)
 then
-  mapfile -d '' -t argv < "/proc/${ssh_pid}/cmdline"
-  if ssh_command=$(strip_command "$ssh_pid" "${argv[*]}") && [[ -n "$ssh_command" ]]
+  if ssh_command=$(strip_command "$pid" "$command") && [[ -n "$ssh_command" ]]
   then
     if [[ -n "$remote_cwd" ]]
     then
