@@ -83,7 +83,11 @@ let
   );
 in
 {
-  home.packages = [ tmuxAgents ];
+  home.packages = [
+    tmuxAgents
+    # agbctl, tmux-agb: the sidebar's CLI
+    pkgs.tmux-agentbar
+  ];
 
   # Snapshots every few minutes cover unplanned reboots too; unchanged
   # layouts are not written again, and restore picks the last pre-boot one.
@@ -176,11 +180,12 @@ in
           run-shell -b ${lib.escapeShellArg "${lib.getExe tmuxAgents} autorestore"}
         }
       '';
-      # tmux-agentbar reads its options when it loads: compact by default
-      # (prefix e shows/hides, prefix E switches compact/full). While it shows
-      # the windows, tmux's own status line is hidden.
+      # tmux-agentbar reads its options when it loads. Hidden until prefix e
+      # shows it (compact; prefix E switches to the full column); while it
+      # shows the windows, tmux's own status line is hidden.
       "tmux/plugins-nix.conf".text = ''
-        set -g @agb-default-mode compact
+        set -g @agb-default-mode hidden
+        if -F '#{==:#{@agb-last-mode},}' { set -g @agb-last-mode compact }
         set -g @agb-hide-status on
         set -g @agb-icons ${agentbarIcons}
       ''
