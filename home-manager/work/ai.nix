@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }:
@@ -7,6 +8,8 @@ let
   claudeWorkSettings = (pkgs.formats.json { }).generate "claude-work-settings.json" {
     statusLine = config.programs.claude-code.settings.statusLine;
     inherit (config.programs.claude-code.settings) env teammateDefaultModel;
+    # Agent states for the tmux sidebar (tmux-agentbar)
+    hooks = import ../devel/tmux-agentbar-hooks.nix { inherit lib pkgs; };
   };
 
   claudeWork = pkgs.writeShellApplication {

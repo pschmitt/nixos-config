@@ -177,11 +177,11 @@ in
         }
       '';
       # tmux-agentbar reads its options when it loads: compact by default
-      # (prefix e shows/hides, prefix E switches compact/full); the phones'
-      # one-row strip replaces the status line.
+      # (prefix e shows/hides, prefix E switches compact/full). While it shows
+      # the windows, tmux's own status line is hidden.
       "tmux/plugins-nix.conf".text = ''
         set -g @agb-default-mode compact
-        set -g @agb-hide-status strip
+        set -g @agb-hide-status on
         set -g @agb-icons ${agentbarIcons}
       ''
       + lib.concatMapStrings (p: ''
