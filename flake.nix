@@ -301,6 +301,16 @@
       url = "github:eriedaberrie/grim-hyprland";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Only its Home Manager module is used; the package comes from nixpkgs
+    # (binary cache). Keep the tag in step with pkgs.voxtype's version so the
+    # module's default config matches the binary.
+    voxtype = {
+      url = "github:peteonrails/voxtype/v1.1.1";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-utils.follows = "flake-utils";
+      };
+    };
 
     vpn-confinement.url = "github:Maroka-chan/VPN-Confinement";
 
