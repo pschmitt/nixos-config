@@ -131,8 +131,8 @@ copy_on_select true
 // tmux-agents restored windows and agent sessions after a reboot; zellij
 // serializes sessions itself and resurrects them from `zellij ls`
 session_serialization true
-pane_frames true
-pane_frame_style "titles"
+// tmux-like: no frame titles, a single line between panes
+pane_frames false
 on_force_close "detach"
 // Clients share one focus, as in tmux (no "MY FOCUS" pane labels)
 mirror_session true
@@ -146,7 +146,9 @@ ui {
 }
 
 // Agent hooks report their state with OSC 7501 (see
-// scripts/zellij-agent-status.sh); Zellij marks the pane frame and the tab
+// scripts/zellij-agent-status.sh): prefix e jumps to the next pane that
+// needs you. With the frames off the hook also puts the state in the tab
+// name.
 attention {
     frame_markers true
     tab_markers true
