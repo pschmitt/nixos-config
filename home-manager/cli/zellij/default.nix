@@ -45,6 +45,7 @@ let
       gawk
       gnugrep
       jq
+      procps
       zellij
     ];
     runtimeEnv.TMUX_SSH_SPLIT_LIB = "${dirOf sshSplitPlugin.rtp}/scripts/tmux-ssh-split.sh";

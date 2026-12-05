@@ -17,7 +17,7 @@ keybinds clear-defaults=true {
         // windows (tabs)
         bind "c" { NewTab; SwitchToMode "Normal"; }
         bind "C" {
-            Run "zj-ssh-split" "tab" { floating true; close_on_exit true; }
+            Run "zj-ssh-split" "tab" { floating true; close_on_exit true; borderless true; x "100%"; y "100%"; width 1; height 1; }
             SwitchToMode "Normal"
         }
         bind "T" { NewTab { cwd "/tmp"; }; SwitchToMode "Normal"; }
@@ -37,14 +37,14 @@ keybinds clear-defaults=true {
         bind "Shift Right" { MoveTab "Right"; SwitchToMode "Normal"; }
 
         // panes. ssh-split: a pane running ssh splits into a new ssh session
-        // to the same host and remote cwd (zj-ssh-split runs as a floating
-        // pane for a moment and opens the split next to the focused one)
+        // to the same host and remote cwd. zj-ssh-split runs in an invisible
+        // (empty, borderless) floating pane and splits the pane it came from.
         bind "|" {
-            Run "zj-ssh-split" "right" { floating true; close_on_exit true; }
+            Run "zj-ssh-split" "right" { floating true; close_on_exit true; borderless true; x "100%"; y "100%"; width 1; height 1; }
             SwitchToMode "Normal"
         }
         bind "S" {
-            Run "zj-ssh-split" "down" { floating true; close_on_exit true; }
+            Run "zj-ssh-split" "down" { floating true; close_on_exit true; borderless true; x "100%"; y "100%"; width 1; height 1; }
             SwitchToMode "Normal"
         }
         bind "x" { CloseFocus; SwitchToMode "Normal"; }
