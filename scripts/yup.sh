@@ -191,7 +191,7 @@ nh_switch_cmd() {
   local build_dir="$1" host="$2"
   shift 2
 
-  printf 'nh os switch %q -H %q' "path:${build_dir}" "$host"
+  printf 'nh os switch %q -H %q --accept-flake-config' "path:${build_dir}" "$host"
   if [[ -n "${NO_TTY:-}" ]]
   then
     printf ' --no-rom'
