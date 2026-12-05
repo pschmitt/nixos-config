@@ -15,7 +15,11 @@ keybinds clear-defaults=true {
         bind "A" "," { SwitchToMode "RenameTab"; TabNameInput 0; }
 
         // windows (tabs)
-        bind "c" "C" { NewTab; SwitchToMode "Normal"; }
+        bind "c" { NewTab; SwitchToMode "Normal"; }
+        bind "C" {
+            Run "zj-ssh-split" "tab" { floating true; close_on_exit true; }
+            SwitchToMode "Normal"
+        }
         bind "T" { NewTab { cwd "/tmp"; }; SwitchToMode "Normal"; }
         bind "n" "Ctrl n" { GoToNextTab; SwitchToMode "Normal"; }
         bind "Ctrl p" "Backspace" { GoToPreviousTab; SwitchToMode "Normal"; }
@@ -32,9 +36,17 @@ keybinds clear-defaults=true {
         bind "Shift Left" { MoveTab "Left"; SwitchToMode "Normal"; }
         bind "Shift Right" { MoveTab "Right"; SwitchToMode "Normal"; }
 
-        // panes (ssh-split keys; zellij keeps the cwd on its own)
-        bind "|" { NewPane "Right"; SwitchToMode "Normal"; }
-        bind "S" { NewPane "Down"; SwitchToMode "Normal"; }
+        // panes. ssh-split: a pane running ssh splits into a new ssh session
+        // to the same host and remote cwd (zj-ssh-split runs as a floating
+        // pane for a moment and opens the split next to the focused one)
+        bind "|" {
+            Run "zj-ssh-split" "right" { floating true; close_on_exit true; }
+            SwitchToMode "Normal"
+        }
+        bind "S" {
+            Run "zj-ssh-split" "down" { floating true; close_on_exit true; }
+            SwitchToMode "Normal"
+        }
         bind "x" { CloseFocus; SwitchToMode "Normal"; }
         bind "z" { ToggleFocusFullscreen; SwitchToMode "Normal"; }
         bind "Tab" "o" { FocusNextPane; SwitchToMode "Normal"; }
