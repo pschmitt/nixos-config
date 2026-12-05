@@ -5,6 +5,7 @@
     ../../services/luks-ssh-unlock/push-client.nix
     ../../services/nixos-installer-boot-entry.nix
 
+    ./audio.nix
     ./hardware-configuration.nix
     ./initrd-wifi.nix
     ./kmscon.nix
