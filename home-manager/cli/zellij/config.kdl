@@ -134,6 +134,8 @@ session_serialization true
 pane_frames true
 pane_frame_style "titles"
 on_force_close "detach"
+// Clients share one focus, as in tmux (no "MY FOCUS" pane labels)
+mirror_session true
 show_startup_tips false
 show_release_notes false
 

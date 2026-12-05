@@ -48,13 +48,15 @@ let
     )
   );
 
-  layout = ''
+  # Like the tmux status-left, the session name shows unless it is main:
+  # zjstatus has no conditionals, so main gets its own layout (see zj.sh)
+  mkLayout = showSession: ''
     layout {
         default_tab_template {
             children
             pane size=1 borderless=true {
                 plugin location="file:${zjstatus}" {
-                    format_left   "{mode}#[fg=#D08770]{session} #[fg=${hostColor}]${hostAlias} {tabs}"
+                    format_left   "{mode}${lib.optionalString showSession "#[fg=#D08770]{session} "}#[fg=${hostColor}]${hostAlias} {tabs}"
                     format_center ""
                     format_right  "#[fg=${fg}]{command_load} · {datetime} "
                     format_space  ""
@@ -99,7 +101,8 @@ in
 
   xdg.configFile = {
     "zellij/config.kdl".source = ./config.kdl;
-    "zellij/layouts/default.kdl".text = layout;
+    "zellij/layouts/default.kdl".text = mkLayout true;
+    "zellij/layouts/main.kdl".text = mkLayout false;
   };
 
   # automatic-rename: name the tab after the command of its focused pane
