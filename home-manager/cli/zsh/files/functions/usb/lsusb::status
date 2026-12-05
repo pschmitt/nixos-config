@@ -359,13 +359,26 @@ then
   # name alone can be shortened to fit the terminal later.
   local -a prow
   local sep=$'\x1f'
+
+  # Fingerprint readers: fprintd drives them from userspace (libusb), and
+  # only while a check runs, so no kernel driver is bound most of the time.
+  # libfprint drivers reset the reader each time they open it (FocalTech:
+  # every sudo or lock screen check), so those resets are not a fault.
+  local fp_pat='(#i)*(fingerprint|goodix|broadcom*58200|validity|elan*fp)*'
+  local fprintd=
+  [[ -e /etc/systemd/system/fprintd.service || -e /run/current-system/sw/lib/systemd/system/fprintd.service ]] && fprintd=1
+
   __lsusb_device_row() {
-    local d=$1 label=$2 user health
+    local d=$1 label=$2 user health fp
     local -a problems
     local disc=${n_disc[$d]:-0} rst=${n_reset[$d]:-0} enum=${n_enum[$d]:-0}
+    [[ -n $fprintd && ${f_drv[$d]} == (|usbfs) && "${f_own[$d]} ${f_name[$d]}" == ${~fp_pat} ]] && fp=1
     if [[ -n ${vm_of[${f_id[$d]}]:-} ]]
     then
       user="${i_vm} ${vm_of[${f_id[$d]}]}"
+    elif [[ -n $fp ]]
+    then
+      user="${i_user} fprintd"
     elif [[ ${f_drv[$d]} == usbfs ]]
     then
       user="${i_user} userspace"
@@ -377,7 +390,7 @@ then
     fi
     (( disc > 0 )) && problems+=("${disc} drops")
     (( enum > disc + 1 )) && problems+=("${enum} re-enum")
-    (( rst > 3 )) && problems+=("${rst} resets")
+    (( rst > 3 )) && [[ -z $fp ]] && problems+=("${rst} resets")
     (( ${f_oc[$d]:-0} > 0 )) && problems+=("${f_oc[$d]} over-current")
     if (( $#problems ))
     then
@@ -418,7 +431,7 @@ then
       *(#i)(rfx|433)*) t=$'\U000f043b' ;;                          # md-radio_tower
       *(#i)(ups|ellipse|eaton|apc )*) t=$'\U000f12a6' ;;          # md-battery_charging_high
       *(#i)(coral|edge tpu)*) t=$'\U000f061a' ;;                   # md-chip
-      *(#i)(fingerprint|goodix|broadcom*58200|validity|elan*fp)*) t=$'\U000f0237' ;; # md-fingerprint
+      ${~fp_pat}) t=$'\U000f0237' ;;                                # md-fingerprint
     esac
     [[ -z $t && ( $id == 18d1:9302 || $id == 1a6e:089a ) ]] && t=$'\U000f061a'
     # USB displays: DisplayLink (driven from userspace via evdi), udl, gud
