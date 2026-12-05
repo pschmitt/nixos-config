@@ -53,11 +53,8 @@
 
   # JSON and YAML schemas for jsonls/yamlls, read when one of them starts:
   # require("schemastore") in their settings cost ~7 ms of every start.
-  plugins.schemastore = {
-    enable = true;
-    json.enable = false;
-    yaml.enable = false;
-  };
+  # Plain extraPlugins: plugins.schemastore with json/yaml off only warns.
+  extraPlugins = [ pkgs.vimPlugins.SchemaStore-nvim ];
   lsp.servers.jsonls.config.before_init = lib.nixvim.mkRaw ''
     function(_, config)
       config.settings = vim.tbl_deep_extend("force", config.settings or {}, {
