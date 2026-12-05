@@ -33,8 +33,11 @@ let
       let
         icon =
           if colored && entry ? color then "#[fg=##${entry.color}]${entry.icon}#[default]" else entry.icon;
+        match = "#{m/r:^(${lib.concatStringsSep "|" entry.commands})$,#{pane_current_command}}";
+        # entry.agent: the pane's @agent (set by the claude wrapper) must match too
+        cond = if entry ? agent then "#{&&:${match},#{==:#{@agent},${entry.agent}}}" else match;
       in
-      "#{?#{m/r:^(${lib.concatStringsSep "|" entry.commands})$,#{pane_current_command}},${icon},${rest}}"
+      "#{?${cond},${icon},${rest}}"
     ) windowIcons.default windowIcons.icons;
   windowIcon = mkWindowIcon false;
   windowIconCurrent = mkWindowIcon true;
