@@ -7,6 +7,7 @@
     ./git.nix
     ./ripgrep.nix
     ./tmux
+    ./zellij
     ./zsh
   ];
 }
