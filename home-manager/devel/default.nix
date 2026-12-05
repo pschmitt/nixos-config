@@ -32,6 +32,7 @@ in
     ./rworker.nix
     ./sh.nix
     ./tea.nix
+    ./tmux-agentbar.nix
     ./zsh.nix
   ];
 

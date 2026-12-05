@@ -103,6 +103,17 @@ in
     name = "tmux-prefix-highlight";
     plugin = pkgs.tmuxPlugins.prefix-highlight;
   }
+  # Agent-aware sidebar: a column on wide windows, a one-row strip on the
+  # phones. Its options are set before the plugins load (default.nix).
+  {
+    name = "tmux-agentbar";
+    plugin = mkTmuxPlugin {
+      pluginName = "tmux-agentbar";
+      inherit (pkgs.tmux-agentbar) version;
+      rtpFilePath = "tmux-agentbar.tmux";
+      src = "${pkgs.tmux-agentbar}/share/tmux-plugins/tmux-agentbar";
+    };
+  }
   # Reports the windows to TermuxPP terminals (the phones' sidebar and window
   # picker) and lets them switch windows; other terminals ignore it.
   {

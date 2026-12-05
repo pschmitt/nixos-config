@@ -212,7 +212,8 @@ snapshot_json() {
   local session widx wname wlayout wactive pidx pactive cwd ppid cur agent cmd
   fmt="#{session_name}${sep}#{window_index}${sep}#{window_name}${sep}#{window_layout}${sep}#{window_active}${sep}#{pane_index}${sep}#{pane_active}${sep}#{pane_current_path}${sep}#{pane_pid}${sep}#{pane_current_command}"
 
-  tmux list-panes -a -F "$fmt" | while IFS="$sep" read -r session widx wname wlayout wactive pidx pactive cwd ppid cur
+  # tmux-agentbar sidebars come back by themselves (its window hooks)
+  tmux list-panes -a -f '#{!=:#{@agb_sidebar},1}' -F "$fmt" | while IFS="$sep" read -r session widx wname wlayout wactive pidx pactive cwd ppid cur
   do
     agent="$(pane_agent "$ppid" || true)"
     cmd=""
