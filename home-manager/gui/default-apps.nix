@@ -46,46 +46,35 @@ in
     };
   };
 
-  xdg = {
-    configFile."luciole/colors.toml".source = (pkgs.formats.toml { }).generate "luciole-colors.toml" {
-      colors = palette;
-      dark = palette;
-    };
-
-    # Luciole is the file manager now: hide Nautilus from launchers. The
-    # user-level entry shadows the packaged one (which stays around for
-    # dependencies such as portals), so `nautilus` still works from a shell.
-    desktopEntries."org.gnome.Nautilus" = {
-      name = "Files";
-      exec = "nautilus --new-window %U";
-      icon = "org.gnome.Nautilus";
-      terminal = false;
-      noDisplay = true;
-    };
-
-    mimeApps = {
-      enable = true;
-      defaultApplications = {
-        "inode/directory" = "dev.noctalia.luciole.desktop";
-        "text/html" = "firefox.desktop";
-        "x-scheme-handler/http" = "firefox.desktop";
-        "x-scheme-handler/https" = "firefox.desktop";
-        "x-scheme-handler/about" = "firefox.desktop";
-        "x-scheme-handler/unknown" = "firefox.desktop";
-
-        # FIXME This does not seem to work?
-        "application/pdf" = "org.gnome.Evince.desktop";
-
-        # Image viewers
-        "image/jpeg" = "org.gnome.Loupe.desktop";
-        "image/png" = "org.gnome.Loupe.desktop";
-        "image/gif" = "org.gnome.Loupe.desktop";
-        "image/bmp" = "org.gnome.Loupe.desktop";
-        "image/webp" = "org.gnome.Loupe.desktop";
-        "image/tiff" = "org.gnome.Loupe.desktop";
-        "image/x-portable-pixmap" = "org.gnome.Loupe.desktop";
-        "image/x-xbitmap" = "org.gnome.Loupe.desktop";
+  xdg.configFile."luciole/colors.toml".source =
+    (pkgs.formats.toml { }).generate "luciole-colors.toml"
+      {
+        colors = palette;
+        dark = palette;
       };
+
+  xdg.mimeApps = {
+    enable = true;
+    defaultApplications = {
+      "inode/directory" = "dev.noctalia.luciole.desktop";
+      "text/html" = "firefox.desktop";
+      "x-scheme-handler/http" = "firefox.desktop";
+      "x-scheme-handler/https" = "firefox.desktop";
+      "x-scheme-handler/about" = "firefox.desktop";
+      "x-scheme-handler/unknown" = "firefox.desktop";
+
+      # FIXME This does not seem to work?
+      "application/pdf" = "org.gnome.Evince.desktop";
+
+      # Image viewers
+      "image/jpeg" = "org.gnome.Loupe.desktop";
+      "image/png" = "org.gnome.Loupe.desktop";
+      "image/gif" = "org.gnome.Loupe.desktop";
+      "image/bmp" = "org.gnome.Loupe.desktop";
+      "image/webp" = "org.gnome.Loupe.desktop";
+      "image/tiff" = "org.gnome.Loupe.desktop";
+      "image/x-portable-pixmap" = "org.gnome.Loupe.desktop";
+      "image/x-xbitmap" = "org.gnome.Loupe.desktop";
     };
   };
 }
