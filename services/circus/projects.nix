@@ -185,7 +185,8 @@ in
         x86_64 = hydra;
         aarch64 = arm;
       };
-      workers = armWorkers;
+      # checks.server-module-vm needs KVM, which only the native workers have.
+      workers = armWorkers // kvmWorkers;
     };
     sendmyl.jobsets.x86_64 = packages;
     shelly-ble-rpc.jobsets.x86_64 = packages;
