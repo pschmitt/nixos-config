@@ -511,11 +511,22 @@ in
       circus-server.serviceConfig = {
         MemoryMax = "2G";
       };
-      circus-queue-runner.serviceConfig = {
-        EnvironmentFile = config.sops.templates."circus-queue-runner.env".path;
-        # Verifies and signs agent outputs (downloads uploaded NARs back).
-        MemoryMax = "4G";
-        CPUQuota = "200%";
+      circus-queue-runner = {
+        # Upstream Requires= the server, so every server restart (a project
+        # added to the declarative config, say) took the queue-runner down
+        # too and reset its running builds. Keep only the ordering. The worker
+        # policy stays required (./worker-policy.nix).
+        requires = lib.mkForce [
+          "postgresql.target"
+          "circus-extras-worker-policy.service"
+        ];
+        wants = [ "circus-server.service" ];
+        serviceConfig = {
+          EnvironmentFile = config.sops.templates."circus-queue-runner.env".path;
+          # Verifies and signs agent outputs (downloads uploaded NARs back).
+          MemoryMax = "4G";
+          CPUQuota = "200%";
+        };
       };
       circus-evaluator = {
         serviceConfig = {
