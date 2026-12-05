@@ -6,7 +6,9 @@
 # userspace), how long it has been connected and a plain health note
 # (disconnects, resets, over-current events this boot). A self-powered hub
 # whose devices request more than ~1.5 A in total is flagged: that is about
-# what small hub power supplies deliver.
+# what small hub power supplies deliver. Connected external displays follow
+# in their own section: DisplayPort over USB-C (alt mode) has no USB device,
+# so the tree cannot show it.
 #
 # --long prints the technical table instead: a tree with one node per physical hub: a USB 3 hub enumerates twice
 # (a USB 2 and a USB 3 hub on companion ports, e.g. 1-2.2 and 2-2.2) and the
@@ -419,6 +421,8 @@ then
       *(#i)(fingerprint|goodix|broadcom*58200|validity|elan*fp)*) t=$'\U000f0237' ;; # md-fingerprint
     esac
     [[ -z $t && ( $id == 18d1:9302 || $id == 1a6e:089a ) ]] && t=$'\U000f061a'
+    # USB displays: DisplayLink (driven from userspace via evdi), udl, gud
+    [[ -z $t && ( ${id%%:*} == 17e9 || ${f_drv[$1]} == *(udl|gud)* ) ]] && t=$'\U000f0379'  # md-monitor
     if [[ -z $t ]]
     then
       case $cls in
@@ -547,6 +551,94 @@ then
     __lsusb_phys $root "" "" "" ""
   done
 
+  # Displays: DRM connectors with a monitor attached. DisplayPort over USB-C
+  # (alt mode) has no USB device, so the tree above cannot show it. Where
+  # the firmware describes the Type-C ports (UCSI), the kernel links the
+  # connector and the USB port to the same Type-C port; otherwise a DP
+  # connector may be a USB-C port or a real DisplayPort socket.
+  local -A usbc_of pnp=(
+    ACR Acer AOC AOC APP Apple AUS ASUS BNQ BenQ DEL Dell ENC EIZO GSM LG
+    HWP HP LEN Lenovo MSI MSI PHL Philips SAM Samsung SNY Sony VSC ViewSonic
+  )
+  local pdir conn cname card dname dmode dlink dport dhealth mfr o b
+  local -i v di
+  local -a eb drows
+  for pdir in $sysfs/*/*:1.0/*-port[0-9]##(N)
+  do
+    [[ -e $pdir/connector ]] && usbc_of[${${:-$pdir/connector}:A}]=${pdir:t}
+  done
+  for conn in /sys/class/drm/card[0-9]##-*(N)
+  do
+    cname=${${conn:t}#*-}
+    card=${${conn:t}%%-*}
+    # Built-in panels are not plugged in anywhere
+    [[ $cname == (eDP|LVDS|DSI|Writeback)* ]] && continue
+    __lsusb_attr $conn/status
+    [[ $REPLY == connected ]] || continue
+
+    # EDID: manufacturer (PNP ID, bytes 8-9) and the monitor name
+    # descriptor (type 0xfc) in one of the four 18-byte blocks from byte 54.
+    dname= mfr=
+    eb=(${=${:-"$(od -An -v -tu1 $conn/edid 2>/dev/null)"}})
+    if (( $#eb >= 128 ))
+    then
+      (( v = eb[9] << 8 | eb[10] ))
+      mfr=${(#)$(( (v >> 10 & 31) + 64 ))}${(#)$(( (v >> 5 & 31) + 64 ))}${(#)$(( (v & 31) + 64 ))}
+      for o in 54 72 90 108
+      do
+        (( eb[o+1] == 0 && eb[o+2] == 0 && eb[o+4] == 252 )) || continue
+        for b in $eb[o+6,o+18]
+        do
+          (( b == 10 )) && break
+          dname+=${(#)b}
+        done
+      done
+      dname=${dname%% #}
+      [[ -z $dname ]] && dname=$(printf '%04x' $(( eb[12] << 8 | eb[11] )))
+      dname="${pnp[$mfr]:-$mfr} $dname"
+    fi
+    [[ -n $dname ]] || dname="unknown display"
+
+    __lsusb_attr $conn/modes
+    dmode=${${(f)REPLY}[1]}
+    dport=
+    [[ -e $conn/typec_connector ]] && dport=${usbc_of[${${:-$conn/typec_connector}:A}]:-}
+    REPLY=${${:-/sys/class/drm/$card/device/driver}:A:t}
+    if [[ $REPLY == (evdi|udl|gud) ]]
+    then
+      dlink="USB"
+    elif [[ -n $dport ]]
+    then
+      dlink="USB-C DP alt"
+    elif [[ $cname == DP-* ]]
+    then
+      dlink="DP/USB-C"
+    else
+      dlink=${cname%%-*}
+    fi
+    __lsusb_attr $conn/dpms
+    if [[ $REPLY == Off ]]
+    then
+      dhealth=$i_sleep
+    else
+      dhealth=$i_ok
+    fi
+    drows+=("${cname} "$'\U000f0379'" ${sep}${dname}${sep}${dmode:+ ($dmode${dport:+, $dport})}"$'\t'"${dlink}"$'\t\t'"${i_host} ${${:-/sys/class/drm/$card/device/driver}:A:t}"$'\t'"${dhealth}")
+  done
+  if (( $#drows ))
+  then
+    prow+=("c${sep}"$'\U000f0379'" ${sep}displays${sep}"$'\t\t\t\t')
+    for (( di = 1; di <= $#drows; di++ ))
+    do
+      if (( di == $#drows ))
+      then
+        prow+=("d${sep}└─ ${drows[di]}")
+      else
+        prow+=("d${sep}├─ ${drows[di]}")
+      fi
+    done
+  fi
+
   # Fit the terminal: shorten names in the middle ("Future Tech…UART) IC").
   local -a fields out
   local -i cols=0 rest=0 w budget k
@@ -633,10 +725,11 @@ then
       lport=${ltree#$glyphs}
       # "port N <icons>" -> blue port, cyan icons
       local licons=
-      if [[ $lport =~ '^(port [0-9]+( \(internal\))? )(.*)$' ]]
+      # "port N" on hubs, the connector name ("DP-2") for displays
+      if [[ $lport =~ '^((port [0-9]+|[A-Za-z]+(-[A-Z])?-[0-9]+)( \(internal\))? )(.*)$' ]]
       then
         lport=$match[1]
-        licons=$match[3]
+        licons=$match[5]
       else
         licons=$lport
         lport=
