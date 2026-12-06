@@ -30,7 +30,7 @@
       clipboard_control = "write-primary write-clipboard read-clipboard read-primary no-append";
 
       # Tab bar
-      tab_bar_edge = "right";
+      tab_bar_edge = "bottom";
       tab_bar_margin_width = 0.0;
       tab_bar_margin_height = "0.0 0.0";
       tab_bar_style = "separator";
