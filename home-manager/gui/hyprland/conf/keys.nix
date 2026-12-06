@@ -108,7 +108,10 @@ in
       })
 
       # ── Applications ──────────────────────────────────────────────────
-      (execBind "Print" "${bin}/screenshot.sh")
+      (execBind "Print" "screepy open")
+      (execBind "SHIFT + Print" "screepy screen")
+      (execBind "CTRL + Print" "screepy record")
+      (execBind "SUPER + Print" "${bin}/screenshot.sh") # legacy: slurp + grim + swappy
       (execBind "SUPER + Return" "${bin}/term.sh")
       (execBind "SUPER + SHIFT + Return" "${bin}/term.sh")
       (execBind "SUPER + W" "${bin}/run-or-raise.sh firefox")

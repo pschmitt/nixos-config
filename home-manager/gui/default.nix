@@ -22,6 +22,7 @@
     ./profile-picture.nix
     ./yt-dlp-cookies-tx.nix
     ./soundboard.nix
+    ./screepy.nix
     ./swappy.nix
     ./terminals.nix
     ./theme.nix
