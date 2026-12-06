@@ -52,11 +52,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796273506,
-        "narHash": "sha256-uYxS0uT37p+61Z+ZPI710UsfGmWaFB3L9i5iwsmBe5c=",
+        "lastModified": 1796510997,
+        "narHash": "sha256-8bwlSsvU0UZUkd2Eo78yndhxOaxG5p7u/uHIGr/wNSc=",
         "owner": "pschmitt",
         "repo": "alles",
-        "rev": "20e2fa1436070cc1bd34e3def0f10bcee2a92864",
+        "rev": "9a35d98cc2ab2f2a8d07392f0457de5154a2e038",
         "type": "github"
       },
       "original": {
@@ -1537,11 +1537,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796076640,
-        "narHash": "sha256-JfUuH9i40Ki2kTG/Ix865saPy8rNSzYZbmsT3LhxD7o=",
+        "lastModified": 1796551956,
+        "narHash": "sha256-Zf9wRjP68DBsVch0NO1WxQXXEr8JPa9U/dNmuk6QD3w=",
         "owner": "pschmitt",
         "repo": "luks-mount.sh",
-        "rev": "6dd4271cbf45b8a2fcbc5321980bf2c0087a773c",
+        "rev": "b70bca489cbee99e35a9cc115f34e487c83a8dc2",
         "type": "github"
       },
       "original": {
@@ -1743,11 +1743,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796076681,
-        "narHash": "sha256-0Zpvjh6F7fKlnrve6FIglLA3wtRv+CHj2CGANInismk=",
+        "lastModified": 1796560486,
+        "narHash": "sha256-4CpEIcjliSPP4JSMLjoGrGd8FQBB1VuqQSyKeyslUV8=",
         "owner": "pschmitt",
         "repo": "nbx",
-        "rev": "d7570e09450d397d2b868aeb139a8844b80e9cb3",
+        "rev": "5831cd5abf858d89f52241503ff14a3c58b5e05f",
         "type": "github"
       },
       "original": {
@@ -2561,11 +2561,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796397091,
-        "narHash": "sha256-+Gp4v0JJE+R0NTHlZD3yEoZIrJYUCD2cGAtetVMtWtI=",
+        "lastModified": 1796463429,
+        "narHash": "sha256-4PImp+HVTpTLShsQKmO/rMQQ/EwhGUQtc6LbbL041hg=",
         "owner": "pschmitt",
         "repo": "rbw",
-        "rev": "9a31edde531b63590cc738848362be4fa4ece51a",
+        "rev": "c7c31274e0f86f7393e27c779a747342a3ded700",
         "type": "github"
       },
       "original": {
@@ -2788,11 +2788,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796413766,
-        "narHash": "sha256-HTYEVI5MMIWnRMtezMx99C1b/eoHTEPSmL2TFCaI7js=",
+        "lastModified": 1796463320,
+        "narHash": "sha256-jnij3STL2Beyy+cHOHX5aDXjL19Z66xujSbjq/virno=",
         "owner": "pschmitt",
         "repo": "rworker",
-        "rev": "1292035f60db6260cd07f7699a092216f0eb3789",
+        "rev": "57d582f073bba6dd6e83b5e8ad4b2ea964681a68",
         "type": "github"
       },
       "original": {
@@ -3109,11 +3109,11 @@
     "teams-auth-source": {
       "flake": false,
       "locked": {
-        "lastModified": 1795706105,
-        "narHash": "sha256-G5tvblTLSu53bv0lEecaMFPTryN2IGarzwI1yB1GAG0=",
+        "lastModified": 1796498285,
+        "narHash": "sha256-6YrNBFn3GmAV+9eDZryBqGoAXjCohXCFzA4JVh/cEl0=",
         "owner": "pschmitt",
         "repo": "homeassistant-msteams",
-        "rev": "c4d90c47370f3e32417bcfac8246f5e499fe2804",
+        "rev": "7663351acebb48ce0aea5e53aed007a2f6e888f6",
         "type": "github"
       },
       "original": {
