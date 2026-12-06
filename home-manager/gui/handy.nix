@@ -28,21 +28,23 @@ let
   dataDir = "${config.xdg.dataHome}/com.pais.handy";
 
   # From Handy's model catalog (src-tauri/src/catalog/catalog.json):
-  # "Best all-around choice for English dictation", default quant.
+  # "Best accuracy across 25 European languages" (German and English
+  # included) with language detection, default quant.
   model = rec {
-    repo = "handy-computer/parakeet-unified-en-0.6b-gguf";
-    filename = "parakeet-unified-en-0.6b-Q8_0.gguf";
+    repo = "handy-computer/parakeet-ultra-gguf";
+    filename = "parakeet-ultra-Q8_0.gguf";
     # Handy's model id is "<repo>/<filename>", not the catalog id.
     id = "${repo}/${filename}";
     file = pkgs.fetchurl {
-      url = "https://huggingface.co/${repo}/resolve/7e948f21b7bdbac698d3318db9d350f1096f3b6c/${filename}";
-      sha256 = "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795";
+      url = "https://huggingface.co/${repo}/resolve/39eeb55181f0d354fd934f06e92fd8d5037fed8e/${filename}";
+      sha256 = "007a59761e9258779f189df396b50d12b83bb5b79e66df4b955c230d2f2a0a59";
     };
   };
 
   settings = {
     selected_model = model.id;
-    selected_language = "en";
+    # Detected per recording.
+    selected_language = "auto";
     # The noise-suppressed mic from ./microphone.nix (node.description).
     # The default source (soundboard.nix's meeting_source) gave Handy only
     # digital silence.
