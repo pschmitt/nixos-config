@@ -38,6 +38,8 @@ stdenvNoCC.mkDerivation {
       done
   '';
 
+  passthru.updatePolicy.autoMerge = "all";
+
   meta = {
     description = "Official Android agent skills";
     homepage = "https://github.com/android/skills";
