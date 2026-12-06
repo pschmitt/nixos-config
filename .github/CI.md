@@ -29,6 +29,14 @@ failed or unfinished Circus result on the commit. Updater workflows have
 bounded timeouts and serialize overlapping scheduled/manual runs without
 interrupting active updates.
 
+Our own flake inputs (`github:pschmitt/*` except `nixos-config-private`) are
+updated every six hours in their own PR (`chore/update-own-inputs`). The same
+merge workflow merges it under the same checks, but only if its single changed
+file is `flake.lock` and, compared with current `main`, the only change is
+own inputs moving forward from the same repository. Everything else, including
+any follows, must be identical. Third-party inputs stay in the daily
+"Update flake.lock" PR, which is merged by hand.
+
 ## PR impact comments
 
 The impact job compares the PR branch point and head commits, so changes that

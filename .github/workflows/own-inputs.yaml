@@ -1,0 +1,99 @@
+name: update own flake inputs
+
+# Our own projects (github:pschmitt/*, except nixos-config-private) in a PR of
+# their own, which nix-update-merge squash-merges once CI passed. Third-party
+# inputs stay in the daily "Update flake.lock" PR for review.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    # Shared across workflows and PRs; queued jobs do not occupy runners.
+    concurrency:
+      group: nixos-config-runner-nix
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: pschmitt/ci-workflows/.github/actions/nix-setup@main
+        with:
+          # PAT: some own inputs are private repositories.
+          extra-conf: |
+            access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }}
+
+      - name: Update own inputs
+        id: update
+        run: |
+          set -euo pipefail
+
+          own_inputs() {
+            jq -r '
+              .nodes as $nodes
+              | $nodes[.root].inputs
+              | to_entries[]
+              | select(.value | type == "string")
+              | select($nodes[.value].original.type == "github")
+              | select($nodes[.value].original.owner == "pschmitt")
+              | select(.key != "nixos-config-private")
+              | .key
+            ' flake.lock
+          }
+
+          revs() {
+            jq -r --argjson names "$(own_inputs | jq -R . | jq -s .)" '
+              .nodes as $nodes
+              | $nodes[.root].inputs
+              | to_entries[]
+              | select(.key | IN($names[]))
+              | "\(.key) \($nodes[.value].locked.rev)"
+            ' flake.lock
+          }
+
+          mapfile -t inputs < <(own_inputs)
+          revs > "${RUNNER_TEMP}/before"
+          nix flake update "${inputs[@]}"
+          revs > "${RUNNER_TEMP}/after"
+
+          {
+            echo "Updates our own flake inputs. Merged automatically once CI passed."
+            echo
+            echo "| Input | From | To |"
+            echo "| --- | --- | --- |"
+            join "${RUNNER_TEMP}/before" "${RUNNER_TEMP}/after" |
+              while read -r name old new
+              do
+                if [[ "$old" != "$new" ]]
+                then
+                  repo="$(jq -r --arg n "$name" \
+                    '.nodes as $nodes | $nodes[$nodes[.root].inputs[$n]].locked.repo' flake.lock)"
+                  printf '| %s | %s | [%s](https://github.com/pschmitt/%s/compare/%s...%s) |\n' \
+                    "$name" "${old:0:7}" "${new:0:7}" "$repo" "$old" "$new"
+                fi
+              done
+          } > "${RUNNER_TEMP}/own-inputs-pr.md"
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          # Not GITHUB_TOKEN: its PRs do not trigger CI.
+          token: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
+          branch: chore/update-own-inputs
+          delete-branch: true
+          add-paths: flake.lock
+          commit-message: "Update own flake inputs"
+          title: "Update own flake inputs"
+          body-path: ${{ runner.temp }}/own-inputs-pr.md

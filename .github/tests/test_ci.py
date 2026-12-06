@@ -16,6 +16,46 @@ def load(name, path):
 
 notes = load("notes", "scripts/nix-update-release-notes.py")
 impact = load("impact", ".github/workflows/scripts/pr-impact.py")
+merge = load("merge", ".github/workflows/scripts/merge-checked-updates.py")
+
+
+def lock(rbw_rev="a", rbw_modified=1, nixpkgs_rev="n", rbw_owner="pschmitt"):
+    return {
+        "version": 7,
+        "root": "root",
+        "nodes": {
+            "root": {
+                "inputs": {
+                    "rbw": "rbw",
+                    "nixpkgs": "nixpkgs",
+                    "nixos-config-private": "private",
+                }
+            },
+            "rbw": {
+                "original": {"type": "github", "owner": "pschmitt", "repo": "rbw"},
+                "locked": {
+                    "type": "github",
+                    "owner": rbw_owner,
+                    "repo": "rbw",
+                    "rev": rbw_rev,
+                    "lastModified": rbw_modified,
+                },
+                "inputs": {"nixpkgs": ["nixpkgs"]},
+            },
+            "nixpkgs": {
+                "original": {"type": "github", "owner": "NixOS", "repo": "nixpkgs"},
+                "locked": {"type": "github", "rev": nixpkgs_rev},
+            },
+            "private": {
+                "original": {
+                    "type": "github",
+                    "owner": "pschmitt",
+                    "repo": "nixos-config-private",
+                },
+                "locked": {"type": "github", "rev": "p"},
+            },
+        },
+    }
 
 
 class ReportTests(unittest.TestCase):
@@ -258,6 +298,41 @@ class ReportTests(unittest.TestCase):
             "```sh\necho hello", "owner/repo", "v1", "https://example.org"
         )
         self.assertTrue(result.rstrip().endswith("```"))
+
+
+class OwnInputsTests(unittest.TestCase):
+    def test_own_input_moving_forward_is_accepted(self):
+        self.assertTrue(merge.only_own_inputs_changed(lock(), lock("b", 2)))
+
+    def test_unchanged_lock_is_rejected(self):
+        self.assertFalse(merge.only_own_inputs_changed(lock(), lock()))
+
+    def test_third_party_change_is_rejected(self):
+        head = lock("b", 2, nixpkgs_rev="m")
+        self.assertFalse(merge.only_own_inputs_changed(lock(), head))
+
+    def test_downgrade_is_rejected(self):
+        self.assertFalse(merge.only_own_inputs_changed(lock("b", 2), lock("a", 1)))
+
+    def test_other_owner_is_rejected(self):
+        head = lock("b", 2, rbw_owner="someone")
+        self.assertFalse(merge.only_own_inputs_changed(lock(), head))
+
+    def test_private_input_is_rejected(self):
+        head = lock("b", 2)
+        head["nodes"]["private"]["locked"]["rev"] = "q"
+        self.assertFalse(merge.only_own_inputs_changed(lock(), head))
+
+    def test_new_sub_input_of_own_input_is_accepted(self):
+        head = lock("b", 2)
+        head["nodes"]["rbw"]["inputs"]["crane"] = "crane"
+        head["nodes"]["crane"] = {"original": {}, "locked": {"rev": "c"}}
+        self.assertTrue(merge.only_own_inputs_changed(lock(), head))
+
+    def test_redirected_follows_is_rejected(self):
+        head = lock("b", 2)
+        head["nodes"]["root"]["inputs"]["nixpkgs"] = ["rbw", "nixpkgs"]
+        self.assertFalse(merge.only_own_inputs_changed(lock(), head))
 
 
 if __name__ == "__main__":
