@@ -45,6 +45,16 @@ Home Manager module stats `/home/<user>/.config/nvim/lua/plugins` at
 evaluation time (`pfassina/lazyvim-nix`, `nix/module.nix`), so hosts with the
 nvim module failed with EACCES. The unit also runs with `ProtectHome`.
 
+Nix never repacks the evaluator's git cache
+(`/var/lib/circus-evaluator/.cache/nix/tarball-cache-v2`) and keeps one fd per
+pack. Past fd 1023 the evaluator aborts with `bit out of range 0 - FD_SETSIZE`
+and strands its running evaluation, which Circus requeues only after
+`git_timeout + nix_timeout + 5 min` (75 min). `circus-evaluator-git-cache-repack`
+(hourly, and before every evaluator start) rolls the packs up with
+`git repack -d --geometric=2`. The cache has no refs, so never run a
+reachability-based repack (`git gc`, `repack -a -d`) on it without
+`--keep-unreachable`.
+
 ## Resources (rofl-15: 62 GiB, 32 cores)
 
 | Unit | Limit |
