@@ -362,6 +362,12 @@
       };
     };
 
+    # Screenshots, recording, OCR and QR for Wayland (Print key).
+    screepy = {
+      url = "github:erencanucarr/screepy";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     tmux-slay = {
       url = "github:pschmitt/tmux-slay";
       inputs = {

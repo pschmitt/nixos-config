@@ -2655,6 +2655,7 @@
         "rbw": "rbw",
         "ruamel-fmt": "ruamel-fmt",
         "rworker": "rworker",
+        "screepy": "screepy",
         "sendmyl": "sendmyl",
         "shelly-ble-rpc": "shelly-ble-rpc",
         "slack-react": "slack-react",
@@ -2797,6 +2798,26 @@
       "original": {
         "owner": "pschmitt",
         "repo": "rworker",
+        "type": "github"
+      }
+    },
+    "screepy": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796554739,
+        "narHash": "sha256-etJI553MxRT74SA3rmKhiBEb487nRV1FtGCGKMan5lM=",
+        "owner": "erencanucarr",
+        "repo": "screepy",
+        "rev": "22f18a95205b127397eeef45b45d9ac78cdcdba8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "erencanucarr",
+        "repo": "screepy",
         "type": "github"
       }
     },
