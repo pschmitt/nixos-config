@@ -88,8 +88,8 @@ let
         }
       ];
   # Full: "INDEX ICON NAME STATE"; compact (@status-compact, prefix C-e):
-  # "ICON STATE"
-  windowFormat = icon: "#{?#{@status-compact},${icon}${agentState},#I ${icon} #W${agentState}}";
+  # "INDEX ICON STATE"
+  windowFormat = icon: "#I ${icon}#{?#{@status-compact},, #W}${agentState}";
 
   # Saves the windows and the Claude Code/Codex sessions in them; restores
   # them (resuming each conversation) after a reboot
