@@ -22,121 +22,6 @@ def ordered_version(version):
     return None
 
 
-OWN_INPUTS_BRANCH = "chore/update-own-inputs"
-OWN_INPUTS_OWNER = "pschmitt"
-# Bumped together with its public counterpart ("bump my privates"), never alone.
-OWN_INPUTS_EXCLUDED = {"nixos-config-private"}
-
-
-def own_input(name, original):
-    return (
-        name not in OWN_INPUTS_EXCLUDED
-        and isinstance(original, dict)
-        and original.get("type") == "github"
-        and original.get("owner") == OWN_INPUTS_OWNER
-    )
-
-
-def lock_subgraph(lock, node):
-    """A node with everything it pins; follows stay unresolved paths."""
-    entry = lock["nodes"][node]
-    return {
-        "original": entry.get("original"),
-        "locked": entry.get("locked"),
-        "flake": entry.get("flake", True),
-        "inputs": {
-            name: ["follows", *target]
-            if isinstance(target, list)
-            else lock_subgraph(lock, target)
-            for name, target in entry.get("inputs", {}).items()
-        },
-    }
-
-
-def only_own_inputs_changed(base, head):
-    """True when head only moves own inputs forward, from the same source."""
-    base_root = base["nodes"][base["root"]]
-    head_root = head["nodes"][head["root"]]
-    if base.get("version") != head.get("version"):
-        return False
-    base_inputs = base_root.get("inputs", {})
-    head_inputs = head_root.get("inputs", {})
-    if base_inputs.keys() != head_inputs.keys():
-        return False
-    moved = False
-    for name, base_target in base_inputs.items():
-        head_target = head_inputs[name]
-        if isinstance(base_target, list) or isinstance(head_target, list):
-            if base_target != head_target:
-                return False
-            continue
-        old = lock_subgraph(base, base_target)
-        new = lock_subgraph(head, head_target)
-        if old == new:
-            continue
-        if not own_input(name, old["original"]) or old["original"] != new["original"]:
-            return False
-        old_locked, new_locked = old["locked"] or {}, new["locked"] or {}
-        if (
-            new_locked.get("type") != "github"
-            or new_locked.get("owner") != OWN_INPUTS_OWNER
-            or new_locked.get("repo") != old_locked.get("repo")
-            or new_locked.get("lastModified", 0) < old_locked.get("lastModified", 0)
-        ):
-            return False
-        moved = True
-    return moved
-
-
-def merge_own_inputs():
-    """Merge the own-inputs lock update once it only touches own inputs."""
-    prs = gh(
-        "pr",
-        "list",
-        "--base",
-        "main",
-        "--head",
-        OWN_INPUTS_BRANCH,
-        "--json",
-        "number,isDraft",
-    )
-    for pr in prs:
-        if pr["isDraft"]:
-            continue
-        details = gh(
-            "pr",
-            "view",
-            str(pr["number"]),
-            "--json",
-            "files,headRefOid,baseRefOid,isCrossRepository",
-        )
-        if details["isCrossRepository"]:
-            continue
-        if [f["path"] for f in details["files"]] != ["flake.lock"]:
-            continue
-        repo = subprocess.check_output(
-            ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
-            text=True,
-        ).strip()
-        locks = []
-        for ref in (details["baseRefOid"], details["headRefOid"]):
-            content = gh("api", f"repos/{repo}/contents/flake.lock?ref={ref}")
-            locks.append(json.loads(base64.b64decode(content["content"])))
-        if not only_own_inputs_changed(*locks):
-            print(f"PR #{pr['number']} changes more than own inputs; leaving it open.")
-            continue
-        subprocess.run(
-            [
-                "bash",
-                ".github/workflows/scripts/auto-merge-nix-update.sh",
-                str(pr["number"]),
-                "own-inputs",
-                details["headRefOid"],
-            ],
-            check=True,
-        )
-
-
 def main():
     prs = gh(
         "pr",
@@ -262,7 +147,6 @@ def main():
             ],
             check=True,
         )
-    merge_own_inputs()
 
 
 if __name__ == "__main__":
