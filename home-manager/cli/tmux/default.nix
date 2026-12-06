@@ -55,6 +55,42 @@ let
   windowIcon = mkWindowIcon false;
   windowIconCurrent = mkWindowIcon true;
 
+  # The agent state of the window's active pane (@agb_state, from the
+  # tmux-agentbar hooks) as a colored glyph, with a leading space; nothing
+  # while idle
+  agentState =
+    lib.foldr
+      (
+        entry: rest:
+        "#{?#{==:#{@agb_state},${entry.state}}, #[fg=##${entry.color}]${entry.glyph}#[default],${rest}}"
+      )
+      ""
+      [
+        {
+          state = "waiting";
+          glyph = "󰂚";
+          color = "BF616A";
+        }
+        {
+          state = "error";
+          glyph = "󰅙";
+          color = "BF616A";
+        }
+        {
+          state = "working";
+          glyph = "󰔟";
+          color = "EBCB8B";
+        }
+        {
+          state = "done";
+          glyph = "󰄬";
+          color = "A3BE8C";
+        }
+      ];
+  # Full: "INDEX ICON NAME STATE"; compact (@status-compact, prefix C-e):
+  # "ICON STATE"
+  windowFormat = icon: "#{?#{@status-compact},${icon}${agentState},#I ${icon} #W${agentState}}";
+
   # Saves the windows and the Claude Code/Codex sessions in them; restores
   # them (resuming each conversation) after a reboot
   tmuxAgents = pkgs.writeShellApplication {
@@ -161,8 +197,9 @@ in
       "tmux/status.conf".text = ''
         set -g status-left " ${sessionLabel}#[fg=${hostColor}]${hostAlias} "
         set -g status-right "#{prefix_highlight} #{@load1} · %H:%M:%S "
-        set -g window-status-format "#I ${windowIcon} #W"
-        set -g window-status-current-format " #I ${windowIconCurrent} #W #{?window_zoomed_flag,🔍 ,}"
+        set -g window-status-format "${windowFormat windowIcon}"
+        set -g window-status-current-format " ${windowFormat windowIconCurrent} #{?window_zoomed_flag,🔍 ,}"
+        bind C-e set -F @status-compact "#{?@status-compact,,1}"
 
         # The load average, from one loop per server (it ends with the server)
         # instead of a script per second
