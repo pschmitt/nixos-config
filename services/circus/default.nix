@@ -28,6 +28,21 @@ let
   secret = name: config.sops.secrets."circus/${name}".path;
   placeholder = name: config.sops.placeholder."circus/${name}";
 
+  # Nix adds a git pack to its tarball cache for every fetch and never
+  # repacks it. libgit2 keeps one fd per pack it reads, and Nix's
+  # FdSource::hasData select()s on it, so past fd 1023 glibc aborts the
+  # evaluator ("bit out of range 0 - FD_SETSIZE"), stranding the running
+  # evaluation. --geometric only rolls up small packs (cheap, and a no-op when
+  # there is nothing to do) and keeps every object of the packs it merges:
+  # the cache has no refs, so a reachability-based repack would empty it.
+  evaluatorGitCache = "/var/lib/circus-evaluator/.cache/nix/tarball-cache-v2";
+  repackEvaluatorGitCache = pkgs.writeShellScript "circus-evaluator-git-cache-repack" ''
+    set -eu
+    if [ -d ${evaluatorGitCache}/objects/pack ]; then
+      exec ${lib.getExe pkgs.git} -C ${evaluatorGitCache} repack -d --geometric=2 -q
+    fi
+  '';
+
 in
 {
   imports = [
@@ -539,7 +554,30 @@ in
           CPUQuota = "800%";
           CPUWeight = 100;
           IOWeight = 50;
+          # Best effort: a failed repack must not keep the evaluator down.
+          ExecStartPre = [ "-${repackEvaluatorGitCache}" ];
         };
+      };
+      circus-evaluator-git-cache-repack = {
+        description = "Repack the Circus evaluator's Nix git cache";
+        serviceConfig = {
+          Type = "oneshot";
+          User = "circus-evaluator";
+          Group = "circus-evaluator";
+          ExecStart = repackEvaluatorGitCache;
+          CPUQuota = "200%";
+          Nice = 10;
+          IOSchedulingClass = "idle";
+        };
+      };
+    };
+
+    systemd.timers.circus-evaluator-git-cache-repack = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "hourly";
+        RandomizedDelaySec = "5m";
+        Persistent = true;
       };
     };
 
