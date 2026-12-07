@@ -41,6 +41,9 @@
       HandleLidSwitchExternalPower = lib.mkDefault "suspend";
     };
 
+    # live tree of systemd jobs on the boot and shutdown console
+    bootvine.enable = true;
+
     # firmware updates
     fwupd.enable = true;
   };
