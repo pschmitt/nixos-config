@@ -1911,11 +1911,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796487018,
-        "narHash": "sha256-eFwlzpr7NtZkJcEIw9UfnkBRBtfU1GMQjP86Zzhbn4I=",
+        "lastModified": 1796631525,
+        "narHash": "sha256-5Y5kUj1YVHZhCrOOkOv22d9tR7ycGb4/RQUHmLLekag=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "32eb8ae6884b0707239163ecb4883663a2825d52",
+        "rev": "1aeaa557dc1674606c9f9dea77b52cbbab2d3be6",
         "type": "github"
       },
       "original": {
