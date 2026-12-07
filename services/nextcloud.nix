@@ -5,7 +5,6 @@
   ...
 }:
 let
-  nextcloudVersion = "35.0.1";
   nextcloudPort = 63982;
   nextcloudConfigDir = "/var/lib/nextcloud/native";
   nextcloudDataDir = "/srv/nextcloud/data/nextcloud";
@@ -89,13 +88,7 @@ in
       hostName = primaryHost;
       https = true;
       datadir = nextcloudConfigDir;
-      package = pkgs.nextcloud35.overrideAttrs (_old: {
-        version = nextcloudVersion;
-        src = pkgs.fetchurl {
-          url = "https://download.nextcloud.com/server/releases/nextcloud-${nextcloudVersion}.tar.bz2";
-          hash = "sha256-ftMF6IAZLYBLqDF5oZ3SIldnlgjWMWGmEc4/ipGNKqY=";
-        };
-      });
+      package = pkgs.nextcloud35;
       inherit phpPackage;
       phpOptions = {
         # Keep PHP session upload progress disabled as defense in depth.
@@ -138,9 +131,9 @@ in
       appstoreEnable = true;
     };
 
-    # Calendar 6.6.1 is newer than the locked nixpkgs app (6.5.4). Its existing
-    # code is copied into store-apps before the native service is enabled.
-    # TODO: switch Calendar to pkgs.nextcloud35Packages.apps when nixpkgs catches up.
+    # Calendar is installed from the app store (store-apps). nixpkgs has caught
+    # up (6.6.5 as of 2026-12-01), so it could move to extraApps above, but the
+    # store-apps copy must be removed on the host when doing so.
 
     nginx.virtualHosts.${primaryHost} = {
       inherit serverAliases;

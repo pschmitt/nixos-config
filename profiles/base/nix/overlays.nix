@@ -14,7 +14,6 @@
       outputs.overlays.old-packages
       outputs.overlays.flakes
       outputs.overlays.llm-agents
-      outputs.overlays.llm-agents-hotfixes
       inputs.fenix.overlays.default # rust-nightly
 
       # Or define it inline, for example:
