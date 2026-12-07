@@ -28,9 +28,34 @@ jobs:
           extra-conf: |
             access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }}
 
+      # Our own inputs (pschmitt/*) are bumped on main several times a day
+      # when we deploy them. Leave them out, so this PR's flake.lock hunks do
+      # not overlap with those bumps and the PR stays mergeable. Each run
+      # recreates the branch from main.
+      - name: List third-party inputs
+        id: inputs
+        run: |
+          set -euo pipefail
+          inputs="$(
+            jq -r '
+              . as $lock
+              | $lock.nodes.root.inputs
+              | to_entries[]
+              | select(.value | type == "string")
+              | .key as $name
+              | $lock.nodes[.value].original as $o
+              | select((($o.owner // "") | ascii_downcase) != "pschmitt")
+              | select((($o.url // "") | test("github\\.com/pschmitt"; "i")) | not)
+              | $name
+            ' flake.lock | sort | paste -sd ' '
+          )"
+          echo "Updating: ${inputs}"
+          echo "inputs=${inputs}" >> "$GITHUB_OUTPUT"
+
       - name: Update flake.lock
         uses: DeterminateSystems/update-flake-lock@main
         with:
+          inputs: ${{ steps.inputs.outputs.inputs }}
           branch: chore/update-flake-lock
           pr-title: "Update flake.lock" # Title of PR to be created
           pr-labels: | # Labels to be set on the PR
