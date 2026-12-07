@@ -182,11 +182,6 @@ in
       extraDomainNames = [ "*.schmitt.co" ];
       group = "nginx";
     };
-    "oci-01-ovm5-de" = {
-      domain = "ovm5.de";
-      extraDomainNames = [ "*.ovm5.de" ];
-      group = "nginx";
-    };
   };
 
   services.nginx = {
@@ -421,22 +416,6 @@ in
             readTimeout = "3600s";
           };
         };
-      };
-
-      "grafana.ovm5.de" = publicProxy {
-        cert = "oci-01-ovm5-de";
-        backend = "https://ha.${config.domains.tailnet}:3000";
-        aliases = [
-          "graphana.ovm5.de"
-          "graph.ovm5.de"
-          "gr.ovm5.de"
-        ];
-        websockets = true;
-        proxyHost = "ha.${config.domains.tailnet}";
-        extraConfig = ''
-          proxy_ssl_server_name on;
-          proxy_ssl_name ha.${config.domains.tailnet};
-        '';
       };
 
       "oci-yum.${mainDomain}" = publicProxy {

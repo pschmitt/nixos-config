@@ -116,7 +116,6 @@ in
           "cloud.${domain}"
           "nextcloud.${domain}"
           "nc.${domain}"
-          "c.ovm5.de"
           "c.${config.networking.hostName}.${domain}"
           "nextcloud.${config.networking.hostName}.${domain}"
         ];
