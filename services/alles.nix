@@ -16,15 +16,6 @@ let
     owner = "alles";
     group = "alles";
   };
-  mediaStack = {
-    headers_file = config.sops.templates."alles/mediaHeaders".path;
-      url = "https://tv.${config.domains.main}";
-    };
-    };
-    };
-    };
-    };
-  };
 in
 {
   imports = [ inputs.alles.nixosModules.default ];
@@ -50,12 +41,6 @@ in
     "alles/hermesApiKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/key"; });
     # The restricted `anika` Hermes profile's key (services/hermes.nix).
     "alles/hermesAnikaKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/anikaKey"; });
-    # with X-Api-User.
-    "alles/mediaPersonalLogin" = config.sops.mkHostSecret (
-      owned // { restartUnits = [ "alles.service" ]; }
-    );
-    );
-    );
     # Shared Home Assistant and Todoist tokens (default SOPS file).
     "alles/homeAssistantToken" = owned // {
       key = "home-assistant/token";
@@ -63,15 +48,6 @@ in
     "alles/todoistToken" = owned // {
       key = "todoist/api_token";
     };
-  };
-
-  # Server-to-server calls to the Authelia-protected media services on
-  # rofl-11 carry the shared bypass header (services/authelia-nginx-bypass.nix).
-  sops.templates."alles/mediaHeaders" = owned // {
-    content = ''
-      X-Authelia-Bypass: ${config.sops.placeholder."authelia/forceBypassHeader"}
-    '';
-    restartUnits = [ "alles.service" ];
   };
 
   systemd.services.alles.serviceConfig.LoadCredential = [
@@ -135,11 +111,7 @@ in
         };
       };
 
-      # The TV tab (rofl-11). The users file maps users to it; their
-      media.home = mediaStack;
-      media.anika = mediaStack // {
-        user_login_file = secret "alles/mediaPersonalLogin";
-      };
+      # The TV tab (media connectors) comes from the private repo.
 
       push = {
         subject = "https://github.com/pschmitt/alles";

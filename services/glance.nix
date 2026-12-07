@@ -27,7 +27,6 @@ let
   iconClock = ''<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/></svg>'';
   iconWeather = ''<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12.74,5.47C15.1,6.5 16.35,9.03 15.92,11.46C17.19,12.56 18,14.19 18,16V16.17C18.31,16.06 18.65,16 19,16A3,3 0 0,1 22,19A3,3 0 0,1 19,22H6A4,4 0 0,1 2,18A4,4 0 0,1 6,14H6.27C5,12.45 4.6,10.24 5.5,8.26C6.72,5.5 9.97,4.24 12.74,5.47M11.93,7.3C10.16,6.5 8.09,7.31 7.31,9.07C6.85,10.09 6.93,11.22 7.41,12.13C8.5,10.83 10.16,10 12,10C12.7,10 13.38,10.12 14,10.34C13.94,9.06 13.18,7.86 11.93,7.3M13.55,3.64C13,3.4 12.45,3.23 11.88,3.12L14.37,1.82L15.27,4.71C14.76,4.29 14.19,3.93 13.55,3.64M6.09,4.44C5.6,4.79 5.17,5.19 4.8,5.63L4.91,2.82L7.87,3.5C7.25,3.71 6.65,4.03 6.09,4.44M18,9.71C17.91,9.12 17.78,8.55 17.59,8L19.97,9.5L17.92,11.73C18.03,11.08 18.05,10.4 18,9.71M3.04,11.3C3.11,11.9 3.24,12.47 3.43,13L1.06,11.5L3.1,9.28C3,9.93 2.97,10.61 3.04,11.3M19,18H16V16A4,4 0 0,0 12,12A4,4 0 0,0 8,16H6A2,2 0 0,0 4,18A2,2 0 0,0 6,20H19A1,1 0 0,0 20,19A1,1 0 0,0 19,18Z"/></svg>'';
   iconBookmark = ''<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M17,18L12,15.82L7,18V5H17M17,3H7A2,2 0 0,0 5,5V21L12,18L19,21V5C19,3.89 18.1,3 17,3Z"/></svg>'';
-  iconMovie = ''<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="m20.84 2.18l-3.93.78l2.74 3.54l1.97-.4zm-6.87 1.36L12 3.93l2.75 3.53l1.96-.39zm-4.9.96l-1.97.41l2.75 3.53l1.96-.39zm-4.91 1l-.98.19a1.995 1.995 0 0 0-1.57 2.35L2 10l4.9-.97zM20 12v8H4v-8zm2-2H2v10a2 2 0 0 0 2 2h16c1.11 0 2-.89 2-2z"/></svg>'';
   iconCalendar = ''<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M9 10v2H7v-2zm4 0v2h-2v-2zm4 0v2h-2v-2zm2-7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h1V1h2v2h8V1h2v2zm0 16V8H5v11zM9 14v2H7v-2zm4 0v2h-2v-2zm4 0v2h-2v-2z"/></svg>'';
   iconGitHub = ''<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5c.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34c-.46-1.16-1.11-1.47-1.11-1.47c-.91-.62.07-.6.07-.6c1 .07 1.53 1.03 1.53 1.03c.87 1.52 2.34 1.07 2.91.83c.09-.65.35-1.09.63-1.34c-2.22-.25-4.55-1.11-4.55-4.92c0-1.11.38-2 1.03-2.71c-.1-.25-.45-1.29.1-2.64c0 0 .84-.27 2.75 1.02c.79-.22 1.65-.33 2.5-.33s1.71.11 2.5.33c1.91-1.29 2.75-1.02 2.75-1.02c.55 1.35.2 2.39.1 2.64c.65.71 1.03 1.6 1.03 2.71c0 3.82-2.34 4.66-4.57 4.91c.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2"/></svg>'';
 
@@ -126,6 +125,19 @@ let
         ${action}
       </div>
     '';
+
+  # A widget from services.glance.extraHomeWidgets; one with a `header`
+  # gets the same inline header (icon + title) as the widgets above.
+  renderExtraWidget =
+    w:
+    if w ? header then
+      removeAttrs w [ "header" ]
+      // {
+        hide-header = true;
+        template = mkWidgetHeader w.header + (w.template or "");
+      }
+    else
+      w;
 
   # Glance injects widget HTML with innerHTML, which never executes <script>
   # tags, and its page.js only fetches page content once -- there is no
@@ -780,219 +792,6 @@ let
     '';
   };
 
-  # Dedicated API key minted via /Auth/Keys (app name "glance-dashboard")
-  # a key without an authenticated session first. userId/serverId are from
-  # that same session's AuthenticateByName response.
-
-  # The grouped Items/Latest response (used for the top-level list) collapses
-  # a series' several new episodes into one Series-typed entry with just a
-  # ChildCount -- no season info. To show which season(s) got new episodes,
-  # a second, ungrouped request for raw Episode items (subrequest
-  # "episodes") is cross-referenced by SeriesId inside the template to find
-  # the min/max season number among that series' new episodes.
-  # Styled as a horizontally-scrolling poster-card strip (portrait art,
-  # rounded corners, a corner badge for new-episode count) to match
-    {{ $items := .JSON.Array "" }}
-    {{ $episodes := (.Subrequest "episodes").JSON.Array "" }}
-    {{ if not $items }}
-      <p class="color-subdue">Nothing new recently</p>
-    {{ else }}
-      <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:4px">
-      {{ range $items }}
-        {{ $type := .String "Type" }}
-        {{ $id := .String "Id" }}
-        {{ $title := .String "Name" }}
-        {{ $subtitle := "" }}
-        {{ $badge := 0 }}
-        {{ if eq $type "Movie" }}
-          {{ $year := .Int "ProductionYear" }}
-          {{ if gt $year 0 }}{{ $subtitle = printf "%d" $year }}{{ end }}
-        {{ else if eq $type "Series" }}
-          {{ $seriesId := $id }}
-          {{ $seasonMin := 9999 }}
-          {{ $seasonMax := -1 }}
-          {{ range $episodes }}
-            {{ if eq (.String "SeriesId") $seriesId }}
-              {{ $s := .Int "ParentIndexNumber" }}
-              {{ if lt $s $seasonMin }}{{ $seasonMin = $s }}{{ end }}
-              {{ if gt $s $seasonMax }}{{ $seasonMax = $s }}{{ end }}
-            {{ end }}
-          {{ end }}
-          {{ if ne $seasonMax -1 }}
-            {{ if eq $seasonMin $seasonMax }}
-              {{ $subtitle = printf "Season %d" $seasonMin }}
-            {{ else }}
-              {{ $subtitle = printf "Seasons %d-%d" $seasonMin $seasonMax }}
-            {{ end }}
-          {{ end }}
-          {{ $badge = .Int "ChildCount" }}
-        {{ else }}
-          {{ $title = .String "SeriesName" }}
-          {{ $subtitle = printf "S%d:E%d - %s" (.Int "ParentIndexNumber") (.Int "IndexNumber") (.String "Name") }}
-        {{ end }}
-          <div style="position:relative">
-            {{ if gt $badge 0 }}
-              <span style="position:absolute;top:6px;right:6px;background:#00A4DC;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">{{ $badge }}</span>
-            {{ end }}
-          </div>
-          <div class="size-h5 color-highlight text-truncate" style="margin-top:6px">{{ $title }}</div>
-          {{ if $subtitle }}<div class="size-h6 color-subdue text-truncate">{{ $subtitle }}</div>{{ end }}
-        </a>
-      {{ end }}
-      </div>
-    {{ end }}
-  '';
-
-  # VPN-confinement exposes the Arr API ports on rofl-11's NetBird address.
-  # Use that mesh path for server-side widget requests instead of traversing
-  # the public Authelia-protected vhosts. Keep the public hosts above for
-  # links opened in the browser.
-
-  # Both start/end dates are computed at render time (now/offsetNow inside
-  # the template itself, not baked into a static `parameters` value
-  # at Nix build time), so the 14-day window keeps rolling forward on every
-  # cache refresh instead of going stale after deploy. This needs the
-  # "additional requests from within a template" pattern (newRequest |
-  # withHeader | withParameter | getResponse) since Glance's static `url`/
-  # `parameters` widget properties can't reference template functions.
-  # Poster art uses gjson's `#(coverType=="poster")` array query since
-  # images.0 isn't reliably the poster.
-  #
-  # Releases are badged (top-left of the poster) so imminent drops stand
-  # out:
-  # - Today: solid accent pill badge ("Today"), 2px primary border ring around poster,
-  #   and "Today" in color-primary with font-weight 600 in the subtitle.
-  # - Tomorrow: outlined accent pill badge ("Tomorrow") and "Tomorrow" in color-base.
-  # - In 3+ days: countdown pill badge ("3d", "4d", ...) in slate gray.
-  #
-  # Several episodes of one series airing on the same day (a season drop, a
-  # double feature) collapse into a single TV card at the first of them,
-  # with an episode count badge in the poster's top-right corner (styled
-  # episode range ("S1:E3-E5") as subtitle. Go templates have no maps or
-  # grouping, so each item rescans the list: it is only rendered if no
-  # earlier item shares its series and air date. The list covers 14 days, so
-  # the quadratic scan stays small.
-  upcomingReleasesTemplate = ''
-    {{ $today := now | formatTime "DateOnly" }}
-    {{ $tomorrow := offsetNow "24h" | formatTime "DateOnly" }}
-    {{ if eq $tomorrow $today }}{{ $tomorrow = offsetNow "25h" | formatTime "DateOnly" }}{{ end }}
-    {{ $todayStart := startOfDay now }}
-    {{ $start := $today }}
-    {{ $end := offsetNow "336h" | formatTime "DateOnly" }}
-        | withParameter "start" $start
-        | withParameter "end" $end
-        | withParameter "unmonitored" "false"
-        | withParameter "includeSeries" "true"
-        | getResponse }}
-        | withParameter "start" $start
-        | withParameter "end" $end
-        | withParameter "unmonitored" "false"
-        | getResponse }}
-    <div>
-      {{ if $tvItems }}
-        <div class="size-h6 color-base margin-bottom-10">TV</div>
-        <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:4px">
-        {{ range $i, $item := $tvItems }}
-          {{ $airDateStr := printf "%.10s" (.String "airDateUtc") }}
-          {{ if not $airDateStr }}{{ $airDateStr = .String "airDate" }}{{ end }}
-          {{ $seriesId := .Int "seriesId" }}
-          {{ $season := .Int "seasonNumber" }}
-          {{/* Episodes of one series airing the same day collapse into one
-               card at the first of them (see upcomingReleasesTemplate). */}}
-          {{ $isFirst := true }}
-          {{ $count := 0 }}
-          {{ $sameSeason := true }}
-          {{ $epMin := .Int "episodeNumber" }}
-          {{ $epMax := $epMin }}
-          {{ range $j, $other := $tvItems }}
-            {{ $otherDate := printf "%.10s" (.String "airDateUtc") }}
-            {{ if not $otherDate }}{{ $otherDate = .String "airDate" }}{{ end }}
-            {{ if and (eq (.Int "seriesId") $seriesId) (eq $otherDate $airDateStr) }}
-              {{ if lt $j $i }}{{ $isFirst = false }}{{ end }}
-              {{ $count = add $count 1 }}
-              {{ if ne (.Int "seasonNumber") $season }}{{ $sameSeason = false }}{{ end }}
-              {{ if lt (.Int "episodeNumber") $epMin }}{{ $epMin = .Int "episodeNumber" }}{{ end }}
-              {{ if gt (.Int "episodeNumber") $epMax }}{{ $epMax = .Int "episodeNumber" }}{{ end }}
-            {{ end }}
-          {{ end }}
-          {{ if $isFirst }}
-          {{ $isToday := eq $airDateStr $today }}
-          {{ $isTomorrow := eq $airDateStr $tomorrow }}
-          {{ $days := -1 }}
-          {{ if and (not $isToday) (not $isTomorrow) $airDateStr }}
-            {{ $diffHours := ((parseLocalTime "DateOnly" $airDateStr).Sub $todayStart).Hours }}
-            {{ if ge $diffHours 0.0 }}
-              {{ $days = toInt (div (add $diffHours 12) 24) }}
-            {{ end }}
-          {{ end }}
-            <div style="position:relative">
-              <img src="{{ .String "series.images.#(coverType==\"poster\").remoteUrl" }}" style="width:130px;height:195px;object-fit:cover;border-radius:8px;display:block{{ if $isToday }};box-shadow:0 0 0 2px var(--color-primary){{ end }}" alt="" onerror="this.style.visibility='hidden'" />
-              {{ if $isToday }}
-                <span style="position:absolute;top:6px;left:6px;background:var(--color-primary);color:var(--color-widget-background);border-radius:999px;min-width:20px;height:20px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">Today</span>
-              {{ else if $isTomorrow }}
-                <span style="position:absolute;top:6px;left:6px;background:var(--color-widget-background);color:var(--color-primary);border:1px solid var(--color-primary);border-radius:999px;min-width:20px;height:20px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">Tomorrow</span>
-              {{ else if eq $days 2 }}
-                <span style="position:absolute;top:6px;left:6px;background:#00A4DC;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">{{ $days }}d</span>
-              {{ else if gt $days 2 }}
-                <span style="position:absolute;top:6px;left:6px;background:#4b5563;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">{{ $days }}d</span>
-              {{ end }}
-              {{ if gt $count 1 }}
-                <span style="position:absolute;top:6px;right:6px;background:#00A4DC;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">{{ $count }}</span>
-              {{ end }}
-            </div>
-            <div class="size-h5 color-highlight text-truncate" style="margin-top:6px">{{ .String "series.title" }}</div>
-            <div class="size-h6 {{ if $isToday }}color-primary{{ else if $isTomorrow }}color-base{{ else }}color-subdue{{ end }} text-truncate"{{ if $isToday }} style="font-weight:600"{{ end }}>{{ if eq $count 1 }}S{{ $season }}:E{{ .Int "episodeNumber" }}{{ else if $sameSeason }}S{{ $season }}:E{{ $epMin }}-E{{ $epMax }}{{ else }}{{ $count }} episodes{{ end }} · {{ if $isToday }}Today{{ else if $isTomorrow }}Tomorrow{{ else }}{{ $airDateStr }}{{ end }}</div>
-          </a>
-          {{ end }}
-        {{ end }}
-        </div>
-      {{ end }}
-    {{ else }}
-    {{ end }}
-      {{ if $movieItems }}
-        <div class="size-h6 color-base margin-bottom-10 margin-top-15">Movies</div>
-        <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:4px">
-        {{ range $movieItems }}
-          {{ $movieDate := printf "%.10s" (.String "inCinemas") }}
-          {{ if or (not $movieDate) (lt $movieDate $start) }}
-            {{ if and (.String "digitalRelease") (ge (printf "%.10s" (.String "digitalRelease")) $start) }}
-              {{ $movieDate = printf "%.10s" (.String "digitalRelease") }}
-            {{ else if and (.String "physicalRelease") (ge (printf "%.10s" (.String "physicalRelease")) $start) }}
-              {{ $movieDate = printf "%.10s" (.String "physicalRelease") }}
-            {{ end }}
-          {{ end }}
-          {{ $isMovieToday := eq $movieDate $today }}
-          {{ $isMovieTomorrow := eq $movieDate $tomorrow }}
-          {{ $movieDays := -1 }}
-          {{ if and (not $isMovieToday) (not $isMovieTomorrow) $movieDate }}
-            {{ $diffHours := ((parseLocalTime "DateOnly" $movieDate).Sub $todayStart).Hours }}
-            {{ if ge $diffHours 0.0 }}
-              {{ $movieDays = toInt (div (add $diffHours 12) 24) }}
-            {{ end }}
-          {{ end }}
-            <div style="position:relative">
-              <img src="{{ .String "images.#(coverType==\"poster\").remoteUrl" }}" style="width:130px;height:195px;object-fit:cover;border-radius:8px;display:block{{ if $isMovieToday }};box-shadow:0 0 0 2px var(--color-primary){{ end }}" alt="" onerror="this.style.visibility='hidden'" />
-              {{ if $isMovieToday }}
-                <span style="position:absolute;top:6px;left:6px;background:var(--color-primary);color:var(--color-widget-background);border-radius:999px;min-width:20px;height:20px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">Today</span>
-              {{ else if $isMovieTomorrow }}
-                <span style="position:absolute;top:6px;left:6px;background:var(--color-widget-background);color:var(--color-primary);border:1px solid var(--color-primary);border-radius:999px;min-width:20px;height:20px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">Tomorrow</span>
-              {{ else if eq $movieDays 2 }}
-                <span style="position:absolute;top:6px;left:6px;background:#00A4DC;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">{{ $movieDays }}d</span>
-              {{ else if gt $movieDays 2 }}
-                <span style="position:absolute;top:6px;left:6px;background:#4b5563;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)">{{ $movieDays }}d</span>
-              {{ end }}
-            </div>
-            <div class="size-h5 color-highlight text-truncate" style="margin-top:6px">{{ .String "title" }}</div>
-            <div class="size-h6 {{ if $isMovieToday }}color-primary{{ else if $isMovieTomorrow }}color-base{{ else }}color-subdue{{ end }} text-truncate"{{ if $isMovieToday }} style="font-weight:600"{{ end }}>{{ if $isMovieToday }}Today{{ else if $isMovieTomorrow }}Tomorrow{{ else }}{{ if $movieDate }}{{ $movieDate }}{{ else }}{{ printf "%.10s" (.String "inCinemas") }}{{ end }}{{ end }}</div>
-          </a>
-        {{ end }}
-        </div>
-      {{ end }}
-    {{ else }}
-    {{ end }}
-    </div>
-  '';
-
   # Glance's page.js collapses a list only once, at load: it hides every item
   # past data-collapse-after (class collapsible-item) and appends a "Show
   # more" button. The action buttons (OpsGenie Ack, GitHub Done/Unsubscribe,
@@ -1140,364 +939,347 @@ let
   '';
 in
 {
-  sops = {
-    secrets = {
-      "opsgenie/edge-stack/api-key" = config.sops.mkHostSecret { mode = "0400"; };
-      "opsgenie/gksv3-on-call/api-key" = config.sops.mkHostSecret { mode = "0400"; };
-      # Named "glance/webhook/..." rather than "n8n/webhook/..." because
-      # secrets.sops.yaml already has a real nested "n8n:" mapping (from
-      # n8n/runners/authToken); sops-install-secrets resolves that as a
-      # nested path once the first segment already exists as a mapping,
-      # which broke lookup for a flat "n8n/webhook/..." key.
-      "glance/webhook/gh-notification-action-url" = config.sops.mkHostSecret { mode = "0400"; };
-      "glance/webhook/nixpkgs-pr-mark-read-url" = config.sops.mkHostSecret { mode = "0400"; };
-      "glance/webhook/nixpkgs-pr-read-list-url" = config.sops.mkHostSecret { mode = "0400"; };
-    };
-    templates = {
-      # Consumed by opsgenieAckConfig, which picks the key by the team
-      # segment of the ack path.
-      "nginx/glance-opsgenie.conf" = {
-        owner = config.services.nginx.user;
-        content = ''
-          map $opsgenie_team $glance_opsgenie_auth {
-            edge "GenieKey ${config.sops.placeholder."opsgenie/edge-stack/api-key"}";
-            cks "GenieKey ${config.sops.placeholder."opsgenie/gksv3-on-call/api-key"}";
-            default "";
-          }
-        '';
-        restartUnits = [ "nginx.service" ];
-      };
-      "nginx/glance-github.conf" = {
-        owner = config.services.nginx.user;
-        content = ''
-          proxy_set_header Authorization "Bearer ${config.sops.placeholder."hermes/github/pschmitt/token"}";
-        '';
-        restartUnits = [ "nginx.service" ];
-      };
-      "glance.env" = {
-        content = ''
-          HASS_TOKEN=${config.sops.placeholder."home-assistant/token"}
-          OPSGENIE_EDGE_STACK_API_KEY=${config.sops.placeholder."opsgenie/edge-stack/api-key"}
-          OPSGENIE_GKSV3_ONCALL_API_KEY=${config.sops.placeholder."opsgenie/gksv3-on-call/api-key"}
-          GITHUB_TOKEN=${config.sops.placeholder."hermes/github/pschmitt/token"}
-          GH_NOTIFICATION_ACTION_URL=${config.sops.placeholder."glance/webhook/gh-notification-action-url"}
-          NIXPKGS_PR_MARK_READ_URL=${config.sops.placeholder."glance/webhook/nixpkgs-pr-mark-read-url"}
-          NIXPKGS_PR_READ_LIST_URL=${config.sops.placeholder."glance/webhook/nixpkgs-pr-read-list-url"}
-        '';
-        mode = "0400";
-        restartUnits = [ "glance.service" ];
-      };
-    };
+  # Lets other modules (the private repo's media stack) add widgets to the
+  # Home page's main column without this file knowing about them.
+  options.services.glance.extraHomeWidgets = lib.mkOption {
+    type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
+    default = [ ];
+    description = ''
+      Widgets appended to the main column of the Home page. A widget may set
+      `header = { title; url ? null; icon; }` to get the dashboard's inline
+      header (the header HTML is prepended to `template`).
+    '';
   };
 
-  services = {
-    glance = {
-      enable = true;
-      environmentFile = config.sops.templates."glance.env".path;
-      settings = {
-        server = {
-          host = "127.0.0.1";
-          port = glancePort;
-          assets-path = "${glanceAssets}";
+  config = {
+    sops = {
+      secrets = {
+        "opsgenie/edge-stack/api-key" = config.sops.mkHostSecret { mode = "0400"; };
+        "opsgenie/gksv3-on-call/api-key" = config.sops.mkHostSecret { mode = "0400"; };
+        # Named "glance/webhook/..." rather than "n8n/webhook/..." because
+        # secrets.sops.yaml already has a real nested "n8n:" mapping (from
+        # n8n/runners/authToken); sops-install-secrets resolves that as a
+        # nested path once the first segment already exists as a mapping,
+        # which broke lookup for a flat "n8n/webhook/..." key.
+        "glance/webhook/gh-notification-action-url" = config.sops.mkHostSecret { mode = "0400"; };
+        "glance/webhook/nixpkgs-pr-mark-read-url" = config.sops.mkHostSecret { mode = "0400"; };
+        "glance/webhook/nixpkgs-pr-read-list-url" = config.sops.mkHostSecret { mode = "0400"; };
+      };
+      templates = {
+        # Consumed by opsgenieAckConfig, which picks the key by the team
+        # segment of the ack path.
+        "nginx/glance-opsgenie.conf" = {
+          owner = config.services.nginx.user;
+          content = ''
+            map $opsgenie_team $glance_opsgenie_auth {
+              edge "GenieKey ${config.sops.placeholder."opsgenie/edge-stack/api-key"}";
+              cks "GenieKey ${config.sops.placeholder."opsgenie/gksv3-on-call/api-key"}";
+              default "";
+            }
+          '';
+          restartUnits = [ "nginx.service" ];
         };
-        theme.custom-css-file = "/assets/user.css";
-        pages = [
-          {
-            name = "Home";
-            columns = [
-              {
-                size = "small";
-                widgets = [
-                  { type = "clock"; }
-                  {
-                    type = "weather";
-                    # Same coordinates as the laptop weather widgets.
-                    location = "Berlin, Germany";
-                    units = "metric";
-                  }
-                  {
-                    type = "custom-api";
-                    title = "Calendar";
-                    hide-header = true;
-                    # Kept short because the day labels ("Today", "Now",
-                    # dimmed past events) are baked in when the template is
-                    # rendered, which only happens on a refetch -- a longer
-                    # cache means a freshly loaded page can show labels that
-                    # old, and across midnight they name the wrong day.
-                    cache = "10m";
-                    timeout = "10s";
-                    method = "POST";
-                    # return_response=true makes Home Assistant hand back the
-                    # script's own response instead of just the changed states.
-                    url = "https://ha.${domain}/api/services/script/glance_calendar_feed?return_response=true";
-                    headers.Authorization = "Bearer \${HASS_TOKEN}";
-                    body-type = "json";
-                    body = { };
-                    template =
-                      mkWidgetHeader {
-                        title = "Calendar";
-                        url = "https://calendar.google.com/calendar";
-                        icon = iconCalendar;
-                      }
-                      + calendarTemplate;
-                  }
-                  {
-                    type = "bookmarks";
-                    groups = [
-                      {
-                        # Case-insensitive, so "n8n" sorts between "Home
-                        # Assistant" and "NetBox".
-                        links = lib.sort (a: b: lib.toLower a.title < lib.toLower b.title) [
-                          {
-                            title = "n8n";
-                            url = "https://n8n.${domain}";
-                            icon = "di:n8n";
-                          }
-                          {
-                            title = "Home Assistant";
-                            url = "https://ha.${domain}";
-                            icon = "di:home-assistant";
-                          }
-                          {
-                            title = "NetBox";
-                            url = "https://netbox.${domain}";
-                            # Bright teal, made for dark backgrounds;
-                            # schemeIconVariants swaps in "di:netbox-dark"
-                            # under the light scheme.
-                            icon = "di:netbox";
-                          }
-                          {
-                            title = "Vaultwarden";
-                            url = "https://vault.${domain}";
-                            # Near-white fill for the dark default theme;
-                            # schemeIconVariants swaps in plain
-                            # "di:vaultwarden" (near-black) under the light
-                            # scheme.
-                            icon = "di:vaultwarden-light";
-                          }
-                        ];
-                      }
-                    ];
-                  }
-                ];
-              }
-              {
-                size = "full";
-                widgets = [
-                  {
-                    type = "custom-api";
-                    title = "Home Assistant Issues";
-                    title-url = "https://ha.${domain}";
-                    hide-header = true;
-                    cache = "5m";
-                    method = "POST";
-                    url = "https://ha.${domain}/api/template";
-                    headers.Authorization = "Bearer \${HASS_TOKEN}";
-                    body-type = "json";
-                    body.template = haWarningsJinja;
-                    template =
-                      mkWidgetHeader {
-                        title = "Home Assistant Issues";
-                        url = "https://ha.${domain}";
-                        icon = iconHomeAssistant;
-                      }
-                      + haWarningsTemplate;
-                  }
-                  (
+        "nginx/glance-github.conf" = {
+          owner = config.services.nginx.user;
+          content = ''
+            proxy_set_header Authorization "Bearer ${config.sops.placeholder."hermes/github/pschmitt/token"}";
+          '';
+          restartUnits = [ "nginx.service" ];
+        };
+        "glance.env" = {
+          content = ''
+            HASS_TOKEN=${config.sops.placeholder."home-assistant/token"}
+            OPSGENIE_EDGE_STACK_API_KEY=${config.sops.placeholder."opsgenie/edge-stack/api-key"}
+            OPSGENIE_GKSV3_ONCALL_API_KEY=${config.sops.placeholder."opsgenie/gksv3-on-call/api-key"}
+            GITHUB_TOKEN=${config.sops.placeholder."hermes/github/pschmitt/token"}
+            GH_NOTIFICATION_ACTION_URL=${config.sops.placeholder."glance/webhook/gh-notification-action-url"}
+            NIXPKGS_PR_MARK_READ_URL=${config.sops.placeholder."glance/webhook/nixpkgs-pr-mark-read-url"}
+            NIXPKGS_PR_READ_LIST_URL=${config.sops.placeholder."glance/webhook/nixpkgs-pr-read-list-url"}
+          '';
+          mode = "0400";
+          restartUnits = [ "glance.service" ];
+        };
+      };
+    };
+
+    services = {
+      glance = {
+        enable = true;
+        environmentFile = config.sops.templates."glance.env".path;
+        settings = {
+          server = {
+            host = "127.0.0.1";
+            port = glancePort;
+            assets-path = "${glanceAssets}";
+          };
+          theme.custom-css-file = "/assets/user.css";
+          pages = [
+            {
+              name = "Home";
+              columns = [
+                {
+                  size = "small";
+                  widgets = [
+                    { type = "clock"; }
+                    {
+                      type = "weather";
+                      # Same coordinates as the laptop weather widgets.
+                      location = "Berlin, Germany";
+                      units = "metric";
+                    }
                     {
                       type = "custom-api";
-                      title = "Unacked OpsGenie Alerts";
-                      title-url = "${opsgenieOrgUrl}/alert/list";
+                      title = "Calendar";
+                      hide-header = true;
+                      # Kept short because the day labels ("Today", "Now",
+                      # dimmed past events) are baked in when the template is
+                      # rendered, which only happens on a refetch -- a longer
+                      # cache means a freshly loaded page can show labels that
+                      # old, and across midnight they name the wrong day.
+                      cache = "10m";
+                      timeout = "10s";
+                      method = "POST";
+                      # return_response=true makes Home Assistant hand back the
+                      # script's own response instead of just the changed states.
+                      url = "https://ha.${domain}/api/services/script/glance_calendar_feed?return_response=true";
+                      headers.Authorization = "Bearer \${HASS_TOKEN}";
+                      body-type = "json";
+                      body = { };
+                      template =
+                        mkWidgetHeader {
+                          title = "Calendar";
+                          url = "https://calendar.google.com/calendar";
+                          icon = iconCalendar;
+                        }
+                        + calendarTemplate;
+                    }
+                    {
+                      type = "bookmarks";
+                      groups = [
+                        {
+                          # Case-insensitive, so "n8n" sorts between "Home
+                          # Assistant" and "NetBox".
+                          links = lib.sort (a: b: lib.toLower a.title < lib.toLower b.title) [
+                            {
+                              title = "n8n";
+                              url = "https://n8n.${domain}";
+                              icon = "di:n8n";
+                            }
+                            {
+                              title = "Home Assistant";
+                              url = "https://ha.${domain}";
+                              icon = "di:home-assistant";
+                            }
+                            {
+                              title = "NetBox";
+                              url = "https://netbox.${domain}";
+                              # Bright teal, made for dark backgrounds;
+                              # schemeIconVariants swaps in "di:netbox-dark"
+                              # under the light scheme.
+                              icon = "di:netbox";
+                            }
+                            {
+                              title = "Vaultwarden";
+                              url = "https://vault.${domain}";
+                              # Near-white fill for the dark default theme;
+                              # schemeIconVariants swaps in plain
+                              # "di:vaultwarden" (near-black) under the light
+                              # scheme.
+                              icon = "di:vaultwarden-light";
+                            }
+                          ];
+                        }
+                      ];
+                    }
+                  ];
+                }
+                {
+                  size = "full";
+                  widgets = [
+                    {
+                      type = "custom-api";
+                      title = "Home Assistant Issues";
+                      title-url = "https://ha.${domain}";
                       hide-header = true;
                       cache = "5m";
-                      subrequests.cks = mkOpsgenieAlertList "OPSGENIE_GKSV3_ONCALL_API_KEY";
+                      method = "POST";
+                      url = "https://ha.${domain}/api/template";
+                      headers.Authorization = "Bearer \${HASS_TOKEN}";
+                      body-type = "json";
+                      body.template = haWarningsJinja;
                       template =
                         mkWidgetHeader {
-                          title = "Unacked OpsGenie Alerts";
-                          url = "${opsgenieOrgUrl}/alert/list";
-                          icon = iconOpsgenie;
+                          title = "Home Assistant Issues";
+                          url = "https://ha.${domain}";
+                          icon = iconHomeAssistant;
                         }
-                        + opsgenieTemplate;
+                        + haWarningsTemplate;
                     }
-                    // mkOpsgenieAlertList "OPSGENIE_EDGE_STACK_API_KEY"
-                  )
-                  {
-                    type = "custom-api";
-                    title = "GitHub Notifications";
-                    title-url = "https://github.com/notifications";
-                    hide-header = true;
-                    cache = "5m";
-                    url = "https://api.github.com/notifications";
-                    headers.Authorization = "Bearer \${GITHUB_TOKEN}";
-                    parameters.per_page = "15";
-                    template =
-                      mkWidgetHeader {
-                        title = "GitHub Notifications";
-                        url = "https://github.com/notifications";
-                        icon = iconGitHub;
+                    (
+                      {
+                        type = "custom-api";
+                        title = "Unacked OpsGenie Alerts";
+                        title-url = "${opsgenieOrgUrl}/alert/list";
+                        hide-header = true;
+                        cache = "5m";
+                        subrequests.cks = mkOpsgenieAlertList "OPSGENIE_GKSV3_ONCALL_API_KEY";
+                        template =
+                          mkWidgetHeader {
+                            title = "Unacked OpsGenie Alerts";
+                            url = "${opsgenieOrgUrl}/alert/list";
+                            icon = iconOpsgenie;
+                          }
+                          + opsgenieTemplate;
                       }
-                      + ghNotificationsTemplate;
-                  }
-                  (
+                      // mkOpsgenieAlertList "OPSGENIE_EDGE_STACK_API_KEY"
+                    )
                     {
                       type = "custom-api";
-                      title = "Nixpkgs PRs";
-                      title-url = nixpkgsSearchUrl;
+                      title = "GitHub Notifications";
+                      title-url = "https://github.com/notifications";
                       hide-header = true;
-                      cache = "2h";
-                      subrequests."group-b" = mkNixpkgsPrList nixpkgsGroupB;
-                      subrequests."read-prs".url = "\${NIXPKGS_PR_READ_LIST_URL}";
+                      cache = "5m";
+                      url = "https://api.github.com/notifications";
+                      headers.Authorization = "Bearer \${GITHUB_TOKEN}";
+                      parameters.per_page = "15";
                       template =
                         mkWidgetHeader {
-                          title = "Nixpkgs PRs";
-                          url = nixpkgsSearchUrl;
-                          icon = iconNixOS;
-                          action = ''<button type="button" aria-label="Mark all Nixpkgs PRs read" style="${ghActionButtonStyle}" onmouseover="this.style.background='${ghActionButtonHoverBg}'" onmouseout="this.style.background='${ghActionButtonBg}'" onclick="${nixpkgsMarkAllReadJs}">${octiconCheckSmall}<span>Mark all read</span></button>'';
+                          title = "GitHub Notifications";
+                          url = "https://github.com/notifications";
+                          icon = iconGitHub;
                         }
-                        + nixpkgsPrListTemplate;
+                        + ghNotificationsTemplate;
                     }
-                    // mkNixpkgsPrList nixpkgsGroupA
-                  )
-                  {
-                    type = "custom-api";
-                    hide-header = true;
-                    cache = "15m";
-                    parameters = {
-                      Limit = "20";
-                      IncludeItemTypes = "Movie,Episode";
-                      Fields = "DateCreated,SeriesName,ChildCount";
-                    };
-                    subrequests.episodes = {
-                      parameters = {
-                        Limit = "50";
-                        IncludeItemTypes = "Episode";
-                        GroupItems = "false";
-                      };
-                    };
-                    template =
-                      mkWidgetHeader {
-                      }
-                  }
-                  {
-                    type = "custom-api";
-                    title = "Upcoming Releases";
-                    hide-header = true;
-                    cache = "1h";
-                    template =
-                      mkWidgetHeader {
-                        title = "Upcoming Releases";
-                        icon = iconMovie;
-                      }
-                      + upcomingReleasesTemplate;
-                  }
-                ];
-              }
-            ];
-          }
-          {
-            name = "News";
-            columns = [
-              {
-                size = "full";
-                widgets = [
-                  {
-                    type = "hacker-news";
-                    css-class = "news-hacker-news";
-                    title = "Hacker News";
-                    title-url = "https://news.ycombinator.com";
-                    cache = "5m";
-                    limit = 15;
-                    collapse-after = 5;
-                  }
-                  {
-                    type = "rss";
-                    css-class = "news-homelab";
-                    title = "r/homelab";
-                    title-url = "https://www.reddit.com/r/homelab/";
-                    cache = "15m";
-                    limit = 15;
-                    collapse-after = 5;
-                    feeds = [
+                    (
                       {
-                        url = "https://www.reddit.com/r/homelab/.rss";
-                        title = "Homelab";
+                        type = "custom-api";
+                        title = "Nixpkgs PRs";
+                        title-url = nixpkgsSearchUrl;
+                        hide-header = true;
+                        cache = "2h";
+                        subrequests."group-b" = mkNixpkgsPrList nixpkgsGroupB;
+                        subrequests."read-prs".url = "\${NIXPKGS_PR_READ_LIST_URL}";
+                        template =
+                          mkWidgetHeader {
+                            title = "Nixpkgs PRs";
+                            url = nixpkgsSearchUrl;
+                            icon = iconNixOS;
+                            action = ''<button type="button" aria-label="Mark all Nixpkgs PRs read" style="${ghActionButtonStyle}" onmouseover="this.style.background='${ghActionButtonHoverBg}'" onmouseout="this.style.background='${ghActionButtonBg}'" onclick="${nixpkgsMarkAllReadJs}">${octiconCheckSmall}<span>Mark all read</span></button>'';
+                          }
+                          + nixpkgsPrListTemplate;
                       }
-                    ];
-                  }
-                  {
-                    type = "rss";
-                    css-class = "news-github-trending";
-                    title = "GitHub Trending";
-                    title-url = "https://github.com/trending";
-                    cache = "1h";
-                    limit = 16;
-                    collapse-after = 6;
-                    preserve-order = true;
-                    feeds = [
-                      {
-                        url = "https://mkusaka.github.io/trending/all/daily/index.xml";
-                        title = "All languages";
-                        limit = 3;
-                      }
-                      {
-                        url = "https://mkusaka.github.io/trending/nix/daily/index.xml";
-                        title = "Nix";
-                        limit = 3;
-                      }
-                      {
-                        url = "https://raw.githubusercontent.com/cnzhujie/ai-rss-feed/main/rss/github_ranking_ai_rss.xml";
-                        title = "AI ranking changes";
-                        limit = 10;
-                      }
-                    ];
-                  }
-                ];
-              }
-            ];
-          }
-        ];
+                      // mkNixpkgsPrList nixpkgsGroupA
+                    )
+                  ]
+                  ++ map renderExtraWidget config.services.glance.extraHomeWidgets;
+                }
+              ];
+            }
+            {
+              name = "News";
+              columns = [
+                {
+                  size = "full";
+                  widgets = [
+                    {
+                      type = "hacker-news";
+                      css-class = "news-hacker-news";
+                      title = "Hacker News";
+                      title-url = "https://news.ycombinator.com";
+                      cache = "5m";
+                      limit = 15;
+                      collapse-after = 5;
+                    }
+                    {
+                      type = "rss";
+                      css-class = "news-homelab";
+                      title = "r/homelab";
+                      title-url = "https://www.reddit.com/r/homelab/";
+                      cache = "15m";
+                      limit = 15;
+                      collapse-after = 5;
+                      feeds = [
+                        {
+                          url = "https://www.reddit.com/r/homelab/.rss";
+                          title = "Homelab";
+                        }
+                      ];
+                    }
+                    {
+                      type = "rss";
+                      css-class = "news-github-trending";
+                      title = "GitHub Trending";
+                      title-url = "https://github.com/trending";
+                      cache = "1h";
+                      limit = 16;
+                      collapse-after = 6;
+                      preserve-order = true;
+                      feeds = [
+                        {
+                          url = "https://mkusaka.github.io/trending/all/daily/index.xml";
+                          title = "All languages";
+                          limit = 3;
+                        }
+                        {
+                          url = "https://mkusaka.github.io/trending/nix/daily/index.xml";
+                          title = "Nix";
+                          limit = 3;
+                        }
+                        {
+                          url = "https://raw.githubusercontent.com/cnzhujie/ai-rss-feed/main/rss/github_ranking_ai_rss.xml";
+                          title = "AI ranking changes";
+                          limit = 10;
+                        }
+                      ];
+                    }
+                  ];
+                }
+              ];
+            }
+          ];
+        };
+      };
+
+      nginx.appendHttpConfig = ''
+        include ${config.sops.templates."nginx/glance-opsgenie.conf".path};
+      '';
+
+      nginx.virtualHosts = {
+        ${glanceHost} = glanceVirtualHost // {
+          enableACME = false;
+          useACMEHost = "wildcard.${domain}";
+        };
+        # The mesh names are not covered by the *.${domain} wildcard cert (it is
+        # one label deep), so this vhost gets its own DNS-01 cert with the three
+        # names as SANs.
+        ${builtins.head meshHosts} = glanceVirtualHost // {
+          serverAliases = builtins.tail meshHosts;
+          enableACME = true;
+        };
+      };
+
+      monit.checks = {
+        glance = {
+          type = "host";
+          address = "127.0.0.1";
+          group = "container-services";
+          restartProgram = "${config.systemd.package}/bin/systemctl restart glance.service";
+          conditions = ''
+              with timeout 180 seconds
+            if failed
+              port ${toString glancePort}
+              protocol http
+              with timeout 90 seconds
+              for 3 cycles
+            then restart
+            if 3 restarts within 15 cycles then alert
+          '';
+        };
       };
     };
 
-    nginx.appendHttpConfig = ''
-      include ${config.sops.templates."nginx/glance-opsgenie.conf".path};
-    '';
-
-    nginx.virtualHosts = {
-      ${glanceHost} = glanceVirtualHost // {
-        enableACME = false;
-        useACMEHost = "wildcard.${domain}";
-      };
-      # The mesh names are not covered by the *.${domain} wildcard cert (it is
-      # one label deep), so this vhost gets its own DNS-01 cert with the three
-      # names as SANs.
-      ${builtins.head meshHosts} = glanceVirtualHost // {
-        serverAliases = builtins.tail meshHosts;
-        enableACME = true;
-      };
-    };
-
-    monit.checks = {
-      glance = {
-        type = "host";
-        address = "127.0.0.1";
-        group = "container-services";
-        restartProgram = "${config.systemd.package}/bin/systemctl restart glance.service";
-        conditions = ''
-            with timeout 180 seconds
-          if failed
-            port ${toString glancePort}
-            protocol http
-            with timeout 90 seconds
-            for 3 cycles
-          then restart
-          if 3 restarts within 15 cycles then alert
-        '';
-      };
-    };
+    # Require Authelia before proxying, matching the other private dashboards
+    # on this host (see services/hermes.nix).
+    services.authelia.extraTwoFactorDomains = [ glanceHost ];
   };
-
-  # Require Authelia before proxying, matching the other private dashboards
-  # on this host (see services/hermes.nix).
-  services.authelia.extraTwoFactorDomains = [ glanceHost ];
 }
