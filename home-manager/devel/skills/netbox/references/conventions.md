@@ -215,10 +215,13 @@ Rules:
 - Devices and modules share the same numeric sequence per prefix.
 - Continue existing numbering; do not backfill gaps unless there is a reason.
 - Virtual or grouping objects do not get asset tags.
+- Inventory items for spare parts get asset tags like modules; bulk
+  consumables (e.g. D-type blank plates) stay untagged.
 - Keep the manufacturer-to-prefix mapping in this file up to date whenever a
   new prefix is introduced or an existing convention changes.
 
 Current prefixes:
+- `ACA` = ACASIS
 - `AEO` = Aeotec / Everspring
 - `AHL` = Adam Hall
 - `AMZ` = Amazon
@@ -266,6 +269,7 @@ Current prefixes:
 - `KEY` = Keyestudio
 - `KIN` = Kingston
 - `KIO` = Kioxia
+- `KOB` = Rakuten Kobo
 - `KSM` = KingSmith
 - `LEN` = Lenovo
 - `LGC` = LG
@@ -276,6 +280,7 @@ Current prefixes:
 - `MER` = Meross
 - `MIE` = Miele
 - `MOT` = Motorola
+- `MRF` = MEIRIYFA
 - `MTH` = Minthouz
 - `NBC` = Nabu Casa
 - `NEL` = nello
@@ -284,9 +289,12 @@ Current prefixes:
 - `NOU` = Nous
 - `NTG` = Netgear
 - `NUK` = Nuki
+- `OFC` = OFFCUP
 - `ORB` = Oral-B
 - `ORI` = ORICO
 - `PFU` = PFU
+- `PGL` = PENGLIN
+- `PHI` = Philips
 - `PHX` = PHIXERO
 - `PKV` = PiKVM
 - `POE` = PoE injectors and PoE splitters
