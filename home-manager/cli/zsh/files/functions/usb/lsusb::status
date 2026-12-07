@@ -87,7 +87,7 @@ __lsusb_attr() {
 # Per-device facts, keyed by sysfs name (usb1, 1-2, 1-2.2.1, ...)
 local -A f_own f_hasprod f_cls
 local -A f_id f_name f_speed f_power f_pm f_drv f_up f_stats f_oc
-local -A f_ports f_self f_mA f_ctrl f_ctype peer
+local -A f_ports f_self f_mA f_ctrl f_ctype f_mbps f_bcd peer
 local -a devs
 local dev name dpath kv intf vend prod speed up attrs version
 local port_dir upstream peer_port mA
@@ -132,6 +132,9 @@ do
   f_name[$name]="${vend:+$vend }${prod}"
 
   __lsusb_attr $dpath/speed; speed=$REPLY
+  f_mbps[$name]=$speed
+  # bcdUSB: the spec revision the device claims (2.10, 3.20, ...)
+  __lsusb_attr $dpath/version; f_bcd[$name]=$REPLY
   case $speed in
     1.5) speed="1.5M" ;;
     12) speed="12M" ;;
@@ -506,11 +509,24 @@ then
       return
     fi
 
+    # Link of the physical hub: the fastest of its halves. A USB 3 hub
+    # whose SuperSpeed half did not enumerate (USB 2 port or cable, broken
+    # SS lanes) only runs at USB 2.
+    local -F best=0
+    local bspeed= bcd=
     for m in ${(s: :)members[$node]}
     do
       (( f_ports[$m] > nports )) && nports=${f_ports[$m]}
       self=${f_self[$m]}
+      if (( ${f_mbps[$m]:-0} > best ))
+      then
+        best=${f_mbps[$m]}
+        bspeed=${f_speed[$m]}
+      fi
+      [[ ${f_bcd[$m]} > $bcd ]] && bcd=${f_bcd[$m]}
     done
+    __lsusb_speed $bspeed
+    local usb=$REPLY
 
     if [[ $self == root ]]
     then
@@ -521,15 +537,18 @@ then
       __lsusb_icons $node
       label="h${sep}${prefix}${connector}${portlabel}${REPLY}${sep}${hname}${sep} (${nports} ports, ${self}-powered)"
     fi
-    health=
+    local -a hp=()
+    [[ $self != root && ${bcd%%.*} -ge 3 ]] && (( best <= 480 )) && hp+=("USB 3 hub at USB 2 speed")
     if [[ $self == bus ]] && (( f_mA[$node] > 400 ))
     then
-      health="${i_warn} over bus power budget"
+      hp+=("over bus power budget")
     elif [[ $self == self ]] && (( f_mA[$node] > 1500 ))
     then
-      health="${i_warn} heavy load, check PSU"
+      hp+=("heavy load, check PSU")
     fi
-    prow+=("${label}"$'\t\t'"${f_mA[$node]:-0} mA"$'\t\t'"${health}")
+    health=
+    (( $#hp )) && health="${i_warn} ${(j:, :)hp}"
+    prow+=("${label}"$'\t'"${usb}"$'\t'"${f_mA[$node]:-0} mA"$'\t\t'"${health}")
 
     for c in ${(s: :)children[$node]}
     do
