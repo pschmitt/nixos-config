@@ -32,7 +32,15 @@ let
 in
 {
   config = lib.mkIf cfg.githubActionsAgents.enable {
-    services.postgresql.ensureUsers = [ { name = "circus-extras-github-webhook"; } ];
+    services.postgresql.ensureUsers = [
+      { name = "circus-extras-github-webhook"; }
+    ]
+    ++ lib.optional (config.services.circus-extras.forceDatabase != null) { name = "circus-extras"; };
+    # "Build anyway" on the dashboard: users who may bump can release an
+    # unapproved pull request's held ARM and KVM builds, for one commit.
+    services.circus-extras.forceDatabase = lib.mkIf (
+      config.services.circus-extras.enable && config.services.circus-extras.bumpKeyFile != null
+    ) "circus";
     systemd.services = {
       circus-extras-worker-policy =
         let
