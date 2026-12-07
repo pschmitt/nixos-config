@@ -5,6 +5,9 @@ let
   placeholder = name: config.sops.placeholder."circus/${name}";
   s3 = cfg.s3Upload;
 
+  cacheProxy = s3.enable && s3.readCredentialsFile != null;
+  cacheProxyUrl = "http://127.0.0.1:${toString config.services.circus-extras.s3Cache.port}";
+
   s3KeyIdEnv = lib.optionalString s3.enable ''
     CIRCUS_CACHE_UPLOAD__S3__ACCESS_KEY_ID=${placeholder "s3/access-key-id"}
   '';
@@ -42,6 +45,10 @@ in
   };
 
   config = {
+    # The evaluator is not a trusted Nix user: the daemon ignores a substituter
+    # it passes unless the daemon lists it here.
+    nix.settings.trusted-substituters = lib.mkIf cacheProxy [ cacheProxyUrl ];
+
     sops = {
       secrets = lib.mkIf s3.enable {
         "circus/s3/access-key-id" = config.sops.mkHostSecret { };
@@ -73,7 +80,7 @@ in
         };
       };
       circus-extras = {
-        s3Cache = lib.mkIf (s3.enable && s3.readCredentialsFile != null) {
+        s3Cache = lib.mkIf cacheProxy {
           enable = true;
           credentialsFile = s3.readCredentialsFile;
           profile = s3.readProfile;
@@ -87,13 +94,13 @@ in
     systemd.services = {
       circus-server.serviceConfig.EnvironmentFile = config.sops.templates."circus-server.env".path;
       circus-evaluator = {
-        after = lib.optional (s3.enable && s3.readCredentialsFile != null) "circus-extras-s3-cache.service";
-        wants = lib.optional (s3.enable && s3.readCredentialsFile != null) "circus-extras-s3-cache.service";
+        after = lib.optional cacheProxy "circus-extras-s3-cache.service";
+        wants = lib.optional cacheProxy "circus-extras-s3-cache.service";
         environment = {
           NIX_CONFIG = ''
             pure-eval = true
-            ${lib.optionalString (s3.enable && s3.readCredentialsFile != null) ''
-              extra-substituters = http://127.0.0.1:${toString config.services.circus-extras.s3Cache.port}
+            ${lib.optionalString cacheProxy ''
+              extra-substituters = ${cacheProxyUrl}
             ''}
           '';
         };

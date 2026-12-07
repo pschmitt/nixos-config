@@ -343,7 +343,10 @@ in
             # Two at once: a small repository no longer waits behind a long nixos-config
             # evaluation. Each is capped at memory_limit_mb (24 GiB); rofl-15 has 62 GiB.
             max_concurrent_evals = 2;
-            eval_workers = 1;
+            # Circus evaluates the jobsets of one project one after another, so
+            # nixos-config only gets faster within an evaluation: two evix workers
+            # split its hosts. One evaluation with one worker peaked at 8.7 GB.
+            eval_workers = 2;
             # circusJobs (about 245 attributes, 26 hosts) on a shared host.
             nix_timeout = 60 * 60;
             # The Nix worker aborts when large desktop evaluations reach a 20 GiB data limit.
@@ -548,9 +551,9 @@ in
           # Reads the system nix.conf's private-GitHub token include
           # (profiles/base/nix/secrets.nix, group nix-access-tokens).
           SupplementaryGroups = [ "nix-access-tokens" ];
-          # Allow a 24 GiB Nix worker plus the evaluator coordinator.
-          MemoryHigh = "26G";
-          MemoryMax = "30G";
+          # Two evaluations with two Nix workers each, plus the coordinator.
+          MemoryHigh = "36G";
+          MemoryMax = "40G";
           CPUQuota = "800%";
           CPUWeight = 100;
           IOWeight = 50;
