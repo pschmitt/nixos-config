@@ -122,6 +122,7 @@ in
       };
       extraApps = {
         inherit (pkgs.nextcloud35Packages.apps)
+          calendar
           contacts
           integration_paperless
           notes
@@ -130,10 +131,6 @@ in
       };
       appstoreEnable = true;
     };
-
-    # Calendar is installed from the app store (store-apps). nixpkgs has caught
-    # up (6.6.5 as of 2026-12-01), so it could move to extraApps above, but the
-    # store-apps copy must be removed on the host when doing so.
 
     nginx.virtualHosts.${primaryHost} = {
       inherit serverAliases;
