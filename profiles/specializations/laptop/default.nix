@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
 {
@@ -42,7 +43,11 @@
     };
 
     # live tree of systemd jobs on the boot and shutdown console
-    bootvine.enable = true;
+    bootvine = {
+      enable = true;
+      # newer release than the one in our nixpkgs
+      package = pkgs.master.bootvine;
+    };
 
     # firmware updates
     fwupd.enable = true;
