@@ -23,5 +23,4 @@ in
 mergedPackages
 // {
   inherit pythonPackagesExtensions;
-  pipx = final.python313Packages.pipx;
 }

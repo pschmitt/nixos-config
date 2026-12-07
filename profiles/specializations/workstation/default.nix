@@ -9,10 +9,10 @@
 }:
 let
   hyprRdp = inputs.hypr-rdp.packages.${pkgs.stdenv.hostPlatform.system}.hypr-rdp.overrideAttrs (old: {
-    # The current Nixpkgs Rust hooks require system AWS-LC and zstd. Local
-    # workaround until hypr-rdp supplies them. Reviewed 2026-11-10 at Nixpkgs
-    # f4a03c008967841f2a0b3cb7c436fc6fc31671f6; the patched package builds.
-    nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.pkg-config ];
+    # hypr-rdp does not list AWS-LC and zstd, which the current Nixpkgs Rust
+    # hooks link as system libraries (its own pkg-config is enough). Still
+    # needed 2026-12-07 (hypr-rdp 0.1.9, Nixpkgs c555305): without either the
+    # build fails (aws-lc-sys builder panic, libzstd not found).
     buildInputs = (old.buildInputs or [ ]) ++ [
       pkgs.aws-lc
       pkgs.zstd

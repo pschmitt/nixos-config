@@ -25,14 +25,8 @@ let
     ]
   '';
 
+  # Append our settings to the local_settings.py the package installs.
   healthchecksPackage = pkgs.healthchecks.overrideAttrs (_old: {
-    version = "4.3";
-    src = pkgs.fetchFromGitHub {
-      owner = "healthchecks";
-      repo = "healthchecks";
-      tag = "v4.3";
-      hash = "sha256-8S7hIUFSr88jNEwGM4mSQAv+EdH/ynT9MvATabmtp5s=";
-    };
     postInstall = ''
       cat ${localSettings} >> $out/opt/healthchecks/hc/local_settings.py
     '';
