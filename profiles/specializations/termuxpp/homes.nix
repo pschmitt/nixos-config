@@ -42,4 +42,5 @@ in
 {
   zf10 = mkHome "zf10";
   p11 = mkHome "p11";
+  mp4 = mkHome "mp4";
 }
