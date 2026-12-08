@@ -73,6 +73,11 @@ let
     device = "vulkan";
     language_mode = "auto";
     injection_mode = "auto";
+    # No hotkeys of its own: Super+V (dictation-ptt) drives it over D-Bus.
+    # With one set and our user in the input group, its service reads the
+    # keyboards itself.
+    hotkey = "";
+    toggle_hotkey = "";
     # dictation-ptt pauses media and handles the meeting mic.
     pause_media = false;
     # Nix manages the version and the systemd service starts it.
