@@ -3,7 +3,7 @@
   "extends": [
     "config:recommended"
   ],
-  "rebaseWhen": "behind-base-branch",
+  "rebaseWhen": "conflicted",
   "nix": {
     "enabled": true,
     "fileMatch": [
@@ -34,13 +34,11 @@
       ]
     },
     {
-      "description": "Automerge selected container image updates after required CI checks pass",
+      "description": "Automerge all container image updates (tags and digests) after CI checks pass",
       "automergeType": "pr",
       "automerge": true,
-      "matchPackageNames": [
-        "freikin/dawarich",
-        "ghcr.io/dgtlmoon/changedetection.io",
-        "ghcr.io/pschmitt/github-backup"
+      "matchDatasources": [
+        "docker"
       ]
     },
     {
