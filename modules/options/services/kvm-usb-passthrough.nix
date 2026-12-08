@@ -37,6 +37,18 @@ in
       description = "Attribute set of device name to vendor:product USB ID.";
     };
 
+    manufacturers = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = {
+        # The FT232 vendor:product is shared by many gadgets (M5Stack, ...)
+        rfxtrx = "RFXCOM";
+      };
+      description = ''
+        Optional USB manufacturer string (sysfs `manufacturer`) per device
+        name, to tell apart host devices that share a vendor:product ID.
+      '';
+    };
+
     callbacks = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };

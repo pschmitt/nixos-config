@@ -23,15 +23,12 @@ let
       pkgs.gnugrep
       pkgs.jq
       pkgs.libvirt
-      pkgs.ripgrep
-      pkgs.usbutils
-      pkgs.util-linux # logger, used by virt-hotplug
       pkgs.yq-go
-      virtHotplug
     ];
     excludeShellChecks = [ "SC2294" ];
     text = ''
       ${mkBashAssocArray "USB_DEVICES" cfg.devices}
+      ${mkBashAssocArray "MANUFACTURERS" cfg.manufacturers}
       ${mkBashAssocArray "CALLBACKS" cfg.callbacks}
 
       VIRSH_DOMAIN="''${VIRSH_DOMAIN:-${cfg.domain}}"
