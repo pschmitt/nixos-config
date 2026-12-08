@@ -97,6 +97,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Vocalinux dictation (home-manager/gui/vocalinux.nix).
+    vocalinux = {
+      url = "github:VocaHQ/vocalinux";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # alles.brkn.lol (services/alles.nix): follows the main branch.
     alles = {
       url = "github:pschmitt/alles";

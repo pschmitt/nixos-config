@@ -2674,6 +2674,7 @@
         "tmux-xpanes": "tmux-xpanes",
         "tsvtool": "tsvtool",
         "update-systemd-resolved": "update-systemd-resolved",
+        "vocalinux": "vocalinux",
         "vodafone-station-cli": "vodafone-station-cli",
         "vpn-confinement": "vpn-confinement",
         "zen-browser": "zen-browser",
@@ -3366,6 +3367,26 @@
       "original": {
         "owner": "pyproject-nix",
         "repo": "uv2nix",
+        "type": "github"
+      }
+    },
+    "vocalinux": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796280594,
+        "narHash": "sha256-bFoDJlSv2Z+05g9fEhxMxJeyjAAriScW3nVki2xAN9c=",
+        "owner": "VocaHQ",
+        "repo": "vocalinux",
+        "rev": "d69dbcf6d7f4d9dc6d5fa3d0b4efe7b72705b6eb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "VocaHQ",
+        "repo": "vocalinux",
         "type": "github"
       }
     },
