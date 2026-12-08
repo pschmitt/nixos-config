@@ -1,0 +1,67 @@
+# TuxTalk: offline push-to-talk dictation (Parakeet/Whisper),
+# https://github.com/ronb1964/TuxTalk. Trial replacement for Handy (./handy.nix).
+# Hold Super+V, speak, release: the text is typed at the cursor.
+#
+# Wraps the upstream AppImage (nixpkgs lacks text2num for a source build).
+# Hyprland drives it over D-Bus (`tuxtalk --start/--stop`), so upstream's
+# root "tuxtalk-hotkeys" helper service is not needed. Typing still needs
+# write access to /dev/uinput: hardware.uinput.enable plus the "uinput"
+# group for the user on the NixOS side.
+{
+  lib,
+  pkgs,
+  ...
+}:
+let
+  h = import ./hyprland/lua-helpers.nix { inherit lib; };
+  tuxtalk = pkgs.appimageTools.wrapType2 rec {
+    pname = "tuxtalk";
+    version = "0.26.0";
+    src = pkgs.fetchurl {
+      url = "https://github.com/ronb1964/TuxTalk/releases/download/v${version}/TuxTalk-v${version}-x86_64.AppImage";
+      hash = "sha256-akDXj5NxzLCxeDtW1VByZvDN+UnakrLrksRus/2Dfyo=";
+    };
+    meta = {
+      description = "Offline push-to-talk dictation for Linux";
+      homepage = "https://github.com/ronb1964/TuxTalk";
+      license = lib.licenses.mit;
+      platforms = [ "x86_64-linux" ];
+      mainProgram = "tuxtalk";
+      sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    };
+  };
+  ptt = lib.getExe (
+    pkgs.writeShellApplication {
+      name = "tuxtalk-ptt";
+      runtimeInputs = [
+        tuxtalk
+        pkgs.playerctl
+      ];
+      text = builtins.readFile ./scripts/tuxtalk-ptt.sh;
+    }
+  );
+in
+{
+  home.packages = [ tuxtalk ];
+
+  systemd.user.services.tuxtalk = {
+    Unit = {
+      Description = "TuxTalk dictation";
+      Documentation = "https://github.com/ronb1964/TuxTalk";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = lib.getExe tuxtalk;
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  # Push-to-talk: start on press, stop on release.
+  wayland.windowManager.hyprland.settings.bind = [
+    (h.execBind "SUPER + V" "${ptt} start")
+    (h.bindOpts "SUPER + V" (h.exec "${ptt} stop") { release = true; })
+  ];
+}
