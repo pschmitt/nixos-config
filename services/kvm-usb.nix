@@ -36,6 +36,7 @@ let
 
       export LIBVIRT_DEFAULT_URI="''${LIBVIRT_DEFAULT_URI:-qemu:///system}"
 
+      ${builtins.readFile ./scripts/kvm-usb-lib.sh}
       ${builtins.readFile ./scripts/kvm-usb-passthrough-logic.sh}
     '';
   };
@@ -44,11 +45,19 @@ let
     name = "kvm-usb-replug";
     runtimeInputs = [
       pkgs.fzf
+      pkgs.gawk
+      pkgs.gnugrep
+      pkgs.jq
       pkgs.libvirt
       pkgs.usbutils
-      virtHotplug
+      pkgs.yq-go
     ];
     text = ''
+      ${mkBashAssocArray "USB_DEVICES" cfg.devices}
+      ${mkBashAssocArray "MANUFACTURERS" cfg.manufacturers}
+
+      ${builtins.readFile ./scripts/kvm-usb-lib.sh}
+
       usage() {
         echo "Usage: $0 [-h|--help] [-d|--domain DOMAIN] [vendor:product...]" >&2
         echo "With no device IDs and an interactive terminal, an fzf picker is shown." >&2
@@ -111,9 +120,13 @@ let
         fi
       fi
 
+      export LIBVIRT_DEFAULT_URI="''${LIBVIRT_DEFAULT_URI:-qemu:///system}"
+
+      rc=0
       for usb_id in "$@"; do
-        virt-hotplug --force --domain "$VIRSH_DOMAIN" attach "$usb_id"
+        replug_id "$usb_id" || rc=$?
       done
+      exit "$rc"
     '';
   };
 
