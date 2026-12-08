@@ -7,6 +7,12 @@
 # root "tuxtalk-hotkeys" helper service is not needed. Typing still needs
 # write access to /dev/uinput: hardware.uinput.enable plus the "uinput"
 # group for the user on the NixOS side.
+#
+# Nix also replaces the first-run wizard: it provides the Vulkan engine and
+# the Parakeet Ultra model (the files and SHA256s TuxTalk itself downloads,
+# see whisper_vulkan.py and parakeet_ultra.py in the source), marks setup as
+# done and merges `settings` into config.toml on every start. Everything
+# else stays editable in TuxTalk's Preferences.
 {
   lib,
   pkgs,
@@ -36,6 +42,60 @@ let
     find "$(dirname "$f")" -name 'window_classes.*.pyc' -delete
   '';
 
+  release = "https://github.com/ronb1964/TuxTalk/releases/download";
+
+  # The engine build TuxTalk ${version} expects (ENGINE_VERSION/ENGINE_BUILD
+  # in whisper_vulkan.py); check it when bumping the AppImage.
+  engine = rec {
+    version = "1.9.5";
+    build = 2;
+    name = "talktype-whisper-vulkan-${version}";
+    dir = "whisper-vulkan/${version}-b${toString build}/${name}";
+    src = pkgs.fetchurl {
+      url = "${release}/whisper-vulkan-${version}-b${toString build}/${name}-b${toString build}-x64.tar.gz";
+      sha256 = "eb4afebecb3119d84ca66022b76e099ec59cf5e34fe3d31bdd2d7a42f7f8a72a";
+    };
+    unpacked = pkgs.runCommand name { } ''
+      mkdir -p $out
+      tar -xzf ${src} -C $out --strip-components=1
+    '';
+  };
+
+  # Parakeet Ultra for the graphics card (GPU_FILE in parakeet_ultra.py).
+  model = pkgs.fetchurl {
+    url = "${release}/parakeet-ultra-1/ggml-parakeet-ultra-q8_0.bin";
+    sha256 = "fa28ec8c6afd9893da9829ec9f2fa908a60bc0fbebd37fd60bbd2f0953076fb2";
+  };
+
+  settings = {
+    # Parakeet (Ultra, once its file is there) on the Vulkan engine.
+    model = "parakeet-v3";
+    device = "vulkan";
+    language_mode = "auto";
+    injection_mode = "auto";
+    # dictation-ptt pauses media and handles the meeting mic.
+    pause_media = false;
+    # Nix manages the version and the systemd service starts it.
+    auto_check_updates = false;
+    launch_at_login = false;
+    recommend_notice_shown = true;
+  };
+
+  applySettings = pkgs.writeShellApplication {
+    name = "tuxtalk-apply-settings";
+    runtimeInputs = [ pkgs.yq ];
+    text = ''
+      dir="''${XDG_CONFIG_HOME:-$HOME/.config}/tuxtalk"
+      store="$dir/config.toml"
+      mkdir -p "$dir"
+      [[ -f "$store" ]] || : > "$store"
+      tmp="$(mktemp "$store.XXXXXX")"
+      tomlq -t --argjson s ${lib.escapeShellArg (builtins.toJSON settings)} \
+        '. * $s' "$store" > "$tmp"
+      mv "$tmp" "$store"
+    '';
+  };
+
   tuxtalk = pkgs.appimageTools.wrapAppImage {
     inherit pname version;
     src = patched;
@@ -52,14 +112,33 @@ in
 {
   home.packages = [ tuxtalk ];
 
+  # force: replaces what the wizard downloaded on hosts that ran it.
+  xdg.dataFile = {
+    "TuxTalk/.first_run_done" = {
+      text = "done";
+      force = true;
+    };
+    "TuxTalk/${engine.dir}" = {
+      source = engine.unpacked;
+      recursive = true;
+      force = true;
+    };
+    "TuxTalk/parakeet-ultra/ggml-parakeet-ultra-q8_0.bin" = {
+      source = model;
+      force = true;
+    };
+  };
+
   systemd.user.services.tuxtalk = {
     Unit = {
       Description = "TuxTalk dictation";
       Documentation = "https://github.com/ronb1964/TuxTalk";
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
+      X-Restart-Triggers = [ applySettings ];
     };
     Service = {
+      ExecStartPre = lib.getExe applySettings;
       ExecStart = lib.getExe tuxtalk;
       # Record the denoised mic, not the default source (the meeting mic,
       # which dictation push-to-talk silences). Playback falls back to the
