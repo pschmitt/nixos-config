@@ -208,6 +208,18 @@ in
           edge_key = secretValue "opsgenie/edge-stack/api-key";
           on_call_key_url = secretValue "teams-live/opsgenie-on-call-key-url";
           support_key_url = secretValue "teams-live/opsgenie-support-key-url";
+          # Alert and on-call handover cards. Testing in the Notes self-chat;
+          # the on-call notices move to the team chat afterwards.
+          notify = {
+            alerts = {
+              enable = true;
+              conversation = "48:notes";
+            };
+            oncall = {
+              enable = true;
+              conversation = "48:notes";
+            };
+          };
         };
 
         home_assistant = {
