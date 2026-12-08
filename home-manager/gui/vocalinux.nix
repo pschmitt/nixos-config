@@ -13,7 +13,13 @@
 }:
 let
   h = import ./hyprland/lua-helpers.nix { inherit lib; };
-  vocalinux = inputs.vocalinux.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # Upstream's package lacks the GtkLayerShell typelib, so the dictation
+  # overlay fell back to a plain (empty, bordered) window on Hyprland.
+  vocalinux =
+    inputs.vocalinux.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs
+      (old: {
+        buildInputs = old.buildInputs ++ [ pkgs.gtk-layer-shell ];
+      });
   # Pauses playing media while the key is held, resumes it on release.
   ptt = lib.getExe (
     pkgs.writeShellApplication {
