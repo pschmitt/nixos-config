@@ -171,6 +171,21 @@ in
           "privacy.webrtc.hideGlobalIndicator" = true;
           "browser.fixup.domainsuffixwhitelist.lan" = true;
           "browser.ml.chat.page" = false;
+          # Firefox 161's default list minus accounts.firefox.com, so the rbw
+          # extension can answer its passkey prompts (no extension runs on a
+          # restricted domain). Recheck the default after Firefox upgrades.
+          "extensions.webextensions.restrictedDomains" = lib.concatStringsSep "," [
+            "accounts-static.cdn.mozilla.net"
+            "addons.cdn.mozilla.net"
+            "addons.mozilla.org"
+            "api.accounts.firefox.com"
+            "content.cdn.mozilla.net"
+            "discovery.addons.mozilla.org"
+            "oauth.accounts.firefox.com"
+            "profile.accounts.firefox.com"
+            "support.mozilla.org"
+            "sync.services.mozilla.com"
+          ];
         };
         description = "Firefox about:config settings for the default profile.";
       };
