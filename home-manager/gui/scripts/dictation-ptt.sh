@@ -5,7 +5,12 @@
 # unlinked from the "Meeting Microphone" (meeting_source, see soundboard.nix
 # and wireplumber/meeting-mic.lua), so a Teams or Zoom call hears silence
 # instead of the dictation. The dictation app must record the denoised
-# microphone (rnnoise_source) directly. Both are restored on release.
+# microphone (rnnoise_source) directly.
+#
+# A muted microphone (the mic-mute key mutes the physical mic, RNNoise's
+# capture node and rnnoise_source, see obs-control) is unmuted for the
+# dictation only after the meeting mic is cut off, and muted again before it
+# is relinked, so the call never hears it. Everything is restored on release.
 
 PAUSE_KEY="meeting-mic.paused"
 
@@ -61,6 +66,48 @@ resume_meeting_mic() {
   pw-metadata -n default -d 0 "$PAUSE_KEY" >/dev/null || true
 }
 
+# The physical mic feeding RNNoise, RNNoise's capture node and rnnoise_source
+# (the same chain obs-control mutes), muted ones only, as node ids.
+muted_mic_chain() {
+  pw-dump | jq -r '
+    [.[] | select(.type == "PipeWire:Interface:Node"
+      and .info.props["node.name"] == "capture.rnnoise_source") | .id] as $capture
+    | [.[] | select(.type == "PipeWire:Interface:Link"
+      and (.info["input-node-id"] as $id | $capture | index($id)))
+      | .info["output-node-id"]] as $hardware
+    | .[] | select(.type == "PipeWire:Interface:Node")
+    | select((.info.props["node.name"] as $name
+        | ["capture.rnnoise_source", "rnnoise_source"] | index($name))
+        or (.id as $id | $hardware | index($id)))
+    | select(any(.info.params.Props[]?; .mute == true))
+    | .id'
+}
+
+unmute_mic() {
+  local node
+  local state
+  state="$(state_file unmuted)"
+  : > "$state"
+
+  while read -r node
+  do
+    wpctl set-mute "$node" 0 && printf '%s\n' "$node" >> "$state"
+  done < <(muted_mic_chain 2>/dev/null)
+}
+
+remute_mic() {
+  local node
+  local state
+  state="$(state_file unmuted)"
+  [[ -f "$state" ]] || return 0
+
+  while read -r node
+  do
+    wpctl set-mute "$node" 1 || true
+  done < "$state"
+  rm -f "$state"
+}
+
 main() {
   local action="${1:-}"
 
@@ -88,11 +135,13 @@ main() {
     start)
       pause_players
       pause_meeting_mic
+      unmute_mic
       "$@"
       ;;
     stop)
       # Restore even if the app's stop command fails.
       "$@" || true
+      remute_mic
       resume_meeting_mic
       resume_players
       ;;

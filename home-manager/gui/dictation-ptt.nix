@@ -15,7 +15,9 @@ let
       name = "dictation-ptt";
       runtimeInputs = [
         pkgs.playerctl
-        pkgs.pipewire # pw-metadata
+        pkgs.jq
+        pkgs.pipewire # pw-dump, pw-metadata
+        pkgs.wireplumber # wpctl
       ];
       text = builtins.readFile ./scripts/dictation-ptt.sh;
     }
