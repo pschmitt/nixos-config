@@ -10,7 +10,7 @@ let
   dataDir = "/mnt/data/srv/opentodo";
   backend = config.virtualisation.oci-containers.backend;
   # renovate: datasource=docker depName=ghcr.io/opentodoapp/opentodo depType=automerge
-  version = "1.15.0";
+  version = "1.17.2";
   healthCheck = pkgs.writeShellApplication {
     name = "opentodo-health-check";
     runtimeInputs = [ pkgs.curl ];
