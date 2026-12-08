@@ -3,8 +3,7 @@
 # Hold Super+V, speak, release: the text is typed at the cursor.
 #
 # Hyprland drives it over D-Bus (`vocalinux --start/--stop`), so its own
-# evdev shortcut backend (which needs the "input" group, i.e. read access
-# to every keyboard) stays unused. Model, microphone and the rest live in
+# evdev shortcut backend stays off (disable_internal_hotkey below). Model, microphone and the rest live in
 # ~/.config/vocalinux/config.json, managed from its Settings window.
 {
   inputs,
@@ -26,6 +25,30 @@ let
       text = builtins.readFile ./scripts/vocalinux-ptt.sh;
     }
   );
+
+  # Merged into Vocalinux's own config.json on every service start (it fills
+  # in its defaults for everything missing); the rest stays editable in its
+  # Settings window.
+  settings = {
+    # Our user is in the "input" group, so its evdev listener would start
+    # and claim Right Alt (AltGr on German layouts). Hyprland triggers it.
+    shortcuts.disable_internal_hotkey = true;
+  };
+
+  applySettings = pkgs.writeShellApplication {
+    name = "vocalinux-apply-settings";
+    runtimeInputs = [ pkgs.jq ];
+    text = ''
+      dir="''${XDG_CONFIG_HOME:-$HOME/.config}/vocalinux"
+      store="$dir/config.json"
+      mkdir -p "$dir"
+      [[ -f "$store" ]] || printf '{}\n' > "$store"
+      tmp="$(mktemp "$store.XXXXXX")"
+      jq --argjson s ${lib.escapeShellArg (builtins.toJSON settings)} \
+        '. * $s' "$store" > "$tmp"
+      mv "$tmp" "$store"
+    '';
+  };
 in
 {
   imports = [ inputs.vocalinux.homeManagerModules.default ];
@@ -42,8 +65,10 @@ in
       Documentation = "https://github.com/VocaHQ/vocalinux";
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
+      X-Restart-Triggers = [ applySettings ];
     };
     Service = {
+      ExecStartPre = lib.getExe applySettings;
       ExecStart = "${lib.getExe vocalinux} --start-minimized";
       Restart = "on-failure";
       RestartSec = 5;
