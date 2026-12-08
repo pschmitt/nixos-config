@@ -13,13 +13,32 @@
   ...
 }:
 let
-  tuxtalk = pkgs.appimageTools.wrapType2 rec {
-    pname = "tuxtalk";
-    version = "0.26.0";
+  pname = "tuxtalk";
+  version = "0.26.0";
+
+  extracted = pkgs.appimageTools.extract {
+    inherit pname version;
     src = pkgs.fetchurl {
       url = "https://github.com/ronb1964/TuxTalk/releases/download/v${version}/TuxTalk-v${version}-x86_64.AppImage";
       hash = "sha256-akDXj5NxzLCxeDtW1VByZvDN+UnakrLrksRus/2Dfyo=";
     };
+  };
+
+  # TuxTalk pastes with Ctrl+Shift+V only into window classes it knows as
+  # terminals (exact match, no setting); our kitty classes got Ctrl+V,
+  # which zsh reads as quoted-insert and shows as "^".
+  patched = pkgs.runCommand "${pname}-${version}-patched" { } ''
+    cp -r ${extracted} $out
+    chmod -R u+w $out
+    f="$(find $out -path '*/tuxtalk/window_classes.py' -print -quit)"
+    substituteInPlace "$f" \
+      --replace-fail '"kitty",' '"kitty", "kitty-tmux", "kitty-scratchpad",'
+    find "$(dirname "$f")" -name 'window_classes.*.pyc' -delete
+  '';
+
+  tuxtalk = pkgs.appimageTools.wrapAppImage {
+    inherit pname version;
+    src = patched;
     meta = {
       description = "Offline push-to-talk dictation for Linux";
       homepage = "https://github.com/ronb1964/TuxTalk";
