@@ -39,7 +39,11 @@ attached_addresses() {
 
 # Prints one "bus:device" line per matching device on the host.
 host_addresses() {
-    lsusb -d "0x$1:0x$2" | awk '{ printf "%d:%d\n", $2, $4 }'
+    local _ bus dev
+    # "Bus 001 Device 062: ID ..." -> "1:62"
+    while read -r _ bus _ dev _; do
+        echo "$((10#$bus)):$((10#${dev%:}))"
+    done < <(lsusb -d "0x$1:0x$2")
 }
 
 # libvirt pins a hostdev to the bus/device address it had when it was

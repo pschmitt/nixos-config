@@ -25,6 +25,7 @@ let
       pkgs.libvirt
       pkgs.ripgrep
       pkgs.usbutils
+      pkgs.util-linux # logger, used by virt-hotplug
       pkgs.yq-go
       virtHotplug
     ];
