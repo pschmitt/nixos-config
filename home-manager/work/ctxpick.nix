@@ -3,7 +3,7 @@
 # servers, DNS zones and buckets). The zsh functions do the switching.
 { pkgs, ... }:
 let
-  ctxpick = pkgs.writers.writePython3Bin "ctxpick" {
+  unwrapped = pkgs.writers.writePython3Bin "ctxpick" {
     libraries = with pkgs.python3Packages; [
       openstacksdk
       pyyaml
@@ -16,6 +16,16 @@ let
       "W503"
     ];
   } (builtins.readFile ./scripts/ctxpick.py);
+  # A devshell's PYTHONPATH (another Python version's site-packages) would
+  # shadow our libraries and crash the import of textual.
+  ctxpick = pkgs.symlinkJoin {
+    name = "ctxpick";
+    paths = [ unwrapped ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/ctxpick --unset PYTHONPATH --unset PYTHONHOME
+    '';
+  };
 in
 {
   home.packages = [ ctxpick ];
