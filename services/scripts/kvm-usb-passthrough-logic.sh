@@ -15,17 +15,51 @@ list_attached_usb_devices() {
             .domain.devices |
             if (.hostdev | type == "array") then .hostdev[] else .hostdev end |
             select(.["+@type"] == "usb").source |
-            {"vendor": .vendor["+@id"], "product": .product["+@id"]}
+            {
+                "vendor": .vendor["+@id"],
+                "product": .product["+@id"],
+                "address": (
+                    if .address then
+                        "\(.address["+@bus"] | tonumber):\(.address["+@device"] | tonumber)"
+                    else "-" end
+                )
+            }
         ]'
 }
 
-device_is_attached() {
+# Prints one "bus:device" line per hostdev entry of the domain that matches
+# vendor:product ("-" when libvirt recorded no address).
+attached_addresses() {
     list_attached_usb_devices "$1" |
-        jq -e \
+        jq -r \
             --arg vendor "0x$2" \
             --arg product "0x$3" \
-            '.[] | select(.vendor == $vendor and .product == $product)' \
-            >/dev/null
+            '.[] | select(.vendor == $vendor and .product == $product).address'
+}
+
+# Prints one "bus:device" line per matching device on the host.
+host_addresses() {
+    lsusb -d "0x$1:0x$2" | awk '{ printf "%d:%d\n", $2, $4 }'
+}
+
+# libvirt pins a hostdev to the bus/device address it had when it was
+# attached. After a replug (or a hub reset) the device comes back with a new
+# address, the domain XML still lists vendor:product, but the guest has lost
+# the device. Returns 0 (attached), 1 (not attached) or 2 (stale address).
+attachment_state() {
+    local domain="$1" vendor="$2" model="$3" attached host addr
+
+    attached="$(attached_addresses "$domain" "$vendor" "$model")"
+    [[ -z "$attached" ]] && return 1
+
+    host="$(host_addresses "$vendor" "$model")"
+    while IFS= read -r addr; do
+        # No recorded address: nothing to compare, trust libvirt
+        [[ "$addr" == "-" ]] && return 0
+        grep -qxF "$addr" <<<"$host" && return 0
+    done <<<"$attached"
+
+    return 2
 }
 
 device_connected_to_host() {
@@ -51,14 +85,24 @@ check_devices() {
             continue
         fi
 
-        if device_is_attached "$VIRSH_DOMAIN" "$vendor" "$model"; then
-            echo "✅ $device is attached to $VIRSH_DOMAIN" >&2
-            continue
-        fi
+        local state=0 force=()
+        attachment_state "$VIRSH_DOMAIN" "$vendor" "$model" || state=$?
 
-        echo "⚠️  $device is NOT attached — attaching now..." >&2
+        case "$state" in
+            0)
+                echo "✅ $device is attached to $VIRSH_DOMAIN" >&2
+                continue
+                ;;
+            2)
+                echo "⚠️  $device is attached with a stale USB address (replugged?) — reattaching now..." >&2
+                force=(--force)
+                ;;
+            *)
+                echo "⚠️  $device is NOT attached — attaching now..." >&2
+                ;;
+        esac
 
-        if virt-hotplug --domain "$VIRSH_DOMAIN" attach "$vendor" "$model"; then
+        if virt-hotplug "${force[@]}" --domain "$VIRSH_DOMAIN" attach "$vendor" "$model"; then
             echo "✅ $device is now attached to $VIRSH_DOMAIN" >&2
 
             local cb="${CALLBACKS[$device]:-}"
