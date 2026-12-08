@@ -97,6 +97,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Superwhisper dictation (home-manager/gui/superwhisper.nix).
+    superwhisper = {
+      url = "github:superultrainc/superwhisper-linux-releases";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # alles.brkn.lol (services/alles.nix): follows the main branch.
     alles = {
       url = "github:pschmitt/alles";
