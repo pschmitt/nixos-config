@@ -73,10 +73,11 @@ let
     device = "vulkan";
     language_mode = "auto";
     injection_mode = "auto";
-    # No hotkeys of its own: Super+V (dictation-ptt) drives it over D-Bus.
-    # With one set and our user in the input group, its service reads the
-    # keyboards itself.
-    hotkey = "";
+    # Super+V (dictation-ptt) drives it over D-Bus. Without a hold key its
+    # dictation service exits after loading the model, so every --start
+    # would wait for it and be cancelled; F24 keeps it running and is a key
+    # no keyboard here has (the wizard's F8 would dictate on F8).
+    hotkey = "F24";
     toggle_hotkey = "";
     # dictation-ptt pauses media and handles the meeting mic.
     pause_media = false;
