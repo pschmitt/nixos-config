@@ -90,6 +90,7 @@ let
       mkdir -p "$dir"
       [[ -f "$store" ]] || : > "$store"
       tmp="$(mktemp "$store.XXXXXX")"
+      # shellcheck disable=SC2016 # $s is tomlq's (jq) variable
       tomlq -t --argjson s ${lib.escapeShellArg (builtins.toJSON settings)} \
         '. * $s' "$store" > "$tmp"
       mv "$tmp" "$store"
