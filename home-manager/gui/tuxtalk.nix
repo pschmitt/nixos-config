@@ -67,6 +67,30 @@ let
     sha256 = "fa28ec8c6afd9893da9829ec9f2fa908a60bc0fbebd37fd60bbd2f0953076fb2";
   };
 
+  # The local AI behind "AI corrections": llama.cpp's Vulkan llama-server
+  # and Qwen3.5 4B (LLAMA_* and MODEL_* in ai_download.py, the model's
+  # commit and SHA256 in hub_pins.py). TuxTalk finds the model in the
+  # Hugging Face cache at that pinned commit.
+  ai = rec {
+    tag = "b11200";
+    engine = pkgs.runCommand "llama-${tag}" { } ''
+      mkdir -p $out
+      tar -xzf ${
+        pkgs.fetchurl {
+          url = "https://github.com/ggml-org/llama.cpp/releases/download/${tag}/llama-${tag}-bin-ubuntu-vulkan-x64.tar.gz";
+          sha256 = "376b003154a33bf1139302f66865fcd3dd0ce19a9b5b956dcc8b52b0962515ea";
+        }
+      } -C $out --strip-components=1
+    '';
+    repo = "unsloth/Qwen3.5-4B-GGUF";
+    rev = "e87f176479d0855a907a41277aca2f8ee7a09523";
+    file = "Qwen3.5-4B-Q4_K_M.gguf";
+    model = pkgs.fetchurl {
+      url = "https://huggingface.co/${repo}/resolve/${rev}/${file}";
+      sha256 = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4";
+    };
+  };
+
   settings = {
     # Parakeet (Ultra, once its file is there) on the Vulkan engine.
     model = "parakeet-v3";
@@ -85,6 +109,10 @@ let
     auto_check_updates = false;
     launch_at_login = false;
     recommend_notice_shown = true;
+    # Chosen in Preferences on ge2.
+    ai_corrections = true;
+    live_text = true;
+    remove_fillers = true;
   };
 
   applySettings = pkgs.writeShellApplication {
@@ -134,7 +162,20 @@ in
       source = model;
       force = true;
     };
+    "TuxTalk/ai-engine/${ai.tag}/llama-${ai.tag}" = {
+      source = ai.engine;
+      recursive = true;
+      force = true;
+    };
   };
+
+  xdg.cacheFile."huggingface/hub/models--${
+    builtins.replaceStrings [ "/" ] [ "--" ] ai.repo
+  }/snapshots/${ai.rev}/${ai.file}" =
+    {
+      source = ai.model;
+      force = true;
+    };
 
   systemd.user.services.tuxtalk = {
     Unit = {
