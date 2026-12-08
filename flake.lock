@@ -1911,11 +1911,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796716729,
-        "narHash": "sha256-uUFc6MWQcej8pI6NtEDPRLragSevuRrhWf1vn8y2zJA=",
+        "lastModified": 1796717342,
+        "narHash": "sha256-7FNIOAOAcqJ/4xuHpF7rniKnqtF3RjtUEK2w3r4zrNg=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "ff5c6efd6f060179af62ee67709b8d15f67bd61c",
+        "rev": "0ad4507f091c0aed881501a65f030cf312c88f01",
         "type": "github"
       },
       "original": {
@@ -3138,11 +3138,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796206514,
-        "narHash": "sha256-eNF5Nd1AAP4S2e7PgKFn/JhM/v/BwHzpEgO+7E1hxZ8=",
+        "lastModified": 1796717396,
+        "narHash": "sha256-9wbXrMJspvyVirpvN2Qcg834suHBY01NyWBMb1O13jQ=",
         "owner": "pschmitt",
         "repo": "teams-live",
-        "rev": "320a6a897533ff5e96f15b24b128bab62507c35a",
+        "rev": "df98f7cad653a994e43e1da74b2057de628343a5",
         "type": "github"
       },
       "original": {

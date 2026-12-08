@@ -59,6 +59,8 @@ in
     "teams-live/jira-token" = hostSecret;
     "teams-live/jira-board-id" = hostSecret;
     "teams-live/jira-helpdesk-jql" = hostSecret;
+    "teams-live/youtrack-url" = hostSecret;
+    "teams-live/youtrack-token" = hostSecret;
     "teams-live/confluence-token" = hostSecret;
     "teams-live/troll-user" = hostSecret;
     "teams-live/tv-webhook" = hostSecret;
@@ -172,6 +174,12 @@ in
           board_id = secretValue "teams-live/jira-board-id";
           # The dashboard's Helpdesk card: the helpdesk swimlane of the team's all-in-one board.
           helpdesk_jql = secretValue "teams-live/jira-helpdesk-jql";
+        };
+
+        # Tickets of projects that moved to YouTrack; everything else stays on Jira.
+        youtrack = {
+          url = secretValue "teams-live/youtrack-url";
+          token_file = secrets."teams-live/youtrack-token".path;
         };
 
         confluence = {
