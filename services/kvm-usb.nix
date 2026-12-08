@@ -25,7 +25,11 @@ let
       pkgs.libvirt
       pkgs.yq-go
     ];
-    excludeShellChecks = [ "SC2294" ];
+    excludeShellChecks = [
+      "SC2294"
+      # kvm-usb-lib.sh is shared; not every helper is used by every tool
+      "SC2329"
+    ];
     text = ''
       ${mkBashAssocArray "USB_DEVICES" cfg.devices}
       ${mkBashAssocArray "MANUFACTURERS" cfg.manufacturers}
@@ -52,6 +56,8 @@ let
       pkgs.usbutils
       pkgs.yq-go
     ];
+    # kvm-usb-lib.sh is shared; not every helper is used by every tool
+    excludeShellChecks = [ "SC2329" ];
     text = ''
       ${mkBashAssocArray "USB_DEVICES" cfg.devices}
       ${mkBashAssocArray "MANUFACTURERS" cfg.manufacturers}
