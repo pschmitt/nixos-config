@@ -12,7 +12,6 @@
   ...
 }:
 let
-  h = import ./hyprland/lua-helpers.nix { inherit lib; };
   # Upstream's package lacks the GtkLayerShell typelib, so the dictation
   # overlay fell back to a plain (empty, bordered) window on Hyprland.
   vocalinux =
@@ -20,17 +19,6 @@ let
       (old: {
         buildInputs = old.buildInputs ++ [ pkgs.gtk-layer-shell ];
       });
-  # Pauses playing media while the key is held, resumes it on release.
-  ptt = lib.getExe (
-    pkgs.writeShellApplication {
-      name = "vocalinux-ptt";
-      runtimeInputs = [
-        vocalinux
-        pkgs.playerctl
-      ];
-      text = builtins.readFile ./scripts/vocalinux-ptt.sh;
-    }
-  );
 
   # Merged into Vocalinux's own config.json on every service start (it fills
   # in its defaults for everything missing); the rest stays editable in its
@@ -76,6 +64,10 @@ in
     Service = {
       ExecStartPre = lib.getExe applySettings;
       ExecStart = "${lib.getExe vocalinux} --start-minimized";
+      # Record the denoised mic, not the default source (the meeting mic,
+      # which dictation push-to-talk silences). Playback falls back to the
+      # default sink. Works for ALSA (PortAudio) and PipeWire clients.
+      Environment = [ "PIPEWIRE_NODE=rnnoise_source" ];
       Restart = "on-failure";
       RestartSec = 5;
     };
@@ -83,8 +75,8 @@ in
   };
 
   # Push-to-talk: start on press, stop on release.
-  wayland.windowManager.hyprland.settings.bind = [
-    (h.execBind "SUPER + V" "${ptt} start")
-    (h.bindOpts "SUPER + V" (h.exec "${ptt} stop") { release = true; })
-  ];
+  wayland.windowManager.hyprland.settings.bind = import ./dictation-ptt.nix { inherit lib pkgs; } {
+    start = "${lib.getExe vocalinux} --start";
+    stop = "${lib.getExe vocalinux} --stop";
+  };
 }

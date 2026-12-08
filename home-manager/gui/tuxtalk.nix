@@ -13,7 +13,6 @@
   ...
 }:
 let
-  h = import ./hyprland/lua-helpers.nix { inherit lib; };
   tuxtalk = pkgs.appimageTools.wrapType2 rec {
     pname = "tuxtalk";
     version = "0.26.0";
@@ -30,16 +29,6 @@ let
       sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     };
   };
-  ptt = lib.getExe (
-    pkgs.writeShellApplication {
-      name = "tuxtalk-ptt";
-      runtimeInputs = [
-        tuxtalk
-        pkgs.playerctl
-      ];
-      text = builtins.readFile ./scripts/tuxtalk-ptt.sh;
-    }
-  );
 in
 {
   home.packages = [ tuxtalk ];
@@ -53,6 +42,10 @@ in
     };
     Service = {
       ExecStart = lib.getExe tuxtalk;
+      # Record the denoised mic, not the default source (the meeting mic,
+      # which dictation push-to-talk silences). Playback falls back to the
+      # default sink. Works for ALSA (PortAudio) and PipeWire clients.
+      Environment = [ "PIPEWIRE_NODE=rnnoise_source" ];
       Restart = "on-failure";
       RestartSec = 5;
     };
@@ -60,8 +53,8 @@ in
   };
 
   # Push-to-talk: start on press, stop on release.
-  wayland.windowManager.hyprland.settings.bind = [
-    (h.execBind "SUPER + V" "${ptt} start")
-    (h.bindOpts "SUPER + V" (h.exec "${ptt} stop") { release = true; })
-  ];
+  wayland.windowManager.hyprland.settings.bind = import ./dictation-ptt.nix { inherit lib pkgs; } {
+    start = "${lib.getExe tuxtalk} --start";
+    stop = "${lib.getExe tuxtalk} --stop";
+  };
 }

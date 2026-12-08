@@ -5,15 +5,36 @@
 -- meeting-mic.feed = true) to the virtual source's input ports. It reconciles
 -- on every port or link change, so the graph also comes up when the
 -- microphone appears after WirePlumber (boot, replug) and heals removed links.
+--
+-- Dictation push-to-talk (scripts/dictation-ptt.sh) sets "meeting-mic.paused"
+-- on the "default" metadata while the key is held. The microphone's links are
+-- then removed, so a call hears silence while dictation apps (which record
+-- rnnoise_source directly) still hear the user. Soundboard clips stay linked.
+-- A pause clears itself after PAUSE_LIMIT_S, so a lost key release cannot
+-- leave a call silent.
 
 local log = Log.open_topic ("s-meeting-mic")
 
 local MIC_NODE = "meeting_source"
 local FEED_NODES = { rnnoise_source = true }
+-- Feeds silenced while dictation pauses the meeting mic.
+local PAUSABLE_NODES = { rnnoise_source = true }
+local PAUSE_KEY = "meeting-mic.paused"
+local PAUSE_LIMIT_S = 600
 
 local nodes_om = ObjectManager { Interest { type = "node" } }
 local ports_om = ObjectManager { Interest { type = "port" } }
 local links_om = ObjectManager { Interest { type = "link" } }
+local metadata_om = ObjectManager {
+  Interest {
+    type = "metadata",
+    Constraint { "metadata.name", "=", "default" },
+  },
+}
+
+local paused = false
+-- Bumped on every pause so a stale safety timeout does nothing.
+local pause_generation = 0
 
 -- Link proxies owned by this script; dropping one destroys its link.
 local owned = {}
@@ -21,6 +42,10 @@ local owned = {}
 local function isFeed (node)
   local props = node.properties
   return FEED_NODES [props ["node.name"]] or props ["meeting-mic.feed"] == "true"
+end
+
+local function isPaused (node)
+  return paused and PAUSABLE_NODES [node.properties ["node.name"]] == true
 end
 
 local function nodePorts (node, direction)
@@ -78,6 +103,7 @@ local function link (feed, out_port, mic, in_port)
       mic.properties ["node.name"], in_port.properties ["port.name"]))
 
   local entry = {
+    feed = feed.properties ["node.name"],
     link = Link ("link-factory", {
       ["link.output.node"] = feed ["bound-id"],
       ["link.output.port"] = out_port ["bound-id"],
@@ -107,7 +133,7 @@ function reconcile ()
   local in_ports = nodePorts (mic, "in")
 
   for node in nodes_om:iterate () do
-    if isFeed (node) then
+    if isFeed (node) and not isPaused (node) then
       for _, out_port in ipairs (nodePorts (node, "out")) do
         for _, in_port in ipairs (in_ports) do
           if channelsMatch (out_port, in_port) then
@@ -131,6 +157,53 @@ local function forget ()
   end
 end
 
+-- Remove the links of paused feeds; reconcile recreates them on resume.
+local function unlinkPaused ()
+  for key, entry in pairs (owned) do
+    if PAUSABLE_NODES [entry.feed] then
+      log:info ("pausing " .. key)
+      entry.link:request_destroy ()
+      owned [key] = nil
+    end
+  end
+end
+
+local function setPaused (value)
+  if value == paused then
+    return
+  end
+  paused = value
+  pause_generation = pause_generation + 1
+  log:info (paused and "meeting mic paused" or "meeting mic resumed")
+
+  if paused then
+    unlinkPaused ()
+    local generation = pause_generation
+    Core.timeout_add (PAUSE_LIMIT_S * 1000, function ()
+      if paused and generation == pause_generation then
+        log:warning ("pause exceeded " .. PAUSE_LIMIT_S .. "s, resuming")
+        local m = metadata_om:lookup ()
+        if m then
+          m:set (0, PAUSE_KEY, nil, nil)
+        end
+        setPaused (false)
+      end
+      return false
+    end)
+  else
+    reconcile ()
+  end
+end
+
+metadata_om:connect ("object-added", function (_, m)
+  setPaused (m:find (0, PAUSE_KEY) == "true")
+  m:connect ("changed", function (_, subject, key, _, value)
+    if subject == 0 and (key == PAUSE_KEY or key == nil) then
+      setPaused (value == "true" and key ~= nil)
+    end
+  end)
+end)
+
 ports_om:connect ("object-added", reconcile)
 ports_om:connect ("object-removed", function ()
   forget ()
@@ -141,6 +214,7 @@ links_om:connect ("object-removed", function ()
   reconcile ()
 end)
 
+metadata_om:activate ()
 nodes_om:activate ()
 links_om:activate ()
 ports_om:activate ()
