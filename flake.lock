@@ -3139,11 +3139,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796737785,
-        "narHash": "sha256-Pfz1/KtRjiijltdtPE+QDhExz+wMh1NJW1nJV8b63B0=",
+        "lastModified": 1796740722,
+        "narHash": "sha256-r04VLGuabYfW6mwV1cM/IRwR97RoHmv8fAAWSQ8IDaE=",
         "owner": "pschmitt",
         "repo": "teams-live",
-        "rev": "dd1ceabc12c2bda1362baf1982075cb347b48675",
+        "rev": "ac52f55a82bec8c437bc53b050c68283dd89e72b",
         "type": "github"
       },
       "original": {
