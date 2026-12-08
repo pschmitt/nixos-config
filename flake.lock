@@ -2662,7 +2662,6 @@
         "sops-nix": "sops-nix",
         "srvos": "srvos",
         "stricknani": "stricknani",
-        "superwhisper": "superwhisper",
         "systems": "systems_6",
         "tagesschau": "tagesschau",
         "tasker-mcp": "tasker-mcp",
@@ -2951,26 +2950,6 @@
       "original": {
         "owner": "pschmitt",
         "repo": "stricknani",
-        "type": "github"
-      }
-    },
-    "superwhisper": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796188368,
-        "narHash": "sha256-E8GOfGZzmQFp5fMXyL2bEpY/3rXYv3svSaC45z8TlP4=",
-        "owner": "superultrainc",
-        "repo": "superwhisper-linux-releases",
-        "rev": "9faa36da8f1887d9a6d541165c1c85461a7ef034",
-        "type": "github"
-      },
-      "original": {
-        "owner": "superultrainc",
-        "repo": "superwhisper-linux-releases",
         "type": "github"
       }
     },

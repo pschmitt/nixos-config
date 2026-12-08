@@ -63,7 +63,7 @@ in
 
   home-manager.users.${config.mainUser.username} = {
     imports = [
-      ../../../home-manager/gui/superwhisper.nix
+      ../../../home-manager/gui/handy.nix
       ../../../home-manager/ssh-clipboard-peers.nix
     ];
     home.packages = [
