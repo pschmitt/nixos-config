@@ -36,6 +36,8 @@
     inputs.slack-react.packages.${pkgs.stdenv.hostPlatform.system}.slack-react
     opsgenie-cli
     openvpn
+    # TODO drop master. once youtrack-cli reaches our nixpkgs pin
+    master.youtrack-cli
 
     # cloud
     openstackclient-full
