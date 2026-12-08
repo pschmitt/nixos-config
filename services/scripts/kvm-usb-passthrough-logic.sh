@@ -5,7 +5,7 @@
 # define them here.
 
 check_devices() {
-    local device vendor model manufacturer host attached state rc=0
+    local device vendor model manufacturer host attached stale state rc=0
     local -a matches
 
     for device in "${!USB_DEVICES[@]}"; do
@@ -16,20 +16,35 @@ check_devices() {
         echo "📻 Checking device: $device ($vendor:$model${manufacturer:+, $manufacturer})" >&2
 
         host="$(host_addresses "$vendor" "$model" "$manufacturer")"
+        attached="$(attached_addresses "$VIRSH_DOMAIN" "$vendor" "$model")"
+
         if [[ -z "$host" ]]; then
             echo "❌ $device is NOT connected to host — skipping" >&2
+            # Unplugged, or re-enumerated under its other ID (the Coral
+            # switches from 1a6e:089a to 18d1:9302 once initialised): the
+            # guest keeps a dead device until its hostdev entry is removed.
+            stale="$(stale_addresses "$attached" "")"
+            if [[ -n "$stale" ]]; then
+                echo "⚠️  $device left the host but is still attached — detaching" >&2
+                detach_addresses "$vendor" "$model" "$stale"
+            fi
             rc=1
             continue
         fi
         echo "✅ $device is connected to host" >&2
 
-        attached="$(attached_addresses "$VIRSH_DOMAIN" "$vendor" "$model")"
         state=0
         attachment_state "$attached" "$host" || state=$?
 
         case "$state" in
             0)
                 echo "✅ $device is attached to $VIRSH_DOMAIN" >&2
+                # Drop leftover entries from earlier addresses
+                stale="$(stale_addresses "$attached" "$host")"
+                if [[ -n "$stale" ]]; then
+                    echo "⚠️  $device has leftover entries at old addresses — detaching" >&2
+                    detach_addresses "$vendor" "$model" "$stale"
+                fi
                 continue
                 ;;
             2)

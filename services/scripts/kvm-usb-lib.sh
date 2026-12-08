@@ -88,20 +88,41 @@ hostdev_xml() {
 EOT
 }
 
+# Prints the attached "bus:device" addresses that no host device has any
+# more (entries without a recorded address are left alone).
+stale_addresses() {
+    local attached="$1" host="$2" addr
+
+    [[ -z "$attached" ]] && return 0
+
+    while IFS= read -r addr; do
+        [[ "$addr" == "-" ]] && continue
+        grep -qxF "$addr" <<<"$host" && continue
+        echo "$addr"
+    done <<<"$attached"
+}
+
+# Detach the hostdev entries of vendor:product at the given addresses.
+detach_addresses() {
+    local vendor="$1" model="$2" addrs="$3" old
+
+    [[ -z "$addrs" ]] && return 0
+
+    while IFS= read -r old; do
+        [[ "$old" == "-" ]] && continue
+        echo "🔌 Detaching $vendor:$model at $old" >&2
+        virsh detach-device --live "$VIRSH_DOMAIN" /dev/stdin \
+            <<<"$(hostdev_xml "$vendor" "$model" "$old")" || true
+    done <<<"$addrs"
+}
+
 # Detach the given stale entries, then attach the device at its current
 # address. Addressing every hostdev explicitly keeps libvirt from refusing
 # when several host devices share the vendor:product.
 reattach_device() {
-    local vendor="$1" model="$2" stale="$3" addr="$4" old
+    local vendor="$1" model="$2" stale="$3" addr="$4"
 
-    if [[ -n "$stale" ]]; then
-        while IFS= read -r old; do
-            [[ "$old" == "-" ]] && continue
-            echo "🔌 Detaching $vendor:$model at $old" >&2
-            virsh detach-device --live "$VIRSH_DOMAIN" /dev/stdin \
-                <<<"$(hostdev_xml "$vendor" "$model" "$old")" || true
-        done <<<"$stale"
-    fi
+    detach_addresses "$vendor" "$model" "$stale"
 
     echo "🔌 Attaching $vendor:$model at $addr" >&2
     virsh attach-device --live "$VIRSH_DOMAIN" /dev/stdin \
