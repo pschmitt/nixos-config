@@ -9,7 +9,7 @@ _arguments -s -S \
   '(-M --mem-max)'{-M+,--mem-max=}'[memory limit in GiB]:GiB' \
   '(-i --io-weight)'{-i+,--io-weight=}'[IO weight]:weight' \
   '(-s --slay)'{-s,--slay}'[run it in a tmux-slay window]' \
-  '(-):command:_command_names -e' \
+  '(-):command:{[[ $PREFIX == -* ]] || _command_names -e}' \
   '*::arguments:_normal'
 
 # vim: set ft=zsh et ts=2 sw=2 :
