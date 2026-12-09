@@ -34,8 +34,23 @@ Use this skill when the user asks to review or merge pull requests. For inbox tr
 ## Fixing
 
 - When a bump causes a concrete source, lockfile or test failure, fix it on the PR branch. Keep the dependency update intact, make the smallest related change, preserve current base-branch changes, and verify with the repository's normal checks. Fixing is the default for bot PRs; ask first only when the fix is large, changes behavior beyond the bump, or touches security-sensitive code.
-- If a bot branch is behind or conflicting, ask the bot to rebase (`@dependabot rebase`, or the Renovate rebase checkbox) first. Rebase or update it yourself only when that is quicker or the bot cannot; use a lease when force-pushing and sign commits when repository practice requires it (see the GPG rules in the global context).
+- If a bot branch is behind or conflicting, ask the bot to rebase (`@dependabot rebase`, or the Renovate rebase checkbox: [`scripts/renovate-rebase.sh`](scripts/renovate-rebase.sh)) first. Rebase or update it yourself only when that is quicker or the bot cannot; use a lease when force-pushing and sign commits when repository practice requires it (see the GPG rules in the global context).
+- Once you have pushed a commit to a Renovate branch, Renovate treats the branch as modified and no longer rebases or updates it; the checkbox then does nothing. Keep such a branch current yourself (rebase onto the base, push with a lease) until it is merged, or drop your commit and let Renovate recreate the branch.
+- A failure on every open PR of a repository usually comes from the base branch (an unformatted file under a newer formatter, a yanked crate in the lockfile, a flaky test). Fix it once on the default branch, then rebase the PRs, instead of patching each PR.
 - If a fix is not feasible (upstream bug, needs a design decision, several bumps must land together), leave the PR open and report the concrete blocker with a suggested next step.
+
+## Helper scripts
+
+In [`scripts/`](scripts/), all taking `OWNER/REPO#N` arguments:
+
+- [`pr-status.sh`](scripts/pr-status.sh): one line per open PR with head, mergeability, merge state, check counts and failing check names.
+- [`wait-checks.sh`](scripts/wait-checks.sh): waits until no check on the given PRs is pending (`TIMEOUT` seconds, default 2400). Run it in the background instead of a sleep loop.
+- [`failed-logs.sh`](scripts/failed-logs.sh) `OWNER/REPO N [LINES]`: the lines before the first error of each failed GitHub Actions job on the PR head.
+- [`renovate-rebase.sh`](scripts/renovate-rebase.sh): ticks Renovate's rebase checkbox.
+
+## Circus checks
+
+Repositories built by Circus report `circus/<job>` statuses plus roll-up statuses (`circus / x86_64-linux` and similar). The roll-up can stay pending or failed for a while after the individual jobs have settled; decide on the individual `circus/<job>` statuses and re-read before merging. Circus statuses carry no log link. To read a failed build's log, query the Circus database on the Circus server (see `brkn-infra` and the `circus-build` skill) by the PR's head commit: `sudo -n -u postgres psql -d circus -At -c "select b.job_name, b.status, left(b.error_message, 200), b.log_path from builds b join evaluations e on e.id = b.evaluation_id where e.commit_hash like '<sha>%' and b.job_name = '<job>'"`, then `sudo -n tail -c 4000 <log_path>`.
 
 ## Builds and parallel work
 
