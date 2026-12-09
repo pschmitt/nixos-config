@@ -23,6 +23,21 @@ let
       ) cfg.peers;
     }
   );
+  # The user units that talk to Hyprland, for mickey-hyprland-follow.
+  hyprlandUnits = [
+    "mickey.service"
+  ]
+  ++ lib.optional cfg.awayCursorIndicator "mickey-cursor.service"
+  ++ lib.optional (cfg.handoffAnimation || cfg.awayCursorIndicator) "mickey-handoff.service";
+  hyprlandFollow = pkgs.writeShellApplication {
+    name = "mickey-hyprland-follow";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnused
+      pkgs.systemd
+    ];
+    text = builtins.readFile ./scripts/mickey-hyprland-follow.sh;
+  };
 in
 {
   options.programs.mickey = {
@@ -130,6 +145,16 @@ in
         Install.WantedBy = [ "graphical-session.target" ];
       };
 
+      # A Hyprland that crashed and restarted in the same session gets a new
+      # instance signature; the units above keep the old one until restarted.
+      mickey-hyprland-follow = {
+        Unit.Description = "Restart Mickey units still bound to a previous Hyprland";
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${lib.getExe hyprlandFollow} ${lib.escapeShellArgs hyprlandUnits}";
+        };
+      };
+
       mickey = {
         Unit = {
           Description = "Mickey keyboard and mouse sharing";
@@ -148,6 +173,17 @@ in
 
         Install.WantedBy = [ "graphical-session.target" ];
       };
+    };
+
+    # A new instance directory appears when Hyprland (re)starts.
+    systemd.user.paths.mickey-hyprland-follow = {
+      Unit = {
+        Description = "Watch for a restarted Hyprland";
+        PartOf = [ "graphical-session.target" ];
+        After = [ "graphical-session.target" ];
+      };
+      Path.PathChanged = "%t/hypr";
+      Install.WantedBy = [ "graphical-session.target" ];
     };
   };
 }
