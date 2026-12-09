@@ -11,15 +11,13 @@ The printer is a Brother P-touch Cube on Bluetooth, normally loaded with
 all flags). Hosts get BlueZ and printlabel from
 `profiles/features/label-printer.nix` (every desktop, and fnuc).
 
-Before printing, ask the user to switch the printer on: printlabel can wake a
-sleeping printer, not a powered-off one. Pair it once per host
-(`bluetoothctl`, then `scan on`, `pair <MAC>`, `trust <MAC>`); after that
-printlabel finds it by itself. It shows up in a scan without a name as
-`98:6E:E8:47:C9:A3`. `pair` failing with `ConnectionAttemptFailed` means the
-printer is asleep, off, or still connected to another host (it takes one
-connection at a time). Pipe `bluetoothctl` with a pause
-(`{ echo 'pair <MAC>'; sleep 20; echo quit; } | bluetoothctl`); a bare
-`printf 'pair …' | bluetoothctl` exits before pairing finishes.
+Pairing is not needed: printlabel opens an RFCOMM connection to an unpaired
+printer (verified on fnuc, 2026-12-09). The printer is `98:6E:E8:47:C9:A3`
+(`PT-P300BT4590` once awake); pass `--printer <MAC>` when discovery finds
+nothing. `Host is down` or `ConnectionAttemptFailed` means it is off, asleep
+or connected to another device (one connection at a time): ask the user to
+switch it on, then check with `bluetoothctl --timeout 15 scan on` that it
+shows up by name before retrying.
 
 printlabel's status output names the loaded tape (`Tape width`, `Tape
 background`, `Tape foreground`); trust it over memory. Ask which tape is
