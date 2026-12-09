@@ -783,8 +783,29 @@ in
               else
                 {
                   enabled = true;
+                  # Every widget declares the logical frame its cx/cy were
+                  # computed for. Without placement_width/height, Noctalia's
+                  # PlacementMapper (src/shell/desktop/desktop_widget_layout.h)
+                  # adopts whatever size the output has the first time it sees
+                  # the widget, then rescales cx/cy whenever that changes and
+                  # persists the result to settings.toml. A Hyprland config
+                  # reload during HM activation briefly brings eDP-1 up at its
+                  # auto scale (1.5 on ge2, 1280x800 logical) before
+                  # monitors.lua restores scale 1, so the internal panel's
+                  # widgets ended up stuck at 1.5x their coordinates (off to the
+                  # bottom right). With the frame declared, such a transient
+                  # change is a proportional round trip instead.
                   widget = lib.foldl' (
-                    acc: output: acc // (mkOutputWidgets output)
+                    acc: output:
+                    acc
+                    // lib.mapAttrs (
+                      _id: widget:
+                      widget
+                      // {
+                        placement_width = output.logicalWidth;
+                        placement_height = output.logicalHeight;
+                      }
+                    ) (mkOutputWidgets output)
                   ) { } config.host.lockscreenOutputs;
                 };
             theme = {
