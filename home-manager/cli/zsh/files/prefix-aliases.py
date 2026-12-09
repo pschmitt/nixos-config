@@ -2,6 +2,7 @@
 """Generate zsh code for programs.zsh.localConfig.prefixAliases.
 
 Usage: prefix-aliases.py SPEC.json FUNCTION-NAMES PLUGIN...
+       prefix-aliases.py --names SPEC.json FUNCTION-FILES.json PLUGIN...
 
 SPEC.json is a list of {from, to, kind, env}. For every known function or
 alias name that starts with `from`, emit `alias TO...=NAME` (kind "alias") or
@@ -9,6 +10,11 @@ a wrapper function `TO...() { [ENV] NAME "$@" }` (kind "function"; skipped
 when that name is already defined). Known names are the autoloaded function
 files (FUNCTION-NAMES, one per line), the functions and aliases the
 plugins define and the names earlier entries generated.
+
+With --names, FUNCTION-FILES.json maps each function file's name to its path,
+and the output is JSON instead: {"functions": {name: file or null},
+"aliases": [names]}, every name the shell will know (generated ones too), for
+the completion checks (home-manager/cli/zsh/completions).
 """
 import json
 import re
@@ -35,13 +41,21 @@ def plugin_names(path):
 
 
 def main(argv):
+    names_mode = len(argv) > 1 and argv[1] == '--names'
+    if names_mode:
+        argv = argv[1:]
     if len(argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2
     with open(argv[1]) as handle:
         spec = json.load(handle)
+    files = {}
     with open(argv[2]) as handle:
-        functions = {line.strip() for line in handle if line.strip()}
+        if names_mode:
+            files = json.load(handle)
+            functions = set(files)
+        else:
+            functions = {line.strip() for line in handle if line.strip()}
     aliases = set()
     for path in argv[3:]:
         plugin_functions, plugin_aliases = plugin_names(path)
@@ -63,7 +77,13 @@ def main(argv):
                 command = f'{env} {shlex.quote(name)}' if env else shlex.quote(name)
                 out.append(f'{shlex.quote(new)}() {{ {command} "$@"; }}')
                 functions.add(new)
-    print('\n'.join(out))
+    if names_mode:
+        print(json.dumps({
+            'functions': {name: files.get(name) for name in sorted(functions)},
+            'aliases': sorted(aliases),
+        }, indent=1))
+    else:
+        print('\n'.join(out))
     return 0
 
 

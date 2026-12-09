@@ -42,13 +42,14 @@ let
       ) (builtins.readDir directory)
     );
 
-  # The files of several roots for one target, without excluded topics. The
-  # roots share directories (functions/strings comes from both repos); a file
-  # in several roots is an error.
-  treeFiles =
-    target: roots:
+  # The files of several roots for one target, without excluded topics (all
+  # of them with withExcluded). The roots share directories
+  # (functions/strings comes from both repos); a file in several roots is an
+  # error.
+  treeFilesWith =
+    withExcluded: target: roots:
     let
-      files = lib.filter (f: !excludedFile f) (
+      files = lib.filter (f: withExcluded || !excludedFile f) (
         lib.concatMap (
           root:
           let
@@ -72,6 +73,7 @@ let
       duplicates == [ ]
     ) "zsh: ${target} files defined in several roots: ${toString duplicates}";
     files;
+  treeFiles = treeFilesWith false;
 
   # All files of the roots in one store directory: one home link instead of
   # one per file
@@ -107,7 +109,7 @@ let
     "99-after"
   ];
   pluginsIn =
-    group:
+    withExcluded: group:
     let
       inGroup =
         root:
@@ -123,7 +125,9 @@ let
             (
               lib.filterAttrs (
                 name: kind:
-                kind != "directory" && lib.hasSuffix ".zsh" name && !excluded (lib.removeSuffix ".zsh" name)
+                kind != "directory"
+                && lib.hasSuffix ".zsh" name
+                && (withExcluded || !excluded (lib.removeSuffix ".zsh" name))
               ) (builtins.readDir directory)
             )
         );
@@ -132,7 +136,7 @@ let
       function = "zpl::${lib.optionalString (group != "") "${group}::"}${lib.removeSuffix ".zsh" p.name}";
       inherit (p) source;
     }) (lib.sort (a: b: a.name < b.name) (lib.concatMap inGroup pluginRoots));
-  plugins = lib.concatMap pluginsIn pluginGroups;
+  plugins = lib.concatMap (pluginsIn false) pluginGroups;
 
   # Register every function (one per file, named after it) from the digest.
   # Names that are already defined (by the rc, or by an earlier load when the
@@ -175,6 +179,40 @@ let
       ''
         python3 ${./prefix-aliases.py} "$specPath" "$functionNamesPath" \
           ${lib.concatMapStringsSep " " (p: "${p.source}") pluginSources} > $out
+      '';
+
+  # Every function and alias name of all topics, excluded ones included
+  # (./prefix-aliases.py --names), for the completion checks
+  # (../completions/build-completions.py): a declaration for a name that does
+  # not exist fails the build, but one for an excluded topic does not.
+  knownNames =
+    pkgs.runCommand "zsh-known-names.json"
+      {
+        nativeBuildInputs = [ pkgs.python3 ];
+        spec = builtins.toJSON cfg.prefixAliases;
+        functionFiles = builtins.toJSON (
+          lib.listToAttrs (
+            map (f: lib.nameValuePair (baseNameOf f.rel) f.stored) (
+              treeFilesWith true "zsh/functions" functionRoots
+            )
+          )
+        );
+        passAsFile = [
+          "spec"
+          "functionFiles"
+        ];
+      }
+      ''
+        python3 ${./prefix-aliases.py} --names "$specPath" "$functionFilesPath" \
+          ${
+            lib.concatMapStringsSep " " (
+              p:
+              "${builtins.path {
+                path = p.source;
+                name = "zsh-plugin";
+              }}"
+            ) (lib.concatMap (pluginsIn true) pluginGroups)
+          } > $out
       '';
 
   bundleSources = [
@@ -226,6 +264,23 @@ in
       type = lib.types.listOf lib.types.path;
       default = [ ];
       description = "Extra autoloaded function roots (<topic>/<function> files).";
+    };
+    knownNames = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      internal = true;
+      default = knownNames;
+      description = ''
+        JSON: every function (name -> file, null for plugin functions) and
+        alias of all topics, including the prefixAliases names.
+      '';
+    };
+    functionDigest = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      internal = true;
+      default = functions;
+      description = "The compiled function tree (fpath/ and fpath.zwc).";
     };
     excludeTopics = lib.mkOption {
       type = lib.types.listOf lib.types.str;

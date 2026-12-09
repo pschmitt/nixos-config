@@ -1,4 +1,7 @@
-{ lib, ... }:
+{ config, lib, ... }:
+let
+  inherit (config.programs.zsh.localConfig) compdump;
+in
 {
   programs.zsh = {
     setOptions = [
@@ -19,6 +22,24 @@
       then
         autoload -Uz compaudit compinit
         () {
+          ${lib.optionalString (compdump != null) ''
+            # The dump built with the config (../completions, compdump), for
+            # the fpath it was built from: no scan after a switch either.
+            # ZSH_COMPDUMP_USED says which dump this shell loaded.
+            local -aU resolved
+            local dir key
+            for dir in $fpath
+            do
+              [[ -d "$dir" ]] && resolved+=("''${dir:A}")
+            done
+            if IFS= read -r key < ${compdump}/key && [[ "$key" == "''${(j.:.)resolved}" ]]
+            then
+              compinit -C -d ${compdump}/zcompdump
+              typeset -g ZSH_COMPDUMP_USED=${compdump}/zcompdump
+              return
+            fi
+          ''}
+          typeset -g ZSH_COMPDUMP_USED="$ZSH_COMPDUMP"
           # Reuse the dump (compinit -C skips compaudit and the function scan)
           # while fpath is unchanged -- store paths change on every rebuild --
           # and no writable fpath dir is newer than the dump.

@@ -11,6 +11,12 @@
   # so no ~/.zshenv is needed.
   home.file.".zshenv".enable = lib.mkForce false;
 
+  programs.zsh.localConfig.fpath = lib.mkOrder 1000 [
+    "${pkgs.zsh}/share/zsh/${pkgs.zsh.version}/functions"
+    # programs.zsh.localConfig.completions/completionDirs (../completions)
+    "${config.programs.zsh.localConfig.completionTree}"
+  ];
+
   programs.zsh = {
     enable = true;
     dotDir = "${config.xdg.configHome}/zsh";
@@ -23,10 +29,10 @@
       then
         export XDG_RUNTIME_DIR="/run/user/$(id -u)"
       fi
+      # programs.zsh.localConfig.fpath: the zsh functions, the completion dir
+      # (../completions) and plugin dirs, known to the prebuilt compinit dump
       fpath=(
-        "${pkgs.zsh}/share/zsh/${pkgs.zsh.version}/functions"
-        # programs.zsh.localConfig.completions/completionDirs (../completions)
-        "${config.programs.zsh.localConfig.completionTree}"
+        ${lib.concatMapStringsSep "\n  " lib.escapeShellArg config.programs.zsh.localConfig.fpath}
         $fpath
       )
       typeset -gA DOMAINS

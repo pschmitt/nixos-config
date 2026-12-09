@@ -5,7 +5,7 @@
 }:
 {
   home.packages = [ pkgs.zsh-completions ];
-  programs.zsh.initContent = lib.mkOrder 520 ''
-    fpath=("${pkgs.zsh-completions}/share/zsh/site-functions" $fpath)
-  '';
+  programs.zsh.localConfig.fpath = lib.mkOrder 510 [
+    "${pkgs.zsh-completions}/share/zsh/site-functions"
+  ];
 }

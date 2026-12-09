@@ -4,21 +4,35 @@
 Usage: build-completions.py SPEC.json OUT-DIR
 
 SPEC.json:
-  dirs         directories whose `_*` files are completion functions
-               (hand-written, `#compdef` or `#autoload` on the first line)
-  completions  {command: {"as": [words]} | {"using": "_fn"} | {"values": [words]}}
-  prefixes     [{"from": "openstack::", "to": "openstack-fec::"}]: wrapper
-               functions TO<rest> that complete like FROM<rest>
+  dirs          directories whose `_*` files are completion functions
+                (hand-written, `#compdef` or `#autoload` on the first line)
+  completions   {command: {"as": [words]} | {"using": "_fn"} |
+                {"values": [words]}, plus "external": bool}
+  prefixes      [{"from": "openstack::", "to": "openstack-fec::"}]: wrapper
+                functions TO<rest> that complete like FROM<rest>
+  names         JSON file of every function and alias name of all topics
+                ({"functions": {name: file or null}, "aliases": [...]},
+                from files/prefix-aliases.py --names), or null: no checks
+  noCompletion  function names the coverage report leaves out
+
+Checks that fail the build: a declared command, or a `::` name in a
+`#compdef` line or as the first word of `as`, that no function file, plugin
+or prefix alias defines. Entries marked `external` (a program, or a name a
+plugin creates at runtime) skip it.
 
 OUT-DIR receives one file per completion function, ready for fpath:
   _*                   the files of `dirs` (symlinks; a name in two dirs fails)
   _zpl_as_*            one per distinct `as` command line
   _zpl_using_*         one per `using` function
   _zpl_values_*        one per command with `values`
-  _zpl_prefix_*        one per prefix wrapper (`#compdef -p 'TO*'`)
+  _zpl_prefix_*        one per prefix wrapper (`#compdef -p TO*`)
+  .missing             TSV report (zsh::completions-missing): the functions
+                       whose usage names a completable argument (POD, HOST,
+                       UNIT, ...) but that have no completion
 compinit reads the `#compdef` lines when it builds its dump, so no
 completion is registered at shell startup.
 """
+import fnmatch
 import hashlib
 import json
 import os
@@ -27,6 +41,24 @@ import shlex
 import sys
 
 COMPDEF = re.compile(r'^#compdef\s+(.*)$')
+
+# Usage lines such as `usage: $0 [--opt X] POD [KEY]` or `Usage: ${0:t} HOST`;
+# group 1 is what follows the name.
+USAGE = re.compile(
+    r'(?i)usage\b[^\n]*?'
+    r'(?:\$0|\$\{0[^}]*\}|\$funcstack\[1\]|\$\{funcstack\[1\]\})'
+    r'\s*([^\n"\']*)')
+OPTION_GROUP = re.compile(r'\[\s*-[^\[\]]*\]')
+OPTION = re.compile(r'(?<!\S)--?[A-Za-z][\w-]*(?:[ =][A-Z_]{2,}\b)?')
+# Placeholders of arguments a completion could offer values for. Free text
+# (URL, TEXT, PASSWORD, ID, ...) cannot be completed, FILE is the default.
+COMPLETABLE = re.compile(r'\b(?:\w+_)?(?:%s)S?\b' % '|'.join((
+    'POD', 'NODE', 'NAMESPACE', 'NS', 'CONTEXT', 'CTX', 'SECRET', 'JOB',
+    'CRONJOB', 'PVC', 'DEPLOYMENT', 'CONTAINER', 'HOST', 'HOSTNAME', 'UNIT',
+    'SERVICE', 'IFACE', 'INTERFACE', 'CONNECTION', 'SSID', 'ENTITY',
+    'ENTITY_ID', 'PID', 'PROCESS', 'PACKAGE', 'PKG', 'BRANCH', 'REMOTE',
+    'COMMIT', 'USER', 'GROUP', 'DEVICE', 'CLUSTER', 'IMAGE', 'VM', 'DOMAIN',
+    'ENTRY', 'SIGNAL', 'COMMAND', 'CMD', 'FUNCTION', 'FUNC', 'TOPIC')))
 
 
 def die(message):
@@ -41,17 +73,45 @@ def slug(text):
     return f'{readable}_{digest}'
 
 
-def compdef_names(path):
-    """Plain command names of a file's `#compdef` line (no -p/-k forms)."""
+def compdef_words(path):
+    """The words of a file's `#compdef` line ([] without one)."""
     with open(path, errors='replace') as handle:
         first = handle.readline().strip()
     match = COMPDEF.match(first)
-    if not match:
-        return []
-    words = match.group(1).split()
+    return match.group(1).split() if match else []
+
+
+def compdef_names(words):
+    """Plain command names of a `#compdef` line (no -p/-P/-k forms)."""
     if any(word.startswith('-') for word in words):
         return []
     return [word.split('=', 1)[0] for word in words]
+
+
+def compdef_patterns(words):
+    """Patterns of a `#compdef -p/-P PATTERN...` line."""
+    if not words or words[0] not in ('-p', '-P'):
+        return []
+    return [word for word in words[1:] if not word.startswith('-')]
+
+
+def completable_usage(path):
+    """A function's usage text, if it names a completable argument."""
+    try:
+        with open(path, errors='replace') as handle:
+            text = handle.read()
+    except OSError:
+        return None
+    for match in USAGE.finditer(text):
+        rest = previous = match.group(1)
+        while True:  # nested option groups: [-o [FORMAT]]
+            rest = OPTION_GROUP.sub('', previous)
+            if rest == previous:
+                break
+            previous = rest
+        if COMPLETABLE.search(OPTION.sub('', rest)):
+            return ' '.join(match.group(1).split())
+    return None
 
 
 def write(out, name, names, body, header=None):
@@ -74,8 +134,21 @@ def main(argv):
     out = argv[2]
     os.makedirs(out)
 
+    names = {'functions': {}, 'aliases': []}
+    if spec.get('names'):
+        with open(spec['names']) as handle:
+            names = json.load(handle)
+    known = set(names['functions']) | set(names['aliases'])
+
+    def check(name, where):
+        if spec.get('names') and name not in known:
+            die(f'{name} ({where}): no function file, plugin or prefix alias '
+                'defines it. Renamed or removed? A program, or a name a '
+                'plugin creates at runtime, needs `external = true`.')
+
     # Hand-written completion functions
     owner = {}  # command -> file that completes it
+    patterns = []  # of #compdef -p/-P lines
     for directory in spec['dirs']:
         for name in sorted(os.listdir(directory)):
             source = os.path.join(directory, name)
@@ -85,7 +158,11 @@ def main(argv):
             if os.path.lexists(target):
                 die(f'{name}: in several completion dirs ({directory})')
             os.symlink(os.path.realpath(source), target)
-            for command in compdef_names(source):
+            words = compdef_words(source)
+            patterns += compdef_patterns(words)
+            for command in compdef_names(words):
+                if '::' in command:
+                    check(command, f'#compdef line of {name}')
                 if command in owner:
                     die(f'{command}: completed by both {owner[command]} and {name}')
                 owner[command] = name
@@ -96,6 +173,8 @@ def main(argv):
         if command in owner:
             die(f'{command}: declared in completions, but {owner[command]} '
                 'already completes it (#compdef)')
+        if not entry.get('external'):
+            check(command, 'programs.zsh.localConfig.completions')
         kinds = [k for k in ('as', 'using', 'values') if entry.get(k) is not None]
         if len(kinds) != 1:
             die(f'{command}: set exactly one of as, using, values (got {kinds})')
@@ -103,6 +182,8 @@ def main(argv):
             words = entry['as']
             if not words:
                 die(f'{command}: empty `as`')
+            if '::' in words[0]:
+                check(words[0], f'`as` of {command}')
             as_groups.setdefault(tuple(words), []).append(command)
         elif entry.get('using') is not None:
             function = entry['using']
@@ -135,6 +216,24 @@ def main(argv):
             '_normal\n'
             '_compskip=all'),
             header=f'#compdef -p {pattern}\n')
+        patterns.append(pattern)
+
+    # Coverage report. Aliases complete as their expansion: not listed.
+    covered = set(owner) | set(spec['completions']) | set(spec.get('noCompletion', []))
+    missing = []
+    for function, path in sorted(names['functions'].items()):
+        if not path or function in covered or function.startswith('_'):
+            continue
+        if any(fnmatch.fnmatchcase(function, p) for p in patterns):
+            continue
+        usage = completable_usage(path)
+        if usage:
+            missing.append(f'{function}\t{usage}\n')
+    with open(os.path.join(out, '.missing'), 'w') as handle:
+        handle.write('FUNCTION\tUSAGE\n' + ''.join(missing))
+    print(f'build-completions: {len(missing)} functions take a completable '
+          'argument but have no completion (zsh::completions-missing)',
+          file=sys.stderr)
     return 0
 
 

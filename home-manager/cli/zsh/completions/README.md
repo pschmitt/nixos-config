@@ -20,6 +20,8 @@ call `compdef`, `compctl` or `complete` in plugins, and do not add files under
 | A tool from nixpkgs | Nothing: its `share/zsh/site-functions` is on fpath through the profile |
 | An alias | Nothing: zsh expands aliases before completing (`k::pod-logs` → `kubectl::pod-logs`) |
 | A wrapper from `prefixAliases` (`kind = "function"`) | Nothing: generated (see below) |
+| A program, or a function a plugin creates at runtime in a loop | The entry above plus `external = true;` (skips the name check) |
+| A function whose argument cannot be completed (a remote name, free text) | Its name in `programs.zsh.localConfig.noCompletion` |
 
 Declarations live next to their code:
 
@@ -46,15 +48,79 @@ Declarations live next to their code:
   `kind = "function"` (`openstack-fec::`, `rbw-wiit::`, `cdio::`). It renames
   the command word back to `FROM…` and dispatches again.
 
+- `.missing`: the coverage report (see below).
+
 The build fails when:
 
+- a declared command, a `::` name in a `#compdef` line or the first word of
+  an `as` is defined by no function file, plugin or prefix alias (renamed or
+  removed). The names come from `files/prefix-aliases.py --names` over every
+  topic, excluded ones too, so a host without a topic still builds. Mark
+  programs and names a plugin creates in a loop (`sc-*-with-logs`, the
+  `yadm::` copies of `git::` functions) with `external = true`;
 - a command is both declared and claimed by a `#compdef` line;
 - an entry sets none, or more than one, of `as`/`using`/`values`;
-- any generated or linked file does not parse (`zsh -n`).
+- any generated or linked file does not parse (`zsh -n`);
+- a completion test fails (below).
 
-The `fpath` string changes with every rebuild (it is a store path), which
-makes `compinit` in `config/completions.nix` rebuild its dump. Within one
-generation it reuses the dump (`compinit -C`).
+## Coverage report
+
+`zsh::completions-missing [PATTERN]` lists the functions whose usage line
+(`usage: $0 [--opts] POD`) names an argument a completion could offer values
+for (POD, HOST, UNIT, CONTEXT, ENTITY, CMD, ...; the list is `COMPLETABLE` in
+`build-completions.py`) but that have none. Give each one a declaration, or
+put it in `noCompletion` when there is nothing to offer. Free-text and FILE
+arguments are not reported (files are zsh's default).
+
+## Tests
+
+`programs.zsh.localConfig.completionTests` maps a command line, as typed
+before TAB, to the candidates it must (`expect`) and must not (`reject`)
+offer:
+
+```nix
+completionTests."kubectl::pod-env ".expect = [ "pod-alpha" ];
+completionTests."cgroup-run -" = { expect = [ "--cpu" ]; reject = [ "-vi-cmd-mode" ]; };
+```
+
+`test-completions.zsh` runs them at build time: a `zsh -f -i` on a
+pseudo-terminal (zpty) with the generated directory, the function digest and
+`completionTestFpath` (the packages' completion dirs the tests need, such
+as kubectl's `_kubectl`) on fpath, types each line and records every `compadd`. The
+completion directory links the results (`.tests`), so a failing test fails
+every host build. Candidates are recorded with their prefix (`-HUP`, not
+`HUP`).
+
+Completers that ask a live system (kubectl, rbw) get a stand-in from
+`completionTestStubs.<command>` (a script on PATH); real programs they call
+go in `completionTestPackages` (`fzf` for `kubectl::context-guess`). The
+sandbox has only the build tools (coreutils, grep, sed, ...) otherwise. The private kubectl stub
+also returns `context=<--context value>` as a candidate, so a test can check
+that a context with spaces or an emoji reaches kubectl as one word.
+
+Add a test with every fix of a completion bug.
+
+## compinit and the prebuilt dump
+
+`completions/default.nix` also builds compinit's dump (`compdump`,
+`build-compdump.zsh`) from the fpath the shell has when it runs compinit:
+`programs.zsh.localConfig.fpath` (put in front by `.zshenv`, in `mkOrder`
+order), then the three dirs `/etc/zshenv` and Home Manager add for each of
+`$NIX_PROFILES` (`~/.nix-profile`, `home.path` for
+`/etc/profiles/per-user/$USER`, `host.systemPath` for
+`/run/current-system/sw`, ...). Missing dirs are skipped, the rest resolved
+(`${dir:A}`) and deduplicated; the result is the dump's `key`.
+
+`config/completions.nix` resolves its runtime fpath the same way and loads
+the prebuilt dump (`compinit -C`, zcompiled, ~5 ms instead of a ~300 ms
+scan after every switch) when the keys are equal. Otherwise (an extra
+profile, a host without `host.systemPath`) it builds its own in
+`$ZSH_COMPDUMP`, reused while fpath does not change. `$ZSH_COMPDUMP_USED`
+says which one the shell loaded.
+
+So: **add fpath dirs through `programs.zsh.localConfig.fpath`**, never with
+`fpath=(...)` in `initContent` before compinit. A dir the build does not
+know only costs the prebuilt dump (the shell falls back), it breaks nothing.
 
 ## kubectl
 
@@ -67,13 +133,14 @@ generation it reuses the dump (`compinit -C`).
 - `_kubectl_in_context` resolves the fuzzy first argument of `kcc`/`kw::in-context`
   with `kubectl::context-guess` before completing the rest.
 
-## Testing
+## Checking by hand
 
-After a switch, open a new shell (or `exec zsh`) and try `<TAB>`. To check
-what a buffer completes without a terminal, use the capture harness in the
-`zpl` skill (`scripts/capture-completions.sh 'k::pod-logs '`). It drives
-a real interactive zsh in a private tmux server and prints the candidates.
+After a switch, open a new shell (or `exec zsh`) and try `<TAB>`. To see
+what a buffer completes with your full config, use the capture harness in
+the `zpl` skill (`scripts/capture-completions.sh 'k::pod-logs '`): it drives
+a real interactive zsh in a private tmux server. For a quick run of the
+build-time tests against a local tree, `zsh test-completions.zsh INIT CASES`
+works outside Nix too (see its header).
 
-`whence -v _zpl_complete_as` and `print $_comps[kubectl::pod-env]` show what
-is registered. A stale dump only happens if `fpath` did not change. In that
-case, `rm "$ZSH_COMPDUMP"*` and start a new shell.
+`whence -v _zpl_complete_as`, `print $_comps[kubectl::pod-env]` and
+`print $ZSH_COMPDUMP_USED` show what is registered and loaded.

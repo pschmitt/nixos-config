@@ -80,6 +80,7 @@ in
           in
           if u == null then 1000 else u;
         stateVersion = config.system.stateVersion;
+        systemPath = config.system.path;
       };
     };
   };

@@ -1,0 +1,36 @@
+# zsh::completions-missing [-r|--raw] [PATTERN]: the local functions whose
+# usage names a completable argument (POD, HOST, UNIT, ...) but that have no
+# completion, from the report the completion build writes
+# (home-manager/cli/zsh/completions/README.md). PATTERN filters the names.
+emulate -L zsh -o extended_glob
+
+local -a help raw
+zparseopts -D -E -K -- {h,-help}=help {r,-raw}=raw || {
+  print -u2 "Usage: $0 [-r|--raw] [PATTERN]"
+  return 2
+}
+if [[ -n "$help" ]]
+then
+  print "Usage: $0 [-r|--raw] [PATTERN]"
+  print "  -r, --raw  TSV instead of a table"
+  return 0
+fi
+
+local -a reports=(${^fpath}/.missing(N))
+if (( ! $#reports ))
+then
+  echo_error "No completion report in fpath (programs.zsh.localConfig.completions)"
+  return 1
+fi
+
+local -a rows=("${(@f)$(<$reports[1])}")
+local header=$rows[1]
+rows=(${(M)rows[2,-1]:#*${1:-}*$'\t'*})
+if [[ -n "$raw" ]]
+then
+  print -rl -- $header $rows
+else
+  print -rl -- $header $rows | tsvtool pretty -e "Every function has a completion"
+fi
+
+# vim: set ft=zsh et ts=2 sw=2 :

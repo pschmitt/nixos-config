@@ -57,6 +57,15 @@ or change one. In short:
 - Anything smarter: a `_name` file with `#compdef name...` in `hm/zsh/files/completions/`
   (public: `home-manager/cli/zsh/completions/functions/`), never in a function dir.
 - Aliases and `prefixAliases` wrappers need nothing.
+- The build fails when a declaration names a function that no longer exists. A program or a name a
+  plugin creates in a loop needs `external = true;`.
+- A new function with a completable argument (`usage: $0 POD`) shows up in `zsh::completions-missing`:
+  declare its completion, or list it in `programs.zsh.localConfig.noCompletion`.
+- Add a build-time test with every completion fix:
+  `programs.zsh.localConfig.completionTests."kubectl::pod-env ".expect = [ "pod-alpha" ];`
+  (stand-ins for live commands: `completionTestStubs`).
+- New fpath dirs go through `programs.zsh.localConfig.fpath`, never `fpath=(...)` before compinit: the
+  prebuilt compinit dump must know them.
 - Check the result with `scripts/capture-completions.sh 'k::pod-logs '`: it prints the candidates a
   real interactive shell offers.
 

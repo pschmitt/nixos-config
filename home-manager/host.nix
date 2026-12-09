@@ -67,6 +67,15 @@
       description = "Main user's uid (used for XDG_RUNTIME_DIR).";
     };
 
+    systemPath = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = ''
+        The system profile (/run/current-system/sw, NixOS: system.path), for
+        the prebuilt zsh compinit dump (cli/zsh/completions); null elsewhere.
+      '';
+    };
+
     stateVersion = lib.mkOption {
       type = lib.types.str;
       default = "25.11";
