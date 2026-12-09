@@ -9,15 +9,17 @@
   ...
 }:
 let
+  # noauto filesystems (disks powered on demand) are skipped: touching them
+  # would trigger their automount.
+  btrfsFileSystems = lib.filterAttrs (
+    _name: fs: fs.fsType == "btrfs" && !lib.elem "noauto" (fs.options or [ ])
+  ) config.fileSystems;
+
   # Subvolumes share one pool: balance each backing device once.
-  btrfsMounts = lib.mapAttrsToList (_name: fs: fs.mountPoint) (
-    lib.filterAttrs (_name: fs: fs.fsType == "btrfs") config.fileSystems
-  );
+  btrfsMounts = lib.mapAttrsToList (_name: fs: fs.mountPoint) btrfsFileSystems;
   uniqueByDevice = lib.attrValues (
     lib.listToAttrs (
-      lib.mapAttrsToList (_name: fs: lib.nameValuePair fs.device fs.mountPoint) (
-        lib.filterAttrs (_name: fs: fs.fsType == "btrfs") config.fileSystems
-      )
+      lib.mapAttrsToList (_name: fs: lib.nameValuePair fs.device fs.mountPoint) btrfsFileSystems
     )
   );
 in

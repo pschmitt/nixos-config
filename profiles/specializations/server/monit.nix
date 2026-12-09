@@ -76,9 +76,11 @@ let
     }
   '';
 
-  # Below will exclude NFS and bind mounts
+  # Below will exclude NFS, bind and noauto mounts (the latter are expected
+  # to be absent, e.g. disks that are powered on demand)
   nonNFSFileSystems = lib.filterAttrs (
-    _name: fs: fs.fsType != "nfs" && !lib.elem "bind" (fs.options or [ ])
+    _name: fs:
+    fs.fsType != "nfs" && !lib.elem "bind" (fs.options or [ ]) && !lib.elem "noauto" (fs.options or [ ])
   ) config.fileSystems;
   # Btrfs subvolumes share capacity. Keep the first mountpoint (normally /)
   # for each backing device so both capacity checks report it only once.
