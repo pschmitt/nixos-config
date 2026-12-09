@@ -87,7 +87,7 @@ __lsusb_attr() {
 # Per-device facts, keyed by sysfs name (usb1, 1-2, 1-2.2.1, ...)
 local -A f_own f_hasprod f_cls
 local -A f_id f_name f_speed f_power f_pm f_drv f_up f_stats f_oc
-local -A f_ports f_self f_mA f_ctrl f_ctype f_mbps f_bcd peer
+local -A f_ports f_self f_mA f_ctrl f_ctype f_mbps f_bcd f_bcdev peer
 local -a devs
 local dev name dpath kv intf vend prod speed up attrs version
 local port_dir upstream peer_port mA
@@ -135,6 +135,7 @@ do
   f_mbps[$name]=$speed
   # bcdUSB: the spec revision the device claims (2.10, 3.20, ...)
   __lsusb_attr $dpath/version; f_bcd[$name]=$REPLY
+  __lsusb_attr $dpath/bcdDevice; f_bcdev[$name]=$REPLY
   case $speed in
     1.5) speed="1.5M" ;;
     12) speed="12M" ;;
@@ -229,6 +230,34 @@ do
       f_self[$name]=bus
     fi
   fi
+done
+
+# The USB 2 and USB 3 halves of a hub on different controllers (the two
+# cables go to different host ports) have no peer link in sysfs. Pair them by
+# chip (vendor + revision) and position below the hub's uplink, but only when
+# exactly one candidate of each kind exists.
+local -A half2 half3
+local hkey hrest
+local -a h2 h3
+for name in ${(k)f_ports}
+do
+  [[ $name == usb* || -n ${peer[$name]:-} ]] && continue
+  hrest=${name#*-}
+  [[ $hrest == *.* ]] && hrest=${hrest#*.} || hrest=
+  hkey="${f_id[$name]%%:*}/${f_bcdev[$name]}/${hrest}"
+  if [[ ${f_bcd[$name]%%.*} -ge 3 ]]
+  then
+    half3[$hkey]+="${half3[$hkey]:+ }$name"
+  else
+    half2[$hkey]+="${half2[$hkey]:+ }$name"
+  fi
+done
+for hkey in ${(k)half2}
+do
+  h2=(${(s: :)half2[$hkey]}) h3=(${(s: :)half3[$hkey]:-})
+  (( $#h2 == 1 && $#h3 == 1 )) || continue
+  peer[$h2[1]]=$h3[1]
+  peer[$h3[1]]=$h2[1]
 done
 
 # Merge the halves of each physical hub: the lower-numbered half is the
@@ -494,6 +523,46 @@ then
     fi
   }
 
+  # Multi-port hubs are built from cascaded hub chips (a 16-port hub is
+  # five 4-port chips, each chip feeding the next through one of its ports).
+  # A hub chip plugged into a chip of the same model is part of the same
+  # enclosure: fold it into its parent. Fills "flat" (one entry per external
+  # port: the device on it, empty for a free port), "flat_mA" (current
+  # requested by everything behind the hub) and "flat_warn".
+  __lsusb_flatten() {
+    local node=$1 c i m np=0 mbest=0 cbest
+    local -A on
+    for m in ${(s: :)members[$node]}
+    do
+      (( f_ports[$m] > np )) && np=${f_ports[$m]}
+      (( ${f_mbps[$m]:-0} > mbest )) && mbest=${f_mbps[$m]}
+    done
+    for c in ${(s: :)children[$node]}
+    do
+      __lsusb_portnum $c
+      on[$REPLY]=$c
+    done
+    for (( i = 1; i <= np; i++ ))
+    do
+      c=${on[$i]:-}
+      if [[ -n $c ]] && (( $+members[$c] )) && [[ ${f_id[$c]} == ${f_id[$node]} ]]
+      then
+        (( flat_mA += ${f_mA[$c]:-0} ))
+        flat_chips+=($c)
+        # A chip that fell back to USB 2 while its parent runs USB 3
+        cbest=0
+        for m in ${(s: :)members[$c]}
+        do
+          (( ${f_mbps[$m]:-0} > cbest )) && cbest=${f_mbps[$m]}
+        done
+        (( cbest < mbest )) && flat_warn+=("chip on port ${i} at USB 2 speed")
+        __lsusb_flatten $c
+      else
+        flat+=("$c")
+      fi
+    done
+  }
+
   __lsusb_phys() {
     local node=$1 prefix=$2 connector=$3 child_prefix=$4 portlabel=$5
     local m nports=0 self label health n c i last
@@ -514,6 +583,8 @@ then
     # SS lanes) only runs at USB 2.
     local -F best=0
     local bspeed= bcd=
+    local -a flat flat_chips flat_warn
+    local -i flat_mA=${f_mA[$node]:-0}
     for m in ${(s: :)members[$node]}
     do
       (( f_ports[$m] > nports )) && nports=${f_ports[$m]}
@@ -528,6 +599,12 @@ then
     __lsusb_speed $bspeed
     local usb=$REPLY
 
+    if [[ $self != root ]]
+    then
+      __lsusb_flatten $node
+      nports=$#flat
+    fi
+
     if [[ $self == root ]]
     then
       label="c${sep}"$'\U000f08ae'" ${sep}controller ${${f_ctrl[$node]:t}#0000:}${sep}"
@@ -535,32 +612,47 @@ then
       __lsusb_short $node
       local hname=$REPLY
       __lsusb_icons $node
-      label="h${sep}${prefix}${connector}${portlabel}${REPLY}${sep}${hname}${sep} (${nports} ports, ${self}-powered)"
+      local chipsfx=
+      (( $#flat_chips )) && chipsfx=", $(( $#flat_chips + 1 )) chips"
+      # Halves cabled to different host controllers
+      local -a hc
+      for m in ${(s: :)members[$node]}
+      do
+        hc+=(${${f_ctrl[usb${m%%-*}]:t}#0000:})
+      done
+      hc=(${(u)hc})
+      (( $#hc > 1 )) && chipsfx+=", on controllers ${(j: + :)hc}"
+      label="h${sep}${prefix}${connector}${portlabel}${REPLY}${sep}${hname}${sep} (${nports} ports, ${self}-powered${chipsfx})"
     fi
-    local -a hp=()
+    local -a hp=($flat_warn)
     [[ $self != root && ${bcd%%.*} -ge 3 ]] && (( best <= 480 )) && hp+=("USB 3 hub at USB 2 speed")
-    if [[ $self == bus ]] && (( f_mA[$node] > 400 ))
+    if [[ $self == bus ]] && (( flat_mA > 400 ))
     then
       hp+=("over bus power budget")
-    elif [[ $self == self ]] && (( f_mA[$node] > 1500 ))
+    elif [[ $self == self ]] && (( flat_mA > 1500 ))
     then
       hp+=("heavy load, check PSU")
     fi
     health=
     (( $#hp )) && health="${i_warn} ${(j:, :)hp}"
-    prow+=("${label}"$'\t'"${usb}"$'\t'"${f_mA[$node]:-0} mA"$'\t\t'"${health}")
-
-    for c in ${(s: :)children[$node]}
-    do
-      __lsusb_portnum $c
-      at[$REPLY]=$c
-    done
+    prow+=("${label}"$'\t'"${usb}"$'\t'"${flat_mA} mA"$'\t\t'"${health}")
 
     # Hubs: every port, empty ones too. Controllers: used ports only.
     if [[ $self == root ]]
     then
+      for c in ${(s: :)children[$node]}
+      do
+        __lsusb_portnum $c
+        at[$REPLY]=$c
+      done
       slots=(${(on)${(k)at}})
     else
+      # Folded hubs have no physical labels in the kernel: number the
+      # external ports in tree order.
+      for (( i = 1; i <= $#flat; i++ ))
+      do
+        [[ -n ${flat[i]} ]] && at[$i]=${flat[i]}
+      done
       slots=({1..$nports})
     fi
     for (( i = 1; i <= $#slots; i++ ))
@@ -818,7 +910,7 @@ then
   } | tsvtool pretty -E -F -w ${r:+-k}
 
   unfunction __lsusb_attr __lsusb_sorted __lsusb_hub_summary __lsusb_speed \
-    __lsusb_device_row __lsusb_portnum __lsusb_phys __lsusb_short __lsusb_icons
+    __lsusb_device_row __lsusb_portnum __lsusb_flatten __lsusb_phys __lsusb_short __lsusb_icons
   return 0
 fi
 
