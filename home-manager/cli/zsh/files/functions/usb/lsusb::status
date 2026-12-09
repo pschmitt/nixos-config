@@ -6,8 +6,9 @@
 # userspace), how long it has been connected and a plain health note
 # (disconnects, resets, devices that stopped answering, over-current events
 # this boot). A self-powered hub
-# whose devices request more than ~1.5 A in total is flagged: that is about
-# what small hub power supplies deliver. Connected external displays follow
+# whose devices request more than ~1.5 A in total (4-port hubs; 0.9 A per
+# port on bigger ones) is flagged: that is about what hub power supplies
+# deliver. Connected external displays follow
 # in their own section: DisplayPort over USB-C (alt mode) has no USB device,
 # so the tree cannot show it.
 #
@@ -629,7 +630,7 @@ then
     if [[ $self == bus ]] && (( flat_mA > 400 ))
     then
       hp+=("over bus power budget")
-    elif [[ $self == self ]] && (( flat_mA > 1500 ))
+    elif [[ $self == self ]] && (( flat_mA > (nports > 4 ? nports * 900 : 1500) ))
     then
       hp+=("heavy load, check PSU")
     fi
