@@ -75,6 +75,17 @@ random UUID with no extension — the filename shown in NetBox will be wrong.
 
 Use the **web UI form** instead. This preserves the original filename.
 
+### Where documents go
+
+- **Manuals, datasheets, quick start guides** (`document_type=manual`) belong
+  on the **device type** (`dcim.devicetype`), not on the individual device:
+  they describe the model, not one unit.
+- **Purchase orders, invoices, quotes** (`purchaseorder`, `quote`) belong on
+  the **device**: they describe one physical unit.
+- Give uploaded files a descriptive filename, e.g.
+  `<Manufacturer>_<Model>_User_Manual.pdf`, not a scanner name like
+  `2026-12-09_001.pdf`.
+
 ### Procedure
 
 1. Get a session cookie and CSRF token by logging in. The cookie jar lives
@@ -103,8 +114,12 @@ rbw get --field password "Netbox (AI Agent)" | tr -d '\n' \
 
 2. Find the content type ID for the target object type from its NetBox detail
    page. The "add document" button URL contains `?content_type=<id>&object_id=<id>`.
-   Known IDs:
-   - `dcim.device` → `12`
+   Known IDs (substitute them for `12` and `/dcim/devices/` in step 3):
+   - `dcim.device` → `12` (detail page `/dcim/devices/<id>/`)
+   - `dcim.devicetype` → `69` (detail page `/dcim/device-types/<id>/`)
+
+   To read the ID from the page in the logged-in shell:
+   `curl -fsS -b "$jar" "https://netbox.brkn.lol/dcim/device-types/<ID>/" | grep -oE 'documents/add/\?content_type=[0-9]+' | head -1`
 
 3. Refresh the CSRF token, then POST the file:
 
