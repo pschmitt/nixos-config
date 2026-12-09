@@ -298,13 +298,26 @@ do
 done
 
 # Children of each physical hub, and the current they request.
-local -A children
+local -A children stubs
 local parent
 for name in $devs
 do
   [[ $name == usb* ]] && continue
-  # The other half of a merged hub is not a device of its own.
-  [[ -n ${canon[$name]:-} && ${canon[$name]} != $name ]] && continue
+  # The other half of a merged hub is not a device of its own, but its port
+  # stays visible on the controller it is cabled to.
+  if [[ -n ${canon[$name]:-} && ${canon[$name]} != $name ]]
+  then
+    if [[ $name == *.* ]]
+    then
+      parent=${name%.*}
+    else
+      parent=usb${name%%-*}
+    fi
+    parent=${canon[$parent]:-$parent}
+    # Only the uplink of a hub (a root port) is shown; chips below are folded
+    [[ $parent == usb* ]] && stubs[$parent]+="${stubs[$parent]:+ }$name"
+    continue
+  fi
   if [[ $name == *.* ]]
   then
     parent=${name%.*}
@@ -653,6 +666,13 @@ then
         __lsusb_portnum $c
         at[$REPLY]=$c
       done
+      local -A stub_of
+      for c in ${(s: :)stubs[$node]}
+      do
+        __lsusb_portnum $c
+        at[$REPLY]=$c
+        stub_of[$REPLY]=$c
+      done
       slots=(${(on)${(k)at}})
     else
       # Folded hubs have no physical labels in the kernel: number the
@@ -673,6 +693,16 @@ then
         last=("├─ " "│  ")
       fi
       c=${at[$n]:-}
+      if [[ -n ${stub_of[$n]:-} ]]
+      then
+        # This port carries one half of a hub shown elsewhere
+        local cn=${canon[$c]} cport
+        __lsusb_portnum $cn
+        cport=$REPLY
+        __lsusb_short $cn
+        prow+=("e${sep}${prefix}${child_prefix}${last[1]}port ${n} ${sep}"$'\u21b3'" ${REPLY} (USB 3 half, see port ${cport} of ${${f_ctrl[usb${cn%%-*}]:t}#0000:})${sep}"$'\t\t\t\t')
+        continue
+      fi
       if [[ -z $c ]]
       then
         prow+=("e${sep}${prefix}${child_prefix}${last[1]}port ${n} ${sep}-${sep}"$'\t\t\t\t')
