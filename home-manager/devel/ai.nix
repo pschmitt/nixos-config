@@ -938,24 +938,6 @@ in
         context = builtins.readFile ./CONTEXT.md;
         web.enable = false;
         enableMcpIntegration = true;
-        settings = {
-          provider = {
-            gpu-vm-vllm = {
-              name = "GPU VM vLLM (wiit-edge-002 2×A100)";
-              npm = "@ai-sdk/openai-compatible";
-              api = "http://localhost:8000/v1";
-              models = {
-                "Qwen/Qwen2.5-Coder-32B-Instruct" = {
-                  id = "Qwen/Qwen2.5-Coder-32B-Instruct";
-                  name = "Qwen2.5-Coder-32B-Instruct (vLLM)";
-                  tool_call = true;
-                  attachment = false;
-                  reasoning = false;
-                };
-              };
-            };
-          };
-        };
       };
 
       github-copilot-cli = {
