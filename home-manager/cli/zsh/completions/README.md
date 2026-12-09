@@ -94,7 +94,10 @@ every host build. Candidates are recorded with their prefix (`-HUP`, not
 Completers that ask a live system (kubectl, rbw) get a stand-in from
 `completionTestStubs.<command>` (a script on PATH); real programs they call
 go in `completionTestPackages` (`fzf` for `kubectl::context-guess`). The
-sandbox has only the build tools (coreutils, grep, sed, ...) otherwise. The private kubectl stub
+sandbox has only the build tools (coreutils, grep, sed, ...) otherwise.
+Completers that read local files take their path from a variable
+(`IPMI_CONFIG_DIR`, `ANSIBLE_ROFL_INVENTORY`); `completionTestEnv` sets it
+to fixtures in the test shell. The private kubectl stub
 also returns `context=<--context value>` as a candidate, so a test can check
 that a context with spaces or an emoji reaches kubectl as one word.
 
@@ -135,6 +138,18 @@ know only costs the prebuilt dump (the shell falls back), it breaks nothing.
   that is a context name.
 - `_kubectl_in_context` resolves the fuzzy first argument of `kcc`/`kw::in-context`
   with `kubectl::context-guess` before completing the rest.
+
+## Writing `_arguments` completers
+
+- An action that calls a function with arguments (`1:cluster:_edge_inventory
+  clusters`) gets compadd options inserted *before* those arguments
+  (`_edge_inventory -J -default- clusters`). Take the mode from the last
+  argument (`${@[-1]}`), not from `$1`.
+- After a `'*:: :->rest'` state, `words` starts at the first positional
+  argument, so it still holds the ones declared before (`1:cluster:...`).
+  To complete the rest as another command, `_zpl_complete_as CMD` (it
+  replaces `words[1]`); for a command line of its own, `shift words;
+  (( CURRENT-- )); _normal`.
 
 ## Checking by hand
 

@@ -132,6 +132,9 @@ let
     builtin autoload -Uz -w ${cfg.functionDigest}/fpath.zwc
     autoload -Uz compinit && compinit -u -D
     path=(${stubs}/bin $path)
+    ${lib.concatStringsSep "\n    " (
+      lib.mapAttrsToList (n: v: "export ${n}=${lib.escapeShellArg v}") cfg.completionTestEnv
+    )}
   '';
   testCases = pkgs.writeText "zsh-completion-test-cases.zsh" (
     lib.concatStrings (
@@ -255,6 +258,15 @@ in
       description = ''
         Real programs on PATH while the tests run, for completers and the
         functions they call (kubectl::context-guess needs fzf).
+      '';
+    };
+    completionTestEnv = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = lib.literalExpression ''{ IPMI_CONFIG_DIR = "''${fixtures}/ipmi"; }'';
+      description = ''
+        Environment of the test shell: point completers that read local
+        files (configs, inventories) at fixtures.
       '';
     };
     completionTestFpath = lib.mkOption {
