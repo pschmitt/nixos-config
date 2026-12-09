@@ -15,6 +15,7 @@
     ./hardware-configuration.nix
     ./home-manager.nix
     ./hypruse-remote.nix
+    ./jbod.nix
     ./memory-snapshot.nix
     ./monit.nix
     ./networking.nix
