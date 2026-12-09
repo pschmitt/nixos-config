@@ -7,7 +7,11 @@
       enable = true;
       handoffAnimation = true;
       awayCursorIndicator = true;
-      settings.interface.handoff_animation_style = "edge-pulse";
+      settings = {
+        interface.handoff_animation_style = "edge-pulse";
+        # lan-mouse's release chord: all four left modifiers bring the keyboard home.
+        hotkeys.home = "LeftCtrl+LeftShift+LeftSuper+LeftAlt";
+      };
       peers.ge2 = {
         address = "ge2.${config.domains.vpn}:4242";
         position = [
