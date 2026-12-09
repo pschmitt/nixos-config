@@ -19,6 +19,13 @@ or connected to another device (one connection at a time): ask the user to
 switch it on, then check with `bluetoothctl --timeout 15 scan on` that it
 shows up by name before retrying.
 
+Any host with the label-printer feature can print: fnuc, ge2, gk4 and the
+other desktops. If the signal from the current host is weak (scan RSSI below
+about -85 dBm) or it cannot reach the printer, scan from the others over SSH
+and print from the one with the best RSSI. Copy the PNG over first
+(`scp`), and never SSH into the host you are on. Laptops may be asleep or
+away; skip the ones that do not answer.
+
 printlabel's status output names the loaded tape (`Tape width`, `Tape
 background`, `Tape foreground`); trust it over memory. Ask which tape is
 loaded only if the printer is not reachable yet. On black tape the printer prints white: keep the
