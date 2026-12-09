@@ -2,6 +2,21 @@
   pkgs,
   ...
 }:
+let
+  jbod = pkgs.writeShellApplication {
+    name = "jbod";
+    runtimeInputs = [
+      pkgs.cryptsetup
+      pkgs.gnugrep
+      pkgs.hdparm
+      pkgs.lvm2
+      pkgs.mdadm
+      pkgs.systemd
+      pkgs.util-linux
+    ];
+    text = builtins.readFile ./scripts/jbod.sh;
+  };
+in
 {
   imports = [ ./jbod-disk-config.nix ];
 
@@ -14,6 +29,8 @@
       ARRAY /dev/md/jbod metadata=1.2 UUID=7e54bc83:4a547d92:0890d052:754ece64
     '';
   };
+
+  environment.systemPackages = [ jbod ];
 
   # Unlocked on demand as a dependency of the /mnt/jbod/* automounts
   # (x-systemd.requires in ./jbod-disk-config.nix), never at boot. Reuses the
