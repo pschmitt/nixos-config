@@ -40,8 +40,7 @@ needed.
 
 - "cable label for X": a cable flag label, `[logo] TEXT  <wrap zone>  [logo] TEXT`,
   with a simple matching icon (USB trident, network, power, ...) in front of
-  the text. Build it as a custom image (below); the first one is
-  `~/Documents/labels/acasis-usb-hub/` and can serve as a template.
+  the text. Generate it with `scripts/cable-label.py` (below).
 - "netbox label for X": vertical by default, `printlabel --netbox <query> --vertical`
   (simple layout: QR code and asset tag). Add `--long` only when asked for
   name and serial too.
@@ -75,10 +74,19 @@ tape axis, the width is the label length.
 - Look at a scaled-up preview (`magick x.png -scale 300% preview.png`, then
   Read it) before printing.
 
-Cable flag label: `[logo] TEXT  <wrap zone>  [logo] TEXT`. The wrap zone is
-the blank middle that goes around the cable (about 16 mm for USB cables;
-small tick marks at its edges help). The two halves are stuck back to back,
-and a plain repetition reads correctly from both sides.
+## Cable labels
 
-Keep label sources under `~/Documents/labels/<topic>/` (SVG, PNG, PDF) so
-they can be reprinted. Example: `~/Documents/labels/acasis-usb-hub/`.
+```sh
+<skill dir>/scripts/cable-label.py 'USB HUB' -i usb -o <scratch>/usb-hub -p
+printlabel --image <scratch>/usb-hub.png --count 3
+```
+
+It writes `.svg` and `.png` (with `-p` a scaled `-preview.png` to Read and
+check first). Icons: `usb`, `network`, `power`, `none`; add more to `ICONS`
+in the script (drawn in a 20 x 10 box). `-w` sets the wrap zone (default
+16 mm, enough for USB cables), `-s` the font size in mm.
+
+Layout: `[icon] TEXT  <wrap zone>  [icon] TEXT`. Wrap the blank middle
+(between the tick marks) around the cable and stick the halves back to back;
+a plain repetition reads correctly from both sides. Labels are regenerated
+on demand, so write them to the scratch space, not to the home directory.
