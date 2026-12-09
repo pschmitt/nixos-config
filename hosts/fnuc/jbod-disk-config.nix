@@ -31,7 +31,7 @@ let
       partitions.data = {
         size = "100%";
         content = {
-          type = "mdadm";
+          type = "mdraid";
           name = "jbod";
         };
       };
