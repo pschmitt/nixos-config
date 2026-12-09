@@ -7,6 +7,7 @@ let
     name = "jbod";
     runtimeInputs = [
       pkgs.cryptsetup
+      pkgs.gawk
       pkgs.gnugrep
       pkgs.hdparm
       pkgs.lvm2

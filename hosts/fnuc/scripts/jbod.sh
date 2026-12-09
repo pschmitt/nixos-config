@@ -8,18 +8,66 @@ MAPPER_DEV=/dev/mapper/jbod
 VG=data
 MOUNT_BASE=/mnt/jbod
 
+# Colors only on a terminal, and never with NO_COLOR set (no-color.org).
+# Separate sets for stdout and stderr, so that redirecting one of them does
+# not leak escape codes into a file or pipe.
+use_color() {
+  [[ -t "$1" && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != "dumb" ]]
+}
+
+RST='' BOLD='' DIM='' RED='' GREEN='' YELLOW='' BLUE='' CYAN=''
+if use_color 1
+then
+  RST=$'\e[0m' BOLD=$'\e[1m' DIM=$'\e[2m' RED=$'\e[31m' GREEN=$'\e[32m'
+  YELLOW=$'\e[33m' BLUE=$'\e[34m' CYAN=$'\e[36m'
+fi
+
+ERST='' EBOLD='' ERED='' ECYAN=''
+if use_color 2
+then
+  ERST=$'\e[0m' EBOLD=$'\e[1m' ERED=$'\e[31m' ECYAN=$'\e[36m'
+fi
+
+# Progress and errors go to stderr, results to stdout.
+info() {
+  printf '%s::%s %s\n' "${ECYAN}${EBOLD}" "$ERST" "$*" >&2
+}
+
+err() {
+  printf '%sERROR:%s %s\n' "${ERED}${EBOLD}" "$ERST" "$*" >&2
+}
+
+ok() {
+  printf '%s✔%s %s\n' "${GREEN}${BOLD}" "$RST" "$*"
+}
+
+header() {
+  printf '%s%s%s\n' "${BLUE}${BOLD}" "$*" "$RST"
+}
+
+# Print a "label value" line with the value colored by its meaning.
+kv() {
+  local label="$1"
+  local value="$2"
+  local color="$3"
+
+  printf '  %-12s %s%s%s\n' "$label" "$color" "$value" "$RST"
+}
+
 usage() {
   cat <<EOF
-Usage: $(basename "$0") COMMAND
+${BOLD}Usage:${RST} $(basename "$0") COMMAND
 
-Commands:
-  status         Show the state of every layer (default)
-  attach         Assemble the array and unlock LUKS (no mounting)
-  mount          Attach and mount all volumes
-  unmount        Unmount all volumes (automounts keep waiting)
-  detach         Unmount, deactivate LVM, close LUKS, stop the array and
+${BOLD}Commands:${RST}
+  ${CYAN}status${RST}         Show the state of every layer (default)
+  ${CYAN}attach${RST}         Assemble the array and unlock LUKS (no mounting)
+  ${CYAN}mount${RST}          Attach and mount all volumes
+  ${CYAN}unmount${RST}        Unmount all volumes (automounts keep waiting)
+  ${CYAN}detach${RST}         Unmount, deactivate LVM, close LUKS, stop the array and
                  spin the disks down: safe to power off the enclosure
-  -h, --help     Show this help
+  ${CYAN}-h, --help${RST}     Show this help
+
+Set NO_COLOR to disable colors.
 EOF
 }
 
@@ -72,14 +120,14 @@ assemble() {
     return 0
   fi
 
-  printf 'Assembling the array...\n' >&2
+  info 'Assembling the array...'
 
   # Normally udev assembles the array when the disks appear; this covers
   # disks that were present before the array was configured. The ARRAY line
   # in mdadm.conf names it.
   if ! mdadm --assemble "$MD_DEV" >&2
   then
-    printf 'Could not assemble the array: is the JBOD powered on?\n' >&2
+    err 'Could not assemble the array: is the JBOD powered on?'
     return 1
   fi
 }
@@ -89,11 +137,12 @@ cmd_attach() {
 
   if [[ ! -e "$MAPPER_DEV" ]]
   then
-    printf 'Unlocking LUKS...\n' >&2
+    info 'Unlocking LUKS...'
     systemctl start "$CRYPT_UNIT" || return 1
   fi
 
   udevadm settle --timeout=30
+  info "Activating LVM volume group ${VG}..."
   vgchange --activate y "$VG" >&2 || return 1
 }
 
@@ -131,7 +180,7 @@ cmd_detach() {
 
   if ! array_present
   then
-    printf 'Array is not assembled, nothing to detach.\n'
+    ok 'Array is not assembled, nothing to detach.'
     return 0
   fi
 
@@ -143,19 +192,36 @@ cmd_detach() {
     systemctl stop "$unit" || true
   done < <(automount_units)
 
+  info 'Unmounting volumes...'
   cmd_unmount || {
-    printf 'Could not unmount all volumes (busy?). Aborting.\n' >&2
+    err 'Could not unmount all volumes (busy?). Aborting.'
     restart_automounts
     return 1
   }
 
+  info "Deactivating LVM volume group ${VG}..."
   vgchange --activate n "$VG" >&2 || {
+    err "Could not deactivate ${VG}. Aborting."
     restart_automounts
     return 1
   }
-  systemctl stop "$CRYPT_UNIT" || return 1
-  mdadm --stop "$MD_DEV" >&2 || return 1
+
+  info 'Locking LUKS...'
+  systemctl stop "$CRYPT_UNIT" || {
+    err 'Could not close LUKS. Aborting.'
+    restart_automounts
+    return 1
+  }
+
+  info 'Stopping the array...'
+  mdadm --stop "$MD_DEV" >&2 || {
+    err 'Could not stop the array. Aborting.'
+    restart_automounts
+    return 1
+  }
   sync
+
+  info 'Spinning the disks down...'
 
   for disk in "${disks[@]}"
   do
@@ -163,7 +229,7 @@ cmd_detach() {
   done
 
   restart_automounts
-  printf 'Detached: it is safe to power off the JBOD.\n'
+  ok "Detached: it is safe to power off the JBOD."
 }
 
 restart_automounts() {
@@ -175,29 +241,63 @@ restart_automounts() {
   done < <(automount_units)
 }
 
+array_state_color() {
+  case "$1" in
+    clean|active) printf '%s' "$GREEN" ;;
+    *degraded*|*recovering*|*resyncing*|*reshaping*|*checking*)
+      printf '%s' "$YELLOW" ;;
+    *) printf '%s' "$RED" ;;
+  esac
+}
+
 cmd_status() {
   local unit
+  local name
+  local state
+  local detail
+  local raid
+  local active
 
-  printf '== array\n'
+  header 'Array'
   if array_present
   then
-    mdadm --detail "$MD_DEV" | grep -E 'State :|Active Devices|Working Devices'
+    detail="$(mdadm --detail "$MD_DEV")"
+    state="$(awk -F' : ' '/^ *State :/ { sub(/ +$/, "", $2); print $2 }' <<< "$detail")"
+    raid="$(awk -F' : ' '/^ *Raid Devices :/ { print $2 }' <<< "$detail")"
+    active="$(awk -F' : ' '/^ *Active Devices :/ { print $2 }' <<< "$detail")"
+
+    kv state "$state" "$(array_state_color "$state")"
+    if [[ "$active" == "$raid" ]]
+    then
+      kv devices "${active}/${raid} active" "$GREEN"
+    else
+      kv devices "${active}/${raid} active" "${RED}${BOLD}"
+    fi
   else
-    printf 'not assembled\n'
+    kv state 'not assembled' "$DIM"
   fi
 
-  printf '== luks\n'
+  header 'LUKS'
   if [[ -e "$MAPPER_DEV" ]]
   then
-    printf 'unlocked (%s)\n' "$MAPPER_DEV"
+    kv state "unlocked ${DIM}(${MAPPER_DEV})" "$GREEN"
   else
-    printf 'locked\n'
+    kv state locked "$DIM"
   fi
 
-  printf '== volumes\n'
+  header 'Volumes'
   while read -r unit
   do
-    printf '%-28s %s\n' "${unit%.mount}" "$(systemctl is-active "$unit")"
+    name="${unit%.mount}"
+    name="${name#mnt-jbod-}"
+    state="$(systemctl is-active "$unit")"
+
+    case "$state" in
+      active) kv "$name" mounted "$GREEN" ;;
+      inactive) kv "$name" 'not mounted' "$DIM" ;;
+      activating|deactivating|reloading) kv "$name" "$state" "$YELLOW" ;;
+      *) kv "$name" "$state" "${RED}${BOLD}" ;;
+    esac
   done < <(mount_units)
 }
 
@@ -214,7 +314,7 @@ main() {
       "cmd_$cmd"
       ;;
     *)
-      printf 'Unknown command: %s\n' "$cmd" >&2
+      err "Unknown command: ${cmd}"
       usage >&2
       return 2
       ;;
