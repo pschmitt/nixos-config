@@ -14,7 +14,16 @@ all flags). Hosts get BlueZ and printlabel from
 Before printing, ask the user to switch the printer on: printlabel can wake a
 sleeping printer, not a powered-off one. Pair it once per host
 (`bluetoothctl`, then `scan on`, `pair <MAC>`, `trust <MAC>`); after that
-printlabel finds it by itself.
+printlabel finds it by itself. It shows up in a scan without a name as
+`98:6E:E8:47:C9:A3`. `pair` failing with `ConnectionAttemptFailed` means the
+printer is asleep, off, or still connected to another host (it takes one
+connection at a time). Pipe `bluetoothctl` with a pause
+(`{ echo 'pair <MAC>'; sleep 20; echo quit; } | bluetoothctl`); a bare
+`printf 'pair …' | bluetoothctl` exits before pairing finishes.
+
+Ask which tape is loaded. On black tape the printer prints white: keep the
+image black on white (inked pixels come out white), do not `--invert`. Only
+QR codes need `--black`, so the modules stay dark for scanners.
 
 On hosts with a private zsh wrapper, `printlabel` is a function that adds the
 NetBox token; use `command printlabel` or the plain binary when NetBox is not
