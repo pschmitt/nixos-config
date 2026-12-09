@@ -202,6 +202,18 @@ Rules:
 - If a device intentionally deviates from its type because of a real physical
   difference, document the reason in the device comments or description.
 
+## USB Cabling
+
+- Cable every USB device on a hub to the hub's data port (front port such
+  as `usb-a-1`) and terminate it on a `USB` interface (type `other`) on the
+  device. Add that interface to the device type if it is missing.
+- Never cable a hub's power outlet to a device's power port, even for a
+  device that only charges there: it splits the hub's ports across two
+  object types. Keep the device's own power port uncabled.
+- Hub port numbers are the physical labels. Do not derive them from the
+  kernel's USB topology (bus-port paths); ask the user or record the mapping
+  once confirmed (as in the hub's device comments).
+
 ## Asset Tags
 
 Asset tags use this format:
