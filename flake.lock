@@ -331,11 +331,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796810449,
-        "narHash": "sha256-xIFuimhJjDe34rpvjcZsrbsKTyyjB0Mufckvpc6k9eE=",
+        "lastModified": 1796813027,
+        "narHash": "sha256-DSUZJHDpWwJZaqZ3FjtxtqTldQIihbzV4HE8t9kYNZs=",
         "owner": "pschmitt",
         "repo": "console",
-        "rev": "3c2c1e4cb1686c97b33507406a075c5d7af2c31c",
+        "rev": "61b8b0f377f13de1153b35f6a9ef617f385ddbe2",
         "type": "github"
       },
       "original": {
@@ -1614,11 +1614,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796810568,
-        "narHash": "sha256-E+Jo6UGg3UV0j8ZsHCCDxVhHPBk31fNNdi95TesLMJo=",
+        "lastModified": 1796813142,
+        "narHash": "sha256-AOUCXKHVA/iGeqZAXxNMdSlD5YalZSuZrCRyszAi05o=",
         "owner": "pschmitt",
         "repo": "luks-ssh-unlock",
-        "rev": "7452b55dc4debcb00a062f70f729431d5fb5ca9a",
+        "rev": "7d33c771cbabc0fcef470a4d756e61355cb381be",
         "type": "github"
       },
       "original": {
@@ -1961,11 +1961,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796811293,
-        "narHash": "sha256-nf39v2lx8Y0A9u2Ue4HcXabRGu6FOnmXgxu4ZF/bj/o=",
+        "lastModified": 1796813144,
+        "narHash": "sha256-76p6wWJq5nxsEbskKZ18et90d4l8vev5EPM2OCywIUg=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "792fc00075b9348a3f7c3e8f2328600313d7c350",
+        "rev": "998020cae7fd5b56f8e6ac8a99420370105a4ddf",
         "type": "github"
       },
       "original": {
