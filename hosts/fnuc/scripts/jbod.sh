@@ -290,7 +290,8 @@ cmd_status() {
   do
     name="${unit%.mount}"
     name="${name#mnt-jbod-}"
-    state="$(systemctl is-active "$unit")"
+    # is-active exits non-zero for anything but active.
+    state="$(systemctl is-active "$unit" || true)"
 
     case "$state" in
       active) kv "$name" mounted "$GREEN" ;;
