@@ -11,7 +11,7 @@ let
   ]);
 in
 (writeScriptBin "pycolumn" ''
-  #!${python}/bin/python3
+  #!${python}/bin/python3 -I
   ${builtins.readFile ./pycolumn.py}
 '')
 // {
