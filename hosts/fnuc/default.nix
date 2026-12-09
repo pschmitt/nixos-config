@@ -1,5 +1,6 @@
 {
   imports = [
+    ../../profiles/features/label-printer.nix
     ../../profiles/features/network/ha-sshfs.nix
     ../../services/headless-browsers/browser-daemon.nix
     ../../profiles/specializations/homelab-server

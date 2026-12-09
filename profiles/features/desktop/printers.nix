@@ -1,14 +1,7 @@
-{
-  inputs,
-  pkgs,
-  ...
-}:
+{ pkgs, ... }:
 
 {
-  # Brother PT3000BT label printer
-  environment.systemPackages = [
-    inputs.printlabel.packages.${pkgs.stdenv.hostPlatform.system}.default
-  ];
+  imports = [ ../label-printer.nix ];
 
   services.printing = {
     enable = true;
