@@ -8,6 +8,9 @@ ShellRoot {
 
     property var handoff: null
     property var away: null
+    // "LeftCtrl+LeftShift+LeftSuper+LeftAlt" shown as "Ctrl+Shift+Super+Alt".
+    readonly property string homeHotkey: (Quickshell.env("MICKEY_HOME_HOTKEY") ?? "")
+        .replace(/\bLeft(?=Ctrl|Shift|Super|Alt)/g, "")
     property real progress: 1
     property string lastEvent: ""
 
@@ -548,7 +551,7 @@ ShellRoot {
             readonly property var point: root.away
             screen: modelData
             visible: point?.monitor === modelData.name
-            implicitWidth: 28
+            implicitWidth: awayLabel.implicitWidth + 16
             implicitHeight: 19
             anchors { top: true; left: true }
             margins {
@@ -573,12 +576,26 @@ ShellRoot {
                 border.color: "#baa3e8"
                 border.width: 1
 
-                Text {
+                Row {
+                    id: awayLabel
                     anchors.centerIn: parent
-                    text: "zZ"
-                    color: "#f1e6ff"
-                    font.pixelSize: 11
-                    font.bold: true
+                    spacing: 6
+
+                    Text {
+                        text: "zZ"
+                        color: "#f1e6ff"
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+
+                    // The hotkey that brings the keyboard and mouse home.
+                    Text {
+                        visible: root.homeHotkey !== ""
+                        text: root.homeHotkey
+                        color: "#ffd479"
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
                 }
             }
         }

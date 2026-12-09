@@ -118,6 +118,12 @@ in
 
         Service = {
           ExecStart = "${lib.getExe pkgs.quickshell} -p ${./mickey-handoff.qml}";
+          # Shown next to the away cursor; Mickey's default is the next-PC hotkey + 0.
+          Environment = [
+            "MICKEY_HOME_HOTKEY=${
+              cfg.settings.hotkeys.home or "${cfg.settings.hotkeys.next or "AltGr+RightShift"}+0"
+            }"
+          ];
           Restart = "on-failure";
         };
 
