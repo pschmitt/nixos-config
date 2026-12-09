@@ -36,13 +36,23 @@ On hosts with a private zsh wrapper, `printlabel` is a function that adds the
 NetBox token; use `command printlabel` or the plain binary when NetBox is not
 needed.
 
+## Shorthand and defaults
+
+- "cable label for X": a cable flag label, `[logo] TEXT  <wrap zone>  [logo] TEXT`,
+  with a simple matching icon (USB trident, network, power, ...) in front of
+  the text. Build it as a custom image (below); the first one is
+  `~/Documents/labels/acasis-usb-hub/` and can serve as a template.
+- "netbox label for X": vertical by default, `printlabel --netbox <query> --vertical`
+  (simple layout: QR code and asset tag). Add `--long` only when asked for
+  name and serial too.
+
 ## Simple labels
 
 ```sh
 printlabel 'USB HUB'                 # text, uppercase gets the bigger font
 printlabel --count 3 'USB HUB'
 printlabel --qr 'https://…' 'text'
-printlabel --netbox <query>          # asset label, see the netbox skill
+printlabel --netbox <query> --vertical  # asset label, see the netbox skill
 printlabel --preview …               # show it first, then ask
 ```
 
