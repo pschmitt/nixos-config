@@ -11,14 +11,35 @@ let
   backend = config.virtualisation.oci-containers.backend;
   # renovate: datasource=docker depName=ghcr.io/opentodoapp/opentodo depType=automerge
   version = "1.17.2";
+  unit = config.virtualisation.oci-containers.containers.opentodo.serviceName;
+  # `pull = "always"` makes every (re)start take a few seconds before the port
+  # is open. Monit runs the check right after restarting the unit, so without
+  # a grace period one failed check restarts the unit forever.
+  startupGraceSeconds = 60;
   healthCheck = pkgs.writeShellApplication {
     name = "opentodo-health-check";
-    runtimeInputs = [ pkgs.curl ];
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.systemd
+    ];
     text = ''
-      status=$(curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' \
+      if status=$(curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' \
         --header 'X-Forwarded-For: 127.0.0.1' \
-        http://127.0.0.1:${toString port}/healthz)
-      [[ "$status" == 200 ]]
+        http://127.0.0.1:${toString port}/healthz) && [[ "$status" == 200 ]]
+      then
+        exit 0
+      fi
+
+      active_since=$(systemctl show --property=ActiveEnterTimestamp --value ${unit}.service)
+      if [[ -n "$active_since" ]] &&
+        (( $(date +%s) - $(date --date "$active_since" +%s) < ${toString startupGraceSeconds} ))
+      then
+        echo "${unit} started less than ${toString startupGraceSeconds}s ago, still starting" >&2
+        exit 0
+      fi
+
+      exit 1
     '';
   };
 in
@@ -55,7 +76,7 @@ in
     hosts = [ host ];
     monitoring = {
       program = lib.getExe healthCheck;
-      restart.systemdUnit = config.virtualisation.oci-containers.containers.opentodo.serviceName;
+      restart.systemdUnit = unit;
     };
   };
 }
