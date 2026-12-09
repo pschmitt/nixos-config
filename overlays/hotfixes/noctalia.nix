@@ -1,13 +1,11 @@
 # Patch bundle consumed by ../noctalia.nix at explicit positions so the
 # original interleaving with feature patches is preserved.
-# Reviewed 2026-11-12 against Noctalia c2573248a89470383e41b8e1ac432424691cbc1f
-# and Nixpkgs f4a03c008967841f2a0b3cb7c436fc6fc31671f6. The patched package builds.
-# These are local fixes with no upstream issue recorded yet. Remove each when
-# the pinned source implements the corresponding correction.
+# Reviewed 2026-12-09 against Noctalia v5.7.0. Dropped the sharp-image patch:
+# upstream now decodes images at their drawn size (230768446). The keyboard and
+# capture code is still uncorrected upstream. These are local fixes with no
+# upstream issue recorded yet. Remove each when the pinned source implements the
+# corresponding correction.
 {
-  # Render plugin images at their device-pixel size without unwanted blur.
-  sharpImages = ../patches/noctalia/0002-sharp-ui-image.patch;
-
   keyboardAndCapture = [
     # Select the physical main keyboard and recover its layout after IPC startup.
     ../patches/noctalia/0005-hyprland-main-keyboard-layout.patch

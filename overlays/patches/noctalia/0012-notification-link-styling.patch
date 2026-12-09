@@ -43,23 +43,8 @@ index 000000000..64cc3ce46
 +    return result;
 +  }
 +}
-diff --git a/lib/render/text/cairo_text_renderer.cpp b/lib/render/text/cairo_text_renderer.cpp
-index ecc01ff..e3e3676 100644
---- a/lib/render/text/cairo_text_renderer.cpp
-+++ b/lib/render/text/cairo_text_renderer.cpp
-@@ -988,7 +988,9 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
-
-   PangoLayout* layout =
-       buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, maxLines, align, ellipsize, useMarkup);
--  const bool tinted = !containsColorGlyph(layout);
-+  // Foreground spans need RGBA: the A8 path discards their colors.
-+  const bool tinted = !(useMarkup && text.find("foreground=") != std::string_view::npos)
-+      && !containsColorGlyph(layout);
-   if (tinted) {
-     key.colorRgba = 0U;
-   }
 diff --git a/src/shell/control_center/tabs/notifications_tab.cpp b/src/shell/control_center/tabs/notifications_tab.cpp
-index 0f886e9..f1bbfde 100644
+index 30b68f3de..080590e91 100644
 --- a/src/shell/control_center/tabs/notifications_tab.cpp
 +++ b/src/shell/control_center/tabs/notifications_tab.cpp
 @@ -7,6 +7,7 @@
@@ -70,7 +55,7 @@ index 0f886e9..f1bbfde 100644
  #include "net/uri.h"
  #include "notification/notification.h"
  #include "notification/notification_display_name.h"
-@@ -598,7 +599,8 @@ namespace {
+@@ -605,7 +606,8 @@ namespace {
          m_summary->setText("");
        } else {
          m_summary->setVisible(true);
@@ -80,7 +65,7 @@ index 0f886e9..f1bbfde 100644
          m_summary->setMaxWidth(metrics.cardTextWidth);
          m_summary->setMaxLines(metrics.expanded ? kExpandedMaxLines : kSummaryMaxLines);
          m_summary->measure(renderer);
-@@ -609,7 +611,8 @@ namespace {
+@@ -616,7 +618,8 @@ namespace {
          m_body->setText("");
        } else {
          m_body->setVisible(true);
@@ -91,7 +76,7 @@ index 0f886e9..f1bbfde 100644
          m_body->setMaxLines(metrics.expanded ? kExpandedMaxLines : kBodyMaxLines);
          m_body->measure(renderer);
 diff --git a/src/shell/notification/notification_toast.cpp b/src/shell/notification/notification_toast.cpp
-index f52c40f..3a15c14 100644
+index 46aaa0d9c..e297c4e3d 100644
 --- a/src/shell/notification/notification_toast.cpp
 +++ b/src/shell/notification/notification_toast.cpp
 @@ -11,6 +11,7 @@
@@ -116,7 +101,7 @@ index f52c40f..3a15c14 100644
 +            .configure = [](Label& label) { label.setUseMarkup(true); },
          })
      );
-
+ 
      if (bodyLines > 0 && !StringUtils::isBlank(body)) {
        textColumn->addChild(
            ui::label({
@@ -130,7 +115,7 @@ index f52c40f..3a15c14 100644
            })
        );
      }
-@@ -2781,12 +2784,13 @@ InputArea* NotificationToast::buildCard(
+@@ -2796,12 +2799,13 @@ InputArea* NotificationToast::buildCard(
            .width = textMaxWidth,
        },
        ui::label({
@@ -145,9 +130,9 @@ index f52c40f..3a15c14 100644
        })
    );
    std::unique_ptr<Flex> actionsRow;
-@@ -2930,13 +2934,14 @@ InputArea* NotificationToast::buildCard(
+@@ -2946,13 +2950,14 @@ InputArea* NotificationToast::buildCard(
    }
-
+ 
    auto body = ui::label({
 -      .text = displayBody,
 +      .text = notification::linkMarkup(displayBody),
@@ -160,3 +145,4 @@ index f52c40f..3a15c14 100644
 +      .configure = [](Label& label) { label.setUseMarkup(true); },
    });
    textColumn->addChild(std::move(body));
+ 

@@ -1,8 +1,8 @@
 diff --git a/lib/render/core/renderer.h b/lib/render/core/renderer.h
-index 717fefe..1400e44 100644
+index 179e0a14c..4210ca262 100644
 --- a/lib/render/core/renderer.h
 +++ b/lib/render/core/renderer.h
-@@ -119,6 +119,9 @@ public:
+@@ -143,6 +143,9 @@ public:
    ) {
      outSpans.clear();
    }
@@ -11,15 +11,15 @@ index 717fefe..1400e44 100644
 +                          TextEllipsize, bool, float, float) { return -1; }
    virtual TextMetrics measureGlyph(char32_t codepoint, float fontSize) = 0;
    virtual TextureManager& textureManager() = 0;
-   virtual float renderScale() const noexcept = 0;
+   // Shared off-thread image decoder; every file-backed Image loads through it. Null only in measurement stubs.
 diff --git a/lib/render/render_context.cpp b/lib/render/render_context.cpp
-index 1c4ead0..0cb412a 100644
+index 8965f564c..ccfef49ee 100644
 --- a/lib/render/render_context.cpp
 +++ b/lib/render/render_context.cpp
-@@ -267,6 +267,12 @@ void RenderContext::measureTextCursorStopsWrappedScaled(
-   m_textRenderer.measureCursorStopsWrapped(scale, text, fontSize, byteOffsets, maxWidth, outStops, font);
+@@ -276,6 +276,12 @@ std::unique_ptr<TextSelectionLayout> RenderContext::makeTextSelectionLayoutScale
+   );
  }
-
+ 
 +int RenderContext::textIndexAtScaled(float scale, std::string_view text, float fontSize, const TextFont& font,
 +                                     float maxWidth, int maxLines, TextAlign align, TextEllipsize ellipsize,
 +                                     bool markup, float x, float y) {
@@ -30,10 +30,10 @@ index 1c4ead0..0cb412a 100644
      float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
      std::vector<TextCharSpan>& outSpans, const TextFont& font
 diff --git a/lib/render/render_context.h b/lib/render/render_context.h
-index 13a5344..d11fee5 100644
+index 5331eb6ed..932653897 100644
 --- a/lib/render/render_context.h
 +++ b/lib/render/render_context.h
-@@ -76,6 +76,9 @@ private:
+@@ -88,6 +88,9 @@ private:
        float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
        std::vector<TextCharSpan>& outSpans, const TextFont& font
    );
@@ -41,16 +41,16 @@ index 13a5344..d11fee5 100644
 +                        float maxWidth, int maxLines, TextAlign align, TextEllipsize ellipsize,
 +                        bool markup, float x, float y);
    TextMetrics measureGlyphScaled(float scale, char32_t codepoint, float fontSize);
-
+ 
    bool makeCurrentNoSurface();
 diff --git a/lib/render/render_target.cpp b/lib/render/render_target.cpp
-index 199f136..cea1d15 100644
+index fefa82b75..75cf76778 100644
 --- a/lib/render/render_target.cpp
 +++ b/lib/render/render_target.cpp
-@@ -55,6 +55,12 @@ void ScaledRenderer::measureTextCharSpans(
-   m_context->measureTextCharSpansScaled(currentScale(), text, fontSize, byteOffsets, outSpans, font);
+@@ -77,6 +77,12 @@ void ScaledRenderer::measureTextCharSpans(
+   );
  }
-
+ 
 +int ScaledRenderer::textIndexAt(std::string_view text, float fontSize, const TextFont& font, float maxWidth,
 +                                int maxLines, TextAlign align, TextEllipsize ellipsize, bool markup, float x, float y) {
 +  assert(m_context != nullptr);
@@ -61,10 +61,10 @@ index 199f136..cea1d15 100644
    assert(m_context != nullptr && "ScaledRenderer measureGlyph without a bound RenderContext");
    return m_context->measureGlyphScaled(currentScale(), codepoint, fontSize);
 diff --git a/lib/render/render_target.h b/lib/render/render_target.h
-index 49d1715..95c3f3e 100644
+index d8fffa673..ca041c0e0 100644
 --- a/lib/render/render_target.h
 +++ b/lib/render/render_target.h
-@@ -53,6 +53,8 @@ public:
+@@ -61,6 +61,8 @@ public:
        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
        std::vector<TextCharSpan>& outSpans, const TextFont& font = {}
    ) override;
@@ -72,15 +72,15 @@ index 49d1715..95c3f3e 100644
 +                  int maxLines, TextAlign align, TextEllipsize ellipsize, bool markup, float x, float y) override;
    TextMetrics measureGlyph(char32_t codepoint, float fontSize) override;
    TextureManager& textureManager() override;
-   float renderScale() const noexcept override;
+   AsyncTextureCache* asyncTextureCache() noexcept override;
 diff --git a/lib/render/text/cairo_text_renderer.cpp b/lib/render/text/cairo_text_renderer.cpp
-index e3e3676..555c496 100644
+index d0412696e..a1836d1fd 100644
 --- a/lib/render/text/cairo_text_renderer.cpp
 +++ b/lib/render/text/cairo_text_renderer.cpp
-@@ -669,6 +669,36 @@ void CairoTextRenderer::measureCursorStopsWrapped(
-   g_object_unref(layout);
+@@ -776,6 +776,36 @@ std::unique_ptr<TextSelectionLayout> CairoTextRenderer::makeTextSelectionLayout(
+   );
  }
-
+ 
 +int CairoTextRenderer::textIndexAt(float scale, std::string_view text, float fontSize, const TextFont& font,
 +                                   float maxWidth, int maxLines, TextAlign align, TextEllipsize ellipsize,
 +                                   bool markup, float x, float y) {
@@ -115,28 +115,28 @@ index e3e3676..555c496 100644
      float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
      std::vector<TextCharSpan>& outSpans, const TextFont& font
 diff --git a/lib/render/text/cairo_text_renderer.h b/lib/render/text/cairo_text_renderer.h
-index 8a93329..fb667ca 100644
+index d7a9f14c2..2277129fb 100644
 --- a/lib/render/text/cairo_text_renderer.h
 +++ b/lib/render/text/cairo_text_renderer.h
-@@ -88,6 +88,10 @@ public:
+@@ -92,6 +92,10 @@ public:
        std::vector<TextCharSpan>& outSpans, const TextFont& font = {}
    );
-
+ 
 +  int textIndexAt(float scale, std::string_view text, float fontSize, const TextFont& font,
 +                  float maxWidth, int maxLines, TextAlign align, TextEllipsize ellipsize,
 +                  bool markup, float x, float y);
 +
+   // bufferScale is framebuffer pixels per logical pixel; zero uses contentScale.
    void draw(
        float contentScale, float surfaceWidth, float surfaceHeight, float x, float baselineY, std::string_view text,
-       float fontSize, const Color& color, const Mat3& transform, const TextFont& font = {}, float maxWidth = 0.0F,
 diff --git a/lib/ui/controls/label.cpp b/lib/ui/controls/label.cpp
-index 116b38c..ef9d853 100644
+index 779d102cd..e6f8b9219 100644
 --- a/lib/ui/controls/label.cpp
 +++ b/lib/ui/controls/label.cpp
 @@ -487,6 +487,15 @@ void Label::doArrange(Renderer& renderer, const LayoutRect& rect) {
    setSize(rect.width, rect.height > 0.0F ? rect.height : measured.height);
  }
-
+ 
 +int Label::textIndexAt(Renderer& renderer, float sceneX, float sceneY) const {
 +  float x = 0.0F, y = 0.0F;
 +  if (!visible() || !Node::mapFromScene(this, sceneX, sceneY, x, y)
@@ -150,24 +150,24 @@ index 116b38c..ef9d853 100644
    LayoutConstraints constraints;
    measureWithConstraints(renderer, constraints);
 diff --git a/lib/ui/controls/label.h b/lib/ui/controls/label.h
-index ec899d4..dc409a4 100644
+index 5f8ba7016..46a5bc5f9 100644
 --- a/lib/ui/controls/label.h
 +++ b/lib/ui/controls/label.h
-@@ -80,6 +80,7 @@ public:
-   LabelBaselineMode baselineMode() const noexcept { return m_baselineMode; }
-   float baselineOffset() const noexcept { return m_baselineOffset; }
+@@ -83,6 +83,7 @@ public:
    float textOriginX() const noexcept { return m_textNode->x(); }
+   bool useMarkup() const noexcept { return m_textNode->useMarkup(); }
+   int textMaxLines() const noexcept { return m_textNode->maxLines(); }
 +  [[nodiscard]] int textIndexAt(Renderer& renderer, float sceneX, float sceneY) const;
    float textWrapWidth() const noexcept { return m_textNode->maxWidth(); }
-
+ 
    void measure(Renderer& renderer);
 diff --git a/src/notification/link_markup.h b/src/notification/link_markup.h
-index 64cc3ce..7eeda99 100644
+index 64cc3ce46..7eeda991d 100644
 --- a/src/notification/link_markup.h
 +++ b/src/notification/link_markup.h
 @@ -5,6 +5,20 @@
  #include <string_view>
-
+ 
  namespace notification {
 +  inline std::string linkAt(std::string_view text, int index) {
 +    if (index < 0) return {};
@@ -187,10 +187,10 @@ index 64cc3ce..7eeda99 100644
    inline std::string linkMarkup(std::string_view text) {
      static const std::regex pattern(R"(https?://[^\s<>"']+)");
 diff --git a/src/shell/control_center/tabs/notifications_tab.cpp b/src/shell/control_center/tabs/notifications_tab.cpp
-index f1bbfde..3354361 100644
+index 080590e91..776980334 100644
 --- a/src/shell/control_center/tabs/notifications_tab.cpp
 +++ b/src/shell/control_center/tabs/notifications_tab.cpp
-@@ -624,14 +624,13 @@ namespace {
+@@ -631,14 +631,13 @@ namespace {
        m_actionsRow->setVisible(false);
        const auto links = item.kind == NotificationDisplayItemKind::GroupHeader
            ? std::vector<std::string>{} : notificationLinks(entry.notification);
@@ -212,10 +212,10 @@ index f1bbfde..3354361 100644
        if (item.kind != NotificationDisplayItemKind::GroupHeader
            && ((showHistoryActions && !entry.notification.actions.empty()) || !links.empty())) {
 diff --git a/src/shell/notification/notification_toast.cpp b/src/shell/notification/notification_toast.cpp
-index 3a15c14..cf95cdb 100644
+index e297c4e3d..aed0be732 100644
 --- a/src/shell/notification/notification_toast.cpp
 +++ b/src/shell/notification/notification_toast.cpp
-@@ -2608,21 +2608,6 @@ InputArea* NotificationToast::buildCard(
+@@ -2606,21 +2606,6 @@ InputArea* NotificationToast::buildCard(
    viewport->setAcceptedButtons(InputArea::buttonMask({BTN_LEFT, BTN_RIGHT}));
    wl_surface* const sourceSurface = outputInstance.surface->wlSurface();
    const std::string link = singleNotificationLink(entry.summary, entry.body);
@@ -236,9 +236,9 @@ index 3a15c14..cf95cdb 100644
 -  });
    viewport->setCursorShape(!link.empty() || hasNotificationAction(entry.actions, "default")
        ? WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER : WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
-
-@@ -2778,12 +2763,14 @@ InputArea* NotificationToast::buildCard(
-
+ 
+@@ -2793,12 +2778,14 @@ InputArea* NotificationToast::buildCard(
+ 
    const std::string displaySummary = StringUtils::trimLeadingBlankLines(entry.summary);
    const std::string displayBody = StringUtils::trimLeadingBlankLines(entry.body);
 +  Label* summaryLabel = nullptr;
@@ -252,15 +252,15 @@ index 3a15c14..cf95cdb 100644
            .text = notification::linkMarkup(displaySummary),
            .fontSize = summaryFontSize(scale),
            .fontWeight = FontWeight::Bold,
-@@ -2943,6 +2930,7 @@ InputArea* NotificationToast::buildCard(
+@@ -2959,6 +2946,7 @@ InputArea* NotificationToast::buildCard(
        .participatesInLayout = entry.toastBodyLines > 0 && !StringUtils::isBlank(displayBody),
        .configure = [](Label& label) { label.setUseMarkup(true); },
    });
 +  Label* bodyLabel = body.get();
    textColumn->addChild(std::move(body));
-
+ 
    if (actionsRow != nullptr) {
-@@ -3025,6 +3013,25 @@ InputArea* NotificationToast::buildCard(
+@@ -3040,6 +3028,25 @@ InputArea* NotificationToast::buildCard(
          })
      );
    }
@@ -285,21 +285,22 @@ index 3a15c14..cf95cdb 100644
 +  });
    cardRoot->layout(renderer);
    viewport->addChild(std::move(cardRoot));
-
+ 
 diff --git a/tests/cairo_text_renderer_test.cpp b/tests/cairo_text_renderer_test.cpp
-index e978de0..e922c00 100644
+index 95e0233c4..bf55746ac 100644
 --- a/tests/cairo_text_renderer_test.cpp
 +++ b/tests/cairo_text_renderer_test.cpp
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
+ #include "render/core/render_math.h"
  #include "render/text/cairo_text_renderer.h"
-+#include "notification/link_markup.h"
++#include "../src/notification/link_markup.h"
  #include "tests/test_check.h"
-
+ 
  #include <array>
-@@ -63,6 +64,32 @@ namespace {
-     TEST_CHECK(sameMetrics(hiA, hiB));
+@@ -123,6 +124,32 @@ namespace {
+     }
    }
-
+ 
 +  int notificationLinksCase(CairoTextRenderer& renderer) {
 +    const std::string plain = "α & <Go> https://one.example/long/path then https://two.example/path end";
 +    const std::string markup = notification::linkMarkup(plain);
@@ -327,12 +328,12 @@ index e978de0..e922c00 100644
 +
 +
  } // namespace
-
+ 
  int main() {
-@@ -71,5 +98,5 @@ int main() {
-
-   scaleKeyedCacheCase(renderer);
+@@ -133,5 +160,5 @@ int main() {
    wrappingBoundaryCase(renderer);
+   middleEllipsisSpacingCase(renderer);
+   fractionalScaleResizeStabilityCase();
 -  return 0;
 +  return notificationLinksCase(renderer);
  }

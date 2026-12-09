@@ -1,5 +1,5 @@
 diff --git a/src/app/application_plugins.cpp b/src/app/application_plugins.cpp
-index bcac6ba..38143ca 100644
+index cfcbf11b4..8e5795fb3 100644
 --- a/src/app/application_plugins.cpp
 +++ b/src/app/application_plugins.cpp
 @@ -125,6 +125,7 @@ void Application::reloadPluginPanels() {
@@ -11,19 +11,20 @@ index bcac6ba..38143ca 100644
                  .maxHeight = resolved.entry->panelMaxHeight,
                  .dismissOnOutsideClick = resolved.entry->panelDismissOnOutsideClick,
 diff --git a/src/scripting/plugin_manifest.cpp b/src/scripting/plugin_manifest.cpp
-index 91df9fc..6da794d 100644
+index ee07dc434..235d4a3b0 100644
 --- a/src/scripting/plugin_manifest.cpp
 +++ b/src/scripting/plugin_manifest.cpp
-@@ -461,6 +461,17 @@ namespace scripting {
-           if (const std::string placement = tableString(*entryTable, "placement"); !placement.empty()) {
+@@ -637,6 +637,18 @@ namespace scripting {
+             }
              entry.panelPlacementDefault = placement;
            }
-+          if (const auto fit = (*entryTable)["fit_content_width"]; fit) {
-+            if (!fit.is_boolean()) {
++          if (entryTable["fit_content_width"]) {
++            const auto* fit = entryTable["fit_content_width"].as_boolean();
++            if (fit == nullptr) {
 +              error = "panel entry '" + entry.id + "': fit_content_width must be a boolean";
 +              return false;
 +            }
-+            entry.panelFitContentWidth = fit.value_or(false);
++            entry.panelFitContentWidth = fit->get();
 +          }
 +          if (entry.panelFitContentWidth && entry.panelWidthFill) {
 +            error = "panel entry '" + entry.id + "': fit_content_width cannot be combined with width=fill";
@@ -33,23 +34,33 @@ index 91df9fc..6da794d 100644
              error = "panel entry '" + entry.id + R"(': width/height "fill" requires placement = "floating")";
              return false;
 diff --git a/src/scripting/plugin_manifest.h b/src/scripting/plugin_manifest.h
-index 29a9414..be4f705 100644
+index 160cdae03..b8eab0e79 100644
 --- a/src/scripting/plugin_manifest.h
 +++ b/src/scripting/plugin_manifest.h
-@@ -125,0 +126,2 @@ namespace scripting {
+@@ -123,6 +123,8 @@ namespace scripting {
+     // the size via the layer-shell dual-anchor + size-0 mechanism); the numeric
+     // value is ignored on that axis.
+     double panelWidth = 0.0;
 +    // Shrink a floating panel to its rendered tree; panelWidth is the cap.
 +    bool panelFitContentWidth = false;
+     double panelHeight = 0.0;
+     bool panelWidthFill = false;
+     bool panelHeightFill = false;
 diff --git a/src/shell/panel/plugin_panel.cpp b/src/shell/panel/plugin_panel.cpp
-index 2eae530..0274798 100644
+index 28db69410..f811e43c8 100644
 --- a/src/shell/panel/plugin_panel.cpp
 +++ b/src/shell/panel/plugin_panel.cpp
-@@ -65,2 +65,3 @@ PluginPanel::PluginPanel(scripting::PluginRuntimeContext context, PluginPanelOpt
+@@ -75,6 +75,7 @@ PluginPanel::PluginPanel(scripting::PluginRuntimeContext context, const PluginPa
+       m_settings(std::move(context.settings)), m_fileWatcher(context.fileWatcher), m_httpClient(context.httpClient),
+       m_clipboard(context.clipboard),
        m_preferredWidth(options.width > 0.0 ? static_cast<float>(options.width) : kDefaultPanelWidth),
 +      m_maxContentWidth(m_preferredWidth), m_fitContentWidth(options.fitContentWidth),
        m_preferredHeight(options.height > 0.0 ? static_cast<float>(options.height) : kDefaultPanelHeight),
-@@ -293,6 +294,20 @@ void PluginPanel::doLayout(Renderer& renderer, float width, float height) {
+       m_widthFill(options.widthFill), m_heightFill(options.heightFill), m_heightContent(options.heightContent),
+       m_maxContentHeight(static_cast<float>(options.maxHeight)), m_dismissOnOutsideClick(options.dismissOnOutsideClick),
+@@ -316,6 +317,20 @@ void PluginPanel::doLayout(Renderer& renderer, float width, float height) {
      m_reconciler.setScale(contentScale());
-     (void)m_reconciler.reconcile(*m_contentFlex, *m_tree, renderer);
+     m_reconciler.reconcile(*m_contentFlex, *m_tree, renderer);
      m_treeDirty = false;
 +    if (m_fitContentWidth && !m_persistent && m_shellConfig.placement == PanelPlacement::Floating) {
 +      const float padding = scaled(Style::panelPadding * 2.0F);
@@ -69,12 +80,18 @@ index 2eae530..0274798 100644
    m_flex->setSize(width, height);
    m_flex->layout(renderer);
 diff --git a/src/shell/panel/plugin_panel.h b/src/shell/panel/plugin_panel.h
-index 6daf7c0..783f400 100644
+index dfbe76057..01b35eab8 100644
 --- a/src/shell/panel/plugin_panel.h
 +++ b/src/shell/panel/plugin_panel.h
-@@ -39,0 +40 @@ struct PluginPanelOptions {
+@@ -37,6 +37,7 @@ struct PluginPanelOptions {
+   // only the fallback if the compositor never assigns one.
+   bool widthFill = false;
+   bool heightFill = false;
 +  bool fitContentWidth = false;
-@@ -143,6 +144,8 @@ private:
+   // Height follows the rendered tree, up to maxHeight.
+   bool heightContent = false;
+   double maxHeight = 0.0;
+@@ -153,6 +154,8 @@ private:
    bool m_hasOnIpc = false;
    bool m_hasOnIpcKnown = false;
    float m_preferredWidth;

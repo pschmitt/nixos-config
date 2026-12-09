@@ -1,26 +1,8 @@
---- a/lib/ui/controls/button.h
-+++ b/lib/ui/controls/button.h
-@@ -62,6 +62,9 @@
-   void setSelected(bool selected);
-   void setContentAlign(ButtonContentAlign align);
-   void setVariant(ButtonVariant variant);
-+  // Tints the button's own text/glyph ink, leaving the variant's background,
-+  // border, and hover/press animation untouched. Cleared with std::nullopt.
-+  void setContentColor(std::optional<ColorSpec> color);
-   void setCustomPalette(ButtonPalette customPalette);
-   void setSurfaceOpacity(float opacity);
-   void setOnClick(std::function<void()> callback);
-@@ -136,6 +139,7 @@
-   ButtonVariant m_variant = ButtonVariant::Default;
-   ButtonPalette m_palette;
-   std::optional<ButtonPalette> m_customPalette;
-+  std::optional<ColorSpec> m_contentColor;
-   Color m_displayedBg{};
-   Color m_displayedBorder{};
-   Color m_displayedLabel{};
+diff --git a/lib/ui/controls/button.cpp b/lib/ui/controls/button.cpp
+index 9aa14c92f..e5e281131 100644
 --- a/lib/ui/controls/button.cpp
 +++ b/lib/ui/controls/button.cpp
-@@ -300,6 +300,14 @@
+@@ -305,6 +305,14 @@ void Button::setControlHeight(float height) {
    setMaxHeight(pinned);
  }
  
@@ -35,9 +17,9 @@
  void Button::setOnClick(std::function<void()> callback) {
    m_onClick = std::move(callback);
    refreshInputAreaEnabled();
-@@ -642,6 +650,13 @@
-     targetBorder = resolveColorSpec(m_palette.normal.border);
-     targetLabel = resolveColorSpec(m_palette.normal.label);
+@@ -690,6 +698,13 @@ void Button::resolveVisualStateColors(Color& targetBg, Color& targetBorder, Colo
+   } else if (keyboardFocused) {
+     targetBorder = resolveColorSpec(focusRingColorSpec());
    }
 +
 +  // An explicit content color owns the ink in every interactive state, so a
@@ -49,9 +31,33 @@
  }
  
  void Button::applyVisualState() {
+diff --git a/lib/ui/controls/button.h b/lib/ui/controls/button.h
+index d47aafc13..dd5771ba5 100644
+--- a/lib/ui/controls/button.h
++++ b/lib/ui/controls/button.h
+@@ -61,6 +61,9 @@ public:
+   void setSelected(bool selected);
+   void setContentAlign(ButtonContentAlign align);
+   void setVariant(ButtonVariant variant);
++  // Tints the button's own text/glyph ink, leaving the variant's background,
++  // border, and hover/press animation untouched. Cleared with std::nullopt.
++  void setContentColor(std::optional<ColorSpec> color);
+   void setCustomPalette(ButtonPalette customPalette);
+   void setSurfaceOpacity(float opacity);
+   void setOnClick(std::function<void()> callback);
+@@ -143,6 +146,7 @@ private:
+   ButtonVariant m_variant = ButtonVariant::Default;
+   ButtonPalette m_palette;
+   std::optional<ButtonPalette> m_customPalette;
++  std::optional<ColorSpec> m_contentColor;
+   Color m_displayedBg{};
+   Color m_displayedBorder{};
+   Color m_displayedLabel{};
+diff --git a/src/scripting/ui/ui_tree_reconciler.cpp b/src/scripting/ui/ui_tree_reconciler.cpp
+index 39fb321a2..06229a5ab 100644
 --- a/src/scripting/ui/ui_tree_reconciler.cpp
 +++ b/src/scripting/ui/ui_tree_reconciler.cpp
-@@ -482,7 +482,7 @@
+@@ -594,7 +594,7 @@ namespace ui {
                                                                "visible",     "text",    "glyph",        "fontSize",
                                                                "glyphSize",   "variant", "contentAlign", "enabled",
                                                                "selected",    "onClick", "onRightClick", "tooltip",
@@ -60,7 +66,7 @@
        static const std::unordered_set<std::string> kGraph = {
            "width", "height", "flexGrow",  "opacity",     "visible",       "values",        "values2",
            "color", "color2", "lineWidth", "fillOpacity", "onPointerMove", "onPointerLeave"
-@@ -1445,6 +1445,9 @@
+@@ -2091,6 +2091,9 @@ namespace ui {
        if (auto variant = parseButtonVariant(desired)) {
          button->setVariant(*variant);
        }

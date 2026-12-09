@@ -1,3 +1,5 @@
+diff --git a/src/notification/notifications.h b/src/notification/notifications.h
+index 3bf323101..8bad99998 100644
 --- a/src/notification/notifications.h
 +++ b/src/notification/notifications.h
 @@ -2,6 +2,7 @@
@@ -8,7 +10,7 @@
  #include <string>
  #include <utility>
  
-@@ -16,15 +17,21 @@
+@@ -16,15 +17,21 @@ namespace notify {
  
    inline NotificationManager* instance() { return instancePtr(); }
  
@@ -34,92 +36,101 @@
      }
    }
  
---- a/src/scripting/luau_host.h
-+++ b/src/scripting/luau_host.h
-@@ -203,2 +203,2 @@
--  void scriptNotifyInfo(std::string title, std::string body);
--  void scriptNotifyError(std::string title, std::string body);
-+  void scriptNotifyInfo(std::string title, std::string body, std::string icon = {});
-+  void scriptNotifyError(std::string title, std::string body, std::string icon = {});
+diff --git a/src/scripting/luau_host.cpp b/src/scripting/luau_host.cpp
+index 31bb8a7ad..689a0fc7a 100644
 --- a/src/scripting/luau_host.cpp
 +++ b/src/scripting/luau_host.cpp
-@@ -781,10 +781,11 @@
-   int luau_notify(lua_State* L) {
-     const char* title = luaL_checkstring(L, 1);
-     const char* body = luaL_optstring(L, 2, "");
-+    const char* icon = luaL_optstring(L, 3, "");
+@@ -879,6 +879,10 @@ namespace {
+     if (lua_isnoneornil(L, index)) {
+       return out;
+     }
++    if (lua_type(L, index) == LUA_TSTRING) {
++      out.icon = lua_tostring(L, index);
++      return out;
++    }
+     luaL_checktype(L, index, LUA_TTABLE);
+ 
+     lua_getfield(L, index, "actions");
+@@ -948,7 +952,7 @@ namespace {
      if (auto* host = hostForState(L)) {
--      host->scriptNotifyInfo(title, body);
-+      host->scriptNotifyInfo(title, body, icon);
+       host->scriptNotifyInfo(title, body, std::move(actions));
      } else {
 -      notify::info("Noctalia", title, body);
-+      notify::info("Noctalia", title, body, icon);
++      notify::info("Noctalia", title, body, actions.icon);
      }
      return 0;
    }
-@@ -792,10 +793,11 @@
-   int luau_notifyError(lua_State* L) {
-     const char* title = luaL_checkstring(L, 1);
-     const char* body = luaL_optstring(L, 2, "");
-+    const char* icon = luaL_optstring(L, 3, "");
+@@ -960,7 +964,7 @@ namespace {
      if (auto* host = hostForState(L)) {
--      host->scriptNotifyError(title, body);
-+      host->scriptNotifyError(title, body, icon);
+       host->scriptNotifyError(title, body, std::move(actions));
      } else {
 -      notify::error("Noctalia", title, body);
-+      notify::error("Noctalia", title, body, icon);
++      notify::error("Noctalia", title, body, actions.icon);
      }
      return 0;
    }
-@@ -2710,24 +2712,30 @@
-   kLog.info("{}", message);
- }
- 
--void LuauHost::scriptNotifyInfo(std::string title, std::string body) {
-+void LuauHost::scriptNotifyInfo(std::string title, std::string body, std::string icon) {
-   if (m_scriptContext != nullptr) {
-     m_scriptContext->sideEffects.push_back(
--        {.kind = scripting::ScriptSideEffectKind::NotifyInfo, .title = std::move(title), .body = std::move(body)}
-+        {.kind = scripting::ScriptSideEffectKind::NotifyInfo,
-+         .title = std::move(title),
-+         .body = std::move(body),
-+         .extra = std::move(icon)}
+@@ -3662,11 +3666,12 @@ void LuauHost::scriptNotifyInfo(std::string title, std::string body, scripting::
+          .body = std::move(body),
+          .extra = std::move(actions.onAction),
+          .notificationActions = std::move(actions.actions),
+-         .notificationContext = std::move(actions.context)}
++         .notificationContext = std::move(actions.context),
++         .notificationIcon = std::move(actions.icon)}
      );
      return;
    }
 -  notify::info("Noctalia", title, body);
-+  notify::info("Noctalia", title, body, icon);
++  notify::info("Noctalia", title, body, actions.icon);
  }
  
--void LuauHost::scriptNotifyError(std::string title, std::string body) {
-+void LuauHost::scriptNotifyError(std::string title, std::string body, std::string icon) {
-   if (m_scriptContext != nullptr) {
-     m_scriptContext->sideEffects.push_back(
--        {.kind = scripting::ScriptSideEffectKind::NotifyError, .title = std::move(title), .body = std::move(body)}
-+        {.kind = scripting::ScriptSideEffectKind::NotifyError,
-+         .title = std::move(title),
-+         .body = std::move(body),
-+         .extra = std::move(icon)}
+ void LuauHost::scriptNotifyError(std::string title, std::string body, scripting::ScriptNotifyActions actions) {
+@@ -3677,11 +3682,12 @@ void LuauHost::scriptNotifyError(std::string title, std::string body, scripting:
+          .body = std::move(body),
+          .extra = std::move(actions.onAction),
+          .notificationActions = std::move(actions.actions),
+-         .notificationContext = std::move(actions.context)}
++         .notificationContext = std::move(actions.context),
++         .notificationIcon = std::move(actions.icon)}
      );
      return;
    }
 -  notify::error("Noctalia", title, body);
-+  notify::error("Noctalia", title, body, icon);
++  notify::error("Noctalia", title, body, actions.icon);
  }
  
- bool LuauHost::scriptLoadSound(std::string name, std::string path, int callbackRef) {
+ void LuauHost::scriptOpenPath(std::string path) {
+diff --git a/src/scripting/script_runtime.cpp b/src/scripting/script_runtime.cpp
+index df2bf8368..e09d1cf69 100644
 --- a/src/scripting/script_runtime.cpp
 +++ b/src/scripting/script_runtime.cpp
-@@ -150,10 +150,10 @@
-           kLog.info("{}", effect.title);
-           break;
-         case ScriptSideEffectKind::NotifyInfo:
--          notify::info("Noctalia", effect.title, effect.body);
-+          notify::info("Noctalia", effect.title, effect.body, effect.extra);
-           break;
-         case ScriptSideEffectKind::NotifyError:
--          notify::error("Noctalia", effect.title, effect.body);
-+          notify::error("Noctalia", effect.title, effect.body, effect.extra);
-           break;
-         case ScriptSideEffectKind::CopyToClipboard:
-           if (clipboard == nullptr || !clipboard->copyText(effect.title, effect.body)) {
+@@ -166,6 +166,8 @@ namespace scripting {
+               .origin = NotificationOrigin::Internal,
+               .actions = effect.notificationActions,
+               .actionHandler = std::move(actionHandler),
++              .icon = effect.notificationIcon.empty() ? std::nullopt
++                                                      : std::optional<std::string>(effect.notificationIcon),
+           }
+       );
+     }
+diff --git a/src/scripting/script_runtime_types.h b/src/scripting/script_runtime_types.h
+index 0d50672d9..e42f22cb3 100644
+--- a/src/scripting/script_runtime_types.h
++++ b/src/scripting/script_runtime_types.h
+@@ -63,6 +63,8 @@ namespace scripting {
+     // Global function called as onAction(id, context) in the entry that posted the notification.
+     std::string onAction;
+     std::optional<ScriptArg> context;
++    // Set when the third argument is an icon path or name instead of an options table.
++    std::string icon;
+   };
+ 
+   struct ScriptColorPatch {
+@@ -273,6 +275,8 @@ namespace scripting {
+     std::vector<std::string> notificationActions;
+     // NotifyInfo/NotifyError: the second argument passed to the onAction callback.
+     std::optional<ScriptArg> notificationContext;
++    // NotifyInfo/NotifyError: icon path or name; empty for the default icon.
++    std::string notificationIcon;
+   };
+ 
+   struct ScriptSnapshot {

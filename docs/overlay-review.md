@@ -23,7 +23,8 @@ input does not already provide the package that the initial audit tested.
 Temporary fixes live in `overlays/hotfixes/<package>.nix`, composed explicitly
 by `overlays/hotfixes/default.nix`. Noctalia's four temporary image, keyboard and
 capture fixes are a patch bundle inserted at their original positions by its
-own overlay. Plugin API, caffeine, OSD and notification features remain in
+own overlay. (Since the v5.7.0 bump on 2026-12-09 only the keyboard and capture
+fixes remain; upstream fixed the image one.) Plugin API, caffeine, OSD and notification features remain in
 `overlays/noctalia.nix`. All 19 Noctalia patches still apply to the pinned source;
 the split preserves their names, order and contents.
 

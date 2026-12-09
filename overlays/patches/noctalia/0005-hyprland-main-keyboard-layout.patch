@@ -1,5 +1,5 @@
 diff --git a/src/compositors/hyprland/hyprland_keyboard_backend.cpp b/src/compositors/hyprland/hyprland_keyboard_backend.cpp
-index 318b6aa92..a579fbdf8 100644
+index 575695909..a579fbdf8 100644
 --- a/src/compositors/hyprland/hyprland_keyboard_backend.cpp
 +++ b/src/compositors/hyprland/hyprland_keyboard_backend.cpp
 @@ -2,10 +2,34 @@
@@ -60,7 +60,7 @@ index 318b6aa92..a579fbdf8 100644
    if (m_currentLayoutName.empty()) {
      return std::nullopt;
    }
-@@ -39,11 +74,13 @@ void HyprlandKeyboardBackend::notifyChanged() {
+@@ -39,10 +74,68 @@ void HyprlandKeyboardBackend::notifyChanged() {
  void HyprlandKeyboardBackend::notifyCleanup() {
    m_currentLayoutName.clear();
    m_mainKeyboardName.clear();
@@ -70,15 +70,17 @@ index 318b6aa92..a579fbdf8 100644
  
  void HyprlandKeyboardBackend::cleanup() { m_runtime.cleanup(); }
  
--void HyprlandKeyboardBackend::seedLayoutFromDevices() {
 +void HyprlandKeyboardBackend::seedLayoutFromDevices() const {
-   const auto json = m_runtime.requestJson("j/devices");
-   if (!json || !json->is_object()) {
-     return;
-@@ -54,17 +91,49 @@ void HyprlandKeyboardBackend::seedLayoutFromDevices() {
-     return;
-   }
- 
++  const auto json = m_runtime.requestJson("j/devices");
++  if (!json || !json->is_object()) {
++    return;
++  }
++
++  const auto keyboardsIt = json->find("keyboards");
++  if (keyboardsIt == json->end() || !keyboardsIt->is_array()) {
++    return;
++  }
++
 +  // Prefer the compositor's own `main` keyboard, but only if it is a real
 +  // device. When it is virtual (noctalia's own hl-virtual-keyboard is a
 +  // frequent winner, since injecting input makes it main) fall back to the
@@ -87,29 +89,26 @@ index 318b6aa92..a579fbdf8 100644
 +  const nlohmann::json* fallback = nullptr;
 +  std::vector<std::string> fallbackLayouts;
 +
-   for (const auto& keyboard : *keyboardsIt) {
--    if (!keyboard.is_object() || !keyboard.value("main", false)) {
++  for (const auto& keyboard : *keyboardsIt) {
 +    if (!keyboard.is_object()) {
-       continue;
-     }
++      continue;
++    }
 +    const std::string name = keyboard.value("name", "");
-     const std::string layout = keyboard.value("active_keymap", "");
--    if (!layout.empty() && layout != "error") {
++    const std::string layout = keyboard.value("active_keymap", "");
 +    if (name.empty() || layout.empty() || layout == "error" || isVirtualKeyboard(name)) {
 +      continue;
 +    }
 +    if (keyboard.value("main", false)) {
-       m_currentLayoutName = layout;
--      m_mainKeyboardName = keyboard.value("name", "");
++      m_currentLayoutName = layout;
 +      m_mainKeyboardName = name;
 +      m_layoutNames = splitLayouts(keyboard.value("layout", ""));
-       return;
-     }
++      return;
++    }
 +    if (auto layouts = splitLayouts(keyboard.value("layout", "")); layouts.size() > fallbackLayouts.size()) {
 +      fallbackLayouts = std::move(layouts);
 +      fallback = &keyboard;
 +    }
-   }
++  }
 +
 +  if (fallback != nullptr) {
 +    m_currentLayoutName = fallback->value("active_keymap", "");
@@ -125,10 +124,12 @@ index 318b6aa92..a579fbdf8 100644
 +  }
 +  m_lastRefresh = now;
 +  seedLayoutFromDevices();
- }
- 
++}
++
  void HyprlandKeyboardBackend::handleEvent(std::string_view event, std::string_view data) {
-@@ -80,11 +149,22 @@ void HyprlandKeyboardBackend::handleEvent(std::string_view event, std::string_vi
+ 
+   if (event != "activelayout") {
+@@ -56,11 +149,22 @@ void HyprlandKeyboardBackend::handleEvent(std::string_view event, std::string_vi
  
    const std::string_view keyboardName = data.substr(0, comma);
    const std::string_view layoutName = data.substr(comma + 1);
@@ -157,7 +158,7 @@ index 318b6aa92..a579fbdf8 100644
 +  }
  }
 diff --git a/src/compositors/hyprland/hyprland_keyboard_backend.h b/src/compositors/hyprland/hyprland_keyboard_backend.h
-index a04b69be6..aa4f45590 100644
+index 904b5578b..82fabe39c 100644
 --- a/src/compositors/hyprland/hyprland_keyboard_backend.h
 +++ b/src/compositors/hyprland/hyprland_keyboard_backend.h
 @@ -3,6 +3,7 @@
@@ -168,11 +169,10 @@ index a04b69be6..aa4f45590 100644
  #include <functional>
  #include <nlohmann/json.hpp>
  #include <optional>
-@@ -31,10 +32,27 @@ public:
+@@ -31,9 +32,27 @@ public:
    void notifyChanged() override;
  
  private:
--  void seedLayoutFromDevices();
 +  // Hyprland re-points its `main` keyboard at whichever device last produced
 +  // input, and emits one `activelayout` event per keyboard on every switch.
 +  // Without a resolved main keyboard the last event of a burst wins, which is

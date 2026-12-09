@@ -15,8 +15,9 @@ in
       (old.patches or [ ])
       ++ [
         # Optional plugin notification icons and button glyph colors are API extensions.
+        # The icon is a string third argument to noctalia.notify/notifyError, in
+        # place of upstream's options table.
         ./patches/noctalia/0001-plugin-notify-icon.patch
-        fixes.sharpImages
         ./patches/noctalia/0004-button-content-color.patch
       ]
       ++ fixes.keyboardAndCapture
