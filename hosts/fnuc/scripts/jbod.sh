@@ -65,6 +65,8 @@ ${BOLD}Commands:${RST}
   ${CYAN}unmount${RST}        Unmount all volumes (automounts keep waiting)
   ${CYAN}detach${RST}         Unmount, deactivate LVM, close LUKS, stop the array and
                  spin the disks down: safe to power off the enclosure
+  ${CYAN}remote${RST}         SSH forced command: run the status or detach named in
+                 SSH_ORIGINAL_COMMAND, nothing else (Home Assistant)
   ${CYAN}-h, --help${RST}     Show this help
 
 Set NO_COLOR to disable colors.
@@ -313,6 +315,20 @@ main() {
     status|attach|mount|unmount|detach)
       as_root "$@"
       "cmd_$cmd"
+      ;;
+    remote)
+      # Forced command of the SSH keys in services.jbod.remoteAuthorizedKeys:
+      # only the read-only status and the safe teardown are allowed.
+      case "${SSH_ORIGINAL_COMMAND:-}" in
+        status|detach)
+          as_root "$@"
+          "cmd_${SSH_ORIGINAL_COMMAND}"
+          ;;
+        *)
+          err "Not allowed over SSH: ${SSH_ORIGINAL_COMMAND:-<none>} (status or detach)"
+          return 2
+          ;;
+      esac
       ;;
     *)
       err "Unknown command: ${cmd}"
