@@ -174,6 +174,20 @@ git-cache pack exhaustion; see "Evaluation" in `services/circus/README.md`
   `Lint` and `pr-systempackages-diff` checks. If a jobset never reports, see
   the first quirk.
 
+**A check fails in every new evaluation, but each failure takes 0 s.** The
+build status is `cached_failure` ("derivation is in failed paths cache").
+Circus does not retry a derivation that failed once, so a single flaky run
+(for example a VM test that hung once) stays red in every evaluation that
+evaluates the same `.drv`. Seen on 2026-12-09 with `rworker-boot`.
+- Check: list the job's builds by `started_at` and find the last row whose
+  status is not `cached_failure`. Its log has the real error. Find the
+  change that caused it by diffing the inputs between that evaluation and
+  the last success.
+- Fix: if the inputs did not change anything relevant, restart the build
+  from the **newest** evaluation (`circusctl builds restart <build-id>`).
+  If you restart an older build, a newer evaluation supersedes it, and the
+  build is cancelled after a few seconds ("superseded by evaluation …").
+
 ### Keep this current
 
 When you find a new Circus quirk, add it under "Known quirks" with
