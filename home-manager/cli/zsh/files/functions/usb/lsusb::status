@@ -25,18 +25,23 @@
 #
 # --hubs prints a flat table of the physical hubs instead.
 #
+# Cascaded chips are folded by model; --no-fold (or LSUSB_NO_FOLD, a list of
+# vendor:product IDs that must never be folded) shows the raw chips instead,
+# for two separate identical hubs plugged into each other.
+#
 # bMaxPower is what a device *declares*, not what it draws: Linux cannot
 # measure real USB current. Use a USB power meter for that. "self"/"bus"
 # powered is what the hub reports, and cheap hubs often claim "self".
 
 emulate -L zsh -o extended_glob
 
-local usage="usage: $0 [--since TIME] [--long|--hubs]"
-local help since_opt hubs_only long
+local usage="usage: $0 [--since TIME] [--no-fold] [--long|--hubs]"
+local help since_opt hubs_only long nofold
 zparseopts -D -F -K -- \
   {h,-help}=help \
   {s,-since}:=since_opt \
   {l,-long}=long \
+  {n,-no-fold}=nofold \
   -hubs=hubs_only || {
   echo "$usage" >&2
   return 2
@@ -47,7 +52,8 @@ then
   echo "$usage"
   echo
   echo "  -s, --since TIME  count disconnects/resets since TIME (journalctl syntax, default: this boot)"
-  echo "  -l, --long        technical table (sysfs paths, PM state, drivers, raw counters)"
+  echo "  -n, --no-fold     do not fold cascaded hub chips into one hub (also: LSUSB_NO_FOLD="vid:pid ...")
+  -l, --long        technical table (sysfs paths, PM state, drivers, raw counters)"
   echo "      --hubs        flat table of the physical hubs"
   return 0
 fi
@@ -546,7 +552,8 @@ then
     for (( i = 1; i <= np; i++ ))
     do
       c=${on[$i]:-}
-      if [[ -n $c ]] && (( $+members[$c] )) && [[ ${f_id[$c]} == ${f_id[$node]} ]]
+      if [[ -z $nofold && -n $c ]] && (( $+members[$c] )) && [[ ${f_id[$c]} == ${f_id[$node]} ]] \
+        && [[ " ${LSUSB_NO_FOLD:-} " != *" ${f_id[$c]} "* ]]
       then
         (( flat_mA += ${f_mA[$c]:-0} ))
         flat_chips+=($c)
