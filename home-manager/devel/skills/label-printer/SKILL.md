@@ -21,7 +21,9 @@ connection at a time). Pipe `bluetoothctl` with a pause
 (`{ echo 'pair <MAC>'; sleep 20; echo quit; } | bluetoothctl`); a bare
 `printf 'pair …' | bluetoothctl` exits before pairing finishes.
 
-Ask which tape is loaded. On black tape the printer prints white: keep the
+printlabel's status output names the loaded tape (`Tape width`, `Tape
+background`, `Tape foreground`); trust it over memory. Ask which tape is
+loaded only if the printer is not reachable yet. On black tape the printer prints white: keep the
 image black on white (inked pixels come out white), do not `--invert`. Only
 QR codes need `--black`, so the modules stay dark for scanners.
 
