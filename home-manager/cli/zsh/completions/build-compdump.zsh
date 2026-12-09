@@ -3,8 +3,9 @@
 # time (default.nix, compdump).
 #
 # DIRs are the fpath of the interactive shell when it runs compinit, in
-# order. Missing ones are skipped, the others resolved (${dir:A}) and
-# deduplicated, as config/completions.nix does with the runtime fpath:
+# order. Only dirs with completion files (_*) count (a plugin's widget dir
+# cannot change the dump); they are resolved (${dir:A}) and deduplicated, as
+# config/completions.nix does with the runtime fpath:
 # OUT/key holds that list (one line, `:`-separated). The shell loads
 # OUT/zcompdump (zcompiled next to it) only when its own key is the same;
 # any other fpath (an extra profile, a dir that exists at runtime only)
@@ -15,9 +16,11 @@ local out=$1
 shift
 local dir
 local -aU resolved
+local -a files
 for dir in "$@"
 do
-  [[ -d $dir ]] && resolved+=(${dir:A})
+  files=($dir/_*(N[1]))
+  (( $#files )) && resolved+=(${dir:A})
 done
 mkdir -p $out || exit 1
 fpath=($resolved)

@@ -25,14 +25,20 @@ in
           ${lib.optionalString (compdump != null) ''
             # The dump built with the config (../completions, compdump), for
             # the fpath it was built from: no scan after a switch either.
-            # ZSH_COMPDUMP_USED says which dump this shell loaded.
-            local -aU resolved
-            local dir key
-            for dir in $fpath
+            # Only dirs with completion files (_*) count, resolved and
+            # deduplicated as build-compdump.zsh does: a plugin's widget dir
+            # cannot change the dump. ZSH_COMPDUMP_USED says which dump
+            # this shell loaded.
+            local -aU prebuilt_dirs
+            local prebuilt_dir prebuilt_key
+            local -a prebuilt_files
+            for prebuilt_dir in $fpath
             do
-              [[ -d "$dir" ]] && resolved+=("''${dir:A}")
+              prebuilt_files=("$prebuilt_dir"/_*(N[1]))
+              (( $#prebuilt_files )) && prebuilt_dirs+=("''${prebuilt_dir:A}")
             done
-            if IFS= read -r key < ${compdump}/key && [[ "$key" == "''${(j.:.)resolved}" ]]
+            if IFS= read -r prebuilt_key < ${compdump}/key &&
+              [[ "$prebuilt_key" == "''${(j.:.)prebuilt_dirs}" ]]
             then
               compinit -C -d ${compdump}/zcompdump
               typeset -g ZSH_COMPDUMP_USED=${compdump}/zcompdump

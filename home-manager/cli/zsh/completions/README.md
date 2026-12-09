@@ -108,8 +108,11 @@ Add a test with every fix of a completion bug.
 order), then the three dirs `/etc/zshenv` and Home Manager add for each of
 `$NIX_PROFILES` (`~/.nix-profile`, `home.path` for
 `/etc/profiles/per-user/$USER`, `host.systemPath` for
-`/run/current-system/sw`, ...). Missing dirs are skipped, the rest resolved
-(`${dir:A}`) and deduplicated; the result is the dump's `key`.
+`/run/current-system/sw`, ...). Only dirs that hold completion files (`_*`)
+count, resolved (`${dir:A}`) and deduplicated; the result is the dump's
+`key`. So a plugin that puts its widget dir on fpath before compinit
+(vi-quote) does not matter, but one that brings completions does: declare
+its dir in `localConfig.fpath`.
 
 `config/completions.nix` resolves its runtime fpath the same way and loads
 the prebuilt dump (`compinit -C`, zcompiled, ~5 ms instead of a ~300 ms
