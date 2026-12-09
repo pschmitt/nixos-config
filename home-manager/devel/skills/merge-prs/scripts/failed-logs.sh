@@ -4,10 +4,15 @@
 # Usage: failed-logs.sh OWNER/REPO N [LINES]
 set -euo pipefail
 
+# gh pr view prints a multi-line "gh event listen" hint on stderr; drop it, keep real errors.
+pr_view() {
+  gh pr view "$@" 2> >(sed '/^hint: /,/^  - Event subscriptions/d' >&2)
+}
+
 repo=$1
 num=$2
 lines=${3:-25}
-sha=$(gh pr view "$num" -R "$repo" --json headRefOid -q .headRefOid)
+sha=$(pr_view "$num" -R "$repo" --json headRefOid -q .headRefOid)
 log=$(mktemp)
 trap 'rm -f -- "$log"' EXIT
 

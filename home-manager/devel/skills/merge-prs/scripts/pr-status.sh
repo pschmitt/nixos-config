@@ -3,8 +3,13 @@
 # Usage: pr-status.sh OWNER/REPO#N...
 set -euo pipefail
 
+# gh pr view prints a multi-line "gh event listen" hint on stderr; drop it, keep real errors.
+pr_view() {
+  gh pr view "$@" 2> >(sed '/^hint: /,/^  - Event subscriptions/d' >&2)
+}
+
 for pr in "$@"; do
-  gh pr view "${pr#*#}" -R "${pr%#*}" \
+  pr_view "${pr#*#}" -R "${pr%#*}" \
     --json state,mergeable,mergeStateStatus,statusCheckRollup,headRefOid \
     | jq -r --arg pr "$pr" 'select(.state == "OPEN") | [
         $pr, .headRefOid[0:7], .mergeable, .mergeStateStatus,
