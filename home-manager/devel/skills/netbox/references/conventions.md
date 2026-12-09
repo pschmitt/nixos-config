@@ -87,7 +87,9 @@ trap 'shred -u "$jar" 2>/dev/null || rm -f "$jar"' EXIT
 curl -fsS -c "$jar" "https://netbox.brkn.lol/login/" > /dev/null
 CSRF=$(awk '/csrftoken/ {print $NF}' "$jar")
 
-rbw get --field password "Netbox (AI Agent)" \
+# rbw prints a trailing newline and `password=<-` would send it along,
+# so the login fails ("Please enter a correct username and password").
+rbw get --field password "Netbox (AI Agent)" | tr -d '\n' \
   | curl -fsS -b "$jar" -c "$jar" \
     -X POST "https://netbox.brkn.lol/login/" \
     -H "Referer: https://netbox.brkn.lol/login/" \
