@@ -41,6 +41,11 @@ luks_header() {
   dd if="$disk" bs=512 skip="$start" count=8 status=none
 }
 
+# The serial console without escape codes, for failure reports.
+serial_text() {
+  sed -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$1" | tr -d '\r'
+}
+
 boot() {
   local n=$1 log="${out}/serial-$1.log" pid
   : > "$log"
@@ -60,8 +65,11 @@ boot() {
       || grep -a -q -E 'Freezing execution|emergency mode' "$log"
     then
       echo "boot ${n}: no host key on the serial console" >&2
-      sed -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$log" | tr -d '\r' \
-        | grep -a -i -E 'repart|cryptsetup|workerdata|fail|error|emergency' >&2 || true
+      serial_text "$log" \
+        | grep -a -i -E 'repart|cryptsetup|workerdata|sshd|host.?key|fail|error|emergency' >&2 || true
+      # Where the boot stopped: the last units systemd reported.
+      echo "boot ${n}: last lines of the serial console:" >&2
+      serial_text "$log" | tail -n 40 >&2
       kill "$pid" 2>/dev/null || true
       return 1
     fi
@@ -82,7 +90,7 @@ boot() {
   if [[ -z "$named" ]]
   then
     echo "boot ${n}: worker did not take its name from the metadata service" >&2
-    sed -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$log" | tr -d '\r' \
+    serial_text "$log" \
       | grep -a -i -E 'bootstrap|netbird-up|hostname|metadata|fail' >&2 || true
     kill "$pid" 2>/dev/null || true
     return 1
