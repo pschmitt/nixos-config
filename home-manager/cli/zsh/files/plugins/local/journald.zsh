@@ -19,11 +19,3 @@ alias jcu-unit="journalctl --user -xlf -u"
 alias jcu-id="journalctl --user --identifier"
 alias jcu-errors="journalctl --user -b -p err"
 alias jcu-errors-unit="journalctl --user -xlf -p err -u"
-
-# completions
-if [[ -z "$NO_COMPLETIONS" ]]
-then
-  CUSTOM_COMPS[journalctl::since-unit-active]="systemctl cat"
-  CUSTOM_COMPS[journalctl::last-run]="systemctl cat"
-fi
-

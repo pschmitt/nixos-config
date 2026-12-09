@@ -1,0 +1,15 @@
+#compdef cgroup-run
+# cgroup-run [OPTIONS] COMMAND [ARG...] (files/functions/cpu/cgroup-run)
+
+_arguments -s -S \
+  '(- *)'{-h,--help}'[show usage]' \
+  '(-c --cpu)'{-c+,--cpu=}'[CPU quota in percent]:percent' \
+  '(-w --cpu-weight)'{-w+,--cpu-weight=}'[CPU weight]:weight' \
+  '(-m --mem-high)'{-m+,--mem-high=}'[memory high watermark in GiB]:GiB' \
+  '(-M --mem-max)'{-M+,--mem-max=}'[memory limit in GiB]:GiB' \
+  '(-i --io-weight)'{-i+,--io-weight=}'[IO weight]:weight' \
+  '(-s --slay)'{-s,--slay}'[run it in a tmux-slay window]' \
+  '(-):command:_command_names -e' \
+  '*::arguments:_normal'
+
+# vim: set ft=zsh et ts=2 sw=2 :

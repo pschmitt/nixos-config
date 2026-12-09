@@ -1,23 +1,4 @@
 # systemd
-# completions
-if [[ -z "$NO_COMPLETIONS" ]]
-then
-  CUSTOM_COMPS[sc-cat-execstart]="systemctl cat"
-  CUSTOM_COMPS[sc-cat-field]="systemctl cat"
-  CUSTOM_COMPS[sc-devel]="systemctl status"
-  CUSTOM_COMPS[sc-unit-path]="systemctl cat"
-  CUSTOM_COMPS[sc-vim]="systemctl edit"
-  CUSTOM_COMPS[scu-cat-execstart]="systemctl --user cat"
-  CUSTOM_COMPS[scu-cat-field]="systemctl --user cat"
-  CUSTOM_COMPS[scu-devel]="systemctl --user status"
-  CUSTOM_COMPS[scu-unit-path]="systemctl --user cat"
-  CUSTOM_COMPS[scu-vim]="systemctl --user edit"
-  CUSTOM_COMPS[sc-restart-with-logs]="systemctl restart"
-  CUSTOM_COMPS[sc-start-with-logs]="systemctl start"
-  CUSTOM_COMPS[scu-restart-with-logs]="systemctl --user restart"
-  CUSTOM_COMPS[scu-start-with-logs]="systemctl --user start"
-fi
-
 alias sc="sudo systemctl"
 
 # Legacy commands. Use sc-start, sc-stop etc instead (OMZP::systemd)

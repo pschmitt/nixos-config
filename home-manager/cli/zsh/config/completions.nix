@@ -95,42 +95,8 @@
       zstyle ':completion:*:manuals.*' insert-sections true
       zstyle ':completion:*:man:*' menu yes select
 
-      if [[ -z "$NO_COMPLETIONS" ]]
-      then
-        (( $+functions[compdef] )) && compdef _kubectl kubectl kubecolor
-      fi
-
-      compdefas() {
-        (( $+_comps[$1] )) && compdef $_comps[$1] ''${^@[2,-1]}=$1
-      }
-
-      _as_if() {
-        local words=("$words[@]") CURRENT=$CURRENT
-        words[1]="$@"
-        (( CURRENT += $# - 1 ))
-        _normal
-      }
-
-      compdef_asif() {
-        local cmd1=( ''${=1} )
-        shift
-        local cmd2=( ''${=*} )
-        [[ -n "$cmd1" && -n "$cmd2" ]] && compdef "_as_if $cmd2" "$cmd1"
-      }
-
-      __init_custom_completions() {
-        local key val
-        local -a val_arr
-        for key val in ''${(kv)CUSTOM_COMPS} ''${(kv)CUSTOM_COMPS_STATIC}; do
-          val_arr=( ''${=val} )
-          if (( ''${#val_arr} > 1 )); then
-            compdef_asif "$key" "$val"
-          else
-            compdefas "$val" "$key"
-          fi
-        done
-      }
-      __init_custom_completions
+      # Completions for local functions are not registered here: they are
+      # #compdef files in the generated completion dir (../completions).
     '';
   };
 }

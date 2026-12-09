@@ -19,7 +19,6 @@
         }
         [[ -o interactive ]] && zsh::interactive-options
         [[ -d "${config.xdg.stateHome}/zsh" ]] || mkdir -p -- "${config.xdg.stateHome}/zsh"
-        typeset -gA CUSTOM_COMPS CUSTOM_COMPS_STATIC
         autoload -Uz colors && colors
         zmodload zsh/terminfo zsh/zpty 2>/dev/null
         [[ "$COLORTERM" == (24bit|truecolor) || "''${terminfo[colors]}" -eq 16777216 ]] || zmodload zsh/nearcolor 2>/dev/null

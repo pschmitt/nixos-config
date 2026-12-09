@@ -23,10 +23,6 @@
     home = {
       shell.enableZshIntegration = true;
 
-      activation.clearZshCompDump = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run rm -f ${config.xdg.cacheHome}/zcompdump
-      '';
-
       packages = [
         pkgs.gitstatus # used by p10k
         pkgs.nix-your-shell

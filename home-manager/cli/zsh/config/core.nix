@@ -25,7 +25,8 @@
       fi
       fpath=(
         "${pkgs.zsh}/share/zsh/${pkgs.zsh.version}/functions"
-        "$ZDOTDIR/completions"
+        # programs.zsh.localConfig.completions/completionDirs (../completions)
+        "${config.programs.zsh.localConfig.completionTree}"
         $fpath
       )
       typeset -gA DOMAINS

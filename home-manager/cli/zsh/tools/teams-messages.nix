@@ -24,5 +24,5 @@ in
 {
   home.packages = [ pkgs.teams-messages ];
 
-  xdg.configFile."zsh/completions/_teams-messages".source = "${completion}/_teams-messages";
+  programs.zsh.localConfig.completionDirs = [ completion ];
 }

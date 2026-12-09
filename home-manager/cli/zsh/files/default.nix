@@ -73,13 +73,6 @@ let
     ) "zsh: ${target} files defined in several roots: ${toString duplicates}";
     files;
 
-  # File by file, for directories other modules add files to (completions)
-  linkTree =
-    target: roots:
-    lib.listToAttrs (
-      map (f: lib.nameValuePair "${target}/${f.rel}" { inherit (f) source; }) (treeFiles target roots)
-    );
-
   # All files of the roots in one store directory: one home link instead of
   # one per file
   linkScript =
@@ -217,6 +210,9 @@ let
   '';
 in
 {
+  # Completions (completionDirs, completions): ../completions
+  imports = [ ../completions ];
+
   options.programs.zsh.localConfig = {
     pluginDirs = lib.mkOption {
       type = lib.types.listOf lib.types.path;
@@ -283,11 +279,6 @@ in
         defines, TO<rest> calls it.
       '';
     };
-    completionDirs = lib.mkOption {
-      type = lib.types.listOf lib.types.path;
-      default = [ ];
-      description = "Directories of completion functions for ~/.config/zsh/completions.";
-    };
   };
 
   # Desktop session tools (Hyprland, Wayland, X, audio, ...) only exist on
@@ -310,7 +301,7 @@ in
     "ydotool"
   ];
 
-  config.xdg.configFile = linkTree "zsh/completions" cfg.completionDirs // {
+  config.xdg.configFile = {
     "zsh/functions".source = "${functions}/tree";
     "zsh/plugins/local".source = "${pluginTree}/tree";
     "zsh/plugins/local.zsh".source = "${bundle}/local.zsh";

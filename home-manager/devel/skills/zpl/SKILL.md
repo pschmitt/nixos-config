@@ -39,9 +39,26 @@ Every function file is autoloaded: functions live in `$ZSH_FUNCTIONS_DIR/<topic>
 with one file per function named exactly after the function. They are compiled at build time into one digest (an `fpath`
 entry `…-zsh-functions/fpath` with `fpath.zwc` next to it) and registered with a single `autoload -w`. Each file contains the function body only, without a
 `name() { ... }` wrapper. Home Manager generates the registrations for all topics, so a new topic needs no plugin file; plugin
-files only hold guards, aliases, completions and setup.
+files only hold guards, aliases and setup (completions are not in plugins, see below).
 
 When adding a function, edit or create its function file rather than defining it in the plugin file.
+
+## Completions
+
+Completions are generated at build time, never registered at runtime. Read
+`nixos-config.git/home-manager/cli/zsh/completions/README.md` before you add
+or change one. In short:
+
+- No `compdef`, `compctl` or `CUSTOM_COMPS` in plugins, and no files under `~/.config/zsh/completions`.
+- A function that takes the same arguments as a command: declare it in Nix,
+  e.g. `programs.zsh.localConfig.completions."kubectl::pod-env".as = "k get pod";`
+  (private: `hm/zsh/completions.nix`, public: `home-manager/cli/zsh/completions/commands.nix`).
+  Also `using = "_fn"` and `values = [ ... ]`.
+- Anything smarter: a `_name` file with `#compdef name...` in `hm/zsh/files/completions/`
+  (public: `home-manager/cli/zsh/completions/functions/`), never in a function dir.
+- Aliases and `prefixAliases` wrappers need nothing.
+- Check the result with `scripts/capture-completions.sh 'k::pod-logs '`: it prints the candidates a
+  real interactive shell offers.
 
 ## Naming conventions
 

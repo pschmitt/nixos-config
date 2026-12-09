@@ -91,11 +91,6 @@ in
           zsh::apply-plugin-overrides
         fi
 
-        if [[ -o interactive && -z "''${NO_COMPLETIONS:-}" ]] && (( $+functions[__init_custom_completions] ))
-        then
-          __init_custom_completions
-        fi
-
         local hook
         for hook in $zsh_after_local_plugins
         do

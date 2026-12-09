@@ -1,0 +1,16 @@
+#autoload
+# _zpl_complete_as CMD [ARG...]
+#
+# Complete the current command line as if its command word were CMD ARG...:
+# `kubectl::pod-env -n kube-system <TAB>` completes like
+# `k get pod -n kube-system <TAB>`. The generated _zpl_as_* functions
+# (programs.zsh.localConfig.completions.<name>.as) call it.
+
+# words holds the command line as typed (quoted): quote the new words the same
+# way, or completers that re-evaluate it (cobra's _kubectl) split a context
+# name like ' prod (rancher)'.
+words=("${(@q-)@}" "${(@)words[2,-1]}")
+(( CURRENT += $# - 1 ))
+_normal
+
+# vim: set ft=zsh et ts=2 sw=2 :
