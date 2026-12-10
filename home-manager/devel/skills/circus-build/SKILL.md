@@ -174,6 +174,15 @@ git-cache pack exhaustion; see "Evaluation" in `services/circus/README.md`
   `Lint` and `pr-systempackages-diff` checks. If a jobset never reports, see
   the first quirk.
 
+**Fixed-output builds that only the cache can provide fail on one agent
+(declaroid's `requireFile` APKs: "is not in the Nix store").** The agent
+looked the paths up in the S3 cache before they were pushed and Nix kept the
+miss for `narinfo-cache-negative-ttl` (default 3600 s). Seen on 2026-12-10 on
+a pool worker. Every agent now sets the TTL to 0 (`services/circus/agent.nix`,
+`hosts/rworker-circus`); if it recurs, check `nix config show
+narinfo-cache-negative-ttl` on the agent and whether the path is in S3
+(`nix path-info --store 's3://…'`). A newer evaluation retries the build.
+
 **A check fails in every new evaluation, but each failure takes 0 s.** The
 build status is `cached_failure` ("derivation is in failed paths cache").
 Circus does not retry a derivation that failed once, so a single flaky run
