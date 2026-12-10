@@ -49,8 +49,7 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
    (`jq '.nodes.termuxpp'`) into the current local `flake.lock`, never the
    whole file: other agents bump inputs meanwhile, and a copied lock silently
    reverts their bumps.
-3. Upgrade each phone (published system: both in parallel; `--rworker`: one
-   after the other, see below):
+3. Upgrade each phone (both work in parallel):
    - **Published system (default):** `nixpp upgrade`. It installs the system
      that nixos-config CI built and pinned for the host in the signed cache;
      no evaluation or build on the phone. Only works once CI has published
@@ -85,15 +84,16 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      `nixpp prepare PATH` and `nixpp switch NAME`. Without `--refresh` a
      cached "not in cache" answer makes Nix report that no substituter can
      build the path.
-   - `--rworker` on one phone at a time: leasing for both at once failed both
-     runs (2026-11-27). Never while the controller host (`lease.controller`)
+   - `--rworker` on several phones at once works, one lease each (three in
+     parallel on 2026-12-10). Never while the controller host (`lease.controller`)
      is deployed: its switch ends leases (exit status 255, "Broken pipe") and
      refuses new ones ("the runner lease ended"). Check Concord for its
      `deploy:<host>` claim and wait until no `switch-to-configuration` runs.
    - To upgrade the phones from here, start each in the background:
      `ssh HOST 'nohup nixpp upgrade --rworker --flake github:pschmitt/nixos-config/<sha> >/dev/null 2>&1 < /dev/null &'`.
      nixpp logs every upgrade and rebuild to `~/.local/state/nixpp/upgrade.log`
-     and shows its progress in an Android notification; `nixpp log` prints the
+     and shows its progress in an Android notification (older nixpp: neither,
+     poll `pgrep -c -f "[n]ixpp upgrad"`); `nixpp log` prints the
      log, `nixpp log -f` follows it until the upgrade ends (`ok system
      switched` or an error); `rworker logs -f` shows the worker's build.
      A second concurrent upgrade is refused. In your
