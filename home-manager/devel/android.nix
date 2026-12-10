@@ -9,7 +9,25 @@ let
   system = pkgs.stdenv.hostPlatform.system;
 
   gpcConfigPath = "${config.xdg.configHome}/gpc/config.json";
-  zhj = lib.getExe pkgs.zhj;
+
+  # Devices with a scrcpy::DEVICE alias (private zsh plugin scrcpy.zsh)
+  scrcpyDevices = [
+    "mp4"
+    "p11"
+    "px5"
+    "zf10"
+  ];
+
+  scrcpyDesktop = pkgs.writeShellApplication {
+    name = "scrcpy-desktop";
+    runtimeInputs = [
+      pkgs.jq
+      pkgs.libnotify
+      pkgs.util-linux # flock
+      pkgs.zhj
+    ];
+    text = builtins.readFile ./scripts/scrcpy-desktop.sh;
+  };
 
   # playconsole-cli hardcodes $HOME/.playconsole-cli/config.json as its config
   # default and has no XDG support, so pin --config to an XDG path instead.
@@ -59,59 +77,25 @@ in
     scrcpy
   ];
 
-  xdg.desktopEntries = {
-    scrcpy-mp4 = {
-      name = "scrcpy (mp4)";
-      genericName = "Android Remote Control";
-      comment = "Display and control the mp4 Android device";
-      exec = "${zhj} \"scrcpy::mp4 --notify\"";
-      icon = "scrcpy";
-      terminal = false;
-      categories = [
-        "Utility"
-        "RemoteAccess"
-      ];
-    };
-
-    scrcpy-p11 = {
-      name = "scrcpy (p11)";
-      genericName = "Android Remote Control";
-      comment = "Display and control the p11 Android device";
-      exec = "${zhj} \"scrcpy::p11 --notify\"";
-      icon = "scrcpy";
-      terminal = false;
-      categories = [
-        "Utility"
-        "RemoteAccess"
-      ];
-    };
-
-    scrcpy-px5 = {
-      name = "scrcpy (px5)";
-      genericName = "Android Remote Control";
-      comment = "Display and control the px5 Android device";
-      exec = "${zhj} \"scrcpy::px5 --notify\"";
-      icon = "scrcpy";
-      terminal = false;
-      categories = [
-        "Utility"
-        "RemoteAccess"
-      ];
-    };
-
-    scrcpy-zf10 = {
-      name = "scrcpy (zf10)";
-      genericName = "Android Remote Control";
-      comment = "Display and control the zf10 Android device";
-      exec = "${zhj} \"scrcpy::zf10 --notify\"";
-      icon = "scrcpy";
-      terminal = false;
-      categories = [
-        "Utility"
-        "RemoteAccess"
-      ];
-    };
-  };
+  # One launcher per device: focuses the device's open scrcpy window, or
+  # starts scrcpy when there is none.
+  xdg.desktopEntries = lib.listToAttrs (
+    map (
+      device:
+      lib.nameValuePair "scrcpy-${device}" {
+        name = "scrcpy (${device})";
+        genericName = "Android Remote Control";
+        comment = "Display and control the ${device} Android device";
+        exec = "${lib.getExe scrcpyDesktop} ${device}";
+        icon = "scrcpy";
+        terminal = false;
+        categories = [
+          "Utility"
+          "RemoteAccess"
+        ];
+      }
+    ) scrcpyDevices
+  );
 
   # configPath must be the live checkout, not a Nix-store copy:
   # android/all.yaml's `configs:` entries (mp4.yaml/px5.yaml/zf10.yaml) are
