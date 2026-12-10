@@ -105,7 +105,10 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      `<file>.nixpp.bak`, nothing is deleted. Works on `upgrade`, `fetch latest`,
      `rebuild` and `switch`. Do not move files by hand.
 4. Verify with `nixpp status`: a new current generation with today's date.
-   Release the device claim afterwards.
+   Release the device claim afterwards. A shared SSH connection
+   (`ControlMaster`) opened before the switch stays in the old system (its
+   `/etc`, `authorized_keys`, PATH) as long as it is used: run
+   `ssh -O exit HOST` after the switch, and poll with `-o ControlPath=none`.
 
 A switch that sits on "check" for minutes is the thorough runtime check: an
 offline `nixpkgs#lib.version` evaluation, about 4 minutes on slow eMMC (mp4).

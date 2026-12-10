@@ -191,6 +191,13 @@ command lists their state, starts, stops or restarts one service, and returns
 its most recent 200 log lines with `svc logs NAME`. Service processes run under
 the guest user and are supervised with runit.
 
+After a switch the supervisor starts the services, including sshd, from the
+new generation. The previous service tree keeps running only while it still
+has SSH sessions, and those sessions keep the old system: its `/etc`
+(`authorized_keys` included) and PATH. A shared SSH client connection
+(`ControlMaster`) counts as such a session and is reused by every new `ssh`
+to the host, so close it with `ssh -O exit HOST` after a switch.
+
 `services.<name>.allowedSsids` restricts a service to exact Wi-Fi names. The
 TermuxPP app writes the connected network to `network.json` in the runtime
 directory (`/run/nixpp-runtime/network.json` in the guest) on every change and
