@@ -52,3 +52,21 @@ apps:
   # Banking & Finance
   - name: "SumUp Business"
     pkg: com.kaching.merchant
+
+  # Lets screenshots and screen recordings capture FLAG_SECURE windows in
+  # every app. An LSPosed module: needs Vector below, enabled in the Vector
+  # manager with the System Framework and System UI scopes.
+  - name: "Enable Screenshot"
+    pkg: io.github.lsposed.disableflagsecure
+    store: github
+    repo: LSPosed/DisableFlagSecure
+
+modules:
+  # LSPosed successor (JingMatrix); runs on Zygisk Next from
+  # imports/modules.yaml. Two release assets (Debug/Release); asset: picks
+  # Release.
+  - id: zygisk_vector
+    name: "Vector"
+    source: github
+    repo: JingMatrix/Vector
+    asset: 'Release\.zip$'
