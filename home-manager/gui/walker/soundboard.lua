@@ -11,7 +11,8 @@ HistoryWhenEmpty = true
 local DATA_DIR = (os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")) .. "/elephant"
 local LANG_FILE = DATA_DIR .. "/soundboard-tts-lang"
 local SOUND_DIR = (os.getenv("SOUNDBOARD_DIR") or (os.getenv("HOME") .. "/Music/Soundboard"))
-local ZHJ_BIN = (os.getenv("HOME") .. "/bin/zhj")
+-- zhj comes from the Home Manager profile, which is on elephant's PATH.
+local ZHJ_BIN = "zhj"
 local CACHED_SOUNDS = nil
 
 local function shell_quote(value)
