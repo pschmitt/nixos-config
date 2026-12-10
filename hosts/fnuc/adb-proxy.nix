@@ -1,5 +1,6 @@
 # Phones and tablets plugged into fnuc, reachable from elsewhere with
-# `adb connect fnuc:<port>`. Only trusted (mesh) interfaces pass the firewall.
+# `adb connect fnuc:<port>` (direct mode: no adb-over-TCP needed on the
+# device). Only trusted (mesh) interfaces pass the firewall.
 {
   services.adb-proxy = {
     enable = true;
