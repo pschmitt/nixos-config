@@ -222,6 +222,12 @@ in
           };
         };
 
+        # A reminder card in the Notes self-chat before each meeting.
+        meetings.reminders = {
+          enable = true;
+          conversation = "48:notes";
+        };
+
         home_assistant = {
           # Straight over NetBird: the public vhost times out slow service calls
           # (HR WORKS) after 60s and retries them through Nabu Casa.
