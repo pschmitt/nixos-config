@@ -57,6 +57,10 @@
         focus_on_activate = false;
         exit_window_retains_fullscreen = true;
       };
+
+      # The default (1) flips an HDR-capable output into HDR mode whenever a
+      # window goes fullscreen (SUPER+F), which is jarring on SDR content.
+      render.cm_auto_hdr = 0;
     };
 
     # Raw Lua appended to the generated hyprland.lua. Used for things the
