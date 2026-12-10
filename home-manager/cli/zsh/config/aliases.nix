@@ -10,6 +10,7 @@ _: {
     };
     shellAliases = {
       lsu = "luks-ssh-unlock";
+      nlog = "journalctl -xlfu nixos-upgrade.service";
     };
     initContent = ''
       for extension in html org php com net de fr png jpg gif; do
