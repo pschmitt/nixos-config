@@ -7,11 +7,14 @@
 # optional device PIN for the lock screen. Nothing here stores or prints them.
 #
 # The UI is driven as root on the Android side (su) with input and
-# uiautomator. Only the "New web login attempt" sheet is approved; anything
+# uiautomator: it taps the login's push notification, or opens the app when
+# none comes. Only the "New web login attempt" sheet is approved; anything
 # else ends with an error.
 
 TR_PACKAGE="de.traderepublic.app"
 TIMEOUT="${TR_APPROVE_TIMEOUT:-100}"
+NOTIFICATION_WAIT="${TR_APPROVE_NOTIFICATION_WAIT:-15}"
+NOTIFICATION_TITLE="Approve web login"
 DUMP=/data/local/tmp/tr-approve.xml
 
 TR_PIN=""
@@ -147,19 +150,40 @@ open_app() {
   root "am start -n $activity >/dev/null 2>&1" >/dev/null
 }
 
-# The approval sheet may only come from the push notification: open the shade
-# and tap the TR login notification if there is one.
-open_notification() {
+has_login_notification() {
+  local dump
+  dump="$(root "dumpsys notification --noredact")"
+  [[ $dump == *"android.title=String ($NOTIFICATION_TITLE)"* ]]
+}
+
+# Tap the newest (topmost) login notification in the shade: it opens the
+# approval for this login. Tapping removes it, too.
+tap_notification() {
+  has_login_notification || return 1
   root "cmd statusbar expand-notifications" >/dev/null
   sleep 1
   dump_ui
-  if has_text_like '[Ll]ogin'
+  if tap_text "$NOTIFICATION_TITLE"
   then
-    local xy
-    xy="$(center_of '[^"]*[Ll]ogin[^"]*')" && root "input tap $xy" >/dev/null && return 0
+    log "opened the login notification"
+    return 0
   fi
   root "cmd statusbar collapse" >/dev/null
   return 1
+}
+
+# Prefer the push, which is TR's own way to the approval; without one within
+# NOTIFICATION_WAIT seconds (no permission, Doze, a late push), open the app,
+# which shows a pending login after its PIN as well.
+open_login() {
+  local deadline=$(( SECONDS + NOTIFICATION_WAIT ))
+  while (( SECONDS < deadline ))
+  do
+    tap_notification && return 0
+    sleep 2
+  done
+  log "no login notification, opening the app"
+  open_app
 }
 
 # The "Approve web login" pushes stay in the shade after the approval: swipe
@@ -171,7 +195,7 @@ dismiss_notifications() {
   for (( i = 0; i < 5; i++ ))
   do
     dump_ui
-    xy="$(center_of 'Approve web login')" || break
+    xy="$(center_of "$NOTIFICATION_TITLE")" || break
     y="${xy#* }"
     root "input swipe ${xy% *} $y 1150 $y 250" >/dev/null
     sleep 1
@@ -225,7 +249,7 @@ main() {
   trap cleanup EXIT
 
   unlock_device || return 1
-  open_app || return 1
+  open_login || return 1
   sleep 2
 
   local deadline=$(( SECONDS + TIMEOUT ))
@@ -278,12 +302,12 @@ main() {
       log "approval submitted"
       return 0
     fi
+    # Neither PIN nor sheet: a push that came late may still lead there.
     if [[ -z $tried_notification ]] && (( SECONDS > deadline - TIMEOUT + 6 ))
     then
       tried_notification=1
-      if open_notification
+      if tap_notification
       then
-        log "opened the login notification"
         sleep 3
         continue
       fi
