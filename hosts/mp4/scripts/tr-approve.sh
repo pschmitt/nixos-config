@@ -18,6 +18,7 @@ TR_PIN=""
 DEVICE_PIN=""
 XML=""
 WAS_ASLEEP=""
+UNLOCKED=""
 APPROVED=""
 
 log() {
@@ -129,6 +130,7 @@ unlock_device() {
     log "device did not unlock"
     return 1
   fi
+  UNLOCKED=1
 }
 
 # am start, not monkey: monkey gets killed when started from the guest's su.
@@ -160,11 +162,21 @@ open_notification() {
   return 1
 }
 
+# Leave the device as it was: no shade, no portfolio on screen, locked again
+# if it was locked (the keyguard returns once the screen has been off for the
+# lock-after delay, 5 s by default), screen off if it was off.
 cleanup() {
   [[ -n ${ROOT_PID:-} ]] || return 0
-  if [[ -n $WAS_ASLEEP ]]
+  root "cmd statusbar collapse; input keyevent KEYCODE_HOME" >/dev/null || true
+  if [[ -n $WAS_ASLEEP || -n $UNLOCKED ]]
   then
     root "input keyevent KEYCODE_SLEEP" >/dev/null || true
+  fi
+  if [[ -n $UNLOCKED && -z $WAS_ASLEEP ]]
+  then
+    sleep 6
+    root "input keyevent KEYCODE_WAKEUP" >/dev/null || true
+    is_locked || log "warning: the device did not lock again"
   fi
   { printf 'exit\n' >&"${ROOT[1]}"; } 2>/dev/null || true
 }
@@ -245,7 +257,7 @@ main() {
     last_state=other
     if [[ -n $pin_after_approve ]]
     then
-      log "web login approved"
+      log "approval submitted"
       return 0
     fi
     if [[ -z $tried_notification ]] && (( SECONDS > deadline - TIMEOUT + 6 ))
