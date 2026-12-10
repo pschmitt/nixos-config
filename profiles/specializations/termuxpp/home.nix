@@ -211,7 +211,7 @@ in
       left = {
         show-sessions = true;
         show-tmux-windows = false;
-        show-new-session = false;
+        show-new-session = true;
         show-keyboard-button = false;
       };
     };
