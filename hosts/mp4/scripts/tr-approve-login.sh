@@ -13,7 +13,7 @@
 
 TR_PACKAGE="de.traderepublic.app"
 TIMEOUT="${TR_APPROVE_LOGIN_TIMEOUT:-100}"
-NOTIFICATION_WAIT="${TR_APPROVE_LOGIN_NOTIFICATION_WAIT:-15}"
+NOTIFICATION_WAIT="${TR_APPROVE_LOGIN_NOTIFICATION_WAIT:-30}"
 NOTIFICATION_TITLE="Approve web login"
 DUMP=/data/local/tmp/tr-approve-login.xml
 
@@ -24,8 +24,9 @@ WAS_ASLEEP=""
 UNLOCKED=""
 APPROVED=""
 
+# Each line carries the seconds since the start.
 log() {
-  printf 'tr-approve-login: %s\n' "$*" >&2
+  printf 'tr-approve-login [%3ds]: %s\n' "$SECONDS" "$*" >&2
 }
 
 usage() {
@@ -116,9 +117,15 @@ unlock_device() {
   if [[ $power != *mWakefulness=Awake* ]]
   then
     WAS_ASLEEP=1
+    log "screen is off, waking the device"
   fi
   root "input keyevent KEYCODE_WAKEUP" >/dev/null
-  is_locked || return 0
+  if ! is_locked
+  then
+    log "device is already unlocked"
+    return 0
+  fi
+  log "device is locked, unlocking"
   root "wm dismiss-keyguard" >/dev/null
   sleep 1
   if [[ -z $DEVICE_PIN ]]
@@ -134,6 +141,7 @@ unlock_device() {
     return 1
   fi
   UNLOCKED=1
+  log "device unlocked"
 }
 
 # am start, not monkey: monkey gets killed when started from the guest's su.
@@ -147,6 +155,7 @@ open_app() {
     log "Trade Republic app not found"
     return 1
   fi
+  log "opening the app ($activity)"
   root "am start -n $activity >/dev/null 2>&1" >/dev/null
 }
 
@@ -160,14 +169,16 @@ has_login_notification() {
 # approval for this login. Tapping removes it, too.
 tap_notification() {
   has_login_notification || return 1
+  log "found a login notification, opening the shade"
   root "cmd statusbar expand-notifications" >/dev/null
   sleep 1
   dump_ui
   if tap_text "$NOTIFICATION_TITLE"
   then
-    log "opened the login notification"
+    log "tapped the login notification"
     return 0
   fi
+  log "the login notification is not visible in the shade"
   root "cmd statusbar collapse" >/dev/null
   return 1
 }
@@ -177,6 +188,7 @@ tap_notification() {
 # which shows a pending login after its PIN as well.
 open_login() {
   local deadline=$(( SECONDS + NOTIFICATION_WAIT ))
+  log "waiting up to ${NOTIFICATION_WAIT}s for the login notification"
   while (( SECONDS < deadline ))
   do
     tap_notification && return 0
@@ -190,6 +202,10 @@ open_login() {
 # them away. A swipe on one can take the whole Trade Republic group with it.
 dismiss_notifications() {
   local i xy y
+  has_login_notification || {
+    log "no login notifications left"
+    return 0
+  }
   root "cmd statusbar expand-notifications" >/dev/null
   sleep 1
   for (( i = 0; i < 5; i++ ))
@@ -197,30 +213,42 @@ dismiss_notifications() {
     dump_ui
     xy="$(center_of "$NOTIFICATION_TITLE")" || break
     y="${xy#* }"
+    log "swiping a login notification away"
     root "input swipe ${xy% *} $y 1150 $y 250" >/dev/null
     sleep 1
   done
   root "cmd statusbar collapse" >/dev/null
+  has_login_notification && log "warning: a login notification is still there"
+  return 0
 }
 
 # Leave the device as it was: no shade, no portfolio on screen, locked again
 # if it was locked (the keyguard returns once the screen has been off for the
 # lock-after delay, 5 s by default), screen off if it was off.
 cleanup() {
+  local rc=$?
   [[ -n ${ROOT_PID:-} ]] || return 0
+  log "cleaning up: back to the home screen"
   root "cmd statusbar collapse; input keyevent KEYCODE_HOME" >/dev/null || true
   dismiss_notifications || true
   if [[ -n $WAS_ASLEEP || -n $UNLOCKED ]]
   then
+    log "turning the screen off"
     root "input keyevent KEYCODE_SLEEP" >/dev/null || true
   fi
   if [[ -n $UNLOCKED && -z $WAS_ASLEEP ]]
   then
     sleep 6
     root "input keyevent KEYCODE_WAKEUP" >/dev/null || true
-    is_locked || log "warning: the device did not lock again"
+    if is_locked
+    then
+      log "device is locked again, screen on as before"
+    else
+      log "warning: the device did not lock again"
+    fi
   fi
   { printf 'exit\n' >&"${ROOT[1]}"; } 2>/dev/null || true
+  log "done (exit $rc)"
 }
 
 main() {
@@ -245,6 +273,9 @@ main() {
     return 2
   fi
 
+  local device_pin_state="no device PIN"
+  [[ -n $DEVICE_PIN ]] && device_pin_state="device PIN given"
+  log "starting (timeout ${TIMEOUT}s, $device_pin_state)"
   start_root
   trap cleanup EXIT
 
@@ -261,14 +292,14 @@ main() {
     then
       # A PIN screen right after a PIN entry means it was rejected: stop
       # before repeated wrong PINs lock the account.
-      if [[ $last_state == pin ]] || (( pin_entries >= 3 ))
+      if [[ $last_state == pin ]] || (( pin_entries >= 4 ))
       then
         log "the app did not accept the PIN, giving up"
         return 1
       fi
       last_state=pin
       pin_entries=$(( pin_entries + 1 ))
-      log "entering the app PIN"
+      log "PIN screen: entering the app PIN (entry $pin_entries${APPROVED:+, after approving})"
       enter_pin "$TR_PIN" || return 1
       [[ -n $APPROVED ]] && pin_after_approve=1
       sleep 3
@@ -290,11 +321,15 @@ main() {
         return 1
       fi
       last_state=sheet
-      log "approving the web login"
+      log "login sheet with a running countdown: approving"
       tap_text "Approve" || return 1
       APPROVED=1
       sleep 2.5
       continue
+    fi
+    if [[ $last_state != other ]]
+    then
+      log "waiting: neither the PIN screen nor the login sheet is showing"
     fi
     last_state=other
     if [[ -n $pin_after_approve ]]
@@ -306,6 +341,7 @@ main() {
     if [[ -z $tried_notification ]] && (( SECONDS > deadline - TIMEOUT + 6 ))
     then
       tried_notification=1
+      log "nothing after 6s, trying the login notification again"
       if tap_notification
       then
         sleep 3
