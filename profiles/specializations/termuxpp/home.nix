@@ -162,16 +162,19 @@ in
   # No systemd or NixOS system on the phones: do not ship these local zsh
   # plugins and functions (they need systemctl, journalctl, bootctl,
   # udevadm and nixos-rebuild).
-  programs.zsh.localConfig.excludeTopics = [
-    "bootctl"
-    "journald"
-    "nixos"
-    "systemd"
-    "udev"
-  ];
+  programs.zsh.localConfig = {
+    excludeTopics = [
+      "bootctl"
+      "journald"
+      "nixos"
+      "systemd"
+      "udev"
+    ];
+    # nixpp's completion goes into the generated completion directory.
+    completionDirs = [ "${nixpp}/share/zsh/site-functions" ];
+  };
   xdg = {
     enable = true;
-    configFile."zsh/completions/_nixpp".source = "${nixpp}/share/zsh/site-functions/_nixpp";
     # OpenSSH starts Bash; tmux panes run zsh
     configFile."tmux/local.conf".text = ''
       set -g default-shell ${pkgs.zsh}/bin/zsh

@@ -7,5 +7,5 @@ let
 in
 {
   home.packages = [ pkgs.home-assistant-cli ];
-  xdg.configFile."zsh/completions/_hass-cli".source = "${completions}/_hass-cli";
+  programs.zsh.localConfig.completionDirs = [ completions ];
 }
