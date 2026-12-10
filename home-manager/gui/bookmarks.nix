@@ -60,6 +60,7 @@ let
       uri = "file:///mnt/fnuc";
       label = "fnuc";
       icon = "device-desktop";
+      heading = "Servers";
     }
     {
       uri = "file:///mnt/turris";
@@ -80,7 +81,6 @@ let
       uri = "file:///mnt/oci-01";
       label = "oci-01";
       icon = "cloud";
-      heading = "Servers";
     }
     {
       uri = "file:///mnt/rofl-10";
