@@ -2,14 +2,14 @@
 let
   # Approves a pending Trade Republic web login in the TR app; Home Assistant's
   # traderepublic integration runs it with the PINs on stdin.
-  tr-approve = pkgs.writeShellApplication {
-    name = "tr-approve";
+  tr-approve-login = pkgs.writeShellApplication {
+    name = "tr-approve-login";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.gnugrep
     ];
     # su comes from the user's profile, on sshd's PATH.
-    text = builtins.readFile ./scripts/tr-approve.sh;
+    text = builtins.readFile ./scripts/tr-approve-login.sh;
   };
 
   # Home Assistant's SSH key (hass-fnuc in modules/main-user.nix).
@@ -18,6 +18,6 @@ in
 {
   # Home Assistant may run nothing on the tablet but the approval.
   nixpp.sshd.extraAuthorizedKeys = [
-    ''command="${tr-approve}/bin/tr-approve",restrict ${hassKey}''
+    ''command="${tr-approve-login}/bin/tr-approve-login",restrict ${hassKey}''
   ];
 }

@@ -12,10 +12,10 @@
 # else ends with an error.
 
 TR_PACKAGE="de.traderepublic.app"
-TIMEOUT="${TR_APPROVE_TIMEOUT:-100}"
-NOTIFICATION_WAIT="${TR_APPROVE_NOTIFICATION_WAIT:-15}"
+TIMEOUT="${TR_APPROVE_LOGIN_TIMEOUT:-100}"
+NOTIFICATION_WAIT="${TR_APPROVE_LOGIN_NOTIFICATION_WAIT:-15}"
 NOTIFICATION_TITLE="Approve web login"
-DUMP=/data/local/tmp/tr-approve.xml
+DUMP=/data/local/tmp/tr-approve-login.xml
 
 TR_PIN=""
 DEVICE_PIN=""
@@ -25,12 +25,12 @@ UNLOCKED=""
 APPROVED=""
 
 log() {
-  printf 'tr-approve: %s\n' "$*" >&2
+  printf 'tr-approve-login: %s\n' "$*" >&2
 }
 
 usage() {
   cat <<EOF
-Usage: tr-approve [-h|--help]
+Usage: tr-approve-login [-h|--help]
 
 Reads the Trade Republic PIN (line 1) and the device PIN (line 2, optional)
 from stdin and approves the pending web login in the Trade Republic app.
