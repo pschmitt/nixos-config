@@ -9,6 +9,13 @@ let
         emoji-fzf --custom-aliases ${./walker/emoji-fzf-aliases.json} preview --prepend > $out
       '';
 
+  # Empty query in the app launcher (SUPER + R): list recently launched
+  # apps first instead of an alphabetical dump.
+  desktopApplicationsConfig = (pkgs.formats.toml { }).generate "elephant-desktopapplications.toml" {
+    history = true;
+    history_when_empty = true;
+  };
+
   elephantRbwUnlock = pkgs.writeShellApplication {
     name = "elephant-rbw-unlock";
     runtimeInputs = with pkgs; [
@@ -43,6 +50,7 @@ in
     "elephant/menus/soundboard.lua".source = ./walker/soundboard.lua;
     "elephant/menus/soundboard-tts.lua".source = ./walker/soundboard-tts.lua;
     "elephant/emoji-list.txt".source = emojiList;
+    "elephant/desktopapplications.toml".source = desktopApplicationsConfig;
   };
 
   systemd.user = {
@@ -58,6 +66,7 @@ in
           "${./walker/soundboard.lua}"
           "${./walker/soundboard-tts.lua}"
           "${emojiList}"
+          "${desktopApplicationsConfig}"
           # elephant caches desktop entries (with their store-path Exec=
           # lines) at startup; restart it when the profile changes so the
           # launcher does not keep starting outdated binaries.
