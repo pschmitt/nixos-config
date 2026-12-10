@@ -1,6 +1,7 @@
 """Merge declarative icon choices into Luciole's writable session state."""
 
 import fcntl
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,7 @@ def lock_file(path):
     return fd
 
 
-def apply(state_path, bookmarks_path, desired):
+def apply(state_path, bookmarks_path, desired, glib_path):
     state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     locks = [lock_file(state_path.with_name(f".{state_path.name}.lock"))]
     try:
@@ -50,10 +51,47 @@ def apply(state_path, bookmarks_path, desired):
         for bookmark in desired:
             entry = by_uri.get(bookmark["uri"])
             if entry is None:
-                entries.append(bookmark)
+                entries.append({key: value for key, value in bookmark.items() if key != "heading"})
+                by_uri[bookmark["uri"]] = entries[-1]
                 changed = True
             elif entry.get("icon") != bookmark["icon"]:
                 entry["icon"] = bookmark["icon"]
+                changed = True
+        layout = list(entries)
+        if not state.get("places_customized", False):
+            glib = ctypes.CDLL(glib_path)
+            glib.g_get_user_special_dir.argtypes = [ctypes.c_int]
+            glib.g_get_user_special_dir.restype = ctypes.c_char_p
+            uris = [Path.home().as_uri()]
+            for directory in (0, 1, 2, 3, 4, 7, 5, 6):
+                path = glib.g_get_user_special_dir(directory)
+                if path and os.path.isabs(os.fsdecode(path)):
+                    uri = Path(os.fsdecode(path)).as_uri()
+                    if uri not in uris:
+                        uris.append(uri)
+            uris.append("trash:///")
+            layout = [by_uri.get(uri, {"uri": uri}) for uri in uris]
+            layout.extend(entry for entry in entries if entry["uri"] not in uris)
+        for bookmark in desired:
+            if "heading" not in bookmark:
+                continue
+            row = next(i for i, entry in enumerate(layout) if entry["uri"] == bookmark["uri"])
+            if row == 0:
+                continue
+            separators = state.setdefault("place_separators", tomlkit.array())
+            headings = state.setdefault("place_separator_headings", tomlkit.table())
+            for old_row, heading in list(headings.items()):
+                if heading == bookmark["heading"] and old_row != str(row):
+                    del headings[old_row]
+                    if int(old_row) in separators:
+                        separators.remove(int(old_row))
+                    changed = True
+            if row not in separators:
+                separators.append(row)
+                separators.sort()
+                changed = True
+            if headings.get(str(row)) != bookmark["heading"]:
+                headings[str(row)] = bookmark["heading"]
                 changed = True
         if not changed:
             return
@@ -84,8 +122,8 @@ def apply(state_path, bookmarks_path, desired):
 
 
 def main():
-    state_path, bookmarks_path, data_path = map(Path, sys.argv[1:])
-    apply(state_path, bookmarks_path, json.loads(data_path.read_text()))
+    state_path, bookmarks_path, data_path = map(Path, sys.argv[1:4])
+    apply(state_path, bookmarks_path, json.loads(data_path.read_text()), sys.argv[4])
 
 
 if __name__ == "__main__":

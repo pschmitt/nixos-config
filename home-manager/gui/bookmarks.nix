@@ -80,6 +80,7 @@ let
       uri = "file:///mnt/oci-01";
       label = "oci-01";
       icon = "cloud";
+      heading = "Servers";
     }
     {
       uri = "file:///mnt/rofl-10";
@@ -103,6 +104,6 @@ in
     run ${lib.getExe python} ${./scripts/luciole-bookmark-icons.py} \
       ${lib.escapeShellArg "${config.xdg.stateHome}/luciole/state.toml"} \
       ${lib.escapeShellArg "${config.xdg.configHome}/gtk-3.0/bookmarks"} \
-      ${bookmarkData}
+      ${bookmarkData} ${lib.getLib pkgs.glib}/lib/libglib-2.0.so.0
   '';
 }
