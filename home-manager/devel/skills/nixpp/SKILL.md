@@ -90,12 +90,15 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      is deployed: its switch ends leases (exit status 255, "Broken pipe") and
      refuses new ones ("the runner lease ended"). Check Concord for its
      `deploy:<host>` claim and wait until no `switch-to-configuration` runs.
-   - To upgrade the phones from here, start each in the background and poll
-     the log, not the process table:
-     `ssh HOST 'nohup nixpp upgrade --rworker --flake github:pschmitt/nixos-config/<sha> > ~/.cache/nixpp-upgrade.log 2>&1 < /dev/null &'`,
-     then `ssh HOST 'tail -3 ~/.cache/nixpp-upgrade.log'` until it ends with
-     `ok system switched` (or an error). `pgrep -f "nixpp upgrade"` inside the
-     same `ssh` command matches its own shell and never reports the end.
+   - To upgrade the phones from here, start each in the background:
+     `ssh HOST 'nohup nixpp upgrade --rworker --flake github:pschmitt/nixos-config/<sha> >/dev/null 2>&1 < /dev/null &'`.
+     nixpp logs every upgrade and rebuild to `~/.local/state/nixpp/upgrade.log`
+     and shows its progress in an Android notification; `nixpp log` prints the
+     log, `nixpp log -f` follows it until the upgrade ends (`ok system
+     switched` or an error). A second concurrent upgrade is refused. In your
+     own checks, `pgrep -f "nixpp upgrade"` in the same `ssh` command matches
+     its own shell; use `pgrep -f "[n]ixpp upgrade"` in a command that does
+     not contain the words otherwise.
    - Never build on the phone or the workstation: no plain `--build` without
      `--rworker` unless remote builders are configured (`--max-jobs 0`).
    - **"Existing file ... would be clobbered":** Home Manager found an

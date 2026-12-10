@@ -120,6 +120,15 @@ nixpp rebuild --flake /path/to/config --host HOST --remote-eval
 nixpp rebuild --flake /path/to/config --host HOST --rworker
 ```
 
+`upgrade` and `rebuild` copy their output to `~/.local/state/nixpp/upgrade.log`
+(`$XDG_STATE_HOME/nixpp/upgrade.log`) and keep an Android notification on the
+"Nix system upgrades" channel up to date: the current step, a progress bar and
+a "Show log" button that follows the log in a new terminal session. Without
+`tpp` or the notification permission the upgrade only prints one warning.
+`nixpp log` prints the log; `nixpp log -f` follows it until the running
+upgrade ends. Only one upgrade or rebuild runs at a time; a second one stops
+at once.
+
 `status` shows the active and previous systems. Use `status --all` or
 `generations` to list all retained systems. `doctor` checks the native
 controller, the local Nix store, configured SSH builders and the signed cache
