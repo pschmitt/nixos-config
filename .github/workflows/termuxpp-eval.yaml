@@ -1,0 +1,60 @@
+name: TermuxPP systems evaluate
+
+# Circus builds the phones' systems (circusAndroidJobs), but a system that no
+# longer evaluates drops out of its jobset and the check stays green
+# (a25a9fdcf, 2026-12-10). Evaluate each one here so that fails loudly.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "**.nix"
+      - "**.sh"
+      - "flake.lock"
+      - ".github/workflows/termuxpp-eval.yaml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluate:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: pschmitt/ci-workflows/.github/actions/nix-setup@main
+        with:
+          # The systems import the private nixos-config-private input.
+          extra-conf: |
+            access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }}
+
+      - name: Evaluate every host's system
+        run: |
+          set -euo pipefail
+          hosts="$(nix eval --raw '.#termuxppConfigurations' \
+            --apply 'cs: builtins.concatStringsSep " " (builtins.attrNames cs)')"
+          failed=()
+          for host in $hosts
+          do
+            echo "::group::$host"
+            if nix eval --raw ".#termuxppConfigurations.${host}.system.drvPath"
+            then
+              echo
+            else
+              failed+=("$host")
+            fi
+            echo "::endgroup::"
+          done
+          if (( ${#failed[@]} ))
+          then
+            echo "::error::systems that do not evaluate: ${failed[*]}"
+            exit 1
+          fi
