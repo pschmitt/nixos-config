@@ -57,21 +57,46 @@ def apply(state_path, bookmarks_path, desired, glib_path):
             elif entry.get("icon") != bookmark["icon"]:
                 entry["icon"] = bookmark["icon"]
                 changed = True
+        glib = ctypes.CDLL(glib_path)
+        glib.g_get_user_special_dir.argtypes = [ctypes.c_int]
+        glib.g_get_user_special_dir.restype = ctypes.c_char_p
+        builtins = [(Path.home().as_uri(), "Home")]
+        hidden = set()
+        for directory, label in ((0, "Desktop"), (1, "Documents"), (2, "Downloads"),
+                                 (3, "Music"), (4, "Pictures"), (7, "Videos"),
+                                 (5, "Public"), (6, "Templates")):
+            path = glib.g_get_user_special_dir(directory)
+            if path and os.path.isabs(os.fsdecode(path)):
+                uri = Path(os.fsdecode(path)).as_uri()
+                if uri not in {item[0] for item in builtins} and uri != "file:///":
+                    builtins.append((uri, label))
+                    if directory in (0, 5, 6):
+                        hidden.add(uri)
+        builtins.append(("trash:///", "Trash"))
+        uris = {uri for uri, _ in builtins}
         layout = list(entries)
         if not state.get("places_customized", False):
-            glib = ctypes.CDLL(glib_path)
-            glib.g_get_user_special_dir.argtypes = [ctypes.c_int]
-            glib.g_get_user_special_dir.restype = ctypes.c_char_p
-            uris = [Path.home().as_uri()]
-            for directory in (0, 1, 2, 3, 4, 7, 5, 6):
-                path = glib.g_get_user_special_dir(directory)
-                if path and os.path.isabs(os.fsdecode(path)):
-                    uri = Path(os.fsdecode(path)).as_uri()
-                    if uri not in uris:
-                        uris.append(uri)
-            uris.append("trash:///")
-            layout = [by_uri.get(uri, {"uri": uri}) for uri in uris]
+            layout = [by_uri.get(uri, {"uri": uri, "label": label}) for uri, label in builtins]
             layout.extend(entry for entry in entries if entry["uri"] not in uris)
+        filtered = [entry for entry in layout if entry["uri"] not in hidden]
+        if not state.get("places_customized", False) or len(filtered) != len(layout):
+            separators = state.get("place_separators", [])
+            headings = state.get("place_separator_headings", {})
+            new_separators = []
+            new_headings = {}
+            for old_row in separators:
+                row = sum(entry["uri"] not in hidden for entry in layout[:old_row])
+                if 0 < row < len(filtered):
+                    if row not in new_separators:
+                        new_separators.append(row)
+                    if str(old_row) in headings:
+                        new_headings[str(row)] = headings[str(old_row)]
+            state["bookmarks"] = filtered
+            state["places_customized"] = True
+            state["place_separators"] = new_separators
+            state["place_separator_headings"] = new_headings
+            layout = filtered
+            changed = True
         for bookmark in desired:
             if "heading" not in bookmark:
                 continue
