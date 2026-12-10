@@ -54,7 +54,7 @@ secret agent's host.
 A registration the site cannot get from rbw fails with the reason in the page
 (and in `status`): rbw only makes ES256 platform passkeys, so a site that
 requires a security key or no ES256 is refused. A person's registration in the
-live view is not answered from the vault; use the tool.
+live view is answered from the vault too (below), so you need not arm it.
 
 ## Counters and clone warnings
 
@@ -72,3 +72,18 @@ locked and which vault entry would sign in, with a picker when several match.
 Approving has the secret agent sign it. A request that did not follow input
 in the view within 15 s goes to the page's normal path, so an armed
 `browser_passkey` keeps working while a person watches.
+
+### A person creating a passkey in the live view
+
+A "Create a passkey" the person starts in the view (input within the last
+15 s) opens a prompt with the site, the request's user name, the vault's logins
+for the site and a search of the whole vault. They pick the login that receives
+the passkey, or "Save to a new login" (named after the site, with the request's
+user name and origin as its address; no password), and the secret agent runs
+`rbw passkey create`. A login that already has a passkey for the site is
+replaced only after a second, explicit click. If rbw is locked the prompt offers
+to unlock it from the phone. Cancel fails the page's `create()` with
+`NotAllowedError`; "Another authenticator" leaves it to the browser. In a shared
+browser (the extension) the browser's own dialog handles registrations. Needs
+rbw 2.53+ (`--new`). When asking a person to register a passkey with
+`browser_ask_human`, tell them to pick the entry in that prompt.
