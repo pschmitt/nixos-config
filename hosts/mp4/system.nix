@@ -17,7 +17,7 @@ let
 in
 {
   # Home Assistant may run nothing on the tablet but the approval.
-  services.sshd.extraAuthorizedKeys = [
+  nixpp.sshd.extraAuthorizedKeys = [
     ''command="${tr-approve}/bin/tr-approve",restrict ${hassKey}''
   ];
 }

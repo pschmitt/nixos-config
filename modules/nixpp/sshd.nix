@@ -15,7 +15,7 @@ let
     name: lib.replaceStrings [ "%r" ] [ config.nixpp.sops.runtimeDir ] config.sops.secrets.${name}.path;
 in
 {
-  options.services.sshd.extraAuthorizedKeys = lib.mkOption {
+  options.nixpp.sshd.extraAuthorizedKeys = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];
     example = [ ''command="/bin/true",restrict ssh-ed25519 AAAA...'' ];
@@ -56,7 +56,7 @@ in
       '';
       "ssh/authorized_keys".text = lib.concatLines (
         builtins.filter (key: key != "") home.mainUser.authorizedKeys
-        ++ config.services.sshd.extraAuthorizedKeys
+        ++ config.nixpp.sshd.extraAuthorizedKeys
       );
     };
   };
