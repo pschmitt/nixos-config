@@ -17,7 +17,13 @@
       mp4 = {
         match = "clover";
         port = 15556;
-        connect = "mi-pad-4.lan:5555";
+        # Wi-Fi ADB first, then the tablet's reverse SSH tunnel (it keeps
+        # one open to fnuc's loopback).
+        connect = [
+          "mi-pad-4.lan:5555"
+          "127.0.0.1:15566"
+        ];
+        reverseTunnel.port = 15566;
       };
       # Pixel 11 Pro: no automatic Wi-Fi ADB connection (the user's own
       # phone); proxied while on USB or after a manual `adb connect`.

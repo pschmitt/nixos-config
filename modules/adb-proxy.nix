@@ -126,14 +126,45 @@ let
         };
 
         connect = mkOption {
-          type = types.nullOr types.str;
-          default = null;
-          example = "phone.lan:5555";
+          type = types.coercedTo types.str lib.singleton (types.listOf types.str);
+          default = [ ];
+          example = [
+            "phone.lan:5555"
+            "127.0.0.1:15566"
+          ];
           description = ''
-            `direct` mode: `adb connect` target for a device on Wi-Fi ADB.
-            The proxy (re)connects it whenever no device matches, e.g. after
-            the adb server restarted.
+            `direct` mode: `adb connect` targets for a device on Wi-Fi ADB
+            (a single string works too). Whenever no device matches, e.g.
+            after the adb server restarted, the proxy tries them in order
+            until one yields the device. Put a fallback route last, such as
+            a reverse SSH tunnel to the device's adbd on this host's
+            loopback.
           '';
+        };
+
+        reverseTunnel = {
+          port = mkOption {
+            type = types.nullOr types.port;
+            default = null;
+            example = 15566;
+            description = ''
+              Accept a reverse SSH tunnel from the device on this loopback
+              port (`ssh -R 127.0.0.1:PORT:127.0.0.1:5555` from the device),
+              a fallback route to its adbd (`adb tcpip`) when USB and direct
+              Wi-Fi ADB fail. Add `127.0.0.1:PORT` to `connect`. The
+              restricted account `adb-tunnel-NAME` may do nothing but open
+              that one forwarding.
+            '';
+          };
+
+          authorizedKeys = mkOption {
+            type = types.listOf types.str;
+            default = [ ];
+            description = ''
+              Public keys of the device allowed to open the tunnel. Keep
+              them in the private configuration.
+            '';
+          };
         };
 
         preferUsb = mkOption {
@@ -168,6 +199,8 @@ let
     };
 
   enabledDevices = filterAttrs (_: d: d.enable) cfg.devices;
+  tunnelDevices = filterAttrs (_: d: d.reverseTunnel.port != null) enabledDevices;
+  tunnelUser = name: "adb-tunnel-${name}";
 
   listenSpecs =
     d:
@@ -186,8 +219,8 @@ let
         lib.optionalAttrs (cfg.authorizedKeysFile != null) {
           AUTHORIZED_KEYS_FILE = cfg.authorizedKeysFile;
         }
-        // lib.optionalAttrs (d.connect != null) {
-          CONNECT = d.connect;
+        // lib.optionalAttrs (d.connect != [ ]) {
+          CONNECT = concatStringsSep " " d.connect;
           CONNECT_INTERVAL = toString cfg.connectInterval;
         }
       else
@@ -311,6 +344,43 @@ in
         }
       ) enabledDevices;
     }
+
+    (mkIf (tunnelDevices != { }) {
+      users.groups = mapAttrs' (name: _: nameValuePair (tunnelUser name) { }) tunnelDevices;
+      users.users = mapAttrs' (
+        name: d:
+        nameValuePair (tunnelUser name) {
+          isSystemUser = true;
+          group = tunnelUser name;
+          home = "/var/empty";
+          shell = "${pkgs.shadow}/bin/nologin";
+          # No shell, no command, no local forwarding: only the one loopback
+          # listener of the device's reverse tunnel.
+          openssh.authorizedKeys.keys = map (
+            key:
+            ''restrict,port-forwarding,permitlisten="127.0.0.1:${toString d.reverseTunnel.port}",command="${pkgs.coreutils}/bin/false" ''
+            + key
+          ) d.reverseTunnel.authorizedKeys;
+        }
+      ) tunnelDevices;
+
+      services.openssh.extraConfig = lib.mkAfter (
+        lib.concatMapStrings (name: ''
+          Match User ${tunnelUser name}
+            AuthenticationMethods publickey
+            PasswordAuthentication no
+            KbdInteractiveAuthentication no
+            AllowTcpForwarding remote
+            GatewayPorts no
+            AllowStreamLocalForwarding no
+            AllowAgentForwarding no
+            X11Forwarding no
+            PermitTunnel no
+            PermitTTY no
+            PermitUserRC no
+        '') (lib.attrNames tunnelDevices)
+      );
+    })
 
     {
       networking.firewall = mkMerge (

@@ -14,8 +14,9 @@ Environment:
   MATCH                 device match string (required)
   LISTEN                space-separated listeners: ADDR:PORT or %IFACE:PORT
   PREFER_USB            1 to prefer a USB transport (default 1)
-  CONNECT               HOST:PORT to `adb connect` when no device matches
-                        (a Wi-Fi ADB device the adb server lost)
+  CONNECT               space-separated HOST:PORT targets to `adb connect`, in
+                        order, when no device matches (a Wi-Fi ADB device the
+                        adb server lost, or a reverse tunnel to its adbd)
   CONNECT_INTERVAL      seconds between background reconnect checks
                         (default 300)
   ADB_SERVER_PORT       port of the local adb server (default 5037)
@@ -56,7 +57,7 @@ LISTEN = os.environ.get("LISTEN", "").split()
 PREFER_USB = os.environ.get("PREFER_USB", "1") == "1"
 ADB_SERVER_PORT = int(os.environ.get("ADB_SERVER_PORT", "5037"))
 AUTHORIZED_KEYS_FILE = os.environ.get("AUTHORIZED_KEYS_FILE") or None
-CONNECT = os.environ.get("CONNECT") or None
+CONNECT = os.environ.get("CONNECT", "").split()
 # Background reconnect check; a client finding no device retries sooner
 CONNECT_INTERVAL = int(os.environ.get("CONNECT_INTERVAL", "300"))
 CONNECT_MIN_INTERVAL = 10
@@ -124,17 +125,18 @@ def own_ports():
 
 
 async def connect_device():
-    """`adb connect CONNECT` and wait briefly for the device to come up."""
-    try:
-        result = await server_query(f"host:connect:{CONNECT}")
-    except (AdbError, OSError, asyncio.IncompleteReadError) as exc:
-        log(f"adb connect failed: {exc}")
-        return
-    log(f"adb connect: {result.strip()}")
-    for _ in range(10):
-        await asyncio.sleep(0.5)
-        if await find_device() is not None:
-            return
+    """`adb connect` each CONNECT target in order until a device matches."""
+    for target in CONNECT:
+        try:
+            result = await server_query(f"host:connect:{target}")
+        except (AdbError, OSError, asyncio.IncompleteReadError) as exc:
+            log(f"adb connect {target} failed: {exc}")
+            continue
+        log(f"adb connect {target}: {result.strip()}")
+        for _ in range(10):
+            await asyncio.sleep(0.5)
+            if await find_device() is not None:
+                return
 
 
 _last_connect = 0.0

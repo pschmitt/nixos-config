@@ -20,4 +20,14 @@ in
   nixpp.sshd.extraAuthorizedKeys = [
     ''command="${tr-approve-login}/bin/tr-approve-login",restrict ${hassKey}''
   ];
+
+  # Fallback ADB route for fnuc's adb-proxy: when neither USB nor Wi-Fi ADB
+  # works, adbd (nixpp.adbTcpPort) shows up on fnuc's loopback through a
+  # reverse tunnel. Reachable on the home LAN only: the tablet is on no VPN.
+  nixpp.adbReverseTunnel = {
+    enable = true;
+    host = "fnuc.lan";
+    user = "adb-tunnel-mp4";
+    remotePort = 15566;
+  };
 }

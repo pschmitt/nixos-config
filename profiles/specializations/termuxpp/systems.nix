@@ -13,6 +13,7 @@ builtins.mapAttrs (
     inherit inputs;
     inherit (home) pkgs;
     modules = [
+      ../../../modules/nixpp/adb-reverse-tunnel.nix
       ../../../modules/nixpp/ssh-client.nix
       ../../../modules/nixpp/sshd.nix
       # Host-local system-layer settings (Home Manager ones live in default.nix).
