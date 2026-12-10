@@ -174,14 +174,20 @@ git-cache pack exhaustion; see "Evaluation" in `services/circus/README.md`
   `Lint` and `pr-systempackages-diff` checks. If a jobset never reports, see
   the first quirk.
 
-**Fixed-output builds that only the cache can provide fail on one agent
-(declaroid's `requireFile` APKs: "is not in the Nix store").** The agent
-looked the paths up in the S3 cache before they were pushed and Nix kept the
-miss for `narinfo-cache-negative-ttl` (default 3600 s). Seen on 2026-12-10 on
-a pool worker. Every agent now sets the TTL to 0 (`services/circus/agent.nix`,
-`hosts/rworker-circus`); if it recurs, check `nix config show
-narinfo-cache-negative-ttl` on the agent and whether the path is in S3
-(`nix path-info --store 's3://…'`). A newer evaluation retries the build.
+**Builds that only the cache can provide fail on pool workers
+(declaroid's `requireFile` APKs: "is not in the Nix store").** circus-agent
+builds through its own `nix-daemon --stdio` with `--option
+extra-substituters`, and the system daemon then uses that proxy's list:
+`/etc/nix/nix.conf` plus the Circus cache. A pool worker's private S3 cache
+lives only in the daemon's runtime config, so it drops out unless the agent
+reads it too (`hosts/rworker-circus`: `circus-join` writes
+`/run/circus-agent-nix/nix.conf`). Seen on 2026-12-10.
+- Check: as the agent, `sudo -u circus-agent nix-store -r --dry-run OUT
+  --option extra-substituters https://circus.rofl-15.vpn.brkn.lol/nix-cache/`
+  must say "will be fetched", and the path must be in S3
+  (`nix path-info --store 's3://…' OUT`).
+- Restarting the bundle alone does not retry its failed inputs: restart the
+  failed input builds of the newest evaluation first, then the bundle.
 
 **A check fails in every new evaluation, but each failure takes 0 s.** The
 build status is `cached_failure` ("derivation is in failed paths cache").
