@@ -50,6 +50,19 @@ let
         -n dev.pschmitt.termux/com.termux.app.RunCommandService \
         -a dev.pschmitt.termux.KILL
     '';
+    # Delivering any intent starts a killed app process and its service, and
+    # the guest services marked "start on boot" come up with it: nothing to do.
+    termuxpp-start = intent "termuxpp-start" [ ] ''
+      exit 0
+    '';
+    # Kills the app like termuxpp-exit; the app then relaunches its main
+    # activity (in the foreground) through an alarm about 1.5 s later.
+    termuxpp-restart = intent "termuxpp-restart" [ ] ''
+      exec tpp-am startservice \
+        -n dev.pschmitt.termux/com.termux.app.RunCommandService \
+        -a dev.pschmitt.termux.KILL \
+        --ez dev.pschmitt.termux.KILL_RESTART true
+    '';
 
     # The update outlives the receiver's 600 s timeout: detach it. It reports
     # failures itself.
