@@ -8,6 +8,7 @@
     ../../services/go-hass-agent.nix
     ../../services/harmonia.nix
 
+    ./adb-proxy.nix
     ./authorized-keys.nix
     ./backups.nix
     ./browser-daemon.nix
