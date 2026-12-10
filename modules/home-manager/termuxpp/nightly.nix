@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ pkgs, ... }:
 let
   maintenance = pkgs.writeShellApplication {
     name = "termuxpp-nightly-update";
