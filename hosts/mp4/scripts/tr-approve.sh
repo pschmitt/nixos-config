@@ -1,0 +1,273 @@
+#!/usr/bin/env bash
+# Approve a pending Trade Republic web login in the TR app on this device.
+#
+# Home Assistant's traderepublic integration runs this over SSH (a forced
+# command) while a web login it started waits for approval. The PINs come on
+# stdin, never as arguments: line 1 is the Trade Republic PIN, line 2 the
+# optional device PIN for the lock screen. Nothing here stores or prints them.
+#
+# The UI is driven as root on the Android side (su) with input and
+# uiautomator. Only the "New web login attempt" sheet is approved; anything
+# else ends with an error.
+
+TR_PACKAGE="de.traderepublic.app"
+TIMEOUT="${TR_APPROVE_TIMEOUT:-100}"
+DUMP=/data/local/tmp/tr-approve.xml
+
+TR_PIN=""
+DEVICE_PIN=""
+XML=""
+WAS_ASLEEP=""
+APPROVED=""
+
+log() {
+  printf 'tr-approve: %s\n' "$*" >&2
+}
+
+usage() {
+  cat <<EOF
+Usage: tr-approve [-h|--help]
+
+Reads the Trade Republic PIN (line 1) and the device PIN (line 2, optional)
+from stdin and approves the pending web login in the Trade Republic app.
+EOF
+}
+
+# One root shell on the Android side for the whole run.
+start_root() {
+  coproc ROOT { su -c sh 2>&1; }
+}
+
+# Run a command in the root shell and print its output; returns its status.
+root() {
+  local marker="__tr_approve_${RANDOM}${RANDOM}__"
+  local line rc
+  # </dev/null: commands such as cmd read stdin, which is this shell's script.
+  printf '{ %s\n} </dev/null\necho "%s $?"\n' "$1" "$marker" >&"${ROOT[1]}"
+  while IFS= read -r -t 30 line <&"${ROOT[0]}"
+  do
+    if [[ $line == *"$marker "* ]]
+    then
+      [[ -n ${line%%"$marker "*} ]] && printf '%s\n' "${line%%"$marker "*}"
+      rc="${line##*"$marker "}"
+      return "$rc"
+    fi
+    printf '%s\n' "$line"
+  done
+  log "root shell did not answer"
+  return 124
+}
+
+dump_ui() {
+  XML="$(root "uiautomator dump $DUMP >/dev/null 2>&1; cat $DUMP; echo; rm -f $DUMP")"
+}
+
+has_text() {
+  [[ $XML == *"text=\"$1\""* ]]
+}
+
+has_text_like() {
+  grep -q -i -E "text=\"[^\"]*$1[^\"]*\"" <<< "$XML"
+}
+
+# Centre of the first node whose text matches the ERE, as "x y".
+center_of() {
+  local node
+  node="$(grep -o -E '<node [^>]*>' <<< "$XML" |
+    grep -E "text=\"$1\"" | head -n 1)" || return 1
+  [[ $node =~ bounds=\"\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]\" ]] || return 1
+  echo "$(( (BASH_REMATCH[1] + BASH_REMATCH[3]) / 2 )) $(( (BASH_REMATCH[2] + BASH_REMATCH[4]) / 2 ))"
+}
+
+tap_text() {
+  local xy
+  xy="$(center_of "$1")" || return 1
+  root "input tap $xy" >/dev/null
+}
+
+# The keypad's digits are separate nodes; tap each digit of the PIN.
+enter_pin() {
+  local pin="$1" digit i
+  for (( i = 0; i < ${#pin}; i++ ))
+  do
+    digit="${pin:i:1}"
+    tap_text "$digit" || {
+      log "keypad digit not found"
+      return 1
+    }
+    sleep 0.25
+  done
+}
+
+# Capture first: grep -q closing the pipe early would fail root under pipefail.
+is_locked() {
+  local dump
+  dump="$(root "dumpsys window")"
+  [[ $dump == *mDreamingLockscreen=true* ]]
+}
+
+unlock_device() {
+  local power
+  power="$(root "dumpsys power")"
+  if [[ $power != *mWakefulness=Awake* ]]
+  then
+    WAS_ASLEEP=1
+  fi
+  root "input keyevent KEYCODE_WAKEUP" >/dev/null
+  is_locked || return 0
+  root "wm dismiss-keyguard" >/dev/null
+  sleep 1
+  if [[ -z $DEVICE_PIN ]]
+  then
+    log "device is locked and no device PIN was given"
+    return 1
+  fi
+  root "input text $DEVICE_PIN && input keyevent KEYCODE_ENTER" >/dev/null
+  sleep 1.5
+  if is_locked
+  then
+    log "device did not unlock"
+    return 1
+  fi
+}
+
+# am start, not monkey: monkey gets killed when started from the guest's su.
+open_app() {
+  local activity
+  # No pipeline here: bash closes the coprocess's descriptors in pipelines.
+  activity="$(root "cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $TR_PACKAGE")"
+  activity="${activity##*$'\n'}"
+  if [[ $activity != "$TR_PACKAGE"/* ]]
+  then
+    log "Trade Republic app not found"
+    return 1
+  fi
+  root "am start -n $activity >/dev/null 2>&1" >/dev/null
+}
+
+# The approval sheet may only come from the push notification: open the shade
+# and tap the TR login notification if there is one.
+open_notification() {
+  root "cmd statusbar expand-notifications" >/dev/null
+  sleep 1
+  dump_ui
+  if has_text_like '[Ll]ogin'
+  then
+    local xy
+    xy="$(center_of '[^"]*[Ll]ogin[^"]*')" && root "input tap $xy" >/dev/null && return 0
+  fi
+  root "cmd statusbar collapse" >/dev/null
+  return 1
+}
+
+cleanup() {
+  [[ -n ${ROOT_PID:-} ]] || return 0
+  if [[ -n $WAS_ASLEEP ]]
+  then
+    root "input keyevent KEYCODE_SLEEP" >/dev/null || true
+  fi
+  { printf 'exit\n' >&"${ROOT[1]}"; } 2>/dev/null || true
+}
+
+main() {
+  case "${1:-}" in
+    -h|--help)
+      usage
+      return 0
+      ;;
+    "")
+      ;;
+    *)
+      usage >&2
+      return 2
+      ;;
+  esac
+
+  IFS= read -r TR_PIN || true
+  IFS= read -r DEVICE_PIN || true
+  if [[ ! $TR_PIN =~ ^[0-9]{4,8}$ ]] || [[ -n $DEVICE_PIN && ! $DEVICE_PIN =~ ^[0-9]{4,16}$ ]]
+  then
+    log "expected the TR PIN and an optional device PIN (digits) on stdin"
+    return 2
+  fi
+
+  start_root
+  trap cleanup EXIT
+
+  unlock_device || return 1
+  open_app || return 1
+  sleep 2
+
+  local deadline=$(( SECONDS + TIMEOUT ))
+  local tried_notification="" pin_after_approve="" last_state="" pin_entries=0
+  while (( SECONDS < deadline ))
+  do
+    dump_ui
+    if has_text "Enter your PIN"
+    then
+      # A PIN screen right after a PIN entry means it was rejected: stop
+      # before repeated wrong PINs lock the account.
+      if [[ $last_state == pin ]] || (( pin_entries >= 3 ))
+      then
+        log "the app did not accept the PIN, giving up"
+        return 1
+      fi
+      last_state=pin
+      pin_entries=$(( pin_entries + 1 ))
+      log "entering the app PIN"
+      enter_pin "$TR_PIN" || return 1
+      [[ -n $APPROVED ]] && pin_after_approve=1
+      sleep 3
+      continue
+    fi
+    # Without notifications the app never hears of the login when closed.
+    if has_text_like 'send you notifications' && has_text "Allow"
+    then
+      log "allowing the app's notifications"
+      tap_text "Allow" || return 1
+      sleep 1.5
+      continue
+    fi
+    if has_text "New web login attempt" && has_text "Approve"
+    then
+      if ! has_text "Confirm within"
+      then
+        log "login sheet without a running countdown, not approving"
+        return 1
+      fi
+      last_state=sheet
+      log "approving the web login"
+      tap_text "Approve" || return 1
+      APPROVED=1
+      sleep 2.5
+      continue
+    fi
+    last_state=other
+    if [[ -n $pin_after_approve ]]
+    then
+      log "web login approved"
+      return 0
+    fi
+    if [[ -z $tried_notification ]] && (( SECONDS > deadline - TIMEOUT + 6 ))
+    then
+      tried_notification=1
+      if open_notification
+      then
+        log "opened the login notification"
+        sleep 3
+        continue
+      fi
+      open_app || true
+    fi
+    sleep 2
+  done
+  log "timed out (approved: ${APPROVED:-no})"
+  return 1
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
+then
+  main "$@"
+fi
+
+# vim: set ft=sh et ts=2 sw=2 :
