@@ -49,6 +49,7 @@ in
     ../../../modules/home-manager/termuxpp/nightly.nix
     ../../../modules/home-manager/termuxpp/native-services.nix
     ../../../modules/home-manager/termuxpp/sops.nix
+    ../../../modules/home-manager/termuxpp/su.nix
     ../../../modules/home-manager/termuxpp/yadm.nix
     ../../../modules/dotfiles.nix
     ../../../modules/domains.nix
