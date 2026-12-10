@@ -44,10 +44,13 @@ let
   hostKeys = defaultHostKeys // generatedHostKeys;
 
   # Turn a host + keys into knownHosts entries for available key types
+  # Hosts with a non-default sshd port (keys.port) are only matched under the
+  # bracketed "[name]:port" form; keys.aliases are extra short names.
   mkKnownHostEntries =
     host: keys:
     let
-      hostNames = mkHostnames host;
+      names = builtins.concatMap mkHostnames ([ host ] ++ (keys.aliases or [ ]));
+      hostNames = if keys ? port then builtins.map (n: "[${n}]:${toString keys.port}") names else names;
       types = builtins.filter (t: builtins.hasAttr t keys) [
         "ed25519"
         "rsa"
