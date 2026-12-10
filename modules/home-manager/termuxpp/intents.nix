@@ -42,6 +42,15 @@ let
       tpp toast "''${TPP_INTENT_EXTRA_TEXT:?extra text is missing}"
     '';
 
+    # Ask the app to stop all shells and itself (RunCommandService's KILL,
+    # which the Tasker plug-in's "Kill TermuxPP" sent). tpp-am (guest profile)
+    # sends it as the app.
+    termuxpp-exit = intent "termuxpp-exit" [ ] ''
+      exec tpp-am startservice \
+        -n dev.pschmitt.termux/com.termux.app.RunCommandService \
+        -a dev.pschmitt.termux.KILL
+    '';
+
     # The update outlives the receiver's 600 s timeout: detach it. It reports
     # failures itself.
     nightly-update = intent "nightly-update" [ pkgs.util-linux ] ''
