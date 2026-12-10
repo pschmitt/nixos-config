@@ -15,6 +15,11 @@
         match = "clover";
         port = 15556;
       };
+      # Pixel 11 Pro (Wi-Fi ADB from fnuc; USB wins when plugged in)
+      p11 = {
+        match = "grizzly";
+        port = 15557;
+      };
     };
   };
 }
