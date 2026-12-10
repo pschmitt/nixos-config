@@ -162,12 +162,30 @@ open_notification() {
   return 1
 }
 
+# The "Approve web login" pushes stay in the shade after the approval: swipe
+# them away. A swipe on one can take the whole Trade Republic group with it.
+dismiss_notifications() {
+  local i xy y
+  root "cmd statusbar expand-notifications" >/dev/null
+  sleep 1
+  for (( i = 0; i < 5; i++ ))
+  do
+    dump_ui
+    xy="$(center_of 'Approve web login')" || break
+    y="${xy#* }"
+    root "input swipe ${xy% *} $y 1150 $y 250" >/dev/null
+    sleep 1
+  done
+  root "cmd statusbar collapse" >/dev/null
+}
+
 # Leave the device as it was: no shade, no portfolio on screen, locked again
 # if it was locked (the keyguard returns once the screen has been off for the
 # lock-after delay, 5 s by default), screen off if it was off.
 cleanup() {
   [[ -n ${ROOT_PID:-} ]] || return 0
   root "cmd statusbar collapse; input keyevent KEYCODE_HOME" >/dev/null || true
+  dismiss_notifications || true
   if [[ -n $WAS_ASLEEP || -n $UNLOCKED ]]
   then
     root "input keyevent KEYCODE_SLEEP" >/dev/null || true
