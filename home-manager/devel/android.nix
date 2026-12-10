@@ -41,7 +41,10 @@ let
   };
 in
 {
-  imports = [ inputs.declaroid.homeManagerModules.default ];
+  imports = [
+    inputs.declaroid.homeManagerModules.default
+    ../../android/zf10.nix
+  ];
 
   sops = {
     secrets."termuxpp/adb_devices" = {
@@ -97,16 +100,11 @@ in
     ) scrcpyDevices
   );
 
-  # configPath must be the live checkout, not a Nix-store copy:
-  # android/all.yaml's `configs:` entries (mp4.yaml/px5.yaml/zf10.yaml) are
-  # relative paths resolved against the config file's own directory, which
-  # only exists in the real repo. See the option's own description
-  # (declaroid's home-manager-module.nix) for why this -- not
-  # $DECLAROID_CONFIG -- is what actually keeps `apply --enforce` from
-  # ever silently targeting the wrong config: confirmed as a real
-  # incident, a stale-environment shell fell back to declaroid's own
-  # small built-in default and offered to uninstall every real app on two
-  # devices.
+  # Devices move from YAML (android/*.yaml) to Nix one at a time: zf10 is
+  # declared in android/zf10.nix, the others stay YAML in the live checkout
+  # (extraConfigs, absolute paths). declaroid's module writes a meta config
+  # over both to ~/.config/declaroid/apps.yaml, so `apply` with no -c never
+  # falls back to a stale or wrong default config.
   #
   # bundle: `apply` installs the APKs pinned in android/*.lock.json from the
   # checkout's android-apks output, built on demand (substituted from
@@ -117,7 +115,10 @@ in
     in
     {
       enable = true;
-      configPath = "${checkout}/android/all.yaml";
+      extraConfigs = map (name: "${checkout}/android/${name}.yaml") [
+        "mp4"
+        "px5"
+      ];
       bundle = "git+file://${checkout}#android-apks";
     };
 }
