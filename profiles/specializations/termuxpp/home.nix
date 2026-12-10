@@ -36,6 +36,7 @@ in
     ../../../modules/home-manager/termuxpp/appearance.nix
     ../../../modules/home-manager/termuxpp/cache.nix
     ../../../modules/home-manager/termuxpp/gpg.nix
+    ../../../modules/home-manager/termuxpp/intents.nix
     ../../../modules/home-manager/termuxpp/operations.nix
     ../../../modules/home-manager/termuxpp/eza.nix
     ../../../modules/home-manager/termuxpp/rworker.nix

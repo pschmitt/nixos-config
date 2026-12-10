@@ -1,0 +1,57 @@
+# Scripts other apps run through TermuxPP's intents receiver: a broadcast
+# (Home Assistant's command_broadcast_intent) names one of them in its
+# tpp_script extra and must carry the phone's token
+# (~/.config/termuxpp/intents.token, from SOPS in the host profile). Extras
+# arrive as TPP_INTENT_EXTRA_<KEY>. They replace the former Tasker intents.
+{ lib, pkgs, ... }:
+let
+  intent =
+    name: runtimeInputs: text:
+    lib.getExe (
+      pkgs.writeShellApplication {
+        name = "termuxpp-intent-${name}";
+        inherit runtimeInputs text;
+      }
+    );
+  scripts = {
+    # Start or stop the guest's runit sshd (extra action: start|stop|restart).
+    sshd = intent "sshd" [ ] ''
+      action="''${TPP_INTENT_EXTRA_ACTION:-}"
+      case "$action" in
+        start|stop|restart)
+          exec /run/current-system/sw/bin/svc "$action" sshd
+          ;;
+        *)
+          echo "sshd: unknown action '$action'" >&2
+          exit 2
+          ;;
+      esac
+    '';
+
+    # tpp comes from the guest profile (the login PATH).
+    clipboard-set = intent "clipboard-set" [ ] ''
+      printf '%s' "''${TPP_INTENT_EXTRA_TEXT:?extra text is missing}" | tpp clipboard set
+    '';
+
+    clipboard-set-image = intent "clipboard-set-image" [ pkgs.curl ] ''
+      curl -fsSL --max-time 60 "''${TPP_INTENT_EXTRA_URL:?extra url is missing}" |
+        tpp clipboard set --image
+    '';
+
+    toast = intent "toast" [ ] ''
+      tpp toast "''${TPP_INTENT_EXTRA_TEXT:?extra text is missing}"
+    '';
+
+    # The update outlives the receiver's 600 s timeout: detach it. It reports
+    # failures itself.
+    nightly-update = intent "nightly-update" [ pkgs.util-linux ] ''
+      setsid -f "$HOME/.nix-profile/bin/termuxpp-nightly-update" "$@" \
+        > /dev/null 2>&1 < /dev/null
+    '';
+  };
+in
+{
+  xdg.configFile = lib.mapAttrs' (
+    name: exe: lib.nameValuePair "termuxpp/intents/${name}" { source = exe; }
+  ) scripts;
+}
