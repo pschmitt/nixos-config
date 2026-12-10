@@ -33,7 +33,9 @@ find_su() {
 main() {
   local su_bin
   su_bin="$(find_su)"
-  exec nixpp enter --outer -- "$su_bin" "$@"
+  # The native side preloads TermuxPP's exec redirect library from the app's
+  # data directory, which a shell as another user (su shell) cannot read.
+  exec nixpp enter --outer -- /system/bin/env -u LD_PRELOAD "$su_bin" "$@"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
