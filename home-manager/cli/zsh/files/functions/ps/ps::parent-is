@@ -15,7 +15,7 @@ real_parent=$(ps::parent -o cmd= "$pid")
 
 if [[ -z "$real_parent" ]]
 then
-  echo_warning "Faield to find PPID of $pid"
+  echo_warning "Failed to find PPID of $pid"
   return 1
 fi
 

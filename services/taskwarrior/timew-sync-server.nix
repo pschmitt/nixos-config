@@ -51,7 +51,7 @@ in
         if failed
           port ${toString listenPort}
           # TODO the next release (> 1.2.0) has a /api/health endpoint we can
-          # use instead, it should repond with "OK" and a 200 status
+          # use instead, it should respond with "OK" and a 200 status
           protocol http request "/api/sync" status 400
           with timeout 15 seconds
           for 3 cycles

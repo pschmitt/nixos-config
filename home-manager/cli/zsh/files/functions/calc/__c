@@ -1,4 +1,4 @@
-# Calcultor
+# Calculator
 # echo "scale=3; $@" | bc
 
 emulate -L zsh -o extended_glob

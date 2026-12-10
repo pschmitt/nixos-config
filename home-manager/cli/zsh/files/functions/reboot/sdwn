@@ -2,7 +2,7 @@ emulate -L zsh -o extended_glob
 
 if [[ -n "$SERVER"  ]]
 then
-  echo_warning "NO! This is $HOST and SERVER=1. Refusing to proceeed."
+  echo_warning "NO! This is $HOST and SERVER=1. Refusing to proceed."
   return 1
 fi
 

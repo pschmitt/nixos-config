@@ -58,7 +58,7 @@ archive_fonts() {
   {
     rm -f "$zip_file"
 
-    echo_info "📦 Creating ZIP achive ${zip_file}"
+    echo_info "📦 Creating ZIP archive ${zip_file}"
     zip -r -j "$zip_file" "${outdir}"/*
   } >&2
 

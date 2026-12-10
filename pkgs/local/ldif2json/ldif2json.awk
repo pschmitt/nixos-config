@@ -7,7 +7,7 @@
 function json_string(str) {
   # Convert backslashes to double-backslashes
   str = gensub("\\\\", "\\\\\\\\", "g", str)
-  # Replace litteral newlines with '^M'
+  # Replace literal newlines with '^M'
   str = gensub("\r", "^M", "g", str)
   # Convert a string into an escaped JSON string, with enclosing quotes
   return "\"" gensub(/"/, "\\\\\"", "g", str) "\""

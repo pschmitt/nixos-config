@@ -1,4 +1,4 @@
-# Remove everyting between <ca></ca>, <cert></cert> etc.
+# Remove everything between <ca></ca>, <cert></cert> etc.
 
 emulate -L zsh -o extended_glob
 
