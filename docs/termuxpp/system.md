@@ -125,7 +125,7 @@ nixpp rebuild --flake /path/to/config --host HOST --rworker
 "Nix system upgrades" channel up to date: the current step, a progress bar and
 a "Show log" button that follows the log in a new terminal session. Without
 `tpp` or the notification permission the upgrade only prints one warning.
-`nixpp log` prints the log; `nixpp log -f` follows it until the running
+`nixpp logs` prints the log; `nixpp logs -f` follows it until the running
 upgrade ends. Only one upgrade or rebuild runs at a time; a second one stops
 at once.
 

@@ -93,8 +93,8 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      `ssh HOST 'nohup nixpp upgrade --rworker --flake github:pschmitt/nixos-config/<sha> >/dev/null 2>&1 < /dev/null &'`.
      nixpp logs every upgrade and rebuild to `~/.local/state/nixpp/upgrade.log`
      and shows its progress in an Android notification (older nixpp: neither,
-     poll `pgrep -c -f "[n]ixpp upgrad"`); `nixpp log` prints the
-     log, `nixpp log -f` follows it until the upgrade ends (`ok system
+     poll `pgrep -c -f "[n]ixpp upgrad"`); `nixpp logs` prints the
+     log, `nixpp logs -f` follows it until the upgrade ends (`ok system
      switched` or an error); `rworker logs -f` shows the worker's build.
      A second concurrent upgrade is refused. In your
      own checks, `pgrep -f "nixpp upgrade"` in the same `ssh` command matches
