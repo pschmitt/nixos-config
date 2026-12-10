@@ -1,0 +1,117 @@
+{
+  "apps": {
+    "com.carriez.flutter_hbb": {
+      "sha256": "47cd38a059583c9188892d23bfc1c83f3aec2c53e20f588da293b1f6b4038433",
+      "store": "fdroid",
+      "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105030003.apk"
+    },
+    "com.eltavine.duckdetector": {
+      "sha256": "ffbdef20bf6f4776f0939e92fc1875702ac7899d151a0209f3b5942b63cce6a9",
+      "store": "github",
+      "url": "https://github.com/eltavine/Duck-Detector-Refactoring/releases/download/nightly-2026-12-07-5fce0b26/Duck.Detector-nightly-2026-12-07-5fce0b26.apk",
+      "version": "nightly-2026-12-07-5fce0b26"
+    },
+    "com.fibelatti.pinboard": {
+      "sha256": "a692594d43f70e609f7d122f859cd973a629d1b5e9f196b419aa5b5061f45ee3",
+      "store": "izzyondroid",
+      "url": "https://apt.izzysoft.de/fdroid/repo/com.fibelatti.pinboard_3210000.apk"
+    },
+    "com.fujitsu.pfu.scansnapcloudeu": {
+      "sha256": "88fb0aeef05f8c7c2206a54df30592f78f0438172cf5e03de58f736e11a5bcf3",
+      "store": "url",
+      "url": "https://blobs.brkn.lol/android/apps/ScanSnapCloud-1.8.2-55.apk"
+    },
+    "com.github.catfriend1.syncthingfork": {
+      "sha256": "20fb0c3b81d0c583b97023289a104326504f969caab3ab4308cbe7590d052b3e",
+      "store": "fdroid",
+      "url": "https://f-droid.org/repo/com.github.catfriend1.syncthingfork_2010701.apk"
+    },
+    "com.kieronquinn.app.smartspacer": {
+      "sha256": "995aa34f7ed5931a70c31f5f05f71c3b60da1a5d8e21b63a55662a8e3e5f87e0",
+      "store": "github",
+      "url": "https://github.com/KieronQuinn/Smartspacer/releases/download/1.11.6/Smartspacer-v1.11.6.apk",
+      "version": "1.11.6"
+    },
+    "com.topjohnwu.magisk": {
+      "sha256": "89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7",
+      "store": "github",
+      "url": "https://github.com/topjohnwu/Magisk/releases/download/v31.1/Magisk-v31.1.apk",
+      "version": "v31.1"
+    },
+    "dev.imranr.obtainium.fdroid": {
+      "sha256": "fe6fdfec826f50cd565e5480ae051cc5883fc65ab2ec89f3b6fd949f2e8d6e1f",
+      "store": "fdroid",
+      "url": "https://f-droid.org/repo/dev.imranr.obtainium.fdroid_23623.apk"
+    },
+    "dev.pschmitt.augh": {
+      "sha256": "65cd7446fc6fe55c695250fc3a1e2b1a98a7f450209f7716dfc0bc199afeff49",
+      "store": "github",
+      "url": "https://github.com/pschmitt/augh/releases/download/1.0.1/augh-1.0.1-app-release.apk",
+      "version": "1.0.1"
+    },
+    "dev.pschmitt.jollyfin": {
+      "sha256": "db9062238642ba066784f6da3379b6b25976e1f60309359fa0bf5ea689b19b7b",
+      "store": "github",
+      "url": "https://github.com/pschmitt/jollyfin/releases/download/v2.16.3/jollyfin-v2.16.3-phone-arm64-v8a-release.apk",
+      "version": "v2.16.3"
+    },
+    "dev.pschmitt.nyetbox": {
+      "sha256": "24b7c276ce3ef017a071e92e03199264277304e9c35e2ae7e4269b0899eb20e6",
+      "store": "github",
+      "url": "https://github.com/pschmitt/nyetbox/releases/download/v1.5.20/nyetbox-v1.5.20-app-arm64-v8a-release.apk",
+      "version": "v1.5.20"
+    },
+    "dev.pschmitt.termux": {
+      "sha256": "c54ff3f1972f24975a8f1af94c98f994755e195e7294c61b898331eae7b68960",
+      "store": "github",
+      "url": "https://github.com/pschmitt/termuxpp/releases/download/latest/termux-app_apt-android-7-release_arm64-v8a.apk",
+      "version": "latest"
+    },
+    "io.github.a13e300.ksuwebui": {
+      "sha256": "c843bab0963807cd844980de42eeb9902c1d1b68b3f5ea13a28ca63150dc2e09",
+      "store": "github",
+      "url": "https://github.com/adivenxnataly/KsuWebUI/releases/download/1.0-11/KsuWebUI-1.0-11-release.apk",
+      "version": "1.0-11"
+    },
+    "io.github.hddq.restoid": {
+      "sha256": "c34e2a0df8f4a9322d2eda71472e34b526d1bd55240d606e9ffdc0a68f722d7f",
+      "store": "fdroid",
+      "url": "https://f-droid.org/repo/io.github.hddq.restoid_342.apk"
+    },
+    "me.bmax.apatch": {
+      "sha256": "ebe74d0c404d438bae4a3195708463ec70e9e4e54450b51a991cc9e735e57be5",
+      "store": "github",
+      "url": "https://github.com/bmax121/APatch/releases/download/11307/APatch_11307_6ccd02f_HEAD-release-signed.apk",
+      "version": "11307"
+    },
+    "moe.shizuku.privileged.api": {
+      "sha256": "6ea6dee65d5ddc626b6b75b2c2f67f8cc547fa47d7b437e6892639c37eaffe43",
+      "store": "github",
+      "url": "https://github.com/thedjchi/Shizuku/releases/download/v13.7.0-thedjchi/shizuku-v13.7.0-thedjchi.apk",
+      "version": "v13.7.0-thedjchi"
+    },
+    "nodomain.freeyourgadget.gadgetbridge.nightly": {
+      "sha256": "84b06fbcad1a5015f7280746107c00e3a315551c6f9268b6b9b14a4d611887c7",
+      "store": "github",
+      "url": "https://github.com/pschmitt/Gadgetbridge/releases/download/latest/gadgetbridge-latest.apk",
+      "version": "latest"
+    },
+    "nodomain.freeyourgadget.internethelper": {
+      "sha256": "8f766c6d60b2e2975e5e5bb0f110a487f03ab28f3e16dca794419e94ffde767c",
+      "store": "fdroid",
+      "url": "https://f-droid.org/repo/nodomain.freeyourgadget.internethelper_10.apk"
+    },
+    "org.breezyweather": {
+      "sha256": "829175ceb23d0e539f99b27d22ff10e06ba8d446ac070b28585a36316fd295d5",
+      "store": "github",
+      "url": "https://github.com/breezy-weather/breezy-weather/releases/download/v6.2.2/breezy-weather-arm64-v8a-v6.2.2_standard.apk",
+      "version": "v6.2.2"
+    },
+    "org.fdroid.fdroid": {
+      "sha256": "dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959",
+      "store": "url",
+      "url": "https://f-droid.org/F-Droid.apk"
+    }
+  },
+  "version": 1
+}

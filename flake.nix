@@ -826,6 +826,19 @@
             host: guest: nixpkgs.lib.nameValuePair "termuxpp-system-${host}" guest.system
           ) self.termuxppConfigurations
         )
+        // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          # Every APK the android/*.lock.json files pin (`declaroid lock`), as
+          # one directory that `declaroid apply` installs from. Built by
+          # Circus, so hosts substitute it instead of each fetching the APKs.
+          android-apks = inputs.declaroid.lib.mkBundle pkgs {
+            name = "android-apks";
+            lockFiles = map (f: ./android + "/${f}") (
+              builtins.filter (nixpkgs.lib.hasSuffix ".lock.json") (
+                builtins.attrNames (builtins.readDir ./android)
+              )
+            );
+          };
+        }
       );
 
       # below is to make "nix fmt" work
@@ -974,6 +987,7 @@
       circusAssetsJobs = {
         hosts = hostsOf "assets";
         inherit (self.circusJobs) images;
+        inherit (self.packages.x86_64-linux) android-apks;
       };
       circusWorkstationsJobs.hosts = hostsOf "workstations";
       # The phones' TermuxPP systems and their Termux-side packages.

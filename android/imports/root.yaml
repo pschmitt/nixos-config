@@ -10,7 +10,10 @@ apps:
   # this used to. Both mp4.yaml/px5.yaml pin root.framework explicitly.
   - name: "APatch"
     pkg: me.bmax.apatch
-    store: fdroid
+    # Not on F-Droid: GitHub releases only.
+    store: github
+    repo: bmax121/APatch
+    asset: '^APatch_.*-release-signed\.apk$'
     if:
       root.framework:
         type: config
@@ -20,6 +23,8 @@ apps:
     pkg: com.topjohnwu.magisk
     store: github
     repo: topjohnwu/Magisk
+    # The release also carries a stub app-debug.apk.
+    asset: '^Magisk-v.*\.apk$'
     if:
       root.framework:
         type: config

@@ -1,0 +1,49 @@
+{
+  "apps": {
+    "dev.imranr.obtainium.fdroid": {
+      "sha256": "fe6fdfec826f50cd565e5480ae051cc5883fc65ab2ec89f3b6fd949f2e8d6e1f",
+      "store": "fdroid",
+      "url": "https://f-droid.org/repo/dev.imranr.obtainium.fdroid_23623.apk"
+    },
+    "dev.pschmitt.termux": {
+      "sha256": "c54ff3f1972f24975a8f1af94c98f994755e195e7294c61b898331eae7b68960",
+      "store": "github",
+      "url": "https://github.com/pschmitt/termuxpp/releases/download/latest/termux-app_apt-android-7-release_arm64-v8a.apk",
+      "version": "latest"
+    },
+    "moe.shizuku.privileged.api": {
+      "sha256": "6ea6dee65d5ddc626b6b75b2c2f67f8cc547fa47d7b437e6892639c37eaffe43",
+      "store": "github",
+      "url": "https://github.com/thedjchi/Shizuku/releases/download/v13.7.0-thedjchi/shizuku-v13.7.0-thedjchi.apk",
+      "version": "v13.7.0-thedjchi"
+    },
+    "nodomain.freeyourgadget.gadgetbridge.nightly": {
+      "sha256": "84b06fbcad1a5015f7280746107c00e3a315551c6f9268b6b9b14a4d611887c7",
+      "store": "github",
+      "url": "https://github.com/pschmitt/Gadgetbridge/releases/download/latest/gadgetbridge-latest.apk",
+      "version": "latest"
+    },
+    "nodomain.freeyourgadget.internethelper": {
+      "sha256": "8f766c6d60b2e2975e5e5bb0f110a487f03ab28f3e16dca794419e94ffde767c",
+      "store": "fdroid",
+      "url": "https://f-droid.org/repo/nodomain.freeyourgadget.internethelper_10.apk"
+    },
+    "org.breezyweather": {
+      "sha256": "829175ceb23d0e539f99b27d22ff10e06ba8d446ac070b28585a36316fd295d5",
+      "store": "github",
+      "url": "https://github.com/breezy-weather/breezy-weather/releases/download/v6.2.2/breezy-weather-arm64-v8a-v6.2.2_standard.apk",
+      "version": "v6.2.2"
+    },
+    "org.fdroid.fdroid": {
+      "sha256": "dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959",
+      "store": "url",
+      "url": "https://f-droid.org/F-Droid.apk"
+    },
+    "projekt.hyperion.dock": {
+      "sha256": "528d652ca43bfea38973e74b7780d7427f098736f05645d3f7e7af82d10640c2",
+      "store": "url",
+      "url": "https://prjkt.io/dock"
+    }
+  },
+  "version": 1
+}

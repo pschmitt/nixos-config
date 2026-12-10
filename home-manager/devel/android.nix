@@ -107,8 +107,17 @@ in
   # incident, a stale-environment shell fell back to declaroid's own
   # small built-in default and offered to uninstall every real app on two
   # devices.
-  programs.declaroid = {
-    enable = true;
-    configPath = "${config.home.homeDirectory}/devel/private/pschmitt/nixos-config.git/android/all.yaml";
-  };
+  #
+  # bundle: `apply` installs the APKs pinned in android/*.lock.json from the
+  # checkout's android-apks output, built on demand (substituted from
+  # Circus), so they stay out of this closure.
+  programs.declaroid =
+    let
+      checkout = "${config.home.homeDirectory}/devel/private/pschmitt/nixos-config.git";
+    in
+    {
+      enable = true;
+      configPath = "${checkout}/android/all.yaml";
+      bundle = "git+file://${checkout}#android-apks";
+    };
 }
