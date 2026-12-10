@@ -26,7 +26,7 @@ Options:
                    Print full build logs, like nix build -L (not for
                    nixos-upgrade.service runs: see its journal instead)
       --reboot     Reboot each host after a successful update
-      --poweroff   Power off each host after a successful update
+      --poweroff   Power off each host afterwards, even if the update failed
   -h, --help       Show this help message
 
 EXTRA-ARGS go to nh os switch (for example --show-trace). With
@@ -307,22 +307,43 @@ power_action() {
 }
 
 update_host() {
-  local host="$1"
+  local host="$1" rc=0
 
   if [[ -n "$DIRTY" ]]
   then
-    deploy_remote_tree "$REPO_DIR" "$host" "${EXTRA_ARGS[@]}" || return 1
+    deploy_remote_tree "$REPO_DIR" "$host" "${EXTRA_ARGS[@]}" || rc=1
   else
-    upgrade_remote "$host" || return 1
+    upgrade_remote "$host" || rc=1
   fi
 
-  if [[ -n "$POWER_ACTION" ]]
+  # Power off unconditionally (yupngo), reboot only on success
+  if [[ "$POWER_ACTION" == poweroff ]] || [[ -n "$POWER_ACTION" && "$rc" -eq 0 ]]
   then
     power_action "$host" "$POWER_ACTION"
   fi
+
+  return "$rc"
 }
 
 update_local() {
+  local rc=0
+
+  deploy_local_tree || rc=$?
+
+  # Power off unconditionally (yupngo), even when the update failed
+  if [[ "$POWER_ACTION" == poweroff ]]
+  then
+    if [[ "$rc" -ne 0 ]]
+    then
+      printf 'Update failed (exit %s), powering off anyway\n' "$rc" >&2
+    fi
+    power_action "" poweroff
+  fi
+
+  return "$rc"
+}
+
+deploy_local_tree() {
   local old_system
 
   if [[ -z "$DIRTY" ]]
@@ -339,14 +360,14 @@ update_local() {
   old_system="$(readlink -f /run/current-system)"
   deploy_local "$REPO_DIR" "$LOCAL_HOST" "${EXTRA_ARGS[@]}" || return 1
 
-  if [[ -n "$POWER_ACTION" ]]
+  if [[ "$POWER_ACTION" == reboot ]]
   then
-    if [[ "$POWER_ACTION" == reboot && "$old_system" == "$(readlink -f /run/current-system)" ]]
+    if [[ "$old_system" == "$(readlink -f /run/current-system)" ]]
     then
       printf 'System unchanged, not rebooting\n'
       return 0
     fi
-    power_action "" "$POWER_ACTION"
+    power_action "" reboot
   fi
 }
 

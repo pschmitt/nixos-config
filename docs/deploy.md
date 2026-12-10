@@ -12,7 +12,7 @@ All entrypoints go through [`yup`](../scripts/yup.sh), which builds with
 | `yup -d HOST...` | Copy the working tree to each host and build it there |
 | `yup -d --no-private` | Same, but ignore local changes in the private checkout |
 | `yup -L` | Print full build logs (nh runs only, not `nixos-upgrade.service`) |
-| `yup --reboot` / `--poweroff` | Reboot or power off afterwards, only on success |
+| `yup --reboot` / `--poweroff` | Reboot afterwards on success; power off afterwards even on failure |
 
 With `-d`, uncommitted changes in the private checkout (`PRIVATE_CONFIG_DIR`
 or `nixos-config-private.git` next to this repository), or commits ahead of
