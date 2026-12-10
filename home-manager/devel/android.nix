@@ -73,6 +73,19 @@ in
       ];
     };
 
+    scrcpy-p11 = {
+      name = "scrcpy (p11)";
+      genericName = "Android Remote Control";
+      comment = "Display and control the p11 Android device";
+      exec = "${zhj} \"scrcpy::p11 --notify\"";
+      icon = "scrcpy";
+      terminal = false;
+      categories = [
+        "Utility"
+        "RemoteAccess"
+      ];
+    };
+
     scrcpy-px5 = {
       name = "scrcpy (px5)";
       genericName = "Android Remote Control";

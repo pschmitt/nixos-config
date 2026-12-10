@@ -186,7 +186,10 @@ let
         lib.optionalAttrs (cfg.authorizedKeysFile != null) {
           AUTHORIZED_KEYS_FILE = cfg.authorizedKeysFile;
         }
-        // lib.optionalAttrs (d.connect != null) { CONNECT = d.connect; }
+        // lib.optionalAttrs (d.connect != null) {
+          CONNECT = d.connect;
+          CONNECT_INTERVAL = toString cfg.connectInterval;
+        }
       else
         {
           LOCAL_PORT = toString d.localPort;
@@ -222,6 +225,16 @@ in
         lines of the clients) allowed to connect. A runtime path, read on
         every connection. Without it, every client that reaches a port is
         accepted.
+      '';
+    };
+
+    connectInterval = mkOption {
+      type = types.ints.positive;
+      default = 300;
+      description = ''
+        `direct` mode: seconds between background checks that reconnect a
+        lost `connect` device. A client that finds no device triggers a
+        reconnect right away.
       '';
     };
 

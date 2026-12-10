@@ -16,6 +16,8 @@ Environment:
   PREFER_USB            1 to prefer a USB transport (default 1)
   CONNECT               HOST:PORT to `adb connect` when no device matches
                         (a Wi-Fi ADB device the adb server lost)
+  CONNECT_INTERVAL      seconds between background reconnect checks
+                        (default 300)
   ADB_SERVER_PORT       port of the local adb server (default 5037)
   AUTHORIZED_KEYS_FILE  adb public keys (adbkey.pub lines) allowed to
                         connect; without it every client is accepted
@@ -55,7 +57,9 @@ PREFER_USB = os.environ.get("PREFER_USB", "1") == "1"
 ADB_SERVER_PORT = int(os.environ.get("ADB_SERVER_PORT", "5037"))
 AUTHORIZED_KEYS_FILE = os.environ.get("AUTHORIZED_KEYS_FILE") or None
 CONNECT = os.environ.get("CONNECT") or None
-CONNECT_INTERVAL = 10
+# Background reconnect check; a client finding no device retries sooner
+CONNECT_INTERVAL = int(os.environ.get("CONNECT_INTERVAL", "300"))
+CONNECT_MIN_INTERVAL = 10
 
 
 def log(msg):
@@ -141,7 +145,7 @@ async def resolve_device():
     global _last_connect
     device = await find_device()
     loop = asyncio.get_running_loop()
-    if device is None and CONNECT and loop.time() - _last_connect > CONNECT_INTERVAL:
+    if device is None and CONNECT and loop.time() - _last_connect > CONNECT_MIN_INTERVAL:
         _last_connect = loop.time()
         await connect_device()
         device = await find_device()
