@@ -15,6 +15,8 @@ let
   '';
 in
 {
+  imports = [ ./native-files.nix ];
+
   options.nixpp.adbTcpPort = lib.mkOption {
     type = lib.types.nullOr lib.types.port;
     default = null;
@@ -26,15 +28,6 @@ in
   };
 
   config = lib.mkIf (cfg != null) {
-    home.activation.installAdbTcpBootScript = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      case "''${NIXPP_RUNTIME:-}" in
-        /android/*/.local/share/termuxpp-nix)
-          adbBoot="''${NIXPP_RUNTIME%/.local/share/termuxpp-nix}/.config/termuxpp/boot/adb-tcp-port.sh"
-          run ${pkgs.coreutils}/bin/install -Dm700 ${bootScript} "$adbBoot.new"
-          run ${pkgs.coreutils}/bin/mv -fT -- "$adbBoot.new" "$adbBoot"
-          unset adbBoot
-          ;;
-      esac
-    '';
+    nixpp.nativeFiles.".config/termuxpp/boot/adb-tcp-port.sh".source = bootScript;
   };
 }
