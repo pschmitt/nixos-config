@@ -20,9 +20,10 @@ in
       type = lib.types.str;
       example = "adb-host.lan";
       description = ''
-        Host to tunnel to. Its host key must be in the guest's known hosts
-        (`/etc/ssh/ssh_known_hosts`, from the private host keys); the
-        connection never accepts unknown keys.
+        Host or ssh alias (`~/.ssh/config`) to tunnel to. Its host key,
+        under the name ssh checks it by (`HostKeyAlias`), must be in the
+        guest's known hosts (`/etc/ssh/ssh_known_hosts`, from the private
+        host keys); the connection never accepts unknown keys.
       '';
     };
 
