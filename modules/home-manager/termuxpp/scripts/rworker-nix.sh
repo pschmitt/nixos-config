@@ -10,7 +10,8 @@ UPLOAD_MODE="auto"
 usage() {
   cat <<EOF
 Usage: $(basename "$0") [OPTIONS] build|shell|develop NIX_ARGS...
-       $(basename "$0") [OPTIONS] remote-build [--refresh] [-L] --no-link
+       $(basename "$0") [OPTIONS] remote-build [--refresh] [-L]
+                         [--log-format FORMAT] --no-link
                          [--print-out-paths] FLAKE#ATTR...
        $(basename "$0") --down WORKER
 
@@ -23,7 +24,9 @@ the worker fetch the flake and its inputs itself (rworker setup nix gives the
 worker this side's access-tokens, so private GitHub inputs work too). Only
 what the worker cannot fetch is uploaded: a flake or input that only exists
 here (a local path, git+file, ssh-only git). It then builds the locked
-installables there and copies the outputs back.
+installables there and copies the outputs back. --log-format applies to the
+build on the worker and the copy back (internal-json: Nix's event stream,
+for callers that show its progress).
 
 Options:
   --ttl DURATION    worker lifetime backstop (default: 1h)
@@ -443,15 +446,35 @@ validate_lease_args() {
   check_nix_config_env || return 2
 }
 
-# Sets REMOTE_REFRESH, REMOTE_LOGS, REMOTE_PRINT and REMOTE_INSTALLABLES from
-# the remote-build arguments; anything else is refused.
+# Sets REMOTE_REFRESH, REMOTE_LOGS, REMOTE_LOG_FORMAT, REMOTE_PRINT and
+# REMOTE_INSTALLABLES from the remote-build arguments; anything else is
+# refused.
 parse_remote_args() {
   local arg no_link=""
-  REMOTE_REFRESH="" REMOTE_LOGS="" REMOTE_PRINT=""
+  REMOTE_REFRESH="" REMOTE_LOGS="" REMOTE_LOG_FORMAT="" REMOTE_PRINT=""
   REMOTE_INSTALLABLES=()
-  for arg in "$@"
+  while (( $# > 0 ))
   do
+    arg="$1"
+    shift
     case "$arg" in
+      --log-format|--log-format=*)
+        if [[ "$arg" == --log-format ]]
+        then
+          REMOTE_LOG_FORMAT="${1:-}"
+          (( $# == 0 )) || shift
+        else
+          REMOTE_LOG_FORMAT="${arg#--log-format=}"
+        fi
+        case "$REMOTE_LOG_FORMAT" in
+          raw|raw-with-logs|internal-json|bar|bar-with-logs|multiline|multiline-with-logs)
+            ;;
+          *)
+            warn "invalid --log-format '$REMOTE_LOG_FORMAT'"
+            return 1
+            ;;
+        esac
+        ;;
       --refresh)
         REMOTE_REFRESH=1
         ;;
@@ -568,9 +591,10 @@ upload_flake() {
 # there and copies the outputs back. Prints the output paths on request.
 remote_build() {
   local name="$1" store="$2" installable flake attr locked remote out path
-  local -a refresh=() logs=() targets=() paths=()
+  local -a refresh=() logs=() log_format=() targets=() paths=()
   [[ -z "$REMOTE_REFRESH" ]] || refresh=(--refresh)
   [[ -z "$REMOTE_LOGS" ]] || logs=(-L)
+  [[ -z "$REMOTE_LOG_FORMAT" ]] || log_format=(--log-format "$REMOTE_LOG_FORMAT")
   for installable in "${REMOTE_INSTALLABLES[@]}"
   do
     flake="${installable%%#*}"
@@ -585,7 +609,8 @@ remote_build() {
     }
     targets+=("$locked#$attr")
   done
-  printf -v remote '%q ' nix build --no-link --print-out-paths "${logs[@]}" "${targets[@]}"
+  printf -v remote '%q ' nix build --no-link --print-out-paths "${logs[@]}" \
+    "${log_format[@]}" "${targets[@]}"
   out=$(rworker ssh "$name" "$remote") || return 1
   while IFS= read -r path
   do
@@ -602,7 +627,7 @@ remote_build() {
     warn "the worker build printed no output paths"
     return 1
   fi
-  nix copy --no-check-sigs --from "$store" "${paths[@]}" || return 1
+  nix "${log_format[@]}" copy --no-check-sigs --from "$store" "${paths[@]}" || return 1
   if [[ -n "$REMOTE_PRINT" ]]
   then
     printf '%s\n' "${paths[@]}"

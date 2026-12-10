@@ -697,9 +697,22 @@ test_remote_build_failures() {
   done
 }
 
+test_remote_build_log_format() {
+  local n=remote-build-log-format store
+  store='ssh-ng://rworker@100.64.0.7?ssh-key=/home/u/.ssh/id_ed25519&base64-ssh-public-host-key='
+  run_scenario ok remote-build --log-format internal-json --no-link --print-out-paths \
+    'github:o/cfg#termuxppConfigurations.p11.system'
+  expect_rc "$n" 0 \
+    && expect_trace "$n" 'rworker-ssh-command nix build --no-link --print-out-paths --log-format internal-json github:o/cfg' \
+    && expect_trace "$n" "nix --log-format internal-json copy --no-check-sigs --from $store" \
+    && pass "$n"
+}
+
 test_remote_build_refuses_bad_args() {
   local n args
   local -a cases=(
+    'remote-build --log-format fancy --no-link github:o/cfg#x'
+    'remote-build --no-link github:o/cfg#x --log-format'
     'remote-build github:o/cfg#x'
     'remote-build --no-link'
     'remote-build --no-link github:o/cfg'
