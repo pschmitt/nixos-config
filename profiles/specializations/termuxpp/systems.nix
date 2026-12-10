@@ -40,6 +40,8 @@ builtins.mapAttrs (
           };
           system = {
             stateVersion = "1";
+            # One setting for the controller's checks and the HM activation's.
+            thoroughCheck = home.config.nixpp.lifecycle.thorough;
             nativeNixpp = android.nixpp-runtime-termux;
             # Built like nativeNixpp, with the syscall stub at the address
             # of the host's runtime (system.launcherStub); the daemon only

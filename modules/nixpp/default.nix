@@ -51,6 +51,7 @@ let
       inherit (cfg.user) name home;
       runtime = "droid-nix";
       activationSupported = cfg.home-manager.configuration != null;
+      inherit (cfg.system) thoroughCheck;
       systemPath = toString systemPath;
       session = {
         shell = "${pkgs.bashInteractive}/bin/bash";
@@ -117,6 +118,16 @@ in
       stateVersion = mkOption {
         type = types.enum [ "1" ];
         description = "Guest system state schema version, independent of NixOS and HM versions.";
+      };
+      thoroughCheck = mkOption {
+        type = types.bool;
+        default = true;
+        description = ''
+          Whether the native controller runs its acceptance checks before and
+          after activating this generation with `--thorough`. Written to the
+          manifest as `thoroughCheck`; controllers without the field, and
+          manifests without it, keep the thorough checks.
+        '';
       };
       build.toplevel = mkOption {
         type = types.package;
