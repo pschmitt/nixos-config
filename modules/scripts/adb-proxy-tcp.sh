@@ -63,8 +63,9 @@ resolve_device() {
     NR == 1 || NF < 2 || $2 != "device" { next }
     {
       serial = $1
-      # Skip connections through this proxy (e.g. adb connect localhost:PORT)
-      if (serial ~ /^(127\.0\.0\.1|localhost|\[::1\]):[0-9]+$/) {
+      # Skip connections through this proxy (adb connect to one of our
+      # ports, over any address of this host)
+      if (serial ~ /:[0-9]+$/) {
         port = serial
         sub(/.*:/, "", port)
         if (port in own_port) next

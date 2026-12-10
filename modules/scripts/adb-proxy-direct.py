@@ -162,9 +162,9 @@ async def find_device():
         if len(parts) < 2 or parts[1] != "device":
             continue
         serial = parts[0]
-        host, _, port = serial.rpartition(":")
         # Never relay to a connection that goes through this proxy itself
-        if host in ("127.0.0.1", "localhost", "[::1]") and port in ports:
+        # (adb connect to one of our ports, over any address of this host)
+        if ":" in serial and serial.rpartition(":")[2] in ports:
             continue
         fields = dict(p.split(":", 1) for p in parts[2:] if ":" in p)
         values = [serial] + [
