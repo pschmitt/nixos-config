@@ -95,7 +95,8 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      nixpp logs every upgrade and rebuild to `~/.local/state/nixpp/upgrade.log`
      and shows its progress in an Android notification; `nixpp log` prints the
      log, `nixpp log -f` follows it until the upgrade ends (`ok system
-     switched` or an error). A second concurrent upgrade is refused. In your
+     switched` or an error); `rworker logs -f` shows the worker's build.
+     A second concurrent upgrade is refused. In your
      own checks, `pgrep -f "nixpp upgrade"` in the same `ssh` command matches
      its own shell; use `pgrep -f "[n]ixpp upgrade"` in a command that does
      not contain the words otherwise.
