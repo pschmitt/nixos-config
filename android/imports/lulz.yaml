@@ -5,4 +5,4 @@ apps:
     pkg: dev.pschmitt.augh
     store: github
     repo: pschmitt/augh
-    asset: 'augh-latest-app-release\.apk$'
+    asset: '^augh-.*-app-release\.apk$'

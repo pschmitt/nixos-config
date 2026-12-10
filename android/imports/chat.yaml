@@ -17,16 +17,20 @@ apps:
       not:
         ro.product.device: ASUS_AI2302
 
-  # Wanted by px5 and zf10, not mp4 (clover) -- same as WhatsApp.
+  # Not wanted on mp4 (clover) or zf10 (ASUS_AI2302) -- same as WhatsApp.
   - name: "Signal"
     pkg: org.thoughtcrime.securesms
     if:
       not:
-        ro.product.device: clover
+        or:
+          - ro.product.device: clover
+          - ro.product.device: ASUS_AI2302
 
-  # Wanted by px5 and zf10, not mp4 (clover).
+  # Not wanted on mp4 (clover) or zf10 (ASUS_AI2302).
   - name: "WhatsApp Messenger"
     pkg: com.whatsapp
     if:
       not:
-        ro.product.device: clover
+        or:
+          - ro.product.device: clover
+          - ro.product.device: ASUS_AI2302

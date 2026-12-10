@@ -30,7 +30,7 @@ imports:
   - imports/obtainium.yaml
   - imports/shopping.yaml
   - imports/tasker.yaml
-  - imports/termux.yaml
+  - imports/termuxpp.yaml
   - imports/vpn.yaml
 
 profiles:
@@ -43,11 +43,6 @@ root:
   enabled: false
 
 apps:
-  # Chat & Messaging -- Outlook stays device-local (mail, not chat).
-  - name: "Outlook"
-    pkg: com.microsoft.office.outlook
-    profile: island
-
   # Insurance & Health
   - name: "TK-App"
     pkg: de.tk.tkapp
@@ -62,10 +57,6 @@ apps:
   - name: "LuxTrust Mobile"
     pkg: com.LuxTrustMobile
 
-  # Banking & Finance
-  - name: "Mes Comptes - LCL"
-    pkg: fr.lcl.android.customerarea
-
   # System
   - name: "Hyperion Launcher"
     pkg: projekt.launcher
@@ -75,8 +66,4 @@ apps:
     store: url
     # FIXME This isn't a valid URL. The APK is hosted on apkmirror.com
     url: "https://prjkt.io/dock"
-
-  - name: "Island"
-    pkg: com.oasisfeng.island
-    profile: all
 

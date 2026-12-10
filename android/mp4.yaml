@@ -35,7 +35,7 @@ imports:
   - imports/shopping.yaml
   - imports/social-media.yaml
   - imports/tasker.yaml
-  - imports/termux.yaml
+  - imports/termuxpp.yaml
 
 adb:
   start_cmd: "zhj adb::connect mi-pad-4.lan"
@@ -52,6 +52,27 @@ apps:
   # Banking & Finance
   - name: "SumUp Business"
     pkg: com.kaching.merchant
+
+  # Approves Trade Republic web logins for Home Assistant (tr-approve-login).
+  - name: "Trade Republic"
+    pkg: de.traderepublic.app
+
+  # Chat
+  - name: "Element X"
+    pkg: io.element.android.x
+
+  # Own apps
+  - name: "Syncwich"
+    pkg: dev.pschmitt.syncwich
+    store: github
+    repo: pschmitt/syncwich
+    asset: '^syncwich-.*-app-arm64-v8a-release\.apk$'
+
+  - name: "Stricknani"
+    pkg: blue.anika.wolle
+    store: github
+    repo: pschmitt/stricknani
+    asset: '^stricknani-.*-app-arm64-v8a-release\.apk$'
 
   # Lets screenshots and screen recordings capture FLAG_SECURE windows in
   # every app. An LSPosed module: needs Vector below, which declaroid

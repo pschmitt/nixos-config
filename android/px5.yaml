@@ -41,7 +41,7 @@ imports:
   - imports/shopping.yaml
   - imports/social-media.yaml
   - imports/tasker.yaml
-  - imports/termux.yaml
+  - imports/termuxpp.yaml
 
 adb:
   start_cmd: "zhj adb::connect px5.lan"
