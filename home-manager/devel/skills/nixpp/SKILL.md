@@ -92,8 +92,8 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      `deploy:<host>` claim and wait until no `switch-to-configuration` runs.
    - To upgrade the phones from here, start each in the background and poll
      the log, not the process table:
-     `ssh HOST 'nohup nixpp upgrade --rworker --flake github:pschmitt/nixos-config/<sha> > ~/.cache/upgrade.log 2>&1 < /dev/null &'`,
-     then `ssh HOST 'tail -3 ~/.cache/upgrade.log'` until it ends with
+     `ssh HOST 'nohup nixpp upgrade --rworker --flake github:pschmitt/nixos-config/<sha> > ~/.cache/nixpp-upgrade.log 2>&1 < /dev/null &'`,
+     then `ssh HOST 'tail -3 ~/.cache/nixpp-upgrade.log'` until it ends with
      `ok system switched` (or an error). `pgrep -f "nixpp upgrade"` inside the
      same `ssh` command matches its own shell and never reports the end.
    - Never build on the phone or the workstation: no plain `--build` without
