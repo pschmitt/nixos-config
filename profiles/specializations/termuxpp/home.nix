@@ -433,6 +433,10 @@ in
       "wifi/home-ssids" = { };
       "nix/github_token".sopsFile = config.host.sopsDefaultFile;
       "glab/git.wiit.one/token".sopsFile = config.host.sopsDefaultFile;
+      # Shared secret other apps (Home Assistant) send with broadcasts to run
+      # ~/.config/termuxpp/intents scripts; the app follows the link into the
+      # guest.
+      "termuxpp/intents_token".path = "${config.xdg.configHome}/termuxpp/intents.token";
     };
     # Also pushed to rworkers (rworker setup nix), which then fetch private
     # flake inputs themselves.
