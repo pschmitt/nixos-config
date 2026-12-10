@@ -97,6 +97,28 @@ def apply(state_path, bookmarks_path, desired, glib_path):
             state["place_separator_headings"] = new_headings
             layout = filtered
             changed = True
+        # Keep every group of places (split at separators and at the first
+        # entry of each declared heading) sorted alphabetically by label. Home
+        # leads the first group, Trash closes it, and a heading entry leads its
+        # own group so the separator keeps pointing at it.
+        starts = {0, *map(int, state.get("place_separators", []))}
+        lead = {bookmark["uri"] for bookmark in desired if "heading" in bookmark}
+        starts.update(i for i, entry in enumerate(layout) if entry["uri"] in lead)
+        home = Path.home().as_uri()
+
+        def sort_key(entry):
+            uri = entry["uri"]
+            label = entry.get("label") or Path(uri.rstrip("/")).name
+            return (uri != home and uri not in lead, uri == "trash:///", label.casefold())
+
+        bounds = sorted(i for i in starts if i < len(layout)) + [len(layout)]
+        ordered = []
+        for begin, end in zip(bounds, bounds[1:]):
+            ordered.extend(sorted(layout[begin:end], key=sort_key))
+        if [entry["uri"] for entry in ordered] != [entry["uri"] for entry in layout]:
+            state["bookmarks"] = ordered
+            layout = ordered
+            changed = True
         for bookmark in desired:
             if "heading" not in bookmark:
                 continue
