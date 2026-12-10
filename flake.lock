@@ -3212,11 +3212,11 @@
         "rbw-src": "rbw-src"
       },
       "locked": {
-        "lastModified": 1796908971,
-        "narHash": "sha256-FMqm39qCYVeKnM6YgsNifkTZR4KkKJDn+arkuZ3+Ea4=",
+        "lastModified": 1796909223,
+        "narHash": "sha256-FJoeBUKOP/8F09HKqSlQe2T/vUSwrNKblj/h5yfUhT4=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "0c8c50fa553675e4af8a0040c0c86fcb2704e1e2",
+        "rev": "085f449d7fa679579daaa9810ffd8352a170e895",
         "type": "github"
       },
       "original": {
