@@ -27,7 +27,9 @@ nothing secret ever goes through your tool calls.
   entries allowed for agents.
 - **Passkey (WebAuthn, FIDO2, "security key", "sign in with a passkey"):**
   call `browser_passkey` (optionally `site=`), then click the site's passkey
-  sign-in as usual and take a snapshot. See
+  sign-in as usual and take a snapshot. To register a new passkey into a vault
+  login, use `browser_passkey_create entry=... site=...` before clicking the
+  site's "Create a passkey". See
   [references/passkeys.md](references/passkeys.md).
 - **Anything a person must do** (a CAPTCHA or other bot check, approving on
   another device, an entry not allowed for agents): `browser_ask_human

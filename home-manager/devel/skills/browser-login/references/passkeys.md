@@ -27,6 +27,35 @@ When it does not work:
 
 Autofill (conditional) passkey requests are left to the browser.
 
+## Registering a passkey (`browser_passkey_create`)
+
+A site's "Create a passkey" (`navigator.credentials.create()`) falls through to
+the browser's own prompt, which a remote browser cannot answer.
+`browser_passkey_create` arms the browser for one registration: the node's
+secret agent runs `rbw passkey create`, which stores the new passkey in the
+vault login you name and answers the page. Needs rbw 2.53 or later on the
+secret agent's host.
+
+1. Sign in to the site and get to its passkey settings (Google:
+   myaccount.google.com, Passkeys, "Create a passkey").
+2. Call `browser_passkey_create entry="<rbw entry name or id>" site=<site>`
+   (e.g. `site=google.com`). Both are required: the entry is never picked for
+   you. Check with the user which login receives it if it is not obvious.
+   `minutes` defaults to 5; `replace=true` swaps an existing passkey of that
+   entry for the site (without it, rbw refuses); `repeat=true` keeps it armed
+   for more than one registration.
+3. Click "Create a passkey" (and continue the site's prompts).
+4. Call `browser_passkey_create status=true`: it reports entry, site and a
+   short hash of the credential id, or the reason it failed. Nothing secret.
+   The arm lapses after the first success.
+5. Take a snapshot to check that the site accepted it, then prove it later
+   with `browser_passkey` on a fresh sign-in.
+
+A registration the site cannot get from rbw fails with the reason in the page
+(and in `status`): rbw only makes ES256 platform passkeys, so a site that
+requires a security key or no ES256 is refused. A person's registration in the
+live view is not answered from the vault; use the tool.
+
 ## Counters and clone warnings
 
 Every assertion advances the passkey's counter in the vault. A Bitwarden
