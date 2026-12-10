@@ -13,7 +13,8 @@ let
   font-resizer = pkgs.python3Packages.callPackage ./fonts/font-resizer { };
   # Hoisted so obs-control can depend on them (not top-level nixpkgs attrs).
   emoji-fzf = pkgs.callPackage ./emoji-fzf { };
-  soundboard = pkgs.callPackage ./local/soundboard { };
+  ha-tts = pkgs.callPackage ./local/ha-tts { };
+  soundboard = pkgs.callPackage ./local/soundboard { inherit ha-tts; };
   timew-is-on = pkgs.callPackage ./local/timew-is-on { };
   timew-total = pkgs.callPackage ./local/timew-total { };
   timew-status = pkgs.callPackage ./local/timew-status {
@@ -62,7 +63,7 @@ in
     inherit (pkgs) walker;
   };
   inherit screencast-state;
-  inherit soundboard;
+  inherit ha-tts soundboard;
   xcp = pkgs.callPackage ./local/xcp { };
   zebra = pkgs.callPackage ./local/zebra { };
   zhj = pkgs.callPackage ./local/zhj { };

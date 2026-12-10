@@ -25,6 +25,7 @@
 
       packages = [
         pkgs.gitstatus # used by p10k
+        pkgs.ha-tts # used by tts::ha-cloud
         pkgs.nix-your-shell
       ];
     };

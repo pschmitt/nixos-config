@@ -5,7 +5,7 @@
   pipewire, # pw-play, pw-link, pw-dump, pw-cli
   pulseaudio, # pactl
   jq,
-  curl,
+  ha-tts,
   gnugrep,
   gawk,
   coreutils,
@@ -17,7 +17,7 @@ writeShellApplication {
     pipewire
     pulseaudio
     jq
-    curl
+    ha-tts
     gnugrep
     gawk
     coreutils
