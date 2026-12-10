@@ -10,7 +10,7 @@ let
   dataDir = "/mnt/data/srv/opentodo";
   backend = config.virtualisation.oci-containers.backend;
   # renovate: datasource=docker depName=ghcr.io/opentodoapp/opentodo depType=automerge
-  version = "1.17.2";
+  version = "1.18.0";
   unit = config.virtualisation.oci-containers.containers.opentodo.serviceName;
   # `pull = "always"` makes every (re)start take a few seconds before the port
   # is open. Monit runs the check right after restarting the unit, so without
