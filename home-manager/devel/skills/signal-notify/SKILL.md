@@ -10,6 +10,7 @@ description: Send the user progress updates over Signal during substantial or lo
 - For substantial multi-step work or long-running operations, check the user's presence in Home Assistant when it affects whether they can see chat updates. Use the HA live-context tool or `zsh -lc 'zhj hass-cli state list person'` to inspect the relevant `person.*` state. When the user is away, send concise Signal updates.
 - Send for meaningful milestones, blockers that need the user's attention, and completion after a long operation. Keep routine progress in chat, avoid duplicate messages, and don't send for quick tasks.
 - If Home Assistant is unavailable, continue communicating in chat.
+- To grab the user's attention by voice at their desk instead (only when they allowed it), use the `tts` skill.
 
 ## How to send
 
