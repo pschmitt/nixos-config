@@ -9,7 +9,12 @@ CLIPPER_LOCAL_PORT="${CLIPPER_LOCAL_PORT:-8377}"
 CLIPPER_REMOTE_PORT="${CLIPPER_REMOTE_PORT:-8378}"
 
 is_termux() {
-  command -v termux-info > /dev/null
+  command -v termux-info > /dev/null || is_termuxpp
+}
+
+# TermuxPP replaced the termux-* API commands with its tpp CLI.
+is_termuxpp() {
+  command -v tpp > /dev/null
 }
 
 is_ssh() {
@@ -531,7 +536,12 @@ try_osc52() {
 
 try_termux-clipboard() {
   local text="$1"
-  termux-clipboard-set "$text"
+  if is_termuxpp
+  then
+    printf '%s' "$text" | tpp clipboard set > /dev/null
+  else
+    termux-clipboard-set "$text"
+  fi
   verify_clipboard termux-clipboard "$text"
 }
 
@@ -674,7 +684,12 @@ get_clipboard_content() {
       base64 --decode <<< "$content_b64"
       ;;
     termux-clipboard)
-      if ! content="$(termux-clipboard-get)"
+      local getter=(termux-clipboard-get)
+      if is_termuxpp
+      then
+        getter=(tpp clipboard get --text)
+      fi
+      if ! content="$("${getter[@]}")"
       then
         echo_debug "termux-clipboard-get failed."
         return 1

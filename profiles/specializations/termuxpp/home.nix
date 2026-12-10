@@ -112,6 +112,8 @@ in
       # wl-copy/wl-paste on the Android clipboard, and the helper the app runs
       # when an image is pasted into a session
       termuxpp.termuxpp-clipboard
+      # copy/paste helper (uses tpp there)
+      pkgs.xcp
     ]
     ++ builtins.attrValues {
       inherit (pkgs) iputils;
