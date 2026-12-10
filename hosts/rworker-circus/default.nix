@@ -18,6 +18,11 @@ let
   joinDir = "/run/circus-join";
   # Where hosts/rworker/builder.nix includes cache settings from.
   cacheDir = "/run/rworker-nix";
+  # The same cache settings (substituters and keys only, no credentials) for
+  # the agent: it builds through its own `nix-daemon --stdio`, which hands the
+  # system daemon a substituter list from /etc/nix/nix.conf plus the Circus
+  # cache, so the daemon's runtime-only S3 cache would drop out of it.
+  agentNixConf = "/run/circus-agent-nix/nix.conf";
   # The queue-runner's host (services.circus.agent.runnerHost elsewhere).
   runnerHost = "rofl-15";
   agentLog = "/var/log/rworker-circus/agent.log";
@@ -81,6 +86,7 @@ in
         config.systemd.package
         pkgs.coreutils
         pkgs.curl
+        pkgs.gnugrep
         pkgs.gnused
         pkgs.jq
       ];
@@ -113,6 +119,8 @@ in
         then
           jq -jr '.nix_cache_aws_credentials + "\n"' "$user_data" > ${cacheDir}/aws-credentials
           jq -jr '.nix_cache_conf + "\n"' "$user_data" > ${cacheDir}/nix.conf
+          install -D -m 0644 /dev/null ${agentNixConf}
+          grep -E '^(extra-)?(substituters|trusted-public-keys) *=' ${cacheDir}/nix.conf > ${agentNixConf} || true
           systemctl restart nix-daemon.service
         else
           echo "circus-join: no private cache in the user-data, substituting from public caches only" >&2
@@ -150,6 +158,7 @@ in
     circus-agent = {
       after = [ "circus-join.service" ];
       requires = [ "circus-join.service" ];
+      environment.NIX_USER_CONF_FILES = agentNixConf;
       serviceConfig = {
         EnvironmentFile = "${joinDir}/env";
         ExecStart = lib.mkForce ''
