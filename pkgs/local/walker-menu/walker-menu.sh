@@ -66,15 +66,11 @@ soundboard_menu() {
 soundboard_tts() {
   local tts_lang="$1"
   local text="$2"
-  local quoted_lang quoted_text
 
   [[ -z "$text" ]] && return 1
 
-  printf -v quoted_lang '%q' "$tts_lang"
-  printf -v quoted_text '%q' "$text"
-
   notify-send -a walker-menu "🗣️ TTS (${tts_lang}): ${text}"
-  zsh -lc "zhj soundboard::tts --lang ${quoted_lang} ${quoted_text}"
+  soundboard tts --lang "$tts_lang" -- "$text"
 }
 
 # IBANs (~/Documents/Banking/*/accounts.json) + phone numbers.

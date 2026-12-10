@@ -5,6 +5,7 @@
   pipewire, # pw-play, pw-link, pw-dump, pw-cli
   pulseaudio, # pactl
   jq,
+  curl,
   gnugrep,
   gawk,
   coreutils,
@@ -16,6 +17,7 @@ writeShellApplication {
     pipewire
     pulseaudio
     jq
+    curl
     gnugrep
     gawk
     coreutils
@@ -23,7 +25,7 @@ writeShellApplication {
   ];
   text = builtins.readFile ./soundboard.sh;
   meta = {
-    description = "Local soundboard playback + PipeWire routing (replaces soundboard:: zsh helpers)";
+    description = "Soundboard playback, Home Assistant TTS and PipeWire routing (replaces soundboard:: zsh helpers)";
     platforms = lib.platforms.linux;
     mainProgram = "soundboard";
     license = lib.licenses.gpl3Only;

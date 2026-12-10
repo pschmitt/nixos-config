@@ -11,12 +11,10 @@ HistoryWhenEmpty = true
 local DATA_DIR = (os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")) .. "/elephant"
 local LANG_FILE = DATA_DIR .. "/soundboard-tts-lang"
 local SOUND_DIR = (os.getenv("SOUNDBOARD_DIR") or (os.getenv("HOME") .. "/Music/Soundboard"))
--- zhj comes from the Home Manager profile, which is on elephant's PATH.
-local ZHJ_BIN = "zhj"
 local CACHED_SOUNDS = nil
 
 local function shell_quote(value)
-  return string.format("%q", value or "")
+  return "'" .. tostring(value or ""):gsub("'", "'\\''") .. "'"
 end
 
 local function lowercase(value)
@@ -87,19 +85,7 @@ local function speak(lang, text)
 
   set_tts_lang(lang)
   notify("🗣️ TTS (" .. lang .. "): " .. normalized)
-  run_async(shell_quote(ZHJ_BIN) .. " soundboard::tts --lang " .. shell_quote(lang) .. " " .. shell_quote(normalized))
-end
-
-local function speak_ha(lang, text)
-  local normalized = trim(text)
-
-  if normalized == "" then
-    return
-  end
-
-  set_tts_lang(lang)
-  notify("☁️ TTS (" .. lang .. "): " .. normalized)
-  run_async(shell_quote(ZHJ_BIN) .. " soundboard::tts --ha --lang " .. shell_quote(lang) .. " " .. shell_quote(normalized))
+  run_async("soundboard tts --lang " .. shell_quote(lang) .. " " .. shell_quote(normalized))
 end
 
 local function play_sound(name)
@@ -136,11 +122,6 @@ end
 function TtsGerman(value, args, query)
   local kind, payload = split_value(value)
   speak("de", normalize_query(kind == "tts" and payload or query))
-end
-
-function TtsHomeAssistant(value, args, query)
-  local kind, payload = split_value(value)
-  speak_ha(get_tts_lang(), normalize_query(kind == "tts" and payload or query))
 end
 
 local function load_sounds()
@@ -226,7 +207,6 @@ local function make_tts_entry(raw_query, query, lang, has_partial_match)
       ["default"] = "lua:DefaultAction",
       ["tts-en"] = "lua:TtsEnglish",
       ["tts-de"] = "lua:TtsGerman",
-      ["tts-ha"] = "lua:TtsHomeAssistant",
     },
   }
 end
@@ -242,7 +222,6 @@ local function make_tts_hint_entry()
       ["default"] = "lua:DefaultAction",
       ["tts-en"] = "lua:TtsEnglish",
       ["tts-de"] = "lua:TtsGerman",
-      ["tts-ha"] = "lua:TtsHomeAssistant",
     },
   }
 end

@@ -177,12 +177,6 @@ in
               label = "🗣️ Deutsch";
               after = "Close";
             }
-            {
-              action = "tts-ha";
-              bind = "ctrl h";
-              label = "☁️ HA Cloud";
-              after = "Close";
-            }
           ];
           "menus:soundboard-tts" = [
             {
@@ -201,12 +195,6 @@ in
               action = "tts-de";
               bind = "ctrl d";
               label = "🗣️ Deutsch";
-              after = "Close";
-            }
-            {
-              action = "tts-ha";
-              bind = "ctrl h";
-              label = "☁️ HA Cloud";
               after = "Close";
             }
           ];
