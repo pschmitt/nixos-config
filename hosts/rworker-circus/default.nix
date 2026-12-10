@@ -172,6 +172,9 @@ in
     # Leave space for concurrent build inputs and scratch on the writable store.
     min-free = 20 * 1024 * 1024 * 1024;
     max-free = 50 * 1024 * 1024 * 1024;
+    # Outputs often reach the S3 cache after a first lookup missed them
+    # (declaroid's APKs can only come from there): never trust a cached miss.
+    narinfo-cache-negative-ttl = 0;
     # NixOS container tests need a UID range in the sandbox (and /dev/net).
     experimental-features = [
       "auto-allocate-uids"

@@ -40,6 +40,10 @@ in
     # Same value as on the other agents; the queue-runner holds its hash.
     sops.secrets."circus/agent-join-token" = config.sops.mkHostSecret { };
 
+    # Outputs often reach the S3 cache after a first lookup missed them
+    # (declaroid's APKs can only come from there): never trust a cached miss.
+    nix.settings.narinfo-cache-negative-ttl = 0;
+
     services.circus-agent = {
       enable = true;
       joinTokenFile = config.sops.secrets."circus/agent-join-token".path;
