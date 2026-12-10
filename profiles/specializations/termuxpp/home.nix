@@ -33,6 +33,7 @@ in
   imports = [
     ../../../modules/home-manager/termuxpp/adb-shell.nix
     ../../../modules/home-manager/termuxpp/properties.nix
+    ../../../modules/home-manager/termuxpp/adb-tcp.nix
     ../../../modules/home-manager/termuxpp/appearance.nix
     ../../../modules/home-manager/termuxpp/cache.nix
     ../../../modules/home-manager/termuxpp/gpg.nix
