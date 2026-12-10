@@ -14,6 +14,8 @@ Environment:
   MATCH                 device match string (required)
   LISTEN                space-separated listeners: ADDR:PORT or %IFACE:PORT
   PREFER_USB            1 to prefer a USB transport (default 1)
+  CONNECT               HOST:PORT to `adb connect` when no device matches
+                        (a Wi-Fi ADB device the adb server lost)
   ADB_SERVER_PORT       port of the local adb server (default 5037)
   AUTHORIZED_KEYS_FILE  adb public keys (adbkey.pub lines) allowed to
                         connect; without it every client is accepted
@@ -52,6 +54,8 @@ LISTEN = os.environ.get("LISTEN", "").split()
 PREFER_USB = os.environ.get("PREFER_USB", "1") == "1"
 ADB_SERVER_PORT = int(os.environ.get("ADB_SERVER_PORT", "5037"))
 AUTHORIZED_KEYS_FILE = os.environ.get("AUTHORIZED_KEYS_FILE") or None
+CONNECT = os.environ.get("CONNECT") or None
+CONNECT_INTERVAL = 10
 
 
 def log(msg):
@@ -115,8 +119,37 @@ def own_ports():
     return {entry.rsplit(":", 1)[1] for entry in LISTEN}
 
 
+async def connect_device():
+    """`adb connect CONNECT` and wait briefly for the device to come up."""
+    try:
+        result = await server_query(f"host:connect:{CONNECT}")
+    except (AdbError, OSError, asyncio.IncompleteReadError) as exc:
+        log(f"adb connect failed: {exc}")
+        return
+    log(f"adb connect: {result.strip()}")
+    for _ in range(10):
+        await asyncio.sleep(0.5)
+        if await find_device() is not None:
+            return
+
+
+_last_connect = 0.0
+
+
 async def resolve_device():
     """Return (serial, fields) of the device to use, or None."""
+    global _last_connect
+    device = await find_device()
+    loop = asyncio.get_running_loop()
+    if device is None and CONNECT and loop.time() - _last_connect > CONNECT_INTERVAL:
+        _last_connect = loop.time()
+        await connect_device()
+        device = await find_device()
+    return device
+
+
+async def find_device():
+    """Return (serial, fields) of the matching device, or None."""
     want = MATCH.lower()
     ports = own_ports()
     first = usb = None
@@ -398,9 +431,21 @@ def listen_socket(entry):
     return sock
 
 
+async def keep_connected():
+    """Reconnect a lost Wi-Fi ADB device before a client needs it."""
+    while True:
+        try:
+            await resolve_device()
+        except (AdbError, OSError, asyncio.IncompleteReadError) as exc:
+            log(f"device check failed: {exc}")
+        await asyncio.sleep(CONNECT_INTERVAL)
+
+
 async def main():
     if not LISTEN:
         sys.exit("LISTEN is empty")
+    if CONNECT:
+        asyncio.ensure_future(keep_connected())
     servers = []
     for entry in LISTEN:
         server = await asyncio.start_server(handle_client, sock=listen_socket(entry))

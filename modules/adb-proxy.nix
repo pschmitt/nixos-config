@@ -125,6 +125,17 @@ let
           '';
         };
 
+        connect = mkOption {
+          type = types.nullOr types.str;
+          default = null;
+          example = "phone.lan:5555";
+          description = ''
+            `direct` mode: `adb connect` target for a device on Wi-Fi ADB.
+            The proxy (re)connects it whenever no device matches, e.g. after
+            the adb server restarted.
+          '';
+        };
+
         preferUsb = mkOption {
           type = types.bool;
           default = true;
@@ -175,6 +186,7 @@ let
         lib.optionalAttrs (cfg.authorizedKeysFile != null) {
           AUTHORIZED_KEYS_FILE = cfg.authorizedKeysFile;
         }
+        // lib.optionalAttrs (d.connect != null) { CONNECT = d.connect; }
       else
         {
           LOCAL_PORT = toString d.localPort;

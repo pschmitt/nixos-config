@@ -19,6 +19,7 @@
       p11 = {
         match = "grizzly";
         port = 15557;
+        connect = "p11.lan:5555";
       };
     };
   };
