@@ -24,6 +24,9 @@ App builds and the fork itself are the `termuxpp` skill.
   `tpp-adb-shell --serial SERIAL -- COMMAND` over ADB. Connect a Wi-Fi ADB
   device first with `zsh -lc 'zhj adb::connect HOST'`.
 
+`su`, `sudo` and `reboot` in the guest on a rooted device: see
+[references/root.md](references/root.md).
+
 ## Inspect
 
 ```sh
@@ -103,6 +106,13 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      `rebuild` and `switch`. Do not move files by hand.
 4. Verify with `nixpp status`: a new current generation with today's date.
    Release the device claim afterwards.
+
+A switch that sits on "check" for minutes is the thorough runtime check: an
+offline `nixpkgs#lib.version` evaluation, about 4 minutes on slow eMMC (mp4).
+It runs in the controller before and after activation and in Home Manager's
+acceptance check. `nixpp.lifecycle.thorough = false` in a host's `home.nix`
+turns all of them off (the manifest's `thoroughCheck`). The native nixpp only
+picks up the setting after it has been updated, i.e. from the next switch on.
 
 The nightly job (`termuxpp-nightly-update`, Wi-Fi and charging only) runs
 `nixpp upgrade --rworker`: it builds the latest `main` on a leased `gh-aarch64`
