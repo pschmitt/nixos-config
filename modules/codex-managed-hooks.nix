@@ -51,11 +51,16 @@ in
     command = "${agentbarHook}"
     statusMessage = "tmux-agentbar: SessionStart"
 
+    [[hooks.SessionStart.hooks]]
+    type = "command"
+    command = "${lib.getExe agentTmuxContextHook}"
+    statusMessage = "Naming tmux window"
+
     [[hooks.UserPromptSubmit]]
     [[hooks.UserPromptSubmit.hooks]]
     type = "command"
     command = "${lib.getExe agentTmuxContextHook}"
-    statusMessage = "Checking tmux pane"
+    statusMessage = "Checking tmux window name"
 
     [[hooks.UserPromptSubmit.hooks]]
     type = "command"

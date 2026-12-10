@@ -1,8 +1,44 @@
 #!/usr/bin/env bash
+# Agent hook (Claude Code, Codex, Gemini CLI, OpenCode via its plugin) that
+# keeps the agent's tmux window named after its work.
+#
+# - A window still on automatic-rename (showing "claude", "codex", ...) is
+#   renamed to the project directory as a placeholder, and the placeholder is
+#   remembered in the window option @agent_window_placeholder. tmux turns
+#   automatic-rename off on rename, so names set by the user or an earlier agent
+#   are never touched.
+# - On a prompt event, while the window still carries that placeholder, the
+#   agent is told to pick a name for the task. Once it renamed the window (or
+#   cleared the marker because the placeholder already fits) it hears nothing.
+#
+# Reads the hook JSON (hook_event_name, cwd) on stdin and prints the
+# hookSpecificOutput JSON Claude Code and Codex accept, or nothing.
+
+placeholder_rename() {
+  local cwd="$1"
+
+  local auto
+  auto=$(tmux display-message -p -t "$TMUX_PANE" '#{automatic-rename}' 2>/dev/null || true)
+  [[ "$auto" == 1 ]] || return 0
+
+  local name
+  name="${cwd:-$PWD}"
+  name="${name%/}"
+  name="${name##*/}"
+  name="${name%.git}"
+  name="${name//[[:space:]]/-}"
+  name="${name:0:20}"
+  [[ -n "$name" ]] || return 0
+
+  tmux rename-window -t "$TMUX_PANE" "$name" && \
+    tmux set-option -w -t "$TMUX_PANE" @agent_window_placeholder "$name"
+}
 
 main() {
-  local event_name
-  event_name=$(jq -r '.hook_event_name // empty' 2>/dev/null || true)
+  local input event_name cwd
+  input=$(cat)
+  event_name=$(jq -r '.hook_event_name // empty' <<< "$input" 2>/dev/null || true)
+  cwd=$(jq -r '.cwd // empty' <<< "$input" 2>/dev/null || true)
 
   if [[ -z "$event_name" ]]
   then
@@ -10,18 +46,33 @@ main() {
     return 1
   fi
 
-  local additional_context
-  additional_context=""
+  [[ -n "${TMUX_PANE:-}" ]] || return 0
+  tmux display-message -p -t "$TMUX_PANE" '#{pane_id}' >/dev/null 2>&1 || return 0
 
-  if [[ -n "${TMUX_PANE:-}" ]] && tmux display-message -p -t "$TMUX_PANE" '#{pane_id}' >/dev/null 2>&1
-  then
-    additional_context="This agent is running in tmux pane ${TMUX_PANE}. Before doing task work, choose a concise window name that describes the user's current request and rename this pane's window with: tmux rename-window -t '${TMUX_PANE}' 'short-task-name'. Use this explicit pane target; never rename the active window by assumption."
-  fi
+  placeholder_rename "$cwd"
+
+  # Prompt events: UserPromptSubmit (Claude Code, Codex, OpenCode plugin),
+  # BeforeAgent (Gemini CLI)
+  case "$event_name" in
+    UserPromptSubmit|BeforeAgent)
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+
+  local current placeholder
+  current=$(tmux display-message -p -t "$TMUX_PANE" '#{window_name}' 2>/dev/null || true)
+  placeholder=$(tmux show-options -wqv -t "$TMUX_PANE" @agent_window_placeholder 2>/dev/null || true)
+  [[ -n "$placeholder" && "$current" == "$placeholder" ]] || return 0
+
+  local context
+  context="This agent runs in tmux pane ${TMUX_PANE}, whose window still has the placeholder name '${current}'. As soon as the user's request is clear, name the window after the task (max 20 chars, lowercase, '-' separated): tmux rename-window -t '${TMUX_PANE}' 'short-task-name'. If '${current}' already describes the task, keep it and run: tmux set-option -wu -t '${TMUX_PANE}' @agent_window_placeholder. Always pass this explicit pane target; never rename the active window."
 
   jq -cn \
     --arg event_name "$event_name" \
-    --arg additional_context "$additional_context" \
-    '{hookSpecificOutput: {hookEventName: $event_name, additionalContext: $additional_context}}'
+    --arg context "$context" \
+    '{hookSpecificOutput: {hookEventName: $event_name, additionalContext: $context}}'
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]

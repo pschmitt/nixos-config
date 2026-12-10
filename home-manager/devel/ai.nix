@@ -134,17 +134,6 @@ let
     text = builtins.readFile ./scripts/claude-statusline.sh;
   };
 
-  # SessionStart hook: names the agent's tmux window after the project dir.
-  claudeTmuxRename = pkgs.writeShellApplication {
-    name = "claude-tmux-rename";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.jq
-      pkgs.tmux
-    ];
-    text = builtins.readFile ./scripts/claude-tmux-rename.sh;
-  };
-
   # Claude Code and Codex behind two secret filters before anything reaches
   # the provider: og-local (ML detector, placeholders for PII and shapeless
   # secrets) and Secretgate (regexes for key and token formats). Opt-in: plain
@@ -741,12 +730,24 @@ in
             command = lib.getExe claudeStatusline;
           };
           hooks = {
+            # Placeholder tmux window name at start, nudge until the agent
+            # names the window after its task.
             SessionStart = [
               {
                 hooks = [
                   {
                     type = "command";
-                    command = lib.getExe claudeTmuxRename;
+                    command = lib.getExe agentTmuxContextHook;
+                  }
+                ];
+              }
+            ];
+            UserPromptSubmit = [
+              {
+                hooks = [
+                  {
+                    type = "command";
+                    command = lib.getExe agentTmuxContextHook;
                   }
                 ];
               }
@@ -952,7 +953,9 @@ in
     };
 
     xdg.configFile."claude/keybindings.json".source = ./claude-keybindings.json;
-    xdg.configFile."opencode/plugins/tmux-context.js".source = ./scripts/opencode-tmux-context.js;
+    xdg.configFile."opencode/plugins/tmux-context.js".source =
+      pkgs.replaceVars ./scripts/opencode-tmux-context.js
+        { hook = lib.getExe agentTmuxContextHook; };
 
     home = {
       # Concord reports usage telemetry (IP and country) unless told not to.
@@ -1002,7 +1005,6 @@ in
         ++ [
           claudeOgl
           claudeStatusline
-          claudeTmuxRename
           codexSol
           codexTerra
           codexOgl

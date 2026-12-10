@@ -7,9 +7,10 @@
 let
   claudeWorkSettings = (pkgs.formats.json { }).generate "claude-work-settings.json" {
     statusLine = config.programs.claude-code.settings.statusLine;
-    inherit (config.programs.claude-code.settings) env teammateDefaultModel;
-    # Agent states for the tmux sidebar (tmux-agentbar)
-    hooks = import ../devel/tmux-agentbar-hooks.nix { inherit lib pkgs; };
+    # Same hooks as claude: secret guard/scan, tmux window naming and the
+    # tmux-agentbar states. CLAUDE_CONFIG_DIR points elsewhere, so the
+    # HM-managed settings.json never reaches claude-work.
+    inherit (config.programs.claude-code.settings) env hooks teammateDefaultModel;
   };
 
   claudeWork = pkgs.writeShellApplication {

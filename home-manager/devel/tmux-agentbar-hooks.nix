@@ -1,8 +1,8 @@
 # Claude Code hooks that tell tmux-agentbar (the tmux sidebar, see
 # home-manager/cli/tmux) and Zellij (home-manager/cli/zellij) what each agent
-# pane is doing; each hook does nothing outside its multiplexer. Shared by the
-# claude-code settings (./tmux-agentbar.nix) and the claude-work wrapper,
-# whose --settings file carries no other hooks.
+# pane is doing; each hook does nothing outside its multiplexer. Merged into
+# the claude-code settings by ./tmux-agentbar.nix; the claude-work wrapper
+# inherits those settings' hooks.
 { lib, pkgs }:
 lib.genAttrs
   [

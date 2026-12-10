@@ -1,15 +1,39 @@
-export const TmuxContextPlugin = async () => {
-  const pane = process.env.TMUX_PANE
+// Runs the shared agent-tmux-context-hook (see agent-tmux-context-hook.sh):
+// a placeholder tmux window name at startup, and a system-prompt nudge until
+// the agent has named the window after its task.
+import { spawnSync } from "node:child_process"
 
-  if (!pane) {
+const hook = "@hook@"
+
+const runHook = (event, cwd) => {
+  const result = spawnSync(hook, [], {
+    input: JSON.stringify({ hook_event_name: event, cwd }),
+    encoding: "utf8",
+    timeout: 5000,
+  })
+  if (result.status !== 0 || !result.stdout) {
+    return ""
+  }
+  try {
+    return JSON.parse(result.stdout).hookSpecificOutput?.additionalContext ?? ""
+  } catch {
+    return ""
+  }
+}
+
+export const TmuxContextPlugin = async ({ directory }) => {
+  if (!process.env.TMUX_PANE) {
     return {}
   }
 
+  runHook("SessionStart", directory)
+
   return {
     "experimental.chat.system.transform": async (_input, output) => {
-      output.system.push(
-        `This OpenCode agent is running in tmux pane ${pane}. Before doing task work, choose a concise window name that describes the user's current request and rename this pane's window with: tmux rename-window -t '${pane}' 'short-task-name'. Use this explicit pane target; never rename the active window by assumption.`,
-      )
+      const context = runHook("UserPromptSubmit", directory)
+      if (context) {
+        output.system.push(context)
+      }
     },
   }
 }
