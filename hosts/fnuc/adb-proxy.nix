@@ -19,11 +19,11 @@
         port = 15556;
         connect = "mi-pad-4.lan:5555";
       };
-      # Pixel 11 Pro (Wi-Fi ADB from fnuc; USB wins when plugged in)
+      # Pixel 11 Pro: no automatic Wi-Fi ADB connection (the user's own
+      # phone); proxied while on USB or after a manual `adb connect`.
       p11 = {
         match = "grizzly";
         port = 15557;
-        connect = "p11.lan:5555";
       };
     };
   };
