@@ -68,9 +68,10 @@ in
       {
         name = "hyperion dock";
         pkg = "projekt.hyperion.dock";
-        store = "url";
-        # FIXME This isn't a valid URL. The APK is hosted on apkmirror.com
-        url = "https://prjkt.io/dock";
+        # Only distributed via APKMirror: keep the APK here, `declaroid lock`
+        # pins it and `declaroid fetch --push` puts it into the binary cache.
+        store = "local";
+        path = "~/.local/share/declaroid/apks/hyperion-dock.apk";
       }
     ];
   };

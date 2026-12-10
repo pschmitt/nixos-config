@@ -1,9 +1,87 @@
 {
   "apps": {
+    "app.alextran.immich": {
+      "arch": "arm64",
+      "hash": "sha256-wmAeIxXSj/U87qFsd37/Q0dkSn3+9PLrinI29dNE1PA=",
+      "store": "gplay",
+      "versionCode": 3040299
+    },
+    "au.com.shiftyjelly.pocketcasts": {
+      "arch": "arm64",
+      "hash": "sha256-AnP8OhkXeCvRrTEFa4A/ctopbxsLxBR+jqj3kwptda8=",
+      "store": "gplay",
+      "versionCode": 9475
+    },
+    "ch.pete.adbclipboard": {
+      "arch": "arm64",
+      "hash": "sha256-ZOPymLjX8Uk9UzxbSYMEty5Na3vgz/J6LdneZesan3w=",
+      "store": "gplay",
+      "versionCode": 7
+    },
+    "chat.fluffy.fluffychat": {
+      "arch": "arm64",
+      "hash": "sha256-nozdPyagb+QRuC99pFxPxhE9tkQ5BaXsz6JjFGuGFQc=",
+      "store": "gplay",
+      "versionCode": 7510
+    },
+    "cloud.shelly.smartcontrol": {
+      "arch": "arm64",
+      "hash": "sha256-TRu3p/dzav82r+obYR+dQZvZa0+B+ksG0qxgZupKSj8=",
+      "store": "gplay",
+      "versionCode": 262000044
+    },
+    "com.amazon.mShop.android.shopping": {
+      "arch": "arm64",
+      "hash": "sha256-NJaGbAswXa9Eoyhy3KSVeS0VJkadLl6MdyKGhpnzU/k=",
+      "store": "gplay",
+      "versionCode": 1243262206
+    },
+    "com.anthropic.claude": {
+      "arch": "arm64",
+      "hash": "sha256-no+cNVE0+xJ/mb9INnmLEKsrKo+8n5LV09GipDNn2ag=",
+      "store": "gplay",
+      "versionCode": 26120719
+    },
+    "com.artemchep.keyguard": {
+      "arch": "arm64",
+      "hash": "sha256-T+Z1SkfGsyeGW5vPXT1duQiqsrJ1umTE7/mUo5HrGLQ=",
+      "store": "gplay",
+      "versionCode": 130240210
+    },
+    "com.boursorama.android.clients": {
+      "arch": "arm64",
+      "hash": "sha256-UulojfkV3gRbNw75PWBWL2maMh2qVtMsaapRFZb8tJg=",
+      "store": "gplay",
+      "versionCode": 217866092
+    },
+    "com.bunq.android": {
+      "arch": "arm64",
+      "hash": "sha256-VfsdhGaz6yMS8t9wYdzZaYyxK0H+zI39xXtqeCES384=",
+      "store": "gplay",
+      "versionCode": 500001465
+    },
     "com.carriez.flutter_hbb": {
-      "sha256": "47cd38a059583c9188892d23bfc1c83f3aec2c53e20f588da293b1f6b4038433",
+      "sha256": "ca302ee14db9efe1de130cf3ac2e03a3b8f703315782e5d18fc093d0bbb489fb",
       "store": "fdroid",
-      "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105030003.apk"
+      "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105040003.apk"
+    },
+    "com.db.mm.norisbank": {
+      "arch": "arm64",
+      "hash": "sha256-rqZi4XKfNOUR6B5GjfuMfb4U8oqoB7odCLgHqweNfkU=",
+      "store": "gplay",
+      "versionCode": 41395
+    },
+    "com.devpocket.domika.android": {
+      "arch": "arm64",
+      "hash": "sha256-LHxYm5MSHeOzg1nSkq4M8gtNBZF7M0L4DBpu74C/x5U=",
+      "store": "gplay",
+      "versionCode": 125
+    },
+    "com.duosecurity.duomobile": {
+      "arch": "arm64",
+      "hash": "sha256-qgM0GvRFkko0R+iXs4OKMOKEeeS1IoEqnTbdApwbQXs=",
+      "store": "gplay",
+      "versionCode": 4127000
     },
     "com.eltavine.duckdetector": {
       "sha256": "ffbdef20bf6f4776f0939e92fc1875702ac7899d151a0209f3b5942b63cce6a9",
@@ -21,10 +99,94 @@
       "store": "url",
       "url": "https://blobs.brkn.lol/android/apps/ScanSnapCloud-1.8.2-55.apk"
     },
+    "com.github.android": {
+      "arch": "arm64",
+      "hash": "sha256-UEoNn+RjfJOp/hWlRiWS9y8L/GQ0uQDy8T03PEJrJx0=",
+      "store": "gplay",
+      "versionCode": 959
+    },
     "com.github.catfriend1.syncthingfork": {
       "sha256": "20fb0c3b81d0c583b97023289a104326504f969caab3ab4308cbe7590d052b3e",
       "store": "fdroid",
       "url": "https://f-droid.org/repo/com.github.catfriend1.syncthingfork_2010701.apk"
+    },
+    "com.google.android.apps.docs": {
+      "arch": "arm64",
+      "hash": "sha256-EjxhC4lYCr30YM96IQE5xJGp7/Igc/ypRFo9wOr/NDU=",
+      "store": "gplay",
+      "versionCode": 214768759
+    },
+    "com.google.android.apps.maps": {
+      "arch": "arm64",
+      "hash": "sha256-aHCwpu7J1ORf53L2uhu3GTsO4lCQ9a6nVnXulhRnsqM=",
+      "store": "gplay",
+      "versionCode": 1068916962
+    },
+    "com.google.android.apps.messaging": {
+      "arch": "arm64",
+      "hash": "sha256-Jll6ELee1TebYCgPoonbR6TYz59R3ZqgiObHPImR1jg=",
+      "store": "gplay",
+      "versionCode": 329732900
+    },
+    "com.google.android.apps.photos": {
+      "arch": "arm64",
+      "hash": "sha256-CzoXE1nv9pvHjPGg+2UyNETGHByiBk6hJWGjd/DFv4c=",
+      "store": "gplay",
+      "versionCode": 52801725
+    },
+    "com.google.android.apps.walletnfcrel": {
+      "arch": "arm64",
+      "hash": "sha256-u4IdsllYB1BDSRlThmk3umAfj6BAHsjpSUbfZbcgCoc=",
+      "store": "gplay",
+      "versionCode": 934060083
+    },
+    "com.google.android.calendar": {
+      "arch": "arm64",
+      "hash": "sha256-/ym45C6DEod0QDCfA0gporNz81JnG6DmOzbc/M4bQfQ=",
+      "store": "gplay",
+      "versionCode": 2018399640
+    },
+    "com.google.android.contacts": {
+      "arch": "arm64",
+      "hash": "sha256-WJdFjtZVAC6frWU5+pPVCTa1nZ2SXY+YrBGWFX3mqgk=",
+      "store": "gplay",
+      "versionCode": 3303633
+    },
+    "com.google.android.deskclock": {
+      "arch": "arm64",
+      "hash": "sha256-bPTXLKrf5uQGCt8v8XK4GFtAjLndbV0WJYVmjmrS/nY=",
+      "store": "gplay",
+      "versionCode": 76133250
+    },
+    "com.google.android.dialer": {
+      "arch": "arm64",
+      "hash": "sha256-hgTQ6OwyQZ92WQXcZkeoR+tWbYNTQxF01WyBIl5uzng=",
+      "store": "gplay",
+      "versionCode": 20264703
+    },
+    "com.google.android.gm": {
+      "arch": "arm64",
+      "hash": "sha256-mkHAl4PnMSWN0tHRoQDXsxFmSa92A5f3/EvfaFvqN0s=",
+      "store": "gplay",
+      "versionCode": 66239184
+    },
+    "com.google.android.inputmethod.latin": {
+      "arch": "arm64",
+      "hash": "sha256-+aLxn+Cz7usAfhjyDHcsEgQeJJRQI+6poAfTnv4vAFQ=",
+      "store": "gplay",
+      "versionCode": 176071990
+    },
+    "com.google.android.youtube": {
+      "arch": "arm64",
+      "hash": "sha256-N9OHkNxNgrMEu4JYS6dc6aMoE+zvql1ufJfo7nM/vNU=",
+      "store": "gplay",
+      "versionCode": 1561319606
+    },
+    "com.imaginecurve.curve.prd": {
+      "arch": "arm64",
+      "hash": "sha256-xdA3sYJpv+Njn2zOd4xjnrieNXUzc/JwCcb253kSe7o=",
+      "store": "gplay",
+      "versionCode": 56800002
     },
     "com.kieronquinn.app.smartspacer": {
       "sha256": "995aa34f7ed5931a70c31f5f05f71c3b60da1a5d8e21b63a55662a8e3e5f87e0",
@@ -32,11 +194,131 @@
       "url": "https://github.com/KieronQuinn/Smartspacer/releases/download/1.11.6/Smartspacer-v1.11.6.apk",
       "version": "1.11.6"
     },
+    "com.lgeha.nuts": {
+      "arch": "arm64",
+      "hash": "sha256-aD6/GKNPzc6XhvDNv3Vnu+N9V2H64p6VhgjuHeZVRdM=",
+      "store": "gplay",
+      "versionCode": 52001414
+    },
+    "com.mcu.reolink": {
+      "arch": "arm64",
+      "hash": "sha256-pGlaxXlYfv6qg96HIox8FIaIALLbb620J+dvuTWSyEQ=",
+      "store": "gplay",
+      "versionCode": 801
+    },
+    "com.netflix.mediaclient": {
+      "arch": "arm64",
+      "hash": "sha256-zndjVKwu6Q/VBA47EfZ+2JkPAsYXHSg46WY4jswTD10=",
+      "store": "gplay",
+      "versionCode": 74836
+    },
+    "com.nextcloud.client": {
+      "arch": "arm64",
+      "hash": "sha256-EK9tBJWgjmu3IPd9BT2XmEn3DQUc7V7/P7K9GgyDAdA=",
+      "store": "gplay",
+      "versionCode": 350010090
+    },
+    "com.openai.chatgpt": {
+      "arch": "arm64",
+      "hash": "sha256-k158JpzZrw7R/nA1zbb6OO55zeHXqPKBuIO4ZslVKXQ=",
+      "store": "gplay",
+      "versionCode": 2633521
+    },
+    "com.paypal.android.p2pmobile": {
+      "arch": "arm64",
+      "hash": "sha256-Xr9+y53zRjLInnPzof/LjH9+NEiY0gnvY2IkAHUv22U=",
+      "store": "gplay",
+      "versionCode": 1160090196
+    },
+    "com.reddit.frontpage": {
+      "arch": "arm64",
+      "hash": "sha256-3k0pDnaBkNHoBXGwURIzF4O/VQqeHulq5KTNG709F/k=",
+      "store": "gplay",
+      "versionCode": 2649050
+    },
+    "com.todoist": {
+      "arch": "arm64",
+      "hash": "sha256-EtApsDleOemCrfTjYaZt/G9VTOBblJWagLcXSZZ4SSw=",
+      "store": "gplay",
+      "versionCode": 12358
+    },
     "com.topjohnwu.magisk": {
       "sha256": "89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7",
       "store": "github",
       "url": "https://github.com/topjohnwu/Magisk/releases/download/v31.1/Magisk-v31.1.apk",
       "version": "v31.1"
+    },
+    "com.twitter.android": {
+      "arch": "arm64",
+      "hash": "sha256-quKrbsHD0RR2bnD8uXMgQ6Og0EQWL/wvzzZQGQJhpyA=",
+      "store": "gplay",
+      "versionCode": 312500001
+    },
+    "com.valhalla.thor": {
+      "arch": "arm64",
+      "hash": "sha256-ltZEp2XTYZ2MjaR3sbGP6ow5Vib1BJGH0MG8FF+4ft4=",
+      "store": "gplay",
+      "versionCode": 1980
+    },
+    "com.whatsapp": {
+      "arch": "arm64",
+      "hash": "sha256-75DJW64QaeU35stSMa2XyKOblar3AmhVU3NZgVSQrAs=",
+      "store": "gplay",
+      "versionCode": 264807811
+    },
+    "com.wolt.android": {
+      "arch": "arm64",
+      "hash": "sha256-vELJ12Y85VMD2jqPojf/er58GIwwMDfvwhAw2QcGn+E=",
+      "store": "gplay",
+      "versionCode": 1602649031
+    },
+    "com.zdf.android.mediathek": {
+      "arch": "arm64",
+      "hash": "sha256-16FV6LrNLRQNuILionoSo7OI/lOGHoGL1Ax04bkRHdo=",
+      "store": "gplay",
+      "versionCode": 24520225
+    },
+    "de.dhl.paket": {
+      "arch": "arm64",
+      "hash": "sha256-89ivMmlXRa4F60qFaJhBqKJEFnVAdzmeJY+vBIINpAw=",
+      "store": "gplay",
+      "versionCode": 921502358
+    },
+    "de.edeka.genuss": {
+      "arch": "arm64",
+      "hash": "sha256-chJixMJRGplEKUtUPCduvi3bXBoRwkb+wUvjfY3LQOc=",
+      "store": "gplay",
+      "versionCode": 21310
+    },
+    "de.hafas.android.db": {
+      "arch": "arm64",
+      "hash": "sha256-M81QI8p/SaB4EHhtp5dUF/bSLfhMAkbsORky5M6sM2s=",
+      "store": "gplay",
+      "versionCode": 240000920
+    },
+    "de.ingdiba.bankingapp": {
+      "arch": "arm64",
+      "hash": "sha256-somPfJ9kmtxL1M+ABLVqX5lxG9wMronvtIFVbGa9ZQY=",
+      "store": "gplay",
+      "versionCode": 239709
+    },
+    "de.ka.kamedi.heat_it": {
+      "arch": "arm64",
+      "hash": "sha256-DacoAf/4+dEl9zALPcRQxxRaRm4Y6rgNa+ejVvpd3nQ=",
+      "store": "gplay",
+      "versionCode": 187
+    },
+    "de.swr.avp.ard": {
+      "arch": "arm64",
+      "hash": "sha256-Au3T3uKut757HP86IVZSAVm1CN2zteP767V8QXD7hRk=",
+      "store": "gplay",
+      "versionCode": 469445958
+    },
+    "de.traderepublic.app": {
+      "arch": "arm64",
+      "hash": "sha256-1w7QkFDWZHHUEnRhmccNyh1l+NJNx/81fTYdBIHFxXI=",
+      "store": "gplay",
+      "versionCode": 32167
     },
     "dev.imranr.obtainium.fdroid": {
       "sha256": "fe6fdfec826f50cd565e5480ae051cc5883fc65ab2ec89f3b6fd949f2e8d6e1f",
@@ -62,10 +344,22 @@
       "version": "v1.5.20"
     },
     "dev.pschmitt.termux": {
-      "sha256": "c54ff3f1972f24975a8f1af94c98f994755e195e7294c61b898331eae7b68960",
+      "sha256": "870ee081ec6538a43da9c9f6a03d3f615c785aa801b86289115fc74298fa26e5",
       "store": "github",
       "url": "https://github.com/pschmitt/termuxpp/releases/download/latest/termux-app_apt-android-7-release_arm64-v8a.apk",
       "version": "latest"
+    },
+    "fr.lcl.android.customerarea": {
+      "arch": "arm64",
+      "hash": "sha256-Awe+Eggofb4HR3DC2AUSxTYO5B7rQ9MtQ6rZn3NmDxw=",
+      "store": "gplay",
+      "versionCode": 229
+    },
+    "gr.nikolasspyr.integritycheck": {
+      "arch": "arm64",
+      "hash": "sha256-qE6ikU3eovRGNwB/eZqdgLbO4Pn6kXZc4SvSLhL4cyc=",
+      "store": "gplay",
+      "versionCode": 22
     },
     "io.github.a13e300.ksuwebui": {
       "sha256": "c843bab0963807cd844980de42eeb9902c1d1b68b3f5ea13a28ca63150dc2e09",
@@ -77,6 +371,24 @@
       "sha256": "c34e2a0df8f4a9322d2eda71472e34b526d1bd55240d606e9ffdc0a68f722d7f",
       "store": "fdroid",
       "url": "https://f-droid.org/repo/io.github.hddq.restoid_342.apk"
+    },
+    "io.homeassistant.companion.android": {
+      "arch": "arm64",
+      "hash": "sha256-znffQijYUI5ZF3tHlZ29iPcLGcsKqZJIzO33UZ9zvRI=",
+      "store": "gplay",
+      "versionCode": 25506
+    },
+    "io.nuki": {
+      "arch": "arm64",
+      "hash": "sha256-rnBV9gccZ3cmtKHCr3Q/iItFxLZtWsTzcQ/75Lae6h4=",
+      "store": "gplay",
+      "versionCode": 1415
+    },
+    "md.obsidian": {
+      "arch": "arm64",
+      "hash": "sha256-TNHqj82WrWA0Tq7KZMAlggPxKCFNhV3gmY8tvtbzAfk=",
+      "store": "gplay",
+      "versionCode": 404
     },
     "me.bmax.apatch": {
       "sha256": "ebe74d0c404d438bae4a3195708463ec70e9e4e54450b51a991cc9e735e57be5",
@@ -111,6 +423,36 @@
       "sha256": "dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959",
       "store": "url",
       "url": "https://f-droid.org/F-Droid.apk"
+    },
+    "org.joinmastodon.android": {
+      "arch": "arm64",
+      "hash": "sha256-0z3kFvK2QP03mDn5AJfDHwkXh5KF4ZkuEpTH/O0Udv0=",
+      "store": "gplay",
+      "versionCode": 199
+    },
+    "org.mozilla.firefox": {
+      "arch": "arm64",
+      "hash": "sha256-NIE1xTv+WVxQ3//Eg3rIOn1XAQvUOjZDIMZaGi0OQqY=",
+      "store": "gplay",
+      "versionCode": 2016200159
+    },
+    "org.thoughtcrime.securesms": {
+      "arch": "arm64",
+      "hash": "sha256-vr7WLc8ow/NP2KHvPvlvHxQ5oum89vYv6U5KYTkOoqM=",
+      "store": "gplay",
+      "versionCode": 179102
+    },
+    "pl.solidexplorer2": {
+      "arch": "arm64",
+      "hash": "sha256-NGr7hNKFd9/NRg/48pklduZ2Z7MOwhnryU7g3J1e19Y=",
+      "store": "gplay",
+      "versionCode": 306071
+    },
+    "tv.arte.plus7": {
+      "arch": "arm64",
+      "hash": "sha256-05oZpW4D5u/M7NYi8r6jeW4fqJ3VsbK7WRZzwstUdeU=",
+      "store": "gplay",
+      "versionCode": 214402542
     }
   },
   "version": 1
