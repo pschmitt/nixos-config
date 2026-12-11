@@ -137,7 +137,6 @@ in
   mmonit = pkgs.callPackage ./mmonit { };
   inherit msteams-mcp;
   inherit msoutlook-mcp;
-  nixpp-system-tests = import ../modules/nixpp/tests.nix { inherit inputs pkgs; };
   native-client = pkgs.callPackage ./native-client { };
   opsgenie-cli = pkgs.callPackage ./opsgenie-cli { };
   orbiscreen = pkgs.callPackage ./orbiscreen { };

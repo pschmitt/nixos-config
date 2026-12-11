@@ -79,7 +79,7 @@ or change one. In short:
   TermuxPP phones do not ship it at all through `programs.zsh.localConfig.excludeTopics`
   (`home-manager/termuxpp/default.nix`), which drops `<topic>.zsh` and `functions/<topic>/`. Add a topic there
   rather than a guard. Desktop-session topics (Hyprland, Wayland, X, audio, ...) are excluded the same way on every host
-  without a GUI (`home-manager/cli/zsh/files/default.nix`); `profiles/specializations/termuxpp/tests.nix` checks both.
+  without a GUI (`home-manager/cli/zsh/files/default.nix`); `profiles/termuxpp/tests.nix` checks both.
 - Short names for a whole function family (`net::` for `network::`, `k::` for `kubectl::`) are not plugin loops: add a
   `programs.zsh.localConfig.prefixAliases` entry (private: `hm/zsh/files.nix`). They are generated at build time from the
   function files and the names plugins define; a family a plugin creates at runtime (`eval` in a loop) has to add its

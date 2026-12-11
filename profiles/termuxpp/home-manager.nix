@@ -20,21 +20,20 @@
 
     users.${config.mainUser.username} = {
       imports = [
-        ../../../home-manager/home.nix
+        ../../home-manager/home.nix
         inputs.nixos-config-private.homeManagerModules.console
         (inputs.nixos-config-private.outPath + "/hm/termuxpp-builders.nix")
         (inputs.nixos-config-private.outPath + "/hm/termuxpp-cache.nix")
         (inputs.nixos-config-private.outPath + "/modules/main-user.nix")
-        (../../../hosts + "/${hostname}/prompt.nix")
+        (../../hosts + "/${hostname}/prompt.nix")
       ];
 
-      # Bridge: feed system facts into the home configuration.
-      nixpp.lifecycle.thorough = config.system.thoroughCheck;
+      # System facts beyond what termuxpp's integration passes down (user,
+      # check level, sops file).
       host.sopsFile = config.sops.defaultSopsFile;
-      sops = {
-        defaultSopsFile = lib.mkDefault config.sops.defaultSopsFile;
-        age.sshKeyPaths = lib.mkDefault [ "${config.user.home}/.ssh/id_ed25519" ];
-      };
+      sops.age.sshKeyPaths = lib.mkDefault [ "${config.user.home}/.ssh/id_ed25519" ];
+      # Our caches' keys, shared with the NixOS hosts, plus the S3 cache's.
+      nixpp.cachePublicKeys = import ./cache-public-keys.nix;
     };
   };
 }

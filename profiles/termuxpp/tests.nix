@@ -1,21 +1,27 @@
-{ inputs, homes }:
+{ inputs, systems }:
 let
   check =
-    hostname: home:
+    hostname: guest:
     let
+      home = guest.config.home-manager.configuration;
       c = home.config;
-      expectedColor =
-        {
-          zf10 = "080";
-          p11 = "246";
-          mp4 = "172";
-          px5 = "135";
-        }
-        .${hostname};
+      system = guest.config;
+      # The host's prompt.nix reaches its Home Manager configuration.
+      expectedColor = (import (../../hosts + "/${hostname}/prompt.nix")).dotfiles.promptColor;
       configFiles = builtins.attrNames c.xdg.configFile;
     in
     assert c.home.homeDirectory == "/home/pschmitt";
     assert c.home.username == "pschmitt";
+    # Home Manager's user is the system's (termuxpp's integration).
+    assert c.home.username == system.user.name && c.home.homeDirectory == system.user.home;
+    # Both sops layers: the system's and Home Manager's (termuxpp's
+    # nix/system/sops-tests.nix covers their behavior).
+    assert c.home.activation ? sops-nix;
+    assert c.sops.defaultSecretsMountPoint == "%r/secrets.d";
+    assert system.sops.defaultSecretsMountPoint == "/run/secrets.d";
+    assert system.sops.defaultSymlinkPath == "/run/secrets";
+    assert system.system.build.secretsActivation != null;
+    assert c.nixpp.lifecycle.thorough == system.system.thoroughCheck;
     assert builtins.all (p: builtins.elem p c.home.packages) [
       home.pkgs.openstackclient-full
       home.pkgs.kubectl
@@ -34,7 +40,10 @@ let
     assert builtins.match "file:///nix/store/.*" c.nix.settings.flake-registry != null;
     assert c.nixpp.rworker.enable;
     assert c.nixpp.rworker.controller != null;
-    assert c.nixpp.rworker.awsCredentialsFile == c.nixpp.upgradeCache.credentials_file;
+    # px5 has no cache credentials yet: no upgrade cache.
+    assert
+      c.nixpp.upgradeCache == null
+      || c.nixpp.rworker.awsCredentialsFile == c.nixpp.upgradeCache.credentials_file;
     assert c.nixpp.rworker.system == "aarch64-linux";
     assert builtins.elem c.programs.eza.package c.home.packages;
     assert c.programs.eza.package == home.pkgs.eza;
@@ -106,4 +115,4 @@ let
       packageCount = builtins.length c.home.packages;
     };
 in
-builtins.mapAttrs check homes
+builtins.mapAttrs check systems

@@ -54,23 +54,27 @@ Run on a disposable build worker, from this repository root with its pinned
 private input available. Do not evaluate/build these on the workstation.
 
 ```sh
-nix build '.#homeConfigurations.zf10.activationPackage' -o zf10-home
-nix build '.#homeConfigurations.p11.activationPackage' -o p11-home
+nix build '.#termuxppConfigurations.zf10.system' -o zf10-system
+nix build '.#termuxppConfigurations.p11.system' -o p11-system
 
 nix eval --impure --option restrict-eval true \
   --option allowed-uris 'github: gitlab: https: git+https:' -I . --json --expr '
   let f = builtins.getFlake (toString ./.); in
-  import ./profiles/specializations/termuxpp/tests.nix {
+  import ./profiles/termuxpp/tests.nix {
     inherit (f) inputs;
-    homes = f.homeConfigurations;
+    systems = f.termuxppConfigurations;
   }'
 
-nix develop --command nixfmt --check profiles/specializations/termuxpp/*.nix
-nix develop --command statix check profiles/specializations/termuxpp
-nix develop --command deadnix profiles/specializations/termuxpp
+nix develop --command nixfmt --check profiles/termuxpp/*.nix
+nix develop --command statix check profiles/termuxpp
+nix develop --command deadnix profiles/termuxpp
 nix shell --inputs-from . 'nixpkgs#shellcheck' -c shellcheck modules/home-manager/termuxpp/scripts/*.sh
 bash modules/home-manager/termuxpp/scripts/rworker-nix-test.sh
-nix shell --inputs-from . 'nixpkgs#python3' -c bash modules/home-manager/termuxpp/scripts/test-check-runtime.sh
+
+# In the termuxpp checkout: its scripts and checks moved there
+nix shell --inputs-from . 'nixpkgs#shellcheck' -c shellcheck nix/home-manager/scripts/*.sh
+nix shell --inputs-from . 'nixpkgs#python3' -c bash nix/home-manager/scripts/test-check-runtime.sh
+nix build .#checks.x86_64-linux.nixpp-system .#checks.x86_64-linux.nixpp-sops
 ```
 
 After building the generated Nixpkgs source, check both its legacy and flake
@@ -79,9 +83,9 @@ transitive rsync dependency of `nixos-rebuild-ng`, including their patch paths:
 
 ```sh
 nix build --impure --expr \
-  '(builtins.getFlake (toString ./.)).homeConfigurations.zf10.config.home.file.".local/share/nixpp/nixpkgs".source' \
+  '(builtins.getFlake (toString ./.)).termuxppConfigurations.zf10.config.home-manager.configuration.config.home.file.".local/share/nixpp/nixpkgs".source' \
   -o nixpp-nixpkgs
-nix eval --impure --json --file profiles/specializations/termuxpp/package-set-tests.nix \
+nix eval --impure --json --file path/to/termuxpp/nix/home-manager/package-set-tests.nix \
   --apply "test: test { source = $(readlink -f nixpp-nixpkgs); }"
 ```
 
@@ -192,13 +196,13 @@ On-device preparation succeeds with the existing enlarged-stack preload where
 the unmodified binary crashes; final acceptance of the embedded reservation is
 required separately. The launcher still does not enforce a global minimum.
 
-`overlay.nix` centralizes these targeted variants and capability-free `iputils`. A generated Nixpkgs facade with an explicitly locked local input supplies
+termuxpp's [`nix/overlay/`](https://github.com/pschmitt/termuxpp/blob/main/nix/overlay) (`overlays.default`) centralizes these targeted variants and capability-free `iputils`. A generated Nixpkgs facade with an explicitly locked local input supplies
 the pinned registry and
 `<nixpkgs>`, so `nix shell nixpkgs#eza` and `nix-shell -p eza` select the same
 Android-aware variant. Explicit upstream URLs or another registry bypass this
 overlay and are not covered by the compatibility guarantee.
 
-Run `python3 -I modules/home-manager/termuxpp/scripts/check-eza.py` inside the activated guest
+Run `python3 -I nix/home-manager/scripts/check-eza.py` (termuxpp checkout) inside the activated guest
 for 60 real listings covering threads, long/icon/tree/Git output and symlinks.
 It creates and removes its own fixture. Linux builds and profile assertions do
 not replace this Android acceptance check. Keep future runtime-specific package
@@ -227,31 +231,24 @@ phone; configured-editor and full-generation acceptance are separate checks.
 Candidate mode uses a scratch home; active mode checks the real configuration.
 Neither mode is a sandbox or proof that every installed package works.
 
-The ordinary `homeConfigurations.zf10` and `homeConfigurations.p11` remain
-available for the Home Manager layer. The [declarative guest system](system.md)
-coordinates system and matching Home Manager generations through `nixpp`;
-use that interface on migrated devices. For Home Manager-only environments,
-the source-based interface remains:
+The `homeConfigurations` outputs were removed; `home-manager switch --flake`
+is no longer a supported path on the phones. The Home Manager configuration
+is `termuxppConfigurations.<host>.config.home-manager.configuration`, and the
+[declarative guest system](system.md) coordinates system and matching Home
+Manager generations through `nixpp upgrade` and `nixpp switch`. Check the
+result with `nixpp-check-runtime --thorough` and `nixpp generations`.
 
-```sh
-home-manager switch --flake '.#zf10'
-home-manager generations
-nixpp-check-runtime --thorough
-```
-
-`max-jobs = 0` still prevents phone compilation, but `home-manager switch`
-evaluates on the machine running it. For remote evaluation as well as building,
-run the standard build on a worker, then fetch the result directly on the phone:
+`max-jobs = 0` still prevents phone compilation. To evaluate and build
+remotely, build the system on a worker, then fetch the result directly on
+the phone:
 
 ```sh
 # Worker, after syncing the source and configuring private-input authentication:
-nix build '.#homeConfigurations.zf10.activationPackage' -o zf10-home
-readlink -f zf10-home
+nix build '.#termuxppConfigurations.zf10.system' -o zf10-system
+readlink -f zf10-system
 
 # Guest, using a privately configured SSH alias and pinned host key:
-nix copy --from ssh://build-worker /nix/store/HASH-home-manager-generation
-/nix/store/HASH-home-manager-generation/activate
-home-manager generations
+nix copy --from ssh://build-worker /nix/store/HASH-termuxpp-system-zf10
 ```
 
 A signed binary cache is an alternative to direct SSH transfer. Do not route
@@ -553,7 +550,7 @@ previously installed data stays until removed by hand. The declarative system la
 has its own `sops.*` and activation executable, run by the controller before this
 one; see [system configuration](system.md) for the contract and the limits (same Android UID,
 persistent `/run`, rollback to generations without the hook). Test with
-`sops-tests.nix`.
+termuxpp's `nixpp-sops` check ([`nix/system/sops-tests.nix`](https://github.com/pschmitt/termuxpp/blob/main/nix/system/sops-tests.nix)).
 
 ## Deliberately not migrated
 

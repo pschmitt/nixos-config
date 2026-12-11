@@ -17,8 +17,10 @@ not a claim of NixOS compatibility or qualification of every Android lifecycle.
 - `manifest.json`: versioned identity, runtime, session and child HM metadata.
 
 An associated HM generation enables `activationSupported`; a system without HM
-can be assembled and prepared but cannot use coordinated activation. Existing
-`homeConfigurations` outputs remain available during migration. Core packages
+can be assembled and prepared but cannot use coordinated activation. The
+`homeConfigurations` outputs are gone: a phone's Home Manager configuration is
+`termuxppConfigurations.<host>.config.home-manager.configuration`, and phones
+are activated by `nixpp upgrade` or `nixpp switch` only. Core packages
 currently overlap between the two layers; activation selects system configuration
 and packages together with the associated HM generation.
 
@@ -55,7 +57,7 @@ the top-level path, then let the phones substitute (`nixpp upgrade`). The
 `termuxppConfigurations.<host>.system`.
 
 The whole system builds on `aarch64-linux`, the Android executables included:
-`profiles/specializations/termuxpp/mk-system.nix` takes the runtime
+`profiles/termuxpp/mk-system.nix` takes the runtime
 `nixpp-runtime-termux`, its bootstrap seed, the launcher and `rbw-termux` from
 TermuxPP's packages for the aarch64 nixpkgs, which link with nixpkgs' clang and
 lld against the NDK's Bionic sysroot (the NDK's own toolchain runs on x86_64
@@ -238,7 +240,7 @@ gating with real runit:
 
 ```sh
 nix shell nixpkgs#jq nixpkgs#runit nixpkgs#util-linux \
-  -c bash modules/nixpp/scripts/test-svc-network.sh
+  -c bash nix/system/scripts/test-svc-network.sh   # in the termuxpp checkout
 ```
 
 ## Candidate preparation
@@ -384,22 +386,15 @@ they do survive reboots until removed. `sops.environment` values are literal str
 (not pre-quoted as for systemd units). The phone layer (`home-manager/termuxpp`) imports `sops.nix`, which adds
 nothing to a guest without secrets.
 
-Tests: `profiles/specializations/termuxpp/sops-tests.nix` (ephemeral age key and synthetic sops file generated
+Tests: termuxpp's [`nix/system/sops-tests.nix`](https://github.com/pschmitt/termuxpp/blob/main/nix/system/sops-tests.nix) (ephemeral age key and synthetic sops file generated
 inside the build) covers install, modes, templates in both layers, namespace
 separation, the `%r` fallback, the exact `systemSecrets` hook in the built manifest,
 failure propagation (wrong or missing key keeps what is installed), a removed
 secret, the retained data when every secret is removed, upstream's assertions and no
-systemd; it also evaluates the real `zf10` and `p11` configurations. Run it on a
-worker:
+systemd. It is a termuxpp check; run it in the termuxpp checkout on a worker:
 
 ```sh
-nix build --impure --no-link -L --expr '
-  let f = builtins.getFlake (toString ./.); in
-  import ./profiles/specializations/termuxpp/sops-tests.nix {
-    inherit (f) inputs;
-    homes = f.homeConfigurations;
-    systems = f.termuxppConfigurations;
-  }'
+nix build .#checks.x86_64-linux.nixpp-sops
 ```
 
 ## Upstream assessment

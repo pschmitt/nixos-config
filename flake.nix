@@ -24,10 +24,15 @@
     };
 
     # nixpp (the Android runtime and guest system manager) and its
-    # helpers; built with this flake's Nixpkgs (lib.nixpp.packagesFor).
+    # helpers, built with this flake's Nixpkgs (lib.nixpp.packagesFor), and the
+    # phones' guest system builder (lib.nixppSystem).
     termuxpp = {
       url = "github:pschmitt/termuxpp";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs = {
+        home-manager.follows = "home-manager";
+        nixpkgs.follows = "nixpkgs";
+        sops-nix.follows = "sops-nix";
+      };
     };
 
     # Main user's public SSH keys (mainUser.authorizedKeys); `nix flake update
@@ -578,7 +583,7 @@
 
       # TermuxPP phones: a nixpp guest system (hosts/<name>/system.nix) with
       # its Home Manager configuration (hosts/<name>/home.nix, prompt.nix).
-      mkTermuxppSystem = import ./profiles/specializations/termuxpp/mk-system.nix { inherit inputs; };
+      mkTermuxppSystem = import ./profiles/termuxpp/mk-system.nix { inherit inputs; };
       termuxppHostConfigs = {
         zf10 = { };
         p11 = { };
@@ -807,12 +812,10 @@
       };
     in
     {
+      # The phones' systems, with their Home Manager configuration
+      # (`.config.home-manager.configuration`); `nixpp upgrade` builds
+      # `termuxppConfigurations.<host>.system`.
       termuxppConfigurations = nixpkgs.lib.mapAttrs mkTermuxppSystem termuxppHostConfigs;
-      # The phones' Home Manager configurations, for `home-manager switch` and
-      # the tests: part of their systems, like home-manager.users on NixOS.
-      homeConfigurations = nixpkgs.lib.mapAttrs (
-        _: system: system.config.home-manager.configuration
-      ) self.termuxppConfigurations;
 
       # Your custom packages
       # Accessible through 'nix build', 'nix shell', etc
@@ -825,7 +828,7 @@
         customPackages
         // {
           # The private `nixpp setup` config of a TermuxPP bootstrap zip.
-          termuxpp-setup-conf = import ./profiles/specializations/termuxpp/setup-config.nix {
+          termuxpp-setup-conf = import ./profiles/termuxpp/setup-config.nix {
             inherit pkgs inputs;
           };
         }

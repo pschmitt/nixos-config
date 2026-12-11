@@ -14,8 +14,6 @@ let
   };
 in
 {
-  imports = [ ./native-files.nix ];
-
   home.packages = [
     maintenance
     (pkgs.runCommand "termuxpp-nightly-completions" { nativeBuildInputs = [ pkgs.installShellFiles ]; }

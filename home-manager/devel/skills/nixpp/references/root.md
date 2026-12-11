@@ -1,7 +1,7 @@
 # Root in the guest
 
-The guest's `su`, `sudo` and `reboot` (nixos-config
-`modules/home-manager/termuxpp/su.nix`) hand off to the device's own su on the
+The guest's `su`, `sudo` and `reboot` (termuxpp
+[`nix/home-manager/su.nix`](https://github.com/pschmitt/termuxpp/blob/main/nix/home-manager/su.nix)) hand off to the device's own su on the
 Android side through `nixpp enter --outer`. Android binaries do not run inside
 the guest, and Magisk refuses requests from it. `sudo CMD` runs guest commands
 as root through `<runtime dir>/session.sh -- CMD`, which starts only the

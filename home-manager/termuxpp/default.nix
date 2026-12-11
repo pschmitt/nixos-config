@@ -31,28 +31,14 @@ let
 in
 {
   imports = [
-    ../../modules/home-manager/termuxpp/adb-shell.nix
-    ../../modules/home-manager/termuxpp/properties.nix
-    ../../modules/home-manager/termuxpp/adb-tcp.nix
     ../../modules/home-manager/termuxpp/appearance.nix
-    ../../modules/home-manager/termuxpp/cache.nix
     ../../modules/home-manager/termuxpp/gpg.nix
     ../../modules/home-manager/termuxpp/intents.nix
-    ../../modules/home-manager/termuxpp/operations.nix
     ../../modules/home-manager/termuxpp/eza.nix
     ../../modules/home-manager/termuxpp/rworker.nix
-    ../../modules/home-manager/termuxpp/package-set.nix
-    ../../modules/home-manager/termuxpp/permissions.nix
-    ../../modules/home-manager/termuxpp/self-update.nix
-    ../../modules/home-manager/termuxpp/bridge.nix
     ../../modules/home-manager/termuxpp/git-wiit.nix
-    ../../modules/home-manager/termuxpp/lifecycle.nix
     ../../modules/home-manager/termuxpp/mani.nix
     ../../modules/home-manager/termuxpp/nightly.nix
-    ../../modules/home-manager/termuxpp/native-services.nix
-    ../../modules/home-manager/termuxpp/sops.nix
-    ../../modules/home-manager/termuxpp/timers.nix
-    ../../modules/home-manager/termuxpp/su.nix
     ../../modules/home-manager/termuxpp/yadm.nix
     ../cli/zsh/config/core.nix
     ../cli/zsh/config/zhj.nix
@@ -74,8 +60,6 @@ in
   };
 
   home = {
-    username = "pschmitt";
-    homeDirectory = "/home/pschmitt";
     sessionVariables = {
       HOST = hostname;
       HOSTNAME = hostname;

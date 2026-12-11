@@ -3185,17 +3185,23 @@
       "inputs": {
         "droid-nix-src": "droid-nix-src",
         "fenix": "fenix_3",
+        "home-manager": [
+          "home-manager"
+        ],
         "nixpkgs": [
           "nixpkgs"
         ],
-        "rbw-src": "rbw-src"
+        "rbw-src": "rbw-src",
+        "sops-nix": [
+          "sops-nix"
+        ]
       },
       "locked": {
-        "lastModified": 1796983986,
-        "narHash": "sha256-7S+z4qQIJ5YC6CeKcDPYba2YlVTE3XguFjCkkN7agXg=",
+        "lastModified": 1796989714,
+        "narHash": "sha256-CXYhWNU1P30aoaGt60onnOXlWPEkoz0vd2Lu4Je12QM=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "d6f5e96244c5577d46d04fbff1b311d5e99deed5",
+        "rev": "035b77c69c8ce318356620fb3d3d8a4f007e762d",
         "type": "github"
       },
       "original": {

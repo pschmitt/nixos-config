@@ -5,13 +5,13 @@
   ...
 }:
 let
-  knownHosts = import ../../profiles/base/ssh-known-hosts.nix {
+  knownHosts = import ../base/ssh-known-hosts.nix {
     inherit inputs;
     inherit (config) domains;
   };
 in
 {
-  imports = [ ../domains.nix ];
+  imports = [ ../../modules/domains.nix ];
 
   environment.etc."ssh/ssh_known_hosts".text = lib.concatLines (
     map (host: "${lib.concatStringsSep "," host.hostNames} ${host.publicKey}") (

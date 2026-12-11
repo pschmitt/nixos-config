@@ -1,7 +1,7 @@
 # ~/.config/termuxpp
 
 Everything in this directory is written by Home Manager (nixos-config,
-`profiles/specializations/termuxpp`) on every activation. Do not edit it here
+`profiles/termuxpp`) on every activation. Do not edit it here
 or in the app's properties editor: the next activation overwrites the changes.
 Change the Nix configuration instead.
 
@@ -21,7 +21,7 @@ activation, so the network names never enter the Nix store.
 
 | File | Managed by |
 | --- | --- |
-| `termuxpp.properties` | `nixpp.properties` and `nixpp.adbShell` (`modules/home-manager/termuxpp/properties.nix`) |
+| `termuxpp.properties` | `nixpp.properties` and `nixpp.adbShell` ([`nix/home-manager/properties.nix`](https://github.com/pschmitt/termuxpp/blob/main/nix/home-manager/properties.nix) in termuxpp) |
 | `colors.properties`, `font.ttf` | `modules/home-manager/termuxpp/appearance.nix` |
 | `bin/termux-file-editor` | opens shared files in the guest's nvim |
 | `bin/termux-url-opener` | handles shared URLs |
