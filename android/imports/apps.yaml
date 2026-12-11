@@ -9,12 +9,14 @@ apps:
     store: url
     url: https://f-droid.org/F-Droid.apk
 
-  # Not on F-Droid proper: FUTO's own F-Droid repo (declaroid has no
-  # third-party repo support yet), pinned to the repo's versioned APK.
+  # Not on F-Droid proper: FUTO's own F-Droid repo; declaroid checks its
+  # index against the repo's signing certificate fingerprint.
   - name: "FUTO Keyboard"
     pkg: org.futo.inputmethod.latin
-    store: url
-    url: https://app.futo.org/fdroid/repo/keyboard-11751.apk
+    store: fdroid
+    fdroid_repo:
+      url: https://app.futo.org/fdroid/repo
+      fingerprint: 39D47869D29CBFCE4691D9F7E6946A7B6D7E6FF4883497E6E675744ECDFA6D6D
 
   - name: "Firefox"
     pkg: org.mozilla.firefox

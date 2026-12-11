@@ -302,7 +302,7 @@
     },
     "org.futo.inputmethod.latin": {
       "sha256": "0f7bca8365a13cea1cb2c21fb3c96b6fd73fbd64c3b7bd247b764f3e11ed8eba",
-      "store": "url",
+      "store": "fdroid",
       "url": "https://app.futo.org/fdroid/repo/keyboard-11751.apk"
     },
     "org.joinmastodon.android": {
