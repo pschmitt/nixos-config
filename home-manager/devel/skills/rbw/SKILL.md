@@ -89,11 +89,16 @@ Other skills only name the entry and field they need (for example
 
    ```bash
    token="$(rbw get --field "API Token" "Netbox (AI Agent)")"
-   # header from a file descriptor, not argv
-   curl -fsS -H @<(printf 'Authorization: Token %s\n' "$token") "$url"
+   # header on stdin, not argv
+   printf 'Authorization: Token %s\n' "$token" | curl -fsS -H @- "$url"
    # or hand it to a tool through its environment
    NETBOX_TOKEN="$token" some-cli ...
    ```
+
+   Prefer stdin (`-H @-`) over process substitution (`-H @<(...)`): in
+   agent shells the latter sometimes fails with `curl: Failed to open
+   /proc/self/fd/NN`. When stdin carries a request body (`--data @-`), use a
+   0600 header file in the scratch space and delete it afterwards.
 
    Field names: `password` and `username` are built in; anything else is a
    custom field and is case-sensitive. `rbw code "<entry>"` prints the
