@@ -32,7 +32,9 @@
 
     # nix-your-shell's nix/nix-shell wrappers (keep zsh in `nix shell` and
     # `nix develop`), generated at build time instead of in every shell.
-    programs.zsh.initContent = lib.mkOrder 700 ''
+    # zsh init order: zoxide 700, vivid 701, fzf 702, direnv 703, atuin
+    # 704, nix-your-shell 705 (explicit, so it does not depend on imports).
+    programs.zsh.initContent = lib.mkOrder 705 ''
       if [[ -o interactive ]]
       then
         source ${

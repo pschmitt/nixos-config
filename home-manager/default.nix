@@ -44,6 +44,7 @@ in
       inherit inputs hostname;
       guiEnable = config.services.xserver.enable;
       bluetoothEnable = config.hardware.bluetooth.enable;
+      termuxppEnable = false;
     };
 
     backupFileExtension = "hm-backup";

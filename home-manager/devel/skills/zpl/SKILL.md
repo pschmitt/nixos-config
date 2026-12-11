@@ -77,7 +77,7 @@ or change one. In short:
   (NetworkManager, fprintd, ...). No guard for tools Nix installs on every host (coreutils, git, tmux, fzf, ...).
 - A plugin that only makes sense on NixOS hosts (systemd, journald, bootctl, udev, nixos) has no guard either: the
   TermuxPP phones do not ship it at all through `programs.zsh.localConfig.excludeTopics`
-  (`profiles/specializations/termuxpp/home.nix`), which drops `<topic>.zsh` and `functions/<topic>/`. Add a topic there
+  (`home-manager/termuxpp/default.nix`), which drops `<topic>.zsh` and `functions/<topic>/`. Add a topic there
   rather than a guard. Desktop-session topics (Hyprland, Wayland, X, audio, ...) are excluded the same way on every host
   without a GUI (`home-manager/cli/zsh/files/default.nix`); `profiles/specializations/termuxpp/tests.nix` checks both.
 - Short names for a whole function family (`net::` for `network::`, `k::` for `kubectl::`) are not plugin loops: add a

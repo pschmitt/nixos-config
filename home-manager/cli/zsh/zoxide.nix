@@ -8,6 +8,8 @@ in
 {
   home.packages = [ pkgs.zoxide ];
 
+  # zsh init order: zoxide 700, vivid 701, fzf 702, direnv 703, atuin
+  # 704, nix-your-shell 705 (explicit, so it does not depend on imports).
   programs.zsh.initContent = lib.mkOrder 700 ''
     if [[ -o interactive ]]
     then

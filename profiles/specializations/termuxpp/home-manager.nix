@@ -14,11 +14,13 @@
     extraSpecialArgs = {
       inherit inputs hostname;
       guiEnable = false;
+      bluetoothEnable = false;
+      termuxppEnable = true;
     };
 
     users.${config.mainUser.username} = {
       imports = [
-        ./home.nix
+        ../../../home-manager/home.nix
         inputs.nixos-config-private.homeManagerModules.console
         (inputs.nixos-config-private.outPath + "/hm/termuxpp-builders.nix")
         (inputs.nixos-config-private.outPath + "/hm/termuxpp-cache.nix")

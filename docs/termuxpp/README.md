@@ -9,8 +9,11 @@ See [architecture.md](architecture.md) for how the app, the native userland
 and the guest fit together, and for the ongoing redesign.
 
 The former native Termux bundles (`hosts/*/default.nix`, `pkgs/termux/native`) and
-their legacy nixpp client were removed; only the host-owned prompt settings and
-the optional `hosts/<host>/home.nix` and `system.nix` feed these profiles. nixpp
+their legacy nixpp client were removed. The phones are declared in `flake.nix`
+(`termuxppHostConfigs`) and use the same Home Manager entry point as NixOS hosts,
+`home-manager/home.nix`: its shared layer (`common.nix`) plus the phone layer
+`home-manager/termuxpp`, with `hosts/<host>/home.nix`, `prompt.nix` and
+`system.nix` per phone. nixpp
 itself lives in the [termuxpp repository](https://github.com/pschmitt/termuxpp/tree/main/nix/nixpp).
 
 ## Push Android clipboard text over SSH

@@ -14,7 +14,9 @@ in
 
   # The options are exported before the bindings load: fzf's zsh widgets
   # read FZF_CTRL_T_COMMAND & co. (an empty one disables its binding).
-  programs.zsh.initContent = lib.mkOrder 700 ''
+  # zsh init order: zoxide 700, vivid 701, fzf 702, direnv 703, atuin
+  # 704, nix-your-shell 705 (explicit, so it does not depend on imports).
+  programs.zsh.initContent = lib.mkOrder 702 ''
     if [[ -o interactive ]]
     then
       export FZF_DEFAULT_COMMAND='fd --type f --hidden -E "**/.git/" --color=always'

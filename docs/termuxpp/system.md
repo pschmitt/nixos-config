@@ -381,7 +381,7 @@ is therefore not guaranteed by activation.
 **Limits.** Decrypted secrets live under `$XDG_RUNTIME_DIR`, which is `/tmp/run`:
 persistent app storage in the guest, not tmpfs. They are not in the Nix store, but
 they do survive reboots until removed. `sops.environment` values are literal strings
-(not pre-quoted as for systemd units). `home.nix` imports `sops.nix`, which adds
+(not pre-quoted as for systemd units). The phone layer (`home-manager/termuxpp`) imports `sops.nix`, which adds
 nothing to a guest without secrets.
 
 Tests: `profiles/specializations/termuxpp/sops-tests.nix` (ephemeral age key and synthetic sops file generated

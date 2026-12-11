@@ -22,7 +22,7 @@ the current directory). Moving one tool's config to Home Manager:
    `config.lib.file.mkOutOfStoreSymlink`; `##distro.nixos` alternates become
    the NixOS variant with store paths (`lib.getExe pkg`) instead of
    `/etc/profiles/...`. TermuxPP imports a hand-picked module list
-   (`profiles/specializations/termuxpp/home.nix`) and its tests assert parts
+   (`home-manager/termuxpp/default.nix`) and its tests assert parts
    of it.
 4. **Verify on a worker.** Build the host's
    `home-manager.users.<user>.home-files`, check every migrated path is there
