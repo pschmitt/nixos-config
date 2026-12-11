@@ -75,6 +75,8 @@ in
     # Where a dashboard visitor creates their own API key, per OpsGenie team.
     "teams-live/opsgenie-on-call-key-url" = hostSecret;
     "teams-live/opsgenie-support-key-url" = hostSecret;
+    # All Quiet replaces OpsGenie on 2026-12-21 (teams-live switches by itself).
+    "allquiet/teams-live/api-key" = hostSecret;
     "browser-daemon/cluster-secret" = serviceSecret { };
     "home-assistant/token" = serviceSecret { sopsFile = config.sops.defaultSopsFile; };
   };
@@ -201,6 +203,18 @@ in
               "MS Teams bot"
               "sa_teams_live"
             ];
+
+        # Alerts come from OpsGenie until the cutover and from All Quiet after
+        # it. All Quiet reads nothing until the team ids of the queues are set
+        # (on_call_team_id, support_team_id: `allquiet::` CLI, team/search/list).
+        alerts = {
+          provider = "auto";
+          cutover = "2026-12-21";
+        };
+        allquiet = {
+          api_key = secretValue "allquiet/teams-live/api-key";
+          base_url = "https://allquiet.eu";
+        };
 
         opsgenie = {
           on_call_key = secretValue "opsgenie/gksv3-on-call/api-key";
