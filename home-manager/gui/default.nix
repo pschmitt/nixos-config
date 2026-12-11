@@ -26,6 +26,7 @@
     ./swappy.nix
     ./terminals.nix
     ./theme.nix
+    ./auto-tab-discard.nix
     ./vimium-c.nix
     ./xdg-portal.nix
     ./yup-startup.nix
