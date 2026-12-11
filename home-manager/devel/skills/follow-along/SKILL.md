@@ -9,25 +9,42 @@ The user should not have to ask where to look. When work runs in the
 background for more than a few minutes, put its live log in a pane right
 below the agent's pane, and tell the user it is there.
 
-## Open the pane
+## Lifecycle: one pane per agent
 
-Split the agent's own pane (`$TMUX_PANE`), never whatever pane has focus,
-and keep the focus where it is (`-d`):
+Each agent owns at most one follow pane, tagged with the tmux pane option
+`@follow_owner` set to its own `$TMUX_PANE`. Reuse it; never stack splits.
 
-```sh
-tmux split-window -v -d -l 35% -t "$TMUX_PANE" -P -F '#{pane_id}' \
-  "CMD; echo '[log ended, press enter]'; read -r _"
-```
+1. **Find yours** before opening one:
 
-- It prints the new pane's id: keep it, to reuse or close that pane later.
-- Name it: `tmux select-pane -t PANE -T 'follow: WHAT'`.
-- The trailing `read` keeps the pane open after the log ends, so the user
-  can read the last lines. Do not kill a pane the user may still read.
+   ```sh
+   follow=$(tmux list-panes -t "$TMUX_PANE" -F '#{pane_id} #{@follow_owner}' |
+     awk -v me="$TMUX_PANE" '$2 == me { print $1; exit }')
+   ```
+
+2. **Reuse** it for the next piece of work, replacing what runs there:
+   `tmux respawn-pane -k -t "$follow" "CMD; echo '[log ended]'; read -r _"`
+   and rename it (`tmux select-pane -t "$follow" -T 'follow: WHAT'`).
+3. **Otherwise open** one below the agent's own pane (never the focused
+   pane) and keep the focus where it is (`-d`), then tag it:
+
+   ```sh
+   follow=$(tmux split-window -v -d -l 35% -t "$TMUX_PANE" -P -F '#{pane_id}' \
+     "CMD; echo '[log ended]'; read -r _")
+   tmux set-option -p -t "$follow" @follow_owner "$TMUX_PANE"
+   tmux select-pane -t "$follow" -T 'follow: WHAT'
+   ```
+
+4. **Close** it when the task it followed is done and verified (the
+   conversation's work, not every single job inside it):
+   `tmux kill-pane -t "$follow"`. Close only your own pane, never one whose
+   `@follow_owner` is another agent's.
+
+- If the user closes the pane, do not reopen it for the same work.
+- Only for work that runs for minutes; a 30-second command gets no pane.
+- The trailing `read` keeps the last lines readable after the log ends,
+  until the agent reuses or closes the pane.
 - Outside tmux (`$TMUX_PANE` empty), say so and give the command to run
   instead.
-- One follow pane per agent: for the next piece of work, replace the
-  command in the same pane (`tmux respawn-pane -k -t PANE "CMD"`) instead of
-  stacking splits.
 
 ## What to run in it
 
