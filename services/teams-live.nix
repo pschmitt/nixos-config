@@ -154,6 +154,8 @@ in
             dashboard = {
               enable = true;
               path = "/dashboard";
+              # Alerts of these labels start hidden in the dashboard's label filter (the "edge" integration's).
+              alerts_hidden_labels = [ "edge" ];
             };
           };
         };
@@ -213,8 +215,10 @@ in
         allquiet = {
           api_key = secretValue "allquiet/teams-live/api-key";
           base_url = "https://allquiet.eu";
-          # The CKS queue is the K8s team. No separate support queue yet.
+          # The CKS queues are the K8s team: support is its business-hours rotation and its cks-support integration.
           on_call_team_id = "e3319e7c-dc4d-4a7e-a6c0-8cc3c59b19b5";
+          support_schedule = "support";
+          support_integration = "support";
         };
 
         opsgenie = {
