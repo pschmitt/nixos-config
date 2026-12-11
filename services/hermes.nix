@@ -543,6 +543,10 @@ in
       ]);
       settings = modelRouting.settings // {
         plugins.enabled = [ "homeassistant" ];
+        # The browser UI is the gateway Webapp, which only requires login (the
+        # basic provider, see hermes/dashboard.env) once it knows its public URL.
+        webapp.public_url = "https://${hermesHost}";
+        dashboard.public_url = "https://${hermesHost}";
         # Signal is display_tier "low" (no message editing), which turns off
         # interim assistant messages, so replies only arrive at the end of the
         # turn. Send mid-turn text as it is produced; keep tool progress and
