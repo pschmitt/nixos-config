@@ -54,27 +54,10 @@
       buildMozillaXpiAddon = libMozilla.mkBuildMozillaXpiAddon { inherit (final) fetchurl stdenv; };
     in
     {
-      firefox-addons =
-        (import inputs.firefox-addons {
-          inherit buildMozillaXpiAddon;
-          inherit (final) fetchurl lib stdenv;
-        })
-        // {
-          # Not (yet) in rycee's firefox-addons
-          dont-unload-pinned-tabs = buildMozillaXpiAddon {
-            pname = "dont-unload-pinned-tabs";
-            version = "1.0.1";
-            addonId = "dont-unload-pinned-tabs@jwueller";
-            url = "https://addons.mozilla.org/firefox/downloads/file/5164537/dont_unload_pinned_tabs-1.0.1.xpi";
-            sha256 = "sha256-9WNnJraXHuG8ApLQ22UlAwXrIVnEWbjkrcbA1kkAzjg=";
-            meta = {
-              homepage = "https://github.com/jwueller/Firefox-DontUnloadPinnedTabs";
-              description = "Stops Firefox from unloading (discarding) pinned tabs under low memory";
-              license = final.lib.licenses.mpl20;
-              platforms = final.lib.platforms.all;
-            };
-          };
-        };
+      firefox-addons = import inputs.firefox-addons {
+        inherit buildMozillaXpiAddon;
+        inherit (final) fetchurl lib stdenv;
+      };
     };
 
   llm-agents = inputs.llm-agents.overlays.shared-nixpkgs;
