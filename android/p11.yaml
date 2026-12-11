@@ -18,6 +18,8 @@
 # config as-is would fail for them (store could not be determined, or a
 # github repo/asset could not be recovered) -- fix them up and uncomment.
 device: grizzly
+# CPU ABI of the phone: picks the build of per-ABI F-Droid apps when locking on a host
+abi: arm64-v8a
 
 imports:
   - imports/ai.yaml

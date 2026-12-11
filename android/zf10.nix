@@ -9,6 +9,8 @@ in
   programs.declaroid.devices.zf10 = {
     device = "EU_AI2302";
     store = "gplay";
+    # CPU ABI of the phone: picks the build of per-ABI F-Droid apps when locking on a host
+    abi = "arm64-v8a";
 
     imports = map (name: "${imports}/${name}.yaml") [
       "apps"
