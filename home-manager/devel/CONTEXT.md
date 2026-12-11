@@ -14,6 +14,7 @@ Use this file as lightweight shared context for AI tooling in this repository.
   - `browser-daemon` before the first `browser_*` call; `browser-login` for any login, passkey or CAPTCHA in a browser session
   - `git-commit` before every commit: checkouts and their git index are shared between agents, so commit only your own paths; it points to `gpg-signing` for signed commits and tags
   - `tmux-window-names`: as soon as the task is clear and whenever the topic changes, rename only this agent's own window (`$TMUX_PANE`)
+  - `follow-along`: when work runs in the background for more than a few minutes (builds, rworker jobs, deploys, phone upgrades), open its live log in a tmux pane below this agent's pane
   - `deploy` whenever asked to deploy: bump the flake input in nixos-config, push, roll out to the hosts, as fast as possible (never a release); `release` only to cut a version or tag
   - `brkn-infra` for host roles, build/test/deploy targets and Android devices; `extension-dev`, `skill-suggestions`
   - `timg`, `ha`, `netbox`, `jira`, `confluence`, `obsidian`, `n8n`, `zpl` and other repo-local skills when applicable
