@@ -28,10 +28,11 @@ let
       esac
     '';
 
-    # Wireless debugging on or off (extra action: on|off), through Shizuku's
-    # shell (rish, from the guest profile). Replaces Tasker's "Wireless ADB"
-    # tasks; Android then picks a port, the zsh helpers scan for it.
-    adb-wireless = intent "adb-wireless" [ ] ''
+    # Wireless debugging on or off (extra action: on|off). Root first (the
+    # guest's su hands off to the device's su), else Shizuku's shell (rish);
+    # both come from the guest profile. Android then picks a port, the zsh
+    # helpers scan for it. Replaces Tasker's "Wireless ADB" tasks.
+    adb-wireless = intent "adb-wireless" [ pkgs.coreutils ] ''
       case "''${TPP_INTENT_EXTRA_ACTION:-}" in
         on) value=1 ;;
         off) value=0 ;;
@@ -40,7 +41,16 @@ let
           exit 2
           ;;
       esac
-      exec rish -c "settings put global adb_wifi_enabled $value"
+      cmd="settings put global adb_wifi_enabled $value"
+      if command -v su > /dev/null && timeout 15 su -c true > /dev/null 2>&1
+      then
+        exec su -c "$cmd"
+      elif command -v rish > /dev/null
+      then
+        exec rish -c "$cmd"
+      fi
+      echo "adb-wireless: neither root (su) nor Shizuku (rish) is available" >&2
+      exit 1
     '';
 
     # tpp comes from the guest profile (the login PATH).
