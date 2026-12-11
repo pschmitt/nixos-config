@@ -13,6 +13,15 @@
   # The image module leaves the name to the metadata service; pin it.
   networking.hostName = lib.mkForce "edif-01";
 
+  # The image boots BIOS from an MBR disk without an ESP: GRUB on /dev/vda
+  # (set by the image module), not the base profile's systemd-boot or
+  # EFI-capable GRUB.
+  hardware.biosBoot = true;
+  boot.loader.grub = {
+    efiSupport = lib.mkForce false;
+    efiInstallAsRemovable = lib.mkForce false;
+  };
+
   # The base profile's container feature defaults to Docker; vLLM runs in
   # podman here (CDI GPU passthrough).
   virtualisation = {
