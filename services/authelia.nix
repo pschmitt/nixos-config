@@ -10,6 +10,7 @@ let
   autheliaUser = "authelia-${instanceName}";
   autheliaGroup = autheliaUser;
   autheliaService = "authelia-${instanceName}.service";
+  redisSocket = "/run/redis-authelia/redis.sock";
   autheliaPort = 28843;
   stateDir = "/var/lib/${autheliaUser}";
   # Go-webauthn latches clone_warning for good once a sign count fails to
@@ -96,6 +97,12 @@ let
     };
     theme = "auto";
     default_2fa_method = "webauthn";
+    # Sessions live in a local Redis that outlives Authelia restarts (the default
+    # in-memory provider logs everyone out on every deploy).
+    session.redis = {
+      host = redisSocket;
+      port = 0;
+    };
     session.cookies = [
       {
         domain = config.domains.main;
@@ -175,6 +182,7 @@ in
     sops = {
       secrets = {
         "authelia/jwt-secret" = secretsAttrs autheliaUser;
+        "authelia/session-secret" = secretsAttrs autheliaUser;
         "authelia/storage-encryption-key" = secretsAttrs autheliaUser;
         "authelia/users-database" = secretsAttrs autheliaUser;
         "authelia/duo/hostname" = secretsAttrs autheliaUser;
@@ -525,7 +533,20 @@ in
 
     environment.systemPackages = [ unfuck ];
 
+    systemd.services.${autheliaUser} = {
+      requires = [ "redis-authelia.service" ];
+      after = [ "redis-authelia.service" ];
+    };
+
     services = {
+      redis.servers.authelia = {
+        enable = true;
+        user = autheliaUser;
+        port = 0;
+        unixSocket = redisSocket;
+        unixSocketPerm = 600;
+      };
+
       authelia.instances.${instanceName} = {
         enable = true;
         user = autheliaUser;
@@ -537,6 +558,7 @@ in
         ];
         secrets = {
           jwtSecretFile = config.sops.secrets."authelia/jwt-secret".path;
+          sessionSecretFile = config.sops.secrets."authelia/session-secret".path;
           storageEncryptionKeyFile = config.sops.secrets."authelia/storage-encryption-key".path;
           # Enables the OIDC provider: HMAC via env, and the module templates the
           # JWKS issuer key into the generated oidc-jwks config file.
