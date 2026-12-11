@@ -25,9 +25,18 @@ local mac="$(bt::name-to-mac-address "$name")"
 local profile="${2:-a2dp-sink}"
 local card_name="${mac//:/_}"
 
+# Only real audio devices (A2DP sink / headset profile) get set up. Without
+# this, any device connecting (eg. a label printer) ends up here via
+# bluez-headset-callback and triggers the stereo test.
+if ! bt::is-audio-device "$mac"
+then
+  echo_info "Not an audio device: '$name' - nothing to do"
+  return 0
+fi
+
 if bt::is-connected "$name"
 then
-  if [[ -n "$notify" ]] && bt::is-audio-device "$mac"
+  if [[ -n "$notify" ]]
   then
     if command -v osd &>/dev/null
     then
