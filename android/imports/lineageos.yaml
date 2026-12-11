@@ -132,8 +132,12 @@ apps:
       not:
         ro.product.device: ASUS_AI2302
 
+  # Not wanted on px5 (redfin): it keeps LineageOS's Glimpse instead.
   - name: "Photos"
     pkg: com.google.android.apps.photos
+    if:
+      not:
+        ro.product.device: redfin
 
   # A pre-existing org.lineageos.* app on LineageOS devices (not something
   # declaroid ever installed) -- Glimpse is LineageOS's own gallery app,
@@ -143,7 +147,8 @@ apps:
   # already disabled out of the box on both px5 and mp4 -- dead weight, not
   # a real competing app, so it's not declared here.)
   # Gated on ro.lineage.build.version, same reasoning/caveat as the
-  # Etar entry above.
+  # Etar entry above. Not on px5 (redfin), which has no Google Photos and
+  # keeps Glimpse as its gallery.
   - name: "Photos (Glimpse/LineageOS)"
     pkg: org.lineageos.glimpse
     state:
@@ -151,3 +156,5 @@ apps:
       disabled: true
     if:
       ro.lineage.build.version: "*"
+      not:
+        ro.product.device: redfin

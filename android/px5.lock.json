@@ -57,12 +57,6 @@
       "store": "gplay",
       "versionCode": 329732900
     },
-    "com.google.android.apps.photos": {
-      "arch": "arm64",
-      "hash": "sha256-CzoXE1nv9pvHjPGg+2UyNETGHByiBk6hJWGjd/DFv4c=",
-      "store": "gplay",
-      "versionCode": 52801725
-    },
     "com.google.android.apps.walletnfcrel": {
       "arch": "arm64",
       "hash": "sha256-u4IdsllYB1BDSRlThmk3umAfj6BAHsjpSUbfZbcgCoc=",
