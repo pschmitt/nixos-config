@@ -48,12 +48,6 @@
       "store": "gplay",
       "versionCode": 4127000
     },
-    "com.eltavine.duckdetector": {
-      "sha256": "ffbdef20bf6f4776f0939e92fc1875702ac7899d151a0209f3b5942b63cce6a9",
-      "store": "github",
-      "url": "https://github.com/eltavine/Duck-Detector-Refactoring/releases/download/nightly-2026-12-07-5fce0b26/Duck.Detector-nightly-2026-12-07-5fce0b26.apk",
-      "version": "nightly-2026-12-07-5fce0b26"
-    },
     "com.fibelatti.pinboard": {
       "sha256": "a692594d43f70e609f7d122f859cd973a629d1b5e9f196b419aa5b5061f45ee3",
       "store": "izzyondroid",

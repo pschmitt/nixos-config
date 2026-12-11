@@ -18,12 +18,6 @@
       "store": "gplay",
       "versionCode": 7
     },
-    "chat.fluffy.fluffychat": {
-      "arch": "arm64",
-      "hash": "sha256-nozdPyagb+QRuC99pFxPxhE9tkQ5BaXsz6JjFGuGFQc=",
-      "store": "gplay",
-      "versionCode": 7510
-    },
     "cloud.shelly.smartcontrol": {
       "arch": "arm64",
       "hash": "sha256-TRu3p/dzav82r+obYR+dQZvZa0+B+ksG0qxgZupKSj8=",
@@ -58,18 +52,6 @@
       "hash": "sha256-LHxYm5MSHeOzg1nSkq4M8gtNBZF7M0L4DBpu74C/x5U=",
       "store": "gplay",
       "versionCode": 125
-    },
-    "com.duosecurity.duomobile": {
-      "arch": "arm64",
-      "hash": "sha256-qgM0GvRFkko0R+iXs4OKMOKEeeS1IoEqnTbdApwbQXs=",
-      "store": "gplay",
-      "versionCode": 4127000
-    },
-    "com.eltavine.duckdetector": {
-      "sha256": "ffbdef20bf6f4776f0939e92fc1875702ac7899d151a0209f3b5942b63cce6a9",
-      "store": "github",
-      "url": "https://github.com/eltavine/Duck-Detector-Refactoring/releases/download/nightly-2026-12-07-5fce0b26/Duck.Detector-nightly-2026-12-07-5fce0b26.apk",
-      "version": "nightly-2026-12-07-5fce0b26"
     },
     "com.fibelatti.pinboard": {
       "sha256": "a692594d43f70e609f7d122f859cd973a629d1b5e9f196b419aa5b5061f45ee3",
@@ -231,12 +213,6 @@
       "store": "gplay",
       "versionCode": 1980
     },
-    "com.whatsapp": {
-      "arch": "arm64",
-      "hash": "sha256-75DJW64QaeU35stSMa2XyKOblar3AmhVU3NZgVSQrAs=",
-      "store": "gplay",
-      "versionCode": 264807811
-    },
     "com.wolt.android": {
       "arch": "arm64",
       "hash": "sha256-vELJ12Y85VMD2jqPojf/er58GIwwMDfvwhAw2QcGn+E=",
@@ -394,12 +370,6 @@
       "hash": "sha256-NIE1xTv+WVxQ3//Eg3rIOn1XAQvUOjZDIMZaGi0OQqY=",
       "store": "gplay",
       "versionCode": 2016200159
-    },
-    "org.thoughtcrime.securesms": {
-      "arch": "arm64",
-      "hash": "sha256-vr7WLc8ow/NP2KHvPvlvHxQ5oum89vYv6U5KYTkOoqM=",
-      "store": "gplay",
-      "versionCode": 179102
     },
     "pl.solidexplorer2": {
       "arch": "arm64",

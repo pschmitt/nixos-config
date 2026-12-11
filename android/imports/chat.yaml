@@ -10,7 +10,7 @@ apps:
   #     not:
   #       ro.product.device: ASUS_AI2302
 
-  # Wanted by px5 (redfin) and mp4 (clover), not zf10 (ASUS_AI2302).
+  # Wanted by mp4 (clover), not zf10 (ASUS_AI2302); px5 has no chat apps.
   - name: "FluffyChat"
     pkg: chat.fluffy.fluffychat
     if:

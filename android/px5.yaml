@@ -25,7 +25,6 @@ imports:
   - imports/apps.yaml
   - imports/payments.yaml
   - imports/base.yaml
-  - imports/chat.yaml
   - imports/fitness.yaml
   - imports/lineageos.yaml
   - imports/homelab.yaml

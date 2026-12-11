@@ -55,8 +55,3 @@ apps:
 
   - name: "Play Integrity API Checker"
     pkg: gr.nikolasspyr.integritycheck
-
-  - name: "Duck Detector"
-    pkg: com.eltavine.duckdetector
-    store: github
-    repo: eltavine/Duck-Detector-Refactoring
