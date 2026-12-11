@@ -12,11 +12,6 @@
       "store": "gplay",
       "versionCode": 130240210
     },
-    "com.carriez.flutter_hbb": {
-      "sha256": "caf80e96c43b760ee81cc06a37dfd54c6b2d976ebb0292ee29ce2a224f991a43",
-      "store": "fdroid",
-      "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105040002.apk"
-    },
     "com.github.android": {
       "arch": "arm64",
       "hash": "sha256-UEoNn+RjfJOp/hWlRiWS9y8L/GQ0uQDy8T03PEJrJx0=",

@@ -61,10 +61,6 @@ apps:
   - name: "GitHub"
     pkg: com.github.android
 
-  - name: "RustDesk"
-    pkg: com.carriez.flutter_hbb
-    store: fdroid
-
   # Launcher
   - name: "Smartspacer"
     pkg: com.kieronquinn.app.smartspacer
