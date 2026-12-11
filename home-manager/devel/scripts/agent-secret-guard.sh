@@ -33,6 +33,8 @@ re_haapps="${start}ha[[:space:]]+(apps|addons)[[:space:]]+info"
 re_hacheck="${start}ha[[:space:]]+core[[:space:]]+check"
 re_ansible='(ansible-playbook|just[[:space:]]+(wrt|openwrt))[^|]*--diff'
 re_trim='\|[[:space:]]*(tail|head|grep)'
+# Text filters over decrypted SOPS output keep multi-line values (private keys).
+re_sopsfilter="${start}sops[[:space:]]+(-d|--decrypt|decrypt)[[:space:]][^|]*\\|[[:space:]]*(sed|grep|egrep|rg|awk|head|tail|cut|less|cat)([[:space:]]|$)"
 # zsh MULTIOS: "cmd 2>&1 >/dev/null | x" pipes stdout too (it goes to both).
 re_multios='2>&1[[:space:]]*1?>[[:space:]]*/dev/null[^|;&]*\|'
 
@@ -83,6 +85,13 @@ if [[ "$command" =~ $re_gitdiff ]] &&
   [[ "$command" =~ $re_sopspath || "$PWD" == *nixos-config-private* ]]
 then
   deny "git diff/show on SOPS-backed paths decrypts via textconv. Add --no-textconv (or --stat/--name-only)."
+fi
+
+# Listing key names by filtering decrypted YAML prints block-scalar values too
+# (2026-12-11: sed over two hosts' secrets printed their SSH host private keys).
+if [[ "$command" =~ $re_sopsfilter ]]
+then
+  deny "text filters over 'sops decrypt' output print secret values (multi-line ones survive line filters). For key names use: sops decrypt --output-type json FILE | jq -r 'paths(scalars) | join(\"/\")'. For one value's check: sops decrypt --extract '[\"a\"][\"b\"]' FILE | sha256sum | cut -c1-8."
 fi
 
 # Verbose CLIs that echo credentials.
