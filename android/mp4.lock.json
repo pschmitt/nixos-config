@@ -36,12 +36,6 @@
       "store": "gplay",
       "versionCode": 130240210
     },
-    "com.duosecurity.duomobile": {
-      "arch": "arm64",
-      "hash": "sha256-qgM0GvRFkko0R+iXs4OKMOKEeeS1IoEqnTbdApwbQXs=",
-      "store": "gplay",
-      "versionCode": 4127000
-    },
     "com.fibelatti.pinboard": {
       "sha256": "a692594d43f70e609f7d122f859cd973a629d1b5e9f196b419aa5b5061f45ee3",
       "store": "izzyondroid",

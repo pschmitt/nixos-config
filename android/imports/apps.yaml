@@ -30,12 +30,11 @@ apps:
   - name: "Keyguard"
     pkg: com.artemchep.keyguard
 
-  # Not wanted on px5 (redfin).
+  # p11 (grizzly) only.
   - name: "Duo Mobile"
     pkg: com.duosecurity.duomobile
     if:
-      not:
-        ro.product.device: redfin
+      ro.product.device: grizzly
 
   - name: "Shizuku"
     pkg: moe.shizuku.privileged.api

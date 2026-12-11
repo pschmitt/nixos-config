@@ -36,12 +36,6 @@
       "store": "gplay",
       "versionCode": 1080
     },
-    "com.duosecurity.duomobile": {
-      "arch": "arm64",
-      "hash": "sha256-qgM0GvRFkko0R+iXs4OKMOKEeeS1IoEqnTbdApwbQXs=",
-      "store": "gplay",
-      "versionCode": 4127000
-    },
     "com.google.android.apps.docs": {
       "arch": "arm64",
       "hash": "sha256-EjxhC4lYCr30YM96IQE5xJGp7/Igc/ypRFo9wOr/NDU=",
