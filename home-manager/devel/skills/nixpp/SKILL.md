@@ -153,7 +153,7 @@ Build on rworkers, never on the workstation or a phone, and push every result
 with `nix path-info -r PATH | niks3 push --stdin`. The procedures live in the
 docs; follow them instead of improvising:
 
-- Guest systems (p11, zf10): nixos-config `docs/termuxpp/system.md`, "Build
+- Guest systems (p11, zf10, mp4, px5): nixos-config `docs/termuxpp/system.md`, "Build
   on a native aarch64 rworker" (on a `gh-aarch64` lease); generic procedure:
   termuxpp `docs/en/nix-builds.md`.
 - Bootstrap zip and debug APK: termuxpp `docs/en/aarch64-bootstrap.md`
@@ -172,6 +172,22 @@ out with `nix shell PKG -c sh -c 'cp "$(readlink -f "$(command -v X)")" ~/X'`.
 `nixpp setup` is the only enrollment path (it replaced yadm-init, which is
 archived). Clearing the app's data wipes the native prefix and the whole guest:
 only with the user's explicit approval for that device.
+
+**Fastest: from an offline archive.** With a TermuxPP build that has the
+archive drop (versionCode 1001 or later), one command on the workstation sets
+the phone up: `nixpp archive install --host HOST --serial SERIAL --clear`
+(`--clear` clears the app's data, so it needs the same approval). It exports an
+encrypted archive (system closure, bootstrap packages, secrets, dotfiles), pushes
+it with a generated passphrase into `/sdcard/Android/data/dev.pschmitt.termux/`
+and starts the app; the first-start card decrypts it and installs the whole
+system (*Install the system*, with a store-path progress bar), so the first
+session opens in the user's configuration with no Bitwarden login or lease.
+Build and push the host's system for the current `main` first and pass it with
+`--system PATH`. Push over USB (a 1.8 GiB archive takes about 11 minutes over
+Wi-Fi ADB). The host's SOPS files must list the guest's age key (from
+`pschmitt@HOST`) as a recipient, or activation fails in
+`sops-install-secrets`. Details: termuxpp `docs/en/nixpp-cli.md`, "Install a
+phone from an archive". The steps below are the network path.
 
 1. Install a debug APK whose aarch64 bootstrap is the slim outer
    environment (termuxpp's `termuxpp-outer-bootstrap`: nixpp, `nixpp-setup`,
