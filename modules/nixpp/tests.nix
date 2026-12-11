@@ -103,7 +103,7 @@ pkgs.runCommand "termuxpp-system-assembly-tests" { nativeBuildInputs = [ pkgs.py
   assert data['runtime'] == 'droid-nix'
   assert data['homeManager'] is None
   assert data['activationSupported'] is False
-  assert data['thoroughCheck'] is True
+  assert data['thoroughCheck'] is False
   with open(sys.argv[2]) as stream:
       integrated = json.load(stream)
   assert integrated['homeManager'] == sys.argv[3]

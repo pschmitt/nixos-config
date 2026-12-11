@@ -270,10 +270,10 @@ fixtures, not real vault authentication or cloud operations.
 The matching native TermuxPP controller serializes mutations with a lock:
 
 1. Validate the retained candidate and run isolated acceptance in a fresh
-   session using its `/etc` and system package path: thorough unless the
-   manifest sets `thoroughCheck = false` (`nixpp.lifecycle.thorough` in the
-   guest's HM configuration, which also drops `--thorough` from the active
-   acceptance hook).
+   session using its `/etc` and system package path: plain by default,
+   thorough when the manifest sets `thoroughCheck = true`
+   (`nixpp.lifecycle.thorough` in the guest's HM configuration, which also
+   adds `--thorough` to the active acceptance hook).
 2. Persist a journal recording the old and proposed system/HM pair.
 3. Activate the associated HM generation in that fresh candidate environment.
    Its existing activation hooks include preflight and active acceptance.

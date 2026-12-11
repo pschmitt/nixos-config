@@ -116,9 +116,8 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
 
 A switch that sits on "check" for minutes is the thorough runtime check: an
 offline `nixpkgs#lib.version` evaluation, about 4 minutes on slow eMMC (mp4).
-It runs in the controller before and after activation and in Home Manager's
-acceptance check. `nixpp.lifecycle.thorough = false` in a host's `home.nix`
-turns all of them off (the manifest's `thoroughCheck`). The native nixpp only
+Off by default; `nixpp.lifecycle.thorough = true` in a host's `home.nix` runs
+it in the controller and HM acceptance (the manifest's `thoroughCheck`). The native nixpp only
 picks up the setting after it has been updated, i.e. from the next switch on.
 
 The nightly job (`termuxpp-nightly-update`, Wi-Fi and charging only) runs

@@ -121,7 +121,7 @@ in
       };
       thoroughCheck = mkOption {
         type = types.bool;
-        default = true;
+        default = false;
         description = ''
           Whether the native controller runs its acceptance checks before and
           after activating this generation with `--thorough`. Written to the
