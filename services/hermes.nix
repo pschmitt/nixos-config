@@ -319,6 +319,8 @@ in
         group = config.services.hermes-agent.group;
         mode = "0400";
       };
+      "hermes/dashboard/passwordHash" = config.sops.mkHostSecret { };
+      "hermes/dashboard/secret" = config.sops.mkHostSecret { };
       "hermes/matrix/password" = config.sops.mkHostSecret {
         mode = "0400";
       };
@@ -431,6 +433,19 @@ in
         mode = "0400";
         restartUnits = [ "hermes-agent.service" ];
       };
+      # Dashboard login (Hermes >= 0.23 refuses to serve its UI without an auth
+      # provider once a public URL is declared). The plaintext password lives
+      # in the same SOPS file under hermes/dashboard/password for the human.
+      "hermes/dashboard.env" = {
+        owner = config.services.hermes-agent.user;
+        content = ''
+          HERMES_DASHBOARD_PUBLIC_URL=https://${hermesHost}
+          HERMES_DASHBOARD_BASIC_AUTH_USERNAME=${config.mainUser.username}
+          HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH=${config.sops.placeholder."hermes/dashboard/passwordHash"}
+          HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder."hermes/dashboard/secret"}
+        '';
+      };
+
       "hermes/mcp.env" = {
         content = ''
           MCP_N8N_API_KEY=${config.sops.placeholder."n8n/mcp/token"}
@@ -717,7 +732,10 @@ in
             config.services.hermes-agent.workingDirectory
           ];
           PrivateTmp = true;
-          EnvironmentFile = config.sops.templates."hermes/mcp.env".path;
+          EnvironmentFile = [
+            config.sops.templates."hermes/mcp.env".path
+            config.sops.templates."hermes/dashboard.env".path
+          ];
         };
         path = [
           config.services.hermes-agent.package
