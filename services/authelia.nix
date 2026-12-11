@@ -85,7 +85,15 @@ let
     ]
     + "\n";
   autheliaSettings = {
-    server.address = "tcp://:${toString autheliaPort}/";
+    server = {
+      address = "tcp://:${toString autheliaPort}/";
+      # The 4 KiB default rejects auth_request subrequests whose Cookie header
+      # is large (Hermes' Webapp session cookies): fasthttp "small read buffer".
+      buffers = {
+        read = 16384;
+        write = 16384;
+      };
+    };
     theme = "auto";
     default_2fa_method = "webauthn";
     session.cookies = [
