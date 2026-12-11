@@ -23,7 +23,6 @@ imports:
   - imports/adb.yaml
   - imports/ai.yaml
   - imports/apps.yaml
-  - imports/banking.yaml
   - imports/payments.yaml
   - imports/base.yaml
   - imports/chat.yaml
@@ -54,6 +53,11 @@ root:
   framework: apatch
 
 apps:
+  # Finance: no banking apps on px5 (no imports/banking.yaml), only Trade
+  # Republic, like mp4.
+  - name: "Trade Republic"
+    pkg: de.traderepublic.app
+
   # Development
   - name: "GitHub"
     pkg: com.github.android

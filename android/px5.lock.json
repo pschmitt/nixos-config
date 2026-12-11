@@ -48,28 +48,10 @@
       "store": "gplay",
       "versionCode": 130240210
     },
-    "com.boursorama.android.clients": {
-      "arch": "arm64",
-      "hash": "sha256-UulojfkV3gRbNw75PWBWL2maMh2qVtMsaapRFZb8tJg=",
-      "store": "gplay",
-      "versionCode": 217866092
-    },
-    "com.bunq.android": {
-      "arch": "arm64",
-      "hash": "sha256-VfsdhGaz6yMS8t9wYdzZaYyxK0H+zI39xXtqeCES384=",
-      "store": "gplay",
-      "versionCode": 500001465
-    },
     "com.carriez.flutter_hbb": {
       "sha256": "ca302ee14db9efe1de130cf3ac2e03a3b8f703315782e5d18fc093d0bbb489fb",
       "store": "fdroid",
       "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105040003.apk"
-    },
-    "com.db.mm.norisbank": {
-      "arch": "arm64",
-      "hash": "sha256-rqZi4XKfNOUR6B5GjfuMfb4U8oqoB7odCLgHqweNfkU=",
-      "store": "gplay",
-      "versionCode": 41395
     },
     "com.devpocket.domika.android": {
       "arch": "arm64",
@@ -93,11 +75,6 @@
       "sha256": "a692594d43f70e609f7d122f859cd973a629d1b5e9f196b419aa5b5061f45ee3",
       "store": "izzyondroid",
       "url": "https://apt.izzysoft.de/fdroid/repo/com.fibelatti.pinboard_3210000.apk"
-    },
-    "com.fujitsu.pfu.scansnapcloudeu": {
-      "sha256": "88fb0aeef05f8c7c2206a54df30592f78f0438172cf5e03de58f736e11a5bcf3",
-      "store": "url",
-      "url": "https://blobs.brkn.lol/android/apps/ScanSnapCloud-1.8.2-55.apk"
     },
     "com.github.android": {
       "arch": "arm64",
@@ -224,12 +201,6 @@
       "store": "gplay",
       "versionCode": 2633521
     },
-    "com.paypal.android.p2pmobile": {
-      "arch": "arm64",
-      "hash": "sha256-Xr9+y53zRjLInnPzof/LjH9+NEiY0gnvY2IkAHUv22U=",
-      "store": "gplay",
-      "versionCode": 1160090196
-    },
     "com.reddit.frontpage": {
       "arch": "arm64",
       "hash": "sha256-3k0pDnaBkNHoBXGwURIzF4O/VQqeHulq5KTNG709F/k=",
@@ -296,12 +267,6 @@
       "store": "gplay",
       "versionCode": 240000920
     },
-    "de.ingdiba.bankingapp": {
-      "arch": "arm64",
-      "hash": "sha256-somPfJ9kmtxL1M+ABLVqX5lxG9wMronvtIFVbGa9ZQY=",
-      "store": "gplay",
-      "versionCode": 239709
-    },
     "de.ka.kamedi.heat_it": {
       "arch": "arm64",
       "hash": "sha256-DacoAf/4+dEl9zALPcRQxxRaRm4Y6rgNa+ejVvpd3nQ=",
@@ -348,12 +313,6 @@
       "store": "github",
       "url": "https://github.com/pschmitt/termuxpp/releases/download/latest/termux-app_apt-android-7-release_arm64-v8a.apk",
       "version": "latest"
-    },
-    "fr.lcl.android.customerarea": {
-      "arch": "arm64",
-      "hash": "sha256-Awe+Eggofb4HR3DC2AUSxTYO5B7rQ9MtQ6rZn3NmDxw=",
-      "store": "gplay",
-      "versionCode": 229
     },
     "gr.nikolasspyr.integritycheck": {
       "arch": "arm64",
@@ -407,17 +366,6 @@
       "store": "github",
       "url": "https://github.com/thedjchi/Shizuku/releases/download/v13.7.0-thedjchi/shizuku-v13.7.0-thedjchi.apk",
       "version": "v13.7.0-thedjchi"
-    },
-    "nodomain.freeyourgadget.gadgetbridge.nightly": {
-      "sha256": "84b06fbcad1a5015f7280746107c00e3a315551c6f9268b6b9b14a4d611887c7",
-      "store": "github",
-      "url": "https://github.com/pschmitt/Gadgetbridge/releases/download/latest/gadgetbridge-latest.apk",
-      "version": "latest"
-    },
-    "nodomain.freeyourgadget.internethelper": {
-      "sha256": "8f766c6d60b2e2975e5e5bb0f110a487f03ab28f3e16dca794419e94ffde767c",
-      "store": "fdroid",
-      "url": "https://f-droid.org/repo/nodomain.freeyourgadget.internethelper_10.apk"
     },
     "org.breezyweather": {
       "sha256": "829175ceb23d0e539f99b27d22ff10e06ba8d446ac070b28585a36316fd295d5",
