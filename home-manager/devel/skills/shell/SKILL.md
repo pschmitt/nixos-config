@@ -89,6 +89,11 @@ arguments and reports nothing useful.
   argument, so `$1` is the whole string and `$2` is empty; a URL built from them
   is malformed and `curl` answers `000` (2026-11-25). Split on purpose with
   `${=x}`, or loop over pairs with an array or `while read -r node id`.
+- The same applies to options kept in a variable: `o="-o ConnectTimeout=8 -o
+  ControlPath=none"; ssh $o host cmd` passes one malformed argument, ssh exits
+  at once, and with `2>/dev/null` a polling loop never notices (2026-12-11).
+  Keep options in an array (`o=(-o ConnectTimeout=8); ssh "${o[@]}" host`),
+  wrap the call in a function, or write them out.
 - Unquoted `*` is expanded by the shell that sees it, before `sudo` runs. In
   `ssh host 'sudo du -sh /root-only/*'` the remote zsh cannot read the directory
   and fails with `no matches found`. Let the privileged shell expand it:
