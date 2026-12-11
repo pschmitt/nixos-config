@@ -264,6 +264,23 @@ in
                     grant_types:
                       - 'authorization_code'
                     token_endpoint_auth_method: 'none'
+                  - client_id: 'hermes'
+                    client_name: 'Hermes'
+                    public: true
+                    authorization_policy: 'two_factor'
+                    require_pkce: true
+                    pkce_challenge_method: 'S256'
+                    redirect_uris:
+                      - 'https://hermes.${config.domains.main}/auth/callback'
+                    scopes:
+                      - 'openid'
+                      - 'profile'
+                      - 'email'
+                    response_types:
+                      - 'code'
+                    grant_types:
+                      - 'authorization_code'
+                    token_endpoint_auth_method: 'none'
                   - client_id: 'silo'
                     client_name: 'Silo'
                     client_secret: '${config.sops.placeholder."authelia/oidc-silo-secret-hash"}'
