@@ -431,9 +431,6 @@ in
         mode = "0400";
         restartUnits = [ "hermes-agent.service" ];
       };
-      # Dashboard login: Hermes >= 0.23 refuses to serve its UI without an auth
-      # provider once a public URL is declared; see hermes-dashboard below
-      # (Authelia OIDC, public PKCE client, so no secret is needed).
       "hermes/mcp.env" = {
         content = ''
           MCP_N8N_API_KEY=${config.sops.placeholder."n8n/mcp/token"}
@@ -469,7 +466,6 @@ in
         mode = "0400";
         restartUnits = [
           "hermes-agent.service"
-          "hermes-dashboard.service"
           "signal-cli-daemon.service"
         ];
       };
@@ -531,10 +527,15 @@ in
       ]);
       settings = modelRouting.settings // {
         plugins.enabled = [ "homeassistant" ];
-        # The browser UI is the gateway Webapp, which only requires login (the
-        # Authelia OIDC provider, see hermes-dashboard) once it knows its public URL.
-        webapp.public_url = "https://${hermesHost}";
-        dashboard.public_url = "https://${hermesHost}";
+        # The browser UI is the gateway Webapp. Hermes >= 0.23 only serves it
+        # behind a login (Authelia OIDC, see systemd.services.hermes-agent.environment)
+        # once it knows its public URL; nginx proxies to this loopback listener.
+        webapp = {
+          enabled = true;
+          host = "127.0.0.1";
+          port = dashboardPort;
+          public_url = "https://${hermesHost}";
+        };
         # Signal is display_tier "low" (no message editing), which turns off
         # interim assistant messages, so replies only arrive at the end of the
         # turn. Send mid-turn text as it is produced; keep tool progress and
@@ -658,7 +659,7 @@ in
         type = "host";
         address = "127.0.0.1";
         group = "container-services";
-        restartUnit = "hermes-dashboard.service";
+        restartUnit = "hermes-agent.service";
         conditions = ''
             with timeout 180 seconds
           if failed
@@ -692,48 +693,12 @@ in
 
   systemd = {
     services = {
-      # The upstream module runs the gateway natively. Its dashboard is a
-      # separate process, bound to loopback and protected by a two-factor
-      # Authelia policy.
-      hermes-dashboard = {
-        description = "Hermes Agent Dashboard";
-        wantedBy = [ "multi-user.target" ];
-        after = [
-          "network-online.target"
-          "hermes-agent.service"
-        ];
-        wants = [ "network-online.target" ];
-        environment = {
-          HOME = config.services.hermes-agent.stateDir;
-          HERMES_HOME = "${config.services.hermes-agent.stateDir}/.hermes";
-          HERMES_MANAGED = "true";
-          HERMES_DASHBOARD_OIDC_ISSUER = "https://auth.${config.domains.main}";
-          HERMES_DASHBOARD_OIDC_CLIENT_ID = "hermes";
-        };
-        serviceConfig = {
-          User = config.services.hermes-agent.user;
-          Group = config.services.hermes-agent.group;
-          WorkingDirectory = config.services.hermes-agent.workingDirectory;
-          ExecStart = "${config.services.hermes-agent.package}/bin/hermes dashboard --host 127.0.0.1 --port ${toString dashboardPort} --no-open";
-          Restart = "always";
-          RestartSec = 5;
-          UMask = "0007";
-          NoNewPrivileges = true;
-          ProtectSystem = "strict";
-          ProtectHome = false;
-          ReadWritePaths = [
-            config.services.hermes-agent.stateDir
-            config.services.hermes-agent.workingDirectory
-          ];
-          PrivateTmp = true;
-          EnvironmentFile = config.sops.templates."hermes/mcp.env".path;
-        };
-        path = [
-          config.services.hermes-agent.package
-          pkgs.bash
-          pkgs.coreutils
-          pkgs.git
-        ];
+      # The browser UI is the gateway Webapp (settings.webapp below), served by
+      # hermes-agent.service itself; the standalone dashboard is deprecated.
+      # Sign-in goes through Authelia OIDC (public PKCE client, no secret).
+      hermes-agent.environment = {
+        HERMES_DASHBOARD_OIDC_ISSUER = "https://auth.${config.domains.main}";
+        HERMES_DASHBOARD_OIDC_CLIENT_ID = "hermes";
       };
 
       # signal-cli runs its own daemon (JSON-RPC over HTTP) that the gateway's
@@ -885,7 +850,7 @@ in
     extraGroups = [ "nix-access-tokens" ];
   };
 
-  # Require Authelia before proxying, including from the mesh. The dashboard
+  # Require Authelia before proxying, including from the mesh. The Webapp
   # itself is loopback-only, so NGINX is its only external entry point.
   services.authelia.extraTwoFactorDomains = [ hermesHost ];
 
