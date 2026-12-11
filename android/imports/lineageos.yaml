@@ -75,8 +75,12 @@ apps:
       not:
         ro.product.device: ASUS_AI2302
 
+  # Not wanted on px5 (redfin).
   - name: "Drive"
     pkg: com.google.android.apps.docs
+    if:
+      not:
+        ro.product.device: redfin
 
   - name: "Files by Google"
     pkg: com.google.android.apps.nbu.files

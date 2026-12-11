@@ -45,12 +45,6 @@
       "store": "fdroid",
       "url": "https://f-droid.org/repo/com.github.catfriend1.syncthingfork_2010701.apk"
     },
-    "com.google.android.apps.docs": {
-      "arch": "arm64",
-      "hash": "sha256-EjxhC4lYCr30YM96IQE5xJGp7/Igc/ypRFo9wOr/NDU=",
-      "store": "gplay",
-      "versionCode": 214768759
-    },
     "com.google.android.apps.maps": {
       "arch": "arm64",
       "hash": "sha256-aHCwpu7J1ORf53L2uhu3GTsO4lCQ9a6nVnXulhRnsqM=",
