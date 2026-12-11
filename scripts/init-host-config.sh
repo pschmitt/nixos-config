@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 usage() {
-  echo "Usage: $(basename "$0") [--force] [--openstack|--openstack-legacy|--oci|--laptop] NEW_HOSTNAME"
+  echo "Usage: $(basename "$0") [--force] [--openstack|--openstack-legacy|--oci|--edge|--laptop] NEW_HOSTNAME"
 }
 
 main() {
@@ -31,6 +31,10 @@ main() {
         ;;
       --openstack-leg*)
         TEMPLATE_TYPE="openstack-legacy"
+        shift
+        ;;
+      --edge)
+        TEMPLATE_TYPE="edge-inference"
         shift
         ;;
       --laptop)
@@ -84,6 +88,8 @@ main() {
   fi
 
   cp -vaL "./templates/nix/${TEMPLATE_TYPE}" "$DEST"
+  # Templates that pin the hostname carry a placeholder.
+  find "$DEST" -type f -name '*.nix' -exec sed -i "s#\${REPLACEME}#${NEW_HOSTNAME}#g" {} +
   NIXOS_CONFIG_DIR="$PWD" "$private_root/secrets/sops-init.sh" "$NEW_HOSTNAME"
   NIXOS_CONFIG_DIR="$PWD" "$private_root/secrets/ssh-gen-known-hosts.sh"
 
@@ -101,12 +107,31 @@ main() {
     return 1
   fi
 
-  TOFU_CONF="${private_root}/tofu/${NEW_HOSTNAME}.tf"
+  local TOFU_DIR="${private_root}/tofu"
+  if [[ "$TEMPLATE_TYPE" == "edge-inference" ]]
+  then
+    # Edge guests live in their own tofu root and have a private host module.
+    TOFU_DIR="${TOFU_DIR}/edge-inference"
+    local private_host="${private_root}/hosts/${NEW_HOSTNAME}.nix"
+    if [[ ! -e "$private_host" ]]
+    then
+      sed "s#\${REPLACEME}#${NEW_HOSTNAME}#g" "${private_root}/templates/nix/edge-inference.nix" \
+        > "$private_host"
+      echo "Fill in the site values in $private_host"
+    fi
+  fi
+
+  TOFU_CONF="${TOFU_DIR}/${NEW_HOSTNAME}.tf"
   sed "s#\${REPLACEME}#${NEW_HOSTNAME}#g" "${private_root}/templates/tofu/${TEMPLATE_TYPE}/host.tf" \
     > "$TOFU_CONF"
   tofu fmt "$TOFU_CONF"
 
   echo "Config created for $NEW_HOSTNAME"
+  if [[ "$TEMPLATE_TYPE" == "edge-inference" ]]
+  then
+    echo "Add it to hostConfigs in flake.nix, then follow tofu/edge-inference/README.md (Adding a guest)."
+    return 0
+  fi
   echo "To deploy, run this from ${private_root}:"
   echo "just tofu init && just tofu apply -target=module.nix-${NEW_HOSTNAME}"
 }
