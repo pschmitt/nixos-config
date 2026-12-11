@@ -31,6 +31,11 @@
         match = "grizzly";
         port = 15557;
       };
+      # Pixel 5: proxied while on USB or after a manual `adb connect`.
+      px5 = {
+        match = "redfin";
+        port = 15558;
+      };
     };
   };
 }
