@@ -3191,11 +3191,11 @@
         "rbw-src": "rbw-src"
       },
       "locked": {
-        "lastModified": 1796981970,
-        "narHash": "sha256-UgODCGKRWXVTnvDRm2As6yYDd2GACYFp7XalsWjmWxQ=",
+        "lastModified": 1796983986,
+        "narHash": "sha256-7S+z4qQIJ5YC6CeKcDPYba2YlVTE3XguFjCkkN7agXg=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "1d9cbe013428ef2d06a3ea5ab3cdc63311cd3218",
+        "rev": "d6f5e96244c5577d46d04fbff1b311d5e99deed5",
         "type": "github"
       },
       "original": {
