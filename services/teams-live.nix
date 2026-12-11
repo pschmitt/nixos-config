@@ -205,8 +205,7 @@ in
             ];
 
         # Alerts come from OpsGenie until the cutover and from All Quiet after
-        # it. All Quiet reads nothing until the team ids of the queues are set
-        # (on_call_team_id, support_team_id: `allquiet::` CLI, team/search/list).
+        # it. All Quiet counts as configured once a queue's team id is set.
         alerts = {
           provider = "auto";
           cutover = "2026-12-21";
@@ -214,6 +213,8 @@ in
         allquiet = {
           api_key = secretValue "allquiet/teams-live/api-key";
           base_url = "https://allquiet.eu";
+          # The CKS queue is the K8s team. No separate support queue yet.
+          on_call_team_id = "e3319e7c-dc4d-4a7e-a6c0-8cc3c59b19b5";
         };
 
         opsgenie = {
