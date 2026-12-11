@@ -20,7 +20,6 @@
 device: redfin
 
 imports:
-  - imports/ai.yaml
   - imports/apps.yaml
   - imports/payments.yaml
   - imports/base.yaml

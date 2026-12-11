@@ -24,12 +24,6 @@
       "store": "gplay",
       "versionCode": 1243262206
     },
-    "com.anthropic.claude": {
-      "arch": "arm64",
-      "hash": "sha256-no+cNVE0+xJ/mb9INnmLEKsrKo+8n5LV09GipDNn2ag=",
-      "store": "gplay",
-      "versionCode": 26120719
-    },
     "com.artemchep.keyguard": {
       "arch": "arm64",
       "hash": "sha256-T+Z1SkfGsyeGW5vPXT1duQiqsrJ1umTE7/mUo5HrGLQ=",
@@ -170,12 +164,6 @@
       "hash": "sha256-EK9tBJWgjmu3IPd9BT2XmEn3DQUc7V7/P7K9GgyDAdA=",
       "store": "gplay",
       "versionCode": 350010090
-    },
-    "com.openai.chatgpt": {
-      "arch": "arm64",
-      "hash": "sha256-k158JpzZrw7R/nA1zbb6OO55zeHXqPKBuIO4ZslVKXQ=",
-      "store": "gplay",
-      "versionCode": 2633521
     },
     "com.reddit.frontpage": {
       "arch": "arm64",
