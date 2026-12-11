@@ -638,8 +638,8 @@ in
         locations."/" = {
           proxyPass = "http://127.0.0.1:${toString dashboardPort}";
           proxyWebsockets = true;
-          # The module appends its recommended headers after extraConfig, which
-          # would overwrite the loopback Host header Hermes requires.
+          # The module appends its recommended headers after extraConfig; keep
+          # the explicit set below as the single source.
           recommendedProxySettings = false;
           extraConfig = ''
             proxy_set_header X-Real-IP $remote_addr;
@@ -647,10 +647,10 @@ in
             proxy_set_header X-Forwarded-Proto $scheme;
             proxy_set_header X-Forwarded-Host $host;
             proxy_set_header X-Forwarded-Server $hostname;
-            # Hermes validates the Host header against its loopback binding.
-            proxy_set_header Host 127.0.0.1;
-            # Its WebSocket guard also validates the browser's Origin header.
-            proxy_set_header Origin http://127.0.0.1;
+            # With a declared public URL Hermes accepts its public Host and
+            # Origin (and sets cookies for them): pass them through unchanged.
+            proxy_set_header Host $host;
+            proxy_set_header Origin $http_origin;
           '';
         };
       };
