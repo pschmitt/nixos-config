@@ -207,7 +207,7 @@ in
         # Alerts come from OpsGenie until the cutover and from All Quiet after
         # it. All Quiet counts as configured once a queue's team id is set.
         alerts = {
-          provider = "auto";
+          provider = "allquiet"; # forced early to test; "auto" switches on the cutover
           cutover = "2026-12-21";
         };
         allquiet = {
