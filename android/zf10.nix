@@ -38,6 +38,19 @@ in
 
     root.enabled = false;
 
+    settings = [
+      {
+        namespace = "system";
+        key = "time_12_24";
+        value = "24";
+      }
+      {
+        namespace = "global";
+        key = "adb_allowed_connection_time";
+        value = "0";
+      }
+    ];
+
     # `declaroid lock -c ~/.config/declaroid/devices/zf10.yaml -o android/zf10.lock.json`
     lockFile = ./zf10.lock.json;
 
