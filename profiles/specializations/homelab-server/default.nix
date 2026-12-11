@@ -31,6 +31,9 @@
     ./ssh-clipboard.nix
   ];
 
+  # Always-on servers must never power themselves off.
+  home-manager.users.${config.mainUser.username}.programs.zsh.yupngo.enable = false;
+
   services = {
     # Homelab servers are pets (hardware.cattle below): a non-ephemeral
     # NetBird peer, since ephemeral peers vanish when offline.
