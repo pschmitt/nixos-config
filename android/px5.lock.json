@@ -12,12 +12,6 @@
       "store": "gplay",
       "versionCode": 9475
     },
-    "ch.pete.adbclipboard": {
-      "arch": "arm64",
-      "hash": "sha256-ZOPymLjX8Uk9UzxbSYMEty5Na3vgz/J6LdneZesan3w=",
-      "store": "gplay",
-      "versionCode": 7
-    },
     "cloud.shelly.smartcontrol": {
       "arch": "arm64",
       "hash": "sha256-TRu3p/dzav82r+obYR+dQZvZa0+B+ksG0qxgZupKSj8=",

@@ -20,7 +20,6 @@
 device: clover
 
 imports:
-  - imports/adb.yaml
   - imports/apps.yaml
   - imports/base.yaml
   - imports/chat.yaml

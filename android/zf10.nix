@@ -11,7 +11,6 @@ in
     store = "gplay";
 
     imports = map (name: "${imports}/${name}.yaml") [
-      "adb"
       "apps"
       "payments"
       "base"

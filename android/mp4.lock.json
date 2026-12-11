@@ -18,12 +18,6 @@
       "url": "https://github.com/pschmitt/stricknani/releases/download/v1.8.0/stricknani-v1.8.0-app-arm64-v8a-release.apk",
       "version": "v1.8.0"
     },
-    "ch.pete.adbclipboard": {
-      "arch": "arm64",
-      "hash": "sha256-ZOPymLjX8Uk9UzxbSYMEty5Na3vgz/J6LdneZesan3w=",
-      "store": "gplay",
-      "versionCode": 7
-    },
     "chat.fluffy.fluffychat": {
       "arch": "arm64",
       "hash": "sha256-nozdPyagb+QRuC99pFxPxhE9tkQ5BaXsz6JjFGuGFQc=",
