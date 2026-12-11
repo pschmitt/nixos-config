@@ -18,13 +18,11 @@ apps:
     if:
       ro.product.device: grizzly
 
-  # Wanted by px5 (redfin) and p11 (grizzly).
+  # Wanted by p11 (grizzly).
   - name: "Wolt"
     pkg: com.wolt.android
     if:
-      or:
-        - ro.product.device: redfin
-        - ro.product.device: grizzly
+      ro.product.device: grizzly
 
   # Not currently wanted -- commented out on purpose.
   # - name: "Flink"

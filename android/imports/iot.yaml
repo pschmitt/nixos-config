@@ -1,14 +1,22 @@
 # IoT/smart-home apps -- split into its own category file rather than
 # assuming every device does, same pattern as imports/social-media.yaml.
 apps:
+  # Not wanted on px5 (redfin).
   - name: "Shelly Smart Control"
     pkg: cloud.shelly.smartcontrol
+    if:
+      not:
+        ro.product.device: redfin
 
   - name: "Nuki Smart Lock"
     pkg: io.nuki
 
+  # Not wanted on px5 (redfin).
   - name: "Reolink"
     pkg: com.mcu.reolink
+    if:
+      not:
+        ro.product.device: redfin
 
   # Not wanted on px5 (redfin).
   - name: "LG ThinQ"

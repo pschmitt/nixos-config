@@ -6,18 +6,6 @@
       "store": "gplay",
       "versionCode": 3040299
     },
-    "au.com.shiftyjelly.pocketcasts": {
-      "arch": "arm64",
-      "hash": "sha256-AnP8OhkXeCvRrTEFa4A/ctopbxsLxBR+jqj3kwptda8=",
-      "store": "gplay",
-      "versionCode": 9475
-    },
-    "cloud.shelly.smartcontrol": {
-      "arch": "arm64",
-      "hash": "sha256-TRu3p/dzav82r+obYR+dQZvZa0+B+ksG0qxgZupKSj8=",
-      "store": "gplay",
-      "versionCode": 262000044
-    },
     "com.artemchep.keyguard": {
       "arch": "arm64",
       "hash": "sha256-T+Z1SkfGsyeGW5vPXT1duQiqsrJ1umTE7/mUo5HrGLQ=",
@@ -28,11 +16,6 @@
       "sha256": "caf80e96c43b760ee81cc06a37dfd54c6b2d976ebb0292ee29ce2a224f991a43",
       "store": "fdroid",
       "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105040002.apk"
-    },
-    "com.fibelatti.pinboard": {
-      "sha256": "a692594d43f70e609f7d122f859cd973a629d1b5e9f196b419aa5b5061f45ee3",
-      "store": "izzyondroid",
-      "url": "https://apt.izzysoft.de/fdroid/repo/com.fibelatti.pinboard_3210000.apk"
     },
     "com.github.android": {
       "arch": "arm64",
@@ -117,23 +100,11 @@
       "url": "https://github.com/KieronQuinn/Smartspacer/releases/download/1.11.6/Smartspacer-v1.11.6.apk",
       "version": "1.11.6"
     },
-    "com.mcu.reolink": {
-      "arch": "arm64",
-      "hash": "sha256-pGlaxXlYfv6qg96HIox8FIaIALLbb620J+dvuTWSyEQ=",
-      "store": "gplay",
-      "versionCode": 801
-    },
     "com.netflix.mediaclient": {
       "arch": "arm64",
       "hash": "sha256-zndjVKwu6Q/VBA47EfZ+2JkPAsYXHSg46WY4jswTD10=",
       "store": "gplay",
       "versionCode": 74836
-    },
-    "com.reddit.frontpage": {
-      "arch": "arm64",
-      "hash": "sha256-3k0pDnaBkNHoBXGwURIzF4O/VQqeHulq5KTNG709F/k=",
-      "store": "gplay",
-      "versionCode": 2649050
     },
     "com.todoist": {
       "arch": "arm64",
@@ -159,23 +130,11 @@
       "store": "gplay",
       "versionCode": 1980
     },
-    "com.wolt.android": {
-      "arch": "arm64",
-      "hash": "sha256-vELJ12Y85VMD2jqPojf/er58GIwwMDfvwhAw2QcGn+E=",
-      "store": "gplay",
-      "versionCode": 1602649031
-    },
     "com.zdf.android.mediathek": {
       "arch": "arm64",
       "hash": "sha256-16FV6LrNLRQNuILionoSo7OI/lOGHoGL1Ax04bkRHdo=",
       "store": "gplay",
       "versionCode": 24520225
-    },
-    "de.dhl.paket": {
-      "arch": "arm64",
-      "hash": "sha256-89ivMmlXRa4F60qFaJhBqKJEFnVAdzmeJY+vBIINpAw=",
-      "store": "gplay",
-      "versionCode": 921502358
     },
     "de.swr.avp.ard": {
       "arch": "arm64",

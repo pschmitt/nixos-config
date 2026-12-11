@@ -27,10 +27,12 @@ apps:
       not:
         ro.product.device: clover
 
-  # Wanted by px5 and mp4, not zf10 (ASUS_AI2302).
+  # Wanted by mp4 (and p11), not zf10 (ASUS_AI2302) or px5 (redfin).
   - name: "Pinkt"
     pkg: com.fibelatti.pinboard
     store: izzyondroid
     if:
       not:
-        ro.product.device: ASUS_AI2302
+        or:
+          - ro.product.device: ASUS_AI2302
+          - ro.product.device: redfin

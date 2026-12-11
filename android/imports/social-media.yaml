@@ -2,12 +2,11 @@
 # device that doesn't want a specific entry excludes itself via if:,
 # same pattern as imports/banking.yaml.
 apps:
-  # Wanted by px5 (redfin) and p11 (grizzly), not mp4 (clover).
+  # Wanted by p11 (grizzly) only.
   - name: "Reddit"
     pkg: com.reddit.frontpage
     if:
-      not:
-        ro.product.device: clover
+      ro.product.device: grizzly
 
   # Wanted by px5 (redfin) and p11 (grizzly), not mp4 (clover).
   - name: "Mastodon"

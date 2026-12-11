@@ -13,5 +13,9 @@ apps:
   - name: "Todoist"
     pkg: com.todoist
 
+  # Not wanted on px5 (redfin).
   - name: "DHL Paket"
     pkg: de.dhl.paket
+    if:
+      not:
+        ro.product.device: redfin

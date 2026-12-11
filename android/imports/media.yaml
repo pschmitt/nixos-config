@@ -20,8 +20,12 @@ apps:
   - name: "Netflix"
     pkg: com.netflix.mediaclient
 
+  # Not wanted on px5 (redfin).
   - name: "Pocket Casts"
     pkg: au.com.shiftyjelly.pocketcasts
+    if:
+      not:
+        ro.product.device: redfin
 
   - name: "ZDF"
     pkg: com.zdf.android.mediathek
