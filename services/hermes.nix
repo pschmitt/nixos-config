@@ -10,6 +10,24 @@ let
   aiHost = "ai.${config.domains.main}";
   matrixUser = "@pschmitt:matrix.${config.domains.main}";
   dashboardPort = 9119;
+  webappProxy = {
+    proxyPass = "http://127.0.0.1:${toString dashboardPort}";
+    proxyWebsockets = true;
+    # The module appends its recommended headers after extraConfig; keep the
+    # explicit set below as the single source.
+    recommendedProxySettings = false;
+    extraConfig = ''
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-Host $host;
+      proxy_set_header X-Forwarded-Server $hostname;
+      # With a declared public URL Hermes accepts its public Host and Origin
+      # (and sets cookies for them): pass them through unchanged.
+      proxy_set_header Host $host;
+      proxy_set_header Origin $http_origin;
+    '';
+  };
   signalCliPort = 8712;
   hermesApiPort = 8642;
   signalCliDataDir = "${config.services.hermes-agent.stateDir}/.signal-cli";
@@ -624,23 +642,15 @@ in
         useACMEHost = "wildcard.${config.domains.main}";
         forceSSL = true;
         authelia.enable = true;
-        locations."/" = {
-          proxyPass = "http://127.0.0.1:${toString dashboardPort}";
-          proxyWebsockets = true;
-          # The module appends its recommended headers after extraConfig; keep
-          # the explicit set below as the single source.
-          recommendedProxySettings = false;
-          extraConfig = ''
-            proxy_set_header X-Real-IP $remote_addr;
-            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-            proxy_set_header X-Forwarded-Proto $scheme;
-            proxy_set_header X-Forwarded-Host $host;
-            proxy_set_header X-Forwarded-Server $hostname;
-            # With a declared public URL Hermes accepts its public Host and
-            # Origin (and sets cookies for them): pass them through unchanged.
-            proxy_set_header Host $host;
-            proxy_set_header Origin $http_origin;
-          '';
+        locations = {
+          "/" = webappProxy;
+          # OIDC redirect back from Authelia: the browser is already signed in
+          # there, and the long code/state query plus cookies make the nginx
+          # auth_request subrequest fail with 431. Hermes checks state and the
+          # PKCE verifier itself, so this location stays public.
+          "= /auth/callback" = webappProxy // {
+            authelia = false;
+          };
         };
       };
 
