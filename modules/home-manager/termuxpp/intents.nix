@@ -68,10 +68,10 @@ let
     '';
 
     # Ask the app to stop all shells and itself (RunCommandService's KILL,
-    # which the Tasker plug-in's "Kill TermuxPP" sent). tpp-am (guest profile)
-    # sends it as the app.
+    # which the Tasker plug-in's "Kill TermuxPP" sent) through the app's own
+    # intent API.
     termuxpp-exit = intent "termuxpp-exit" [ ] ''
-      exec tpp-am startservice \
+      exec tpp intent service \
         -n dev.pschmitt.termux/com.termux.app.RunCommandService \
         -a dev.pschmitt.termux.KILL
     '';
@@ -83,7 +83,7 @@ let
     # Kills the app like termuxpp-exit; the app then relaunches its main
     # activity (in the foreground) through an alarm about 1.5 s later.
     termuxpp-restart = intent "termuxpp-restart" [ ] ''
-      exec tpp-am startservice \
+      exec tpp intent service \
         -n dev.pschmitt.termux/com.termux.app.RunCommandService \
         -a dev.pschmitt.termux.KILL \
         --ez dev.pschmitt.termux.KILL_RESTART true
