@@ -7,8 +7,9 @@ description: Design and print labels on the Brother P-touch Cube (PT-P300BT, 12 
 
 The printer is a Brother P-touch Cube on Bluetooth, normally loaded with
 12 mm tape. [printlabel](https://github.com/pschmitt/printlabel) drives it
-(source: `~/devel/private/pschmitt/printlabel.git`, read its README for
-all flags). Hosts get BlueZ and printlabel from
+(source: `~/devel/private/pschmitt/printlabel.git`; `printlabel --help`
+and its `docs/` list all flags). `printlabel tui` is an interactive history
+browser and label composer for the user; agents use the CLI. Hosts get BlueZ and printlabel from
 `profiles/features/label-printer.nix` (every desktop, and fnuc).
 
 Pairing is not needed: printlabel opens an RFCOMM connection to an unpaired
@@ -43,19 +44,21 @@ printlabel keeps every label it prints (`PRINTLABEL_HISTORY_DIR`, set to
 host). To print an earlier label again, do not redraw it:
 
 ```sh
-printlabel --history                  # most recent first, numbered
-printlabel --reprint mp4 --count 2    # name contains "mp4"; a number picks the Nth
+printlabel history                    # most recent first, numbered
+printlabel history show 1             # details and image
+printlabel reprint mp4 --count 2      # name contains "mp4"; a number picks the Nth
 ```
 
 Look on the other label-printer hosts too when the label was printed from
-there. Give new labels a findable name: the history names an `--image` label
-after its file name (so `-o <scratch>/mp4-cable`), or pass `--name`.
+there. Give new labels a findable name: the history names a label after its
+text (a cable label `TEXT cable`) or an `--image` after its file name; pass
+`--name` otherwise.
 
 ## Shorthand and defaults
 
 - "cable label for X": a cable flag label, `[logo] TEXT  <wrap zone>  [logo] TEXT`,
   with a simple matching icon (USB trident, network, power, ...) in front of
-  the text. Generate it with `scripts/cable-label.py` (below).
+  the text: `printlabel --cable --icon <icon> TEXT` (below).
 - "netbox label for X": vertical by default, `printlabel --netbox <query> --vertical`
   (simple layout: QR code and asset tag). Add `--long` only when asked for
   name and serial too.
@@ -68,7 +71,12 @@ printlabel --count 3 'USB HUB'
 printlabel --qr 'https://…' 'text'
 printlabel --netbox <query> --vertical  # asset label, see the netbox skill
 printlabel --preview …               # show it first, then ask
+printlabel -o <scratch>/x.png …      # render only, to Read and check
+printlabel status                    # model, loaded tape, errors
 ```
+
+`--font` takes a font file or a fontconfig name (`'Fira Sans:bold'`);
+`printlabel fonts QUERY` lists installed families.
 
 ## Custom images (logos, flag labels)
 
@@ -92,17 +100,16 @@ tape axis, the width is the label length.
 ## Cable labels
 
 ```sh
-<skill dir>/scripts/cable-label.py 'USB HUB' -i usb -o <scratch>/usb-hub -p
-printlabel --image <scratch>/usb-hub.png --count 3
+printlabel --cable --icon usb 'USB HUB' -o <scratch>/usb-hub.png   # check it
+printlabel --cable --icon usb 'USB HUB' --count 3
 ```
 
-It writes `.svg` and `.png` (with `-p` a scaled `-preview.png` to Read and
-check first). Icons: `usb`, `network`, `power`, `mi` (Xiaomi logo: filled
-rounded square with a knocked-out "mi"), `none`; add more to `ICONS` in the
-script (drawn in a 20 x 10 box). `-w` sets the wrap zone (default 16 mm,
-enough for USB cables), `-s` the font size in mm.
+Icons: `usb`, `network`, `power`, `mi` (Xiaomi logo: filled rounded square
+with a knocked-out "mi"), `none`; add more in printlabel's `src/icons.rs`
+(drawn in a 20 x 10 box). `--wrap MM` sets the wrap zone (default 16 mm,
+enough for USB cables), `--font-size MM` the text height (default 8).
 
 Layout: `[icon] TEXT  <wrap zone>  [icon] TEXT`. Wrap the blank middle
 (between the tick marks) around the cable and stick the halves back to back;
-a plain repetition reads correctly from both sides. Labels are regenerated
-on demand, so write them to the scratch space, not to the home directory.
+a plain repetition reads correctly from both sides. Rendered previews go to
+the scratch space, not to the home directory.
