@@ -31,9 +31,9 @@
       "versionCode": 130240210
     },
     "com.carriez.flutter_hbb": {
-      "sha256": "ca302ee14db9efe1de130cf3ac2e03a3b8f703315782e5d18fc093d0bbb489fb",
+      "sha256": "caf80e96c43b760ee81cc06a37dfd54c6b2d976ebb0292ee29ce2a224f991a43",
       "store": "fdroid",
-      "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105040003.apk"
+      "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105040002.apk"
     },
     "com.devpocket.domika.android": {
       "arch": "arm64",
@@ -285,9 +285,9 @@
       "version": "1.0-11"
     },
     "io.github.hddq.restoid": {
-      "sha256": "c34e2a0df8f4a9322d2eda71472e34b526d1bd55240d606e9ffdc0a68f722d7f",
+      "sha256": "a7e99aa5a7051ad972e8ee0280a92845cf446085cacd34e78c00c8a04dd5369e",
       "store": "fdroid",
-      "url": "https://f-droid.org/repo/io.github.hddq.restoid_342.apk"
+      "url": "https://f-droid.org/repo/io.github.hddq.restoid_381.apk"
     },
     "io.github.lsposed.disableflagsecure": {
       "sha256": "dcf2006ad130ed58e97cc2bc506e9548044349ebd651c07c7646dd51acb4e852",

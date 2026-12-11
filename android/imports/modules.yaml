@@ -9,7 +9,7 @@ modules:
     name: "Play Integrity Fix [INJECT]"
     source: github
     repo: KOWX712/PlayIntegrityFix
-    asset: 'PlayIntegrityFix_v.*-1-inject-s\.zip$'
+    asset: 'PlayIntegrityFix_v.*-inject-s\.zip$'
 
   # Replaces Tricky Store + Yurikey Manager -- module.prop id is literally
   # "specter" (confirmed by unzipping a real release).
