@@ -10,6 +10,7 @@ let
           zf10 = "080";
           p11 = "246";
           mp4 = "172";
+          px5 = "135";
         }
         .${hostname};
       configFiles = builtins.attrNames c.xdg.configFile;
