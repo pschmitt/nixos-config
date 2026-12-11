@@ -74,7 +74,9 @@ in
   home.packages = with pkgs; [
     aapt # aapt2, e.g. `aapt2 dump badging some.apk`
     android-tools # adb + fastboot
-    ffmpeg-headless # adb::screenshot: extract a frame from a scrcpy recording
+    # adb::screenshot: extract a frame from a scrcpy recording. Low priority so
+    # ffmpeg-full (gui/media.nix) wins the bin/ffmpeg collision where both exist.
+    (lib.lowPrio ffmpeg-headless)
     gpc # playconsole-cli — Google Play Console CLI, wrapped for XDG config
     inputs.tsvtool.packages.${system}.default # pretty TSV/JSON/YAML/TOML tables, used by declaroid's devices/diff output
     pmbootstrap
