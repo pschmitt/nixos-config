@@ -5,7 +5,7 @@ description: Review and merge GitHub pull requests, by default Renovate and Depe
 
 # Review and merge pull requests
 
-Use this skill when the user asks to review or merge pull requests. For inbox triage and notification state, work together with `github-notifications`. Unless told otherwise, the target is Renovate and Dependabot PRs, and the goal is to get them merged, not only reviewed: if a bump needs a fix to pass, make the fix. Honor explicit exclusions such as a named repository.
+Use this skill when the user asks to review or merge pull requests. For inbox triage and notification state, work together with `github-notifications`. Unless told otherwise, the target is bot PRs: Renovate, Dependabot and `pschmitt-bot` (the nix-update PRs "chore: update <pkg> from X to Y" in nixos-config), and the goal is to get them merged, not only reviewed: if a bump needs a fix to pass, make the fix. Honor explicit exclusions such as a named repository.
 
 ## Modes
 
@@ -18,13 +18,13 @@ Use this skill when the user asks to review or merge pull requests. For inbox tr
 
 ## Inventory (bulk mode)
 
-- Use `gh` and GitHub's API as the source of truth. Notifications are an entry point, not a complete inventory. Also enumerate open Renovate/Dependabot PRs in the requested account or repository set, including PRs without unread notifications. For example, use `gh search prs --owner <owner> --state open --limit 1000 --json repository,number,title,author,url` and filter bot authors after fetching results; partition the search if it reaches GitHub's result cap.
+- Use `gh` and GitHub's API as the source of truth. Notifications are an entry point, not a complete inventory. Also enumerate open bot PRs (Renovate, Dependabot, `pschmitt-bot`) in the requested account or repository set, including PRs without unread notifications. [`scripts/bot-prs.sh`](scripts/bot-prs.sh) `[OWNER]` does this for all three authors and drops archived repositories; otherwise use `gh search prs --owner <owner> --state open --limit 1000 --json repository,number,title,author,url` and filter bot authors after fetching results; partition the search if it reaches GitHub's result cap.
 - Capture repository, PR number, title, author, notification reason and unread state; group duplicate threads by PR. Reconcile the inventory against the reviewed, merged, blocked, excluded and already-closed PRs before reporting.
 - If the scope is a user's projects, identify the relevant repositories from GitHub metadata and recent notification history. Skip archived repositories entirely (check `isArchived`; `gh search prs` can return their PRs): do not review or merge their PRs, never unarchive a repository to make a PR actionable, and mention them at most as a short "skipped, archived" line in the report.
 
 ## Review
 
-- Identify bot PRs by author (`renovate[bot]`, `dependabot[bot]`) and confirm the actual files; never go by title alone. Inspect head and base, reviews, merge state, draft state and current checks.
+- Identify bot PRs by author (`renovate[bot]`, `dependabot[bot]`, `pschmitt-bot`) and confirm the actual files; never go by title alone. Inspect head and base, reviews, merge state, draft state and current checks.
 - Review what the dependency does and whether the bump is compatible. Look for major-version or pre-release changes, release notes, changed runtime behavior, lockfile drift, generated assets, workflow/security changes, and related PRs that supersede or conflict with it. Dependabot security-advisory PRs get priority.
 - Workflow-only updates are reviewed for what they execute and publish, but are not held for being workflow changes. If the GitHub token lacks the `workflow` scope, leave such PRs open and report that exact blocker; do not switch credentials or try another push path.
 - CI is evidence, not the whole review. Use relevant passing tests/builds plus the diff and upstream context. Queued or inconclusive checks: wait or re-check before deciding.
@@ -37,11 +37,14 @@ Use this skill when the user asks to review or merge pull requests. For inbox tr
 - If a bot branch is behind or conflicting, ask the bot to rebase (`@dependabot rebase`, or the Renovate rebase checkbox: [`scripts/renovate-rebase.sh`](scripts/renovate-rebase.sh)) first. Rebase or update it yourself only when that is quicker or the bot cannot; use a lease when force-pushing and sign commits when repository practice requires it (see the GPG rules in the global context).
 - Once you have pushed a commit to a Renovate branch, Renovate treats the branch as modified and no longer rebases or updates it; the checkbox then does nothing. Keep such a branch current yourself (rebase onto the base, push with a lease) until it is merged, or drop your commit and let Renovate recreate the branch.
 - A failure on every open PR of a repository usually comes from the base branch (an unformatted file under a newer formatter, a yanked crate in the lockfile, a flaky test). Fix it once on the default branch, then rebase the PRs, instead of patching each PR.
+- A nix-update PR whose package fails in `patchPhase` ("Hunk #N FAILED") needs the repository's local patches rebased onto the new version: apply them in order to the new upstream tag with `patch -p1` (as Nix does, fuzz included), fix the rejects, regenerate each patch from a commit-per-patch checkout with `git add -A` so files a patch creates are included, check that a fuzzed hunk landed in the intended place, and push the refreshed patches to the PR branch.
 - If a fix is not feasible (upstream bug, needs a design decision, several bumps must land together), leave the PR open and report the concrete blocker with a suggested next step.
 
 ## Helper scripts
 
-In [`scripts/`](scripts/), all taking `OWNER/REPO#N` arguments:
+In [`scripts/`](scripts/); all but `bot-prs.sh` take `OWNER/REPO#N` arguments:
+
+- [`bot-prs.sh`](scripts/bot-prs.sh) `[OWNER]`: the bulk inventory, one `OWNER/REPO#N<TAB>author<TAB>title` line per open bot PR, archived repositories skipped and summarized on stderr.
 
 - [`pr-status.sh`](scripts/pr-status.sh): one line per open PR with head, mergeability, merge state, check counts and failing check names.
 - [`wait-checks.sh`](scripts/wait-checks.sh): waits until no check on the given PRs is pending (`TIMEOUT` seconds, default 2400). Run it in the background instead of a sleep loop.
@@ -51,6 +54,10 @@ In [`scripts/`](scripts/), all taking `OWNER/REPO#N` arguments:
 ## Circus checks
 
 Repositories built by Circus report `circus/<job>` statuses plus roll-up statuses (`circus / x86_64-linux` and similar). The roll-up can stay pending or failed for a while after the individual jobs have settled; decide on the individual `circus/<job>` statuses and re-read before merging. Circus statuses carry no log link. To read a failed build's log, query the Circus database on the Circus server (see `brkn-infra` and the `circus-build` skill) by the PR's head commit: `sudo -n -u postgres psql -d circus -At -c "select b.job_name, b.status, left(b.error_message, 200), b.log_path from builds b join evaluations e on e.id = b.evaluation_id where e.commit_hash like '<sha>%' and b.job_name = '<job>'"`, then `sudo -n tail -c 4000 <log_path>`.
+
+Before blaming a bump for a failed job, check the same job on the base branch: `... where b.job_name = '<job>' order by b.created_at desc limit 10` (selecting `left(e.commit_hash, 9)` and `b.status`) shows whether it fails on every recent commit. A job that fails on the default branch too is a base issue: report it, and do not hold bumps for it. Likewise, the same failing test on several unrelated PRs (for example an Android end-to-end suite) points at the base branch.
+
+For nixos-config bumps (container tags and digests, `pschmitt-bot` package updates, flake inputs) the user's bar is: merge once the changed package or the affected host builds for x86_64 (`circus/packages.x86_64-linux.<pkg>`, `circus/<pkg>`, or `circus/hosts.<host>`). Do not wait for the full matrix (aarch64, phones, other hosts, roll-ups). `circus/android-apks` failures never block. Fix breakage on other targets afterwards.
 
 ## Builds and parallel work
 
@@ -76,6 +83,10 @@ Major, breaking or pre-release bumps are not auto-skipped when the user asked to
 - Never bypass branch protection, required checks, reviews or repository policy, and never use administrator privileges. Do not merge conflicts, stale heads or uncertain (`UNKNOWN`) merge states.
 - Approve a held GitHub Actions run only after checking the PR contents, workflow revision and event, token permissions and external side effects such as package publication or bot pushes. Do not approve untrusted code merely to obtain green checks.
 - If branch policy waits on checks, keep monitoring when practical. Use auto-merge only if repository policy supports it; never use it to evade a failed or required check. If a merge command fails, do not retry with a different strategy silently.
+
+## After merging
+
+A merge is not done until it runs where it is used. Follow the `deploy` skill: for nixos-config, restart `nixos-upgrade` on the hosts that use the changed service or package; for nixos-config-private, commit `bump my privates` in nixos-config first; for a project consumed as a flake input (stricknani, declaroid, ...), bump that input in nixos-config and deploy its hosts. Claim `deploy:<host>` in Concord before each deploy, and afterwards confirm the host built a revision that contains your merge: another agent's upgrade that was already running may have built an older commit.
 
 ## Notifications and reporting
 

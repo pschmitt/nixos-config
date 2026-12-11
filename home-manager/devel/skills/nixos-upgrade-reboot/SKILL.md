@@ -20,6 +20,43 @@ Use SSH aliases where available and run independent host checks in parallel.
 Use non-interactive SSH with a connection timeout, `BatchMode=yes`, and
 `sudo -n`; never wait for a password or guess around an access failure.
 
+Other hosts with remote LUKS unlock (for example a laptop the user names) use
+the same procedure. Claim `deploy:<host>` in Concord for every target first
+(see `AGENTS.md`), and check `inspect_work` for other agents' deploy claims:
+an upgrade another agent started may build an older commit than yours, so
+confirm afterwards which revision each host built (`journalctl -u
+nixos-upgrade | grep -oE 'github:pschmitt/nixos-config/[0-9a-f]+'`).
+
+## Script
+
+[`scripts/upgrade-reboot.sh`](scripts/upgrade-reboot.sh) `[--no-start]
+[--controller HOST] HOST` runs the whole per-host flow below: start (or watch)
+the upgrade, read the result and kernel state, wait for a fresh signed initrd
+baseline on the unlock controller, reboot, and verify. Run one instance per
+host in the background, each writing its own log, so every host reboots as
+soon as it is ready:
+
+```sh
+for h in rofl-11 rofl-12 oci-01; do
+  scripts/upgrade-reboot.sh "$h" > "$scratch/rb-$h.log" 2>&1 &
+done; wait
+```
+
+`--controller` defaults to the local host; pass the host that runs
+`luks-ssh-unlock-<host>.service` when you are elsewhere. The script reads
+`SSH_HOSTNAME` and `INITRD_CHECKSUM_DIR` from that controller's
+`/etc/luks-ssh-unlock/<host>.env`, and takes the push receiver's `Received
+signed initrd baseline` journal line (tag `luks-ssh-unlock-push-<host>`)
+plus a present `checksum.sig` newer than the upgrade as the gate. It leaves
+the host running and exits non-zero when anything is missing. Read every
+`back:` line: it lists failed units, which the script does not fix.
+
+Units that commonly fail only because of boot ordering when several hosts
+reboot together (an NFS mount whose server is still rebooting, a unit whose
+credentials were not yet in place) can be restarted with `systemctl
+reset-failed` plus a restart once the dependency is back; anything else needs
+diagnosis.
+
 ## Determine reboot state
 
 On each host, capture:
@@ -36,6 +73,12 @@ The authoritative pending-reboot check is whether the resolved
 `/run/booted-system/kernel` and `/run/current-system/kernel` paths differ. A
 `uname -r` difference is useful context, but do not replace the generation-path
 comparison with package-name guesswork.
+
+When you capture several values in one SSH call, print one value per line and
+read them line by line. A single space-separated `echo` shifts every later
+field when one value is empty: `ExecMainExitTimestamp` is empty on some hosts,
+and that once turned a pending kernel into "no reboot needed". Use
+`InactiveEnterTimestamp` for the upgrade's completion time.
 
 ## Start upgrades
 
