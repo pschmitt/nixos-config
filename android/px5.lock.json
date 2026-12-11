@@ -35,12 +35,6 @@
       "store": "fdroid",
       "url": "https://f-droid.org/repo/com.carriez.flutter_hbb_105040002.apk"
     },
-    "com.devpocket.domika.android": {
-      "arch": "arm64",
-      "hash": "sha256-LHxYm5MSHeOzg1nSkq4M8gtNBZF7M0L4DBpu74C/x5U=",
-      "store": "gplay",
-      "versionCode": 125
-    },
     "com.fibelatti.pinboard": {
       "sha256": "a692594d43f70e609f7d122f859cd973a629d1b5e9f196b419aa5b5061f45ee3",
       "store": "izzyondroid",
@@ -218,12 +212,6 @@
       "hash": "sha256-chJixMJRGplEKUtUPCduvi3bXBoRwkb+wUvjfY3LQOc=",
       "store": "gplay",
       "versionCode": 21310
-    },
-    "de.hafas.android.db": {
-      "arch": "arm64",
-      "hash": "sha256-M81QI8p/SaB4EHhtp5dUF/bSLfhMAkbsORky5M6sM2s=",
-      "store": "gplay",
-      "versionCode": 240000920
     },
     "de.ka.kamedi.heat_it": {
       "arch": "arm64",

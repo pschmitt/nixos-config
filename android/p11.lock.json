@@ -60,12 +60,6 @@
       "store": "gplay",
       "versionCode": 41395
     },
-    "com.devpocket.domika.android": {
-      "arch": "arm64",
-      "hash": "sha256-LHxYm5MSHeOzg1nSkq4M8gtNBZF7M0L4DBpu74C/x5U=",
-      "store": "gplay",
-      "versionCode": 125
-    },
     "com.duosecurity.duomobile": {
       "arch": "arm64",
       "hash": "sha256-qgM0GvRFkko0R+iXs4OKMOKEeeS1IoEqnTbdApwbQXs=",
