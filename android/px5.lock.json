@@ -135,12 +135,6 @@
       "store": "gplay",
       "versionCode": 74836
     },
-    "com.nextcloud.client": {
-      "arch": "arm64",
-      "hash": "sha256-EK9tBJWgjmu3IPd9BT2XmEn3DQUc7V7/P7K9GgyDAdA=",
-      "store": "gplay",
-      "versionCode": 350010090
-    },
     "com.reddit.frontpage": {
       "arch": "arm64",
       "hash": "sha256-3k0pDnaBkNHoBXGwURIzF4O/VQqeHulq5KTNG709F/k=",
@@ -264,12 +258,6 @@
       "hash": "sha256-rnBV9gccZ3cmtKHCr3Q/iItFxLZtWsTzcQ/75Lae6h4=",
       "store": "gplay",
       "versionCode": 1415
-    },
-    "md.obsidian": {
-      "arch": "arm64",
-      "hash": "sha256-TNHqj82WrWA0Tq7KZMAlggPxKCFNhV3gmY8tvtbzAfk=",
-      "store": "gplay",
-      "versionCode": 404
     },
     "me.bmax.apatch": {
       "sha256": "ebe74d0c404d438bae4a3195708463ec70e9e4e54450b51a991cc9e735e57be5",

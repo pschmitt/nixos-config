@@ -3,8 +3,12 @@
 # inside imports/productivity.yaml with if: (that file stays the shared
 # baseline, ungated).
 apps:
+  # Not wanted on px5 (redfin).
   - name: "Obsidian"
     pkg: md.obsidian
+    if:
+      not:
+        ro.product.device: redfin
 
   - name: "Todoist"
     pkg: com.todoist
