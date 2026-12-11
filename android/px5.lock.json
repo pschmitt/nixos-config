@@ -18,12 +18,6 @@
       "store": "gplay",
       "versionCode": 262000044
     },
-    "com.amazon.mShop.android.shopping": {
-      "arch": "arm64",
-      "hash": "sha256-NJaGbAswXa9Eoyhy3KSVeS0VJkadLl6MdyKGhpnzU/k=",
-      "store": "gplay",
-      "versionCode": 1243262206
-    },
     "com.artemchep.keyguard": {
       "arch": "arm64",
       "hash": "sha256-T+Z1SkfGsyeGW5vPXT1duQiqsrJ1umTE7/mUo5HrGLQ=",
@@ -206,18 +200,6 @@
       "hash": "sha256-89ivMmlXRa4F60qFaJhBqKJEFnVAdzmeJY+vBIINpAw=",
       "store": "gplay",
       "versionCode": 921502358
-    },
-    "de.edeka.genuss": {
-      "arch": "arm64",
-      "hash": "sha256-chJixMJRGplEKUtUPCduvi3bXBoRwkb+wUvjfY3LQOc=",
-      "store": "gplay",
-      "versionCode": 21310
-    },
-    "de.ka.kamedi.heat_it": {
-      "arch": "arm64",
-      "hash": "sha256-DacoAf/4+dEl9zALPcRQxxRaRm4Y6rgNa+ejVvpd3nQ=",
-      "store": "gplay",
-      "versionCode": 187
     },
     "de.swr.avp.ard": {
       "arch": "arm64",

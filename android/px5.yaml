@@ -65,19 +65,11 @@ apps:
     pkg: com.carriez.flutter_hbb
     store: fdroid
 
-  # Navigation & Travel
-  - name: "DB Navigator"
-    pkg: de.hafas.android.db
-
   # Launcher
   - name: "Smartspacer"
     pkg: com.kieronquinn.app.smartspacer
     store: github
     repo: "KieronQuinn/Smartspacer"
-
-  # Misc
-  - name: "heat it"
-    pkg:  de.ka.kamedi.heat_it
 
   # Lets screenshots and screen recordings capture FLAG_SECURE windows in
   # every app. An LSPosed module: needs Vector (imports/modules.yaml), which

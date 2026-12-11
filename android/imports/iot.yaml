@@ -12,6 +12,3 @@ apps:
 
   - name: "LG ThinQ"
     pkg: com.lgeha.nuts
-
-  - name: "Domika"
-    pkg: com.devpocket.domika.android
