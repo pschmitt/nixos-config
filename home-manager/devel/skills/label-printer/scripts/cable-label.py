@@ -35,6 +35,11 @@ ICONS = {
     "network": """
       <rect x="4" y="1" width="12" height="8" rx="0.6" fill="none"/>
       <path d="M7 9 V6.5 H8.5 V4.5 H11.5 V6.5 H13 V9" fill="none"/>""",
+    "mi": """
+      <rect x="10" y="0" width="10" height="10" rx="3.2" stroke="none"/>
+      <path d="M12.4 7.5 V3.3 H16 Q17.1 3.3 17.1 4.4 V7.5 M14.75 5.3 V7.5 M18.5 3.3 V7.5"
+            fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="butt"
+            stroke-linejoin="round"/>""",
     "none": "",
 }
 

@@ -12,4 +12,8 @@
   environment.systemPackages = [
     inputs.printlabel.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
+
+  # Keep printed labels (printlabel --history / --reprint) with the pictures.
+  # set-environment expands $HOME per user.
+  environment.variables.PRINTLABEL_HISTORY_DIR = "$HOME/Pictures/printlabel";
 }

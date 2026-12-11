@@ -36,6 +36,21 @@ On hosts with a private zsh wrapper, `printlabel` is a function that adds the
 NetBox token; use `command printlabel` or the plain binary when NetBox is not
 needed.
 
+## History and reprints
+
+printlabel keeps every label it prints (`PRINTLABEL_HISTORY_DIR`, set to
+`~/Pictures/printlabel` on our hosts; one PNG plus `.meta` per label, per
+host). To print an earlier label again, do not redraw it:
+
+```sh
+printlabel --history                  # most recent first, numbered
+printlabel --reprint mp4 --count 2    # name contains "mp4"; a number picks the Nth
+```
+
+Look on the other label-printer hosts too when the label was printed from
+there. Give new labels a findable name: the history names an `--image` label
+after its file name (so `-o <scratch>/mp4-cable`), or pass `--name`.
+
 ## Shorthand and defaults
 
 - "cable label for X": a cable flag label, `[logo] TEXT  <wrap zone>  [logo] TEXT`,
@@ -82,9 +97,10 @@ printlabel --image <scratch>/usb-hub.png --count 3
 ```
 
 It writes `.svg` and `.png` (with `-p` a scaled `-preview.png` to Read and
-check first). Icons: `usb`, `network`, `power`, `none`; add more to `ICONS`
-in the script (drawn in a 20 x 10 box). `-w` sets the wrap zone (default
-16 mm, enough for USB cables), `-s` the font size in mm.
+check first). Icons: `usb`, `network`, `power`, `mi` (Xiaomi logo: filled
+rounded square with a knocked-out "mi"), `none`; add more to `ICONS` in the
+script (drawn in a 20 x 10 box). `-w` sets the wrap zone (default 16 mm,
+enough for USB cables), `-s` the font size in mm.
 
 Layout: `[icon] TEXT  <wrap zone>  [icon] TEXT`. Wrap the blank middle
 (between the tick marks) around the cable and stick the halves back to back;
