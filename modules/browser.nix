@@ -143,6 +143,7 @@ in
           bitwarden
           consent-o-matic
           don-t-fuck-with-paste
+          dont-unload-pinned-tabs
           external-application
           firefox-translations
           foxyproxy-standard
