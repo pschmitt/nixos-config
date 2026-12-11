@@ -40,12 +40,6 @@
       "store": "gplay",
       "versionCode": 329732900
     },
-    "com.google.android.apps.walletnfcrel": {
-      "arch": "arm64",
-      "hash": "sha256-u4IdsllYB1BDSRlThmk3umAfj6BAHsjpSUbfZbcgCoc=",
-      "store": "gplay",
-      "versionCode": 934060083
-    },
     "com.google.android.calendar": {
       "arch": "arm64",
       "hash": "sha256-/ym45C6DEod0QDCfA0gporNz81JnG6DmOzbc/M4bQfQ=",

@@ -5,5 +5,9 @@ apps:
       not:
         ro.product.device: ASUS_AI2302
 
+  # Not wanted on px5 (redfin).
   - name: "Google Wallet"
     pkg: com.google.android.apps.walletnfcrel
+    if:
+      not:
+        ro.product.device: redfin
