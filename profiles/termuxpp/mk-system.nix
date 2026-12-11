@@ -13,7 +13,7 @@ let
       (import ../../overlays/termuxpp)
     ];
   };
-  # The private lease settings, shared with the bootstrap's setup.conf.
+  # termuxpp's `nixpp.setup`: setup.conf, lease and cache keys (private).
   setup = import ./setup-values.nix {
     inherit (inputs.nixpkgs) lib;
     inherit inputs;
@@ -53,27 +53,15 @@ inputs.termuxpp.lib.nixppSystem {
           name = config.mainUser.username;
           home = toString config.mainUser.homeDirectory;
         };
-        # The private `nixpp setup` config of the bootstrap.
-        system.nativePrefix = [
-          {
-            path = "etc/nixpp/setup.conf";
-            source = "${import ./setup-config.nix { inherit pkgs inputs; }}";
-            mode = "0600";
-          }
-        ];
-        nixpp.upgrade = {
-          flake = "github:pschmitt/nixos-config/main";
-          # `nixpp upgrade --rworker` leases a native ARM runner through the
-          # rworker controller with the phone's own key (the cache
-          # credentials are the cache's). Phones reach no OpenStack worker,
-          # so no other profile is listed.
-          lease = {
-            inherit (setup.values) controller;
-            controller_host_key = setup.controllerHostKey;
-            owner = "${setup.values.user}@${hostname}";
-            key = "${config.user.home}/.ssh/id_ed25519";
-            profiles = [ "gh-aarch64" ];
-            ssh_inputs = setup.values.sshInputs or [ ];
+        # The bootstrap's `nixpp setup` defaults (etc/nixpp/setup.conf), the
+        # upgrade lease and the cache keys.
+        nixpp = {
+          inherit setup;
+          upgrade = {
+            flake = "github:pschmitt/nixos-config/main";
+            # `nixpp upgrade --rworker` leases a native ARM runner. Phones
+            # reach no OpenStack worker, so no other profile is listed.
+            lease.profiles = [ "gh-aarch64" ];
           };
         };
       }

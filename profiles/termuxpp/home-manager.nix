@@ -32,8 +32,6 @@
       # check level, sops file).
       host.sopsFile = config.sops.defaultSopsFile;
       sops.age.sshKeyPaths = lib.mkDefault [ "${config.user.home}/.ssh/id_ed25519" ];
-      # Our caches' keys, shared with the NixOS hosts, plus the S3 cache's.
-      nixpp.cachePublicKeys = import ./cache-public-keys.nix;
     };
   };
 }

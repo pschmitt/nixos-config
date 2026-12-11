@@ -3,7 +3,7 @@
 # after tpm's checkout directories, since scripts look them up in
 # $TMUX_PLUGIN_MANAGER_PATH (~/.local/share/tpm).
 # Disabled before the move: noscript/tmux-mighty-scroll
-{ inputs, pkgs }:
+{ pkgs, ... }:
 let
   inherit (pkgs) fetchFromGitHub;
   inherit (pkgs.tmuxPlugins) mkTmuxPlugin;
@@ -118,6 +118,6 @@ in
   # picker) and lets them switch windows; other terminals ignore it.
   {
     name = "termuxpp";
-    plugin = (inputs.termuxpp.lib.tmux.packagesFor pkgs).tmux-termuxpp;
+    plugin = pkgs.tmux-termuxpp;
   }
 ]

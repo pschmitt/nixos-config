@@ -1,20 +1,13 @@
 # Guest launcher updates
 
-A generation ships the guest's seccomp launcher as `native/launcher`
-(`system.nativeLauncher`); after a switch the daemon replaces
-`runtime/launcher` with it. Every running guest process carries a seccomp
-filter that exempts the launcher's syscall stub by address and survives
-`execve`, so a new launcher is started under the old filter on every exec.
-Its stub must therefore sit where the runtime's original launcher had it:
-`system.launcherStub` per host (default `0x1000005690`; p11 `0x10000056e0`),
-built with termuxpp's `launcher.withStub`. For a newly enrolled host, read the
-address with `nm` on the runtime's launcher (`allow_start`) before shipping a
-launcher.
-
-The daemon installs a candidate only after it ran busybox on its own and when
-exec'd under the current launcher; otherwise it logs "kept the current
-launcher". A launcher with a moved stub kills every new process with SIGSYS
-("invalid system call") while the daemon and existing sessions keep running.
+How a generation ships the launcher and why its syscall stub must sit at the
+runtime's original address: termuxpp
+[`docs/en/nix-native-prefix.md`](https://github.com/pschmitt/termuxpp/blob/main/docs/en/nix-native-prefix.md#launcher-updates).
+`system.launcherStub` is set per host (default `0x1000005690`; p11
+`0x10000056e0`). For a newly enrolled host, read the address with `nm` on the
+runtime's launcher (`allow_start`) before shipping a launcher. A launcher with
+a moved stub kills every new process with SIGSYS ("invalid system call")
+while the daemon and existing sessions keep running.
 
 ## Recover a broken launcher
 

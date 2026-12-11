@@ -7,27 +7,9 @@
   ...
 }:
 let
-  termuxpp = inputs.termuxpp.lib.nixpp.packagesFor pkgs;
-  inherit (termuxpp) nixpp;
-  inherit (inputs.termuxpp.lib.zellij.packagesFor pkgs) zellij-termuxpp;
-  zellijPlugin = "${zellij-termuxpp}/share/zellij/plugins/zellij-termuxpp.wasm";
+  inherit (pkgs) nixpp;
+  zellijPlugin = "${pkgs.zellij-termuxpp}/share/zellij/plugins/zellij-termuxpp.wasm";
   tmad = "${lib.getExe pkgs.tmux} -f ${lib.escapeShellArg "${config.xdg.configHome}/tmux/tmux.conf"} -u new-session -A -D -s main";
-  readTripleTapCommand =
-    pkgs.writers.writePython3 "termuxpp-triple-tap-command"
-      {
-        libraries = [ pkgs.python3Packages.pyyaml ];
-      }
-      ''
-        import sys
-
-        import yaml
-
-        with open(sys.argv[1], encoding="utf-8") as source:
-            config = yaml.safe_load(source) or {}
-        triple = config.get("gestures", {}).get("tap", {}).get("triple", {})
-        if str(triple.get("action", "")).casefold() == "send-keys":
-            sys.stdout.write(str(triple.get("command", "")))
-      '';
 in
 {
   imports = [
@@ -35,7 +17,6 @@ in
     ../../modules/home-manager/termuxpp/gpg.nix
     ../../modules/home-manager/termuxpp/intents.nix
     ../../modules/home-manager/termuxpp/eza.nix
-    ../../modules/home-manager/termuxpp/rworker.nix
     ../../modules/home-manager/termuxpp/git-wiit.nix
     ../../modules/home-manager/termuxpp/mani.nix
     ../../modules/home-manager/termuxpp/nightly.nix
@@ -54,7 +35,22 @@ in
   host.stateVersion = "26.05";
 
   nixpp = {
-    rworker.enable = true;
+    # Triple tap runs `ssh::tmux f` (nixpp.settings.gestures.tap.triple).
+    gestureCommand.enable = true;
+    rworker = {
+      enable = true;
+      # crane takes build tools such as rsync from the package set it is made
+      # for; the guest's patched rsync would make the compiled client differ
+      # from the one rworker's CI pins for our nixpkgs. Compile with plain
+      # nixpkgs; the wrapper still puts the guest's rsync on PATH.
+      package = pkgs.rworker.override {
+        craneLib =
+          inputs.rworker.inputs.crane.mkLib
+            inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+        extraRuntimeInputs = [ pkgs.hostname ];
+        sshControlMaster = false;
+      };
+    };
     androidBridge.enable = true;
     lifecycle.enable = true;
   };
@@ -69,11 +65,11 @@ in
     };
     packages = [
       config.nix.package
-      termuxpp.termuxpp-rish
-      termuxpp.termuxpp-storage
+      pkgs.termuxpp-rish
+      pkgs.termuxpp-storage
       # wl-copy/wl-paste on the Android clipboard, and the helper the app runs
       # when an image is pasted into a session
-      termuxpp.termuxpp-clipboard
+      pkgs.termuxpp-clipboard
       # copy/paste helper (uses tpp there)
       pkgs.xcp
     ]
@@ -515,23 +511,6 @@ in
           then
             fpath+=("${config.xdg.configHome}/zsh/functions/ssh")
             autoload -Uz ssh::tmux
-          fi
-
-          if [[ -z ''${SSH_CONNECTION:-} ]]
-          then
-            function _termuxpp_triple_tap_command() {
-              [[ -z "$BUFFER" ]] || return 0
-              local properties="${config.xdg.configHome}/termuxpp/config.yaml"
-              [[ -r "$properties" ]] || return 0
-              local command
-              command=$(${readTripleTapCommand} "$properties") || return 0
-              [[ -n "$command" ]] || return 0
-              BUFFER=$command
-              zle accept-line
-            }
-            zle -N _termuxpp_triple_tap_command
-            bindkey -M emacs $'\e[24;6~' _termuxpp_triple_tap_command
-            bindkey -M viins $'\e[24;6~' _termuxpp_triple_tap_command
           fi
         '')
       ];

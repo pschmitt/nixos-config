@@ -828,9 +828,12 @@
         customPackages
         // {
           # The private `nixpp setup` config of a TermuxPP bootstrap zip.
-          termuxpp-setup-conf = import ./profiles/termuxpp/setup-config.nix {
-            inherit pkgs inputs;
-          };
+          termuxpp-setup-conf = inputs.termuxpp.lib.nixppSetupConfig pkgs (
+            import ./profiles/termuxpp/setup-values.nix {
+              inherit (pkgs) lib;
+              inherit inputs;
+            }
+          );
         }
         // nixpkgs.lib.optionalAttrs (system == "aarch64-linux") (
           nixpkgs.lib.mapAttrs' (

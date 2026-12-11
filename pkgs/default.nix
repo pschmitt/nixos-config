@@ -204,6 +204,10 @@ in
 
   falcon-sensor-wiit = pkgs.callPackage ./falcon-sensor-wiit { inherit inputs; };
 }
-# nixpp and the TermuxPP helpers. nixbot builds the x86_64-only Android
+# nixpp, the TermuxPP helpers and the tmux and zellij plugins, built with our
+# Nixpkgs: every host and phone uses them as pkgs.* (tmux-termuxpp,
+# zellij-termuxpp, nixpp, termuxpp-*). nixbot builds the x86_64-only Android
 # runtime (nixpp-runtime-termux), which the aarch64 guest systems substitute.
 // inputs.termuxpp.lib.nixpp.packagesFor pkgs
+// inputs.termuxpp.lib.tmux.packagesFor pkgs
+// inputs.termuxpp.lib.zellij.packagesFor pkgs

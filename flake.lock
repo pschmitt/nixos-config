@@ -1961,11 +1961,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796992750,
-        "narHash": "sha256-ShOV/lfGTCozMSBoK1FB2ioKLsLVGXV0cH4yFGMiw28=",
+        "lastModified": 1796993684,
+        "narHash": "sha256-NKM/0H2fAtlwbs36uUGh06RnyaYjjGQ/RlsRUaL89Yo=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "1f479035f2f56ab70cf9e1e3aa251369d0021e74",
+        "rev": "3ecc74ed4196503a397c066cee973c0cd067c66e",
         "type": "github"
       },
       "original": {
@@ -3197,11 +3197,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796989714,
-        "narHash": "sha256-CXYhWNU1P30aoaGt60onnOXlWPEkoz0vd2Lu4Je12QM=",
+        "lastModified": 1796993714,
+        "narHash": "sha256-EWB4VSatF0avRLmGmCzK+BUgSoSxZOYuePMxA7VR9+k=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "035b77c69c8ce318356620fb3d3d8a4f007e762d",
+        "rev": "19de2574a394df4cc7cf33af0eedae0a55c9e2f4",
         "type": "github"
       },
       "original": {
