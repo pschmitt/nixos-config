@@ -1,31 +1,50 @@
-# Builds a TermuxPP host's nixpp guest system around its Home Manager
-# configuration (mk-home.nix), as mkHost does for NixOS hosts
+# Builds a TermuxPP host's nixpp guest system and its Home Manager
+# configuration (home-manager.nix), as mkHost does for NixOS hosts
 # (`termuxppHostConfigs` in flake.nix).
 { inputs }:
 let
+  pkgs = import inputs.nixpkgs {
+    system = "aarch64-linux";
+    config.allowUnfree = true;
+    overlays = builtins.attrValues (import ../../../overlays { inherit inputs; }) ++ [
+      (import ../../../overlays/termuxpp)
+    ];
+  };
   # The private lease settings, shared with the bootstrap's setup.conf.
   setup = import ./setup-values.nix {
     inherit (inputs.nixpkgs) lib;
     inherit inputs;
   };
 in
-hostname: home:
+hostname:
 {
   systemModule ? ../../../hosts/${hostname}/system.nix,
+  homeModule ? ../../../hosts/${hostname}/home.nix,
   extraModules ? [ ],
   ...
 }:
 import ../../../modules/nixpp/eval.nix {
-  inherit inputs;
-  inherit (home) pkgs;
+  inherit inputs pkgs;
+  specialArgs = { inherit hostname; };
   modules = [
+    ../../../modules/main-user.nix
+    (inputs.nixos-config-private.outPath + "/modules/main-user.nix")
+    ./home-manager.nix
     ../../../modules/nixpp/adb-reverse-tunnel.nix
     ../../../modules/nixpp/ssh-client.nix
     ../../../modules/nixpp/sshd.nix
     systemModule
     (
       { config, ... }:
+      {
+        # The host's own Home Manager settings.
+        home-manager.users.${config.mainUser.username}.imports = [ homeModule ];
+      }
+    )
+    (
+      { config, ... }:
       let
+        home = config.home-manager.configuration.config;
         # TermuxPP's Android/AArch64 executables (runtime, seed, launcher,
         # rbw). Built on aarch64 Linux, where termuxpp links with nixpkgs'
         # clang against the NDK's Bionic sysroot: the whole guest system then
@@ -36,13 +55,11 @@ import ../../../modules/nixpp/eval.nix {
         networking.hostName = hostname;
         sops.defaultSopsFile = inputs.nixos-config-private.outPath + "/hosts/${hostname}/secrets.sops.yaml";
         user = {
-          name = home.config.home.username;
-          home = home.config.home.homeDirectory;
+          name = config.mainUser.username;
+          home = toString config.mainUser.homeDirectory;
         };
         system = {
           stateVersion = "1";
-          # One setting for the controller's checks and the HM activation's.
-          thoroughCheck = home.config.nixpp.lifecycle.thorough;
           nativeNixpp = android.nixpp-runtime-termux;
           # Built like nativeNixpp, with the syscall stub at the address
           # of the host's runtime (system.launcherStub); the daemon only
@@ -56,7 +73,7 @@ import ../../../modules/nixpp/eval.nix {
               seed = "${android.nixpp-runtime-termux-seed}/share/nixpp";
               rbw = "${android.rbw-termux}";
               setupConf = import ./setup-config.nix {
-                inherit (home) pkgs;
+                inherit pkgs;
                 inherit inputs;
               };
             in
@@ -92,7 +109,7 @@ import ../../../modules/nixpp/eval.nix {
                 path = "bin/nixpp-setup";
                 # Exactly the slim outer bootstrap's wrapper: the native
                 # prefix has no bash, Android's shell runs it.
-                source = "${home.pkgs.writeText "nixpp-setup" "#!/system/bin/sh\nexec nixpp setup \"$@\"\n"}";
+                source = "${pkgs.writeText "nixpp-setup" "#!/system/bin/sh\nexec nixpp setup \"$@\"\n"}";
                 mode = "0700";
               }
               {
@@ -110,10 +127,10 @@ import ../../../modules/nixpp/eval.nix {
           };
         };
         environment = {
-          systemPackages = with home.pkgs; [
+          systemPackages = with pkgs; [
             bashInteractive
             coreutils
-            home.config.nix.package
+            home.nix.package
             openssh
             cacert
           ];
@@ -123,13 +140,13 @@ import ../../../modules/nixpp/eval.nix {
             "zshenv".text = ''
               # Sessions started before the move still export ~/.config/zsh-nix.
               [[ "''${ZDOTDIR:-}" == "$HOME/.config/zsh-nix" ]] && unset ZDOTDIR
-              export ZDOTDIR="''${ZDOTDIR:-${home.config.programs.zsh.dotDir}}"
+              export ZDOTDIR="''${ZDOTDIR:-${home.programs.zsh.dotDir}}"
             '';
             "nixpp/upgrade.json".text = builtins.toJSON (
               {
                 flake = "github:pschmitt/nixos-config/main";
                 host = hostname;
-                cache = home.config.nixpp.upgradeCache;
+                cache = home.nixpp.upgradeCache;
                 # `nixpp upgrade --rworker` leases a native ARM runner
                 # through the rworker controller with the phone's own key
                 # (the cache credentials are the cache's, above). Phones
@@ -155,7 +172,6 @@ import ../../../modules/nixpp/eval.nix {
             '';
           };
         };
-        home-manager.configuration = home;
       }
     )
   ]

@@ -576,14 +576,9 @@
         "x86_64-linux"
       ];
 
-      # TermuxPP phones: a nixpp guest system (hosts/<name>/system.nix) plus
+      # TermuxPP phones: a nixpp guest system (hosts/<name>/system.nix) with
       # its Home Manager configuration (hosts/<name>/home.nix, prompt.nix).
-      mkTermuxppHome = import ./profiles/specializations/termuxpp/mk-home.nix { inherit inputs; };
-      mkTermuxppSystem =
-        hostname:
-        import ./profiles/specializations/termuxpp/mk-system.nix {
-          inherit inputs;
-        } hostname self.homeConfigurations.${hostname};
+      mkTermuxppSystem = import ./profiles/specializations/termuxpp/mk-system.nix { inherit inputs; };
       termuxppHostConfigs = {
         zf10 = { };
         p11 = { };
@@ -812,8 +807,12 @@
       };
     in
     {
-      homeConfigurations = nixpkgs.lib.mapAttrs mkTermuxppHome termuxppHostConfigs;
       termuxppConfigurations = nixpkgs.lib.mapAttrs mkTermuxppSystem termuxppHostConfigs;
+      # The phones' Home Manager configurations, for `home-manager switch` and
+      # the tests: part of their systems, like home-manager.users on NixOS.
+      homeConfigurations = nixpkgs.lib.mapAttrs (
+        _: system: system.config.home-manager.configuration
+      ) self.termuxppConfigurations;
 
       # Your custom packages
       # Accessible through 'nix build', 'nix shell', etc

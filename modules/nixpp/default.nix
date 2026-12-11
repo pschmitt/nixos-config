@@ -73,6 +73,7 @@ let
 in
 {
   imports = [
+    ./home-manager.nix
     ./services.nix
     ./sops.nix
   ];

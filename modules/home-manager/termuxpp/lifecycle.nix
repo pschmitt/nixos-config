@@ -22,10 +22,11 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Run the acceptance checks with `--thorough` (an offline nixpkgs
-        evaluation and repeated nvim/eza starts): the active check after HM
-        activation and, through the system manifest's `thoroughCheck`, the
-        native controller's checks before and after the switch. The HM
+        Run the active acceptance check after HM activation with
+        `--thorough` (an offline nixpkgs evaluation and repeated nvim/eza
+        starts). On the phones it follows the guest system's
+        `system.thoroughCheck`, which also covers the native controller's
+        checks before and after the switch. The HM
         preflight check always runs the plain checks. Off by default: each
         thorough check takes minutes on slow storage and runs up to three
         times per switch. Run `nixpp-check-runtime --thorough` by hand instead.

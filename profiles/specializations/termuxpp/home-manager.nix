@@ -1,0 +1,38 @@
+# Home Manager on the TermuxPP phones, the guest system's counterpart of
+# home-manager/default.nix on NixOS hosts: the main user's Home Manager
+# modules, plus the system facts the home configuration needs.
+{
+  config,
+  hostname,
+  inputs,
+  lib,
+  ...
+}:
+{
+  home-manager = {
+    # Import-gating facts go through specialArgs, as on NixOS hosts.
+    extraSpecialArgs = {
+      inherit inputs hostname;
+      guiEnable = false;
+    };
+
+    users.${config.mainUser.username} = {
+      imports = [
+        ./home.nix
+        inputs.nixos-config-private.homeManagerModules.console
+        (inputs.nixos-config-private.outPath + "/hm/termuxpp-builders.nix")
+        (inputs.nixos-config-private.outPath + "/hm/termuxpp-cache.nix")
+        (inputs.nixos-config-private.outPath + "/modules/main-user.nix")
+        (../../../hosts + "/${hostname}/prompt.nix")
+      ];
+
+      # Bridge: feed system facts into the home configuration.
+      nixpp.lifecycle.thorough = config.system.thoroughCheck;
+      host.sopsFile = config.sops.defaultSopsFile;
+      sops = {
+        defaultSopsFile = lib.mkDefault config.sops.defaultSopsFile;
+        age.sshKeyPaths = lib.mkDefault [ "${config.user.home}/.ssh/id_ed25519" ];
+      };
+    };
+  };
+}
