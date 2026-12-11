@@ -1,7 +1,13 @@
-# Shared top-level scalar defaults, imported first by every device
-# config. Unlike apps:/modules:/profiles:/obtainium:, these cascade in as
-# an override, not a concatenation: a device config's own value always
-# wins if it sets the key at all; this only fills in what it doesn't.
+# Shared defaults imported by every device config. Scalars cascade as
+# overrides; settings merge by Android namespace and key.
 store: gplay
 enforce: true
 grant_permissions: true
+
+settings:
+  clock: 24h
+  battery_percentage: true
+  raw:
+    - namespace: global
+      key: adb_allowed_connection_time
+      value: "0"

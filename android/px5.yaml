@@ -43,13 +43,6 @@ imports:
 adb:
   start_cmd: "zhj adb::connect px5.lan"
 
-settings:
-  clock: 24h
-  raw:
-    - namespace: global
-      key: adb_allowed_connection_time
-      value: "0"
-
 profiles:
   - name: main
     id: 0
