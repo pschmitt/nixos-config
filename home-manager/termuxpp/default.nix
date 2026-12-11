@@ -39,10 +39,8 @@ in
     gestureCommand.enable = true;
     rworker = {
       enable = true;
-      # crane takes build tools such as rsync from the package set it is made
-      # for; the guest's patched rsync would make the compiled client differ
-      # from the one rworker's CI pins for our nixpkgs. Compile with plain
-      # nixpkgs; the wrapper still puts the guest's rsync on PATH.
+      # Compile with plain nixpkgs' crane, as rworker's CI does for our
+      # nixpkgs, so the client is a cache hit instead of a phone-side build.
       package = pkgs.rworker.override {
         craneLib =
           inputs.rworker.inputs.crane.mkLib
