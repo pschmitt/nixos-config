@@ -405,10 +405,10 @@ Android background lifetime or arbitrary native helpers inside the guest.
 
 ### Nightly maintenance
 
-The managed profile installs a native Tasker launcher at
-`~/.config/termuxpp/tasker/nightly-update.sh`. Configure the bundled TermuxPP
-Tasker action to run it in the background and wait up to 3,600 seconds. The job
-runs on Wi-Fi while the phone is charging, and needs 512 MiB of free space.
+Home Assistant starts the job through the `nightly-update` intent (see
+`modules/home-manager/termuxpp/intents.nix`); the former Tasker launcher is
+gone. The job runs on Wi-Fi while the phone is charging, and needs 512 MiB of
+free space.
 
 The job builds the current `main` on a native ARM runner and switches to it
 (`nixpp upgrade --rworker`; nixpp leases the runner through the rworker

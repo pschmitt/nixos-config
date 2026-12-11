@@ -34,7 +34,6 @@ imports:
   - imports/root.yaml
   - imports/shopping.yaml
   - imports/social-media.yaml
-  - imports/tasker.yaml
   - imports/termuxpp.yaml
 
 adb:

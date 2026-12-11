@@ -2714,7 +2714,6 @@
         "stricknani": "stricknani",
         "systems": "systems_6",
         "tagesschau": "tagesschau",
-        "tasker-mcp": "tasker-mcp",
         "tdc": "tdc",
         "teams-auth-source": "teams-auth-source",
         "teams-live": "teams-live",
@@ -3111,26 +3110,6 @@
       "original": {
         "owner": "pschmitt",
         "repo": "tagesschau",
-        "type": "github"
-      }
-    },
-    "tasker-mcp": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794830306,
-        "narHash": "sha256-LeHyG8YDzkP+4iTtqZJh9hSV0LQpWW9M/NMPfwWrGlY=",
-        "owner": "pschmitt",
-        "repo": "tasker-mcp",
-        "rev": "cc0aacd1fbf8298dcee4627ddcd6d16ee8b56a75",
-        "type": "github"
-      },
-      "original": {
-        "owner": "pschmitt",
-        "repo": "tasker-mcp",
         "type": "github"
       }
     },

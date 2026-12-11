@@ -20,7 +20,6 @@ in
       "lineageos"
       "obtainium"
       "shopping"
-      "tasker"
       "termuxpp"
       "vpn"
     ];

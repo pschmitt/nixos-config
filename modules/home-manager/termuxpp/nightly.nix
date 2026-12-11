@@ -27,9 +27,4 @@ in
       ''
     )
   ];
-
-  # Tasker runs in Android's native environment. Its allowlisted script cannot
-  # link into the guest store, so install the small launcher as a native file.
-  nixpp.nativeFiles.".config/termuxpp/tasker/nightly-update.sh".source =
-    ./scripts/nightly-launcher.sh;
 }

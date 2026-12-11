@@ -42,7 +42,6 @@ imports:
   - imports/productivity-personal.yaml
   - imports/shopping.yaml
   - imports/social-media.yaml
-  - imports/tasker.yaml
   - imports/termuxpp.yaml
 
 adb:

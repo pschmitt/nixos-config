@@ -28,6 +28,21 @@ let
       esac
     '';
 
+    # Wireless debugging on or off (extra action: on|off), through Shizuku's
+    # shell (rish, from the guest profile). Replaces Tasker's "Wireless ADB"
+    # tasks; Android then picks a port, the zsh helpers scan for it.
+    adb-wireless = intent "adb-wireless" [ ] ''
+      case "''${TPP_INTENT_EXTRA_ACTION:-}" in
+        on) value=1 ;;
+        off) value=0 ;;
+        *)
+          echo "adb-wireless: action must be on or off" >&2
+          exit 2
+          ;;
+      esac
+      exec rish -c "settings put global adb_wifi_enabled $value"
+    '';
+
     # tpp comes from the guest profile (the login PATH).
     clipboard-set = intent "clipboard-set" [ ] ''
       printf '%s' "''${TPP_INTENT_EXTRA_TEXT:?extra text is missing}" | tpp clipboard set

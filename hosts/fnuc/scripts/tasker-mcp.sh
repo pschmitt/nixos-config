@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-
-export TASKER_ADB_SERIAL
-TASKER_ADB_SERIAL=$(<"${TASKER_MCP_CONFIG_DIR}/adb-serial")
-export TASKER_TOKEN_FILE="${TASKER_MCP_CONFIG_DIR}/token"
-unset TASKER_WRITE_ALLOW TASKER_WRITE_ALLOW_PROJECTS
-export TASKER_ALLOW_CONFIG_IMPORT=true
-exec tasker-mcp "$@"

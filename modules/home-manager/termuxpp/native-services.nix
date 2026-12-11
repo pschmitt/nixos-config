@@ -30,12 +30,18 @@
           run ${pkgs.coreutils}/bin/mv -f -- "$legacyBoot" "''${legacyBoot%/.config/*}/.cache/termuxpp-retired/boot-start-services.sh"
         fi
         unset legacyBoot
+        # Tasker launchers, retired with Tasker (intents replace them).
+        nativeTasker="''${NIXPP_RUNTIME%/home/.local/share/termuxpp-nix}/home/.config/termuxpp/tasker"
+        for launcher in nightly-update.sh set-managed-sshd
+        do
+          if [[ -e $nativeTasker/$launcher ]]
+          then
+            run ${pkgs.coreutils}/bin/rm -f -- "$nativeTasker/$launcher"
+          fi
+        done
+        run ${pkgs.coreutils}/bin/rmdir "$nativeTasker" 2>/dev/null || true
+        unset nativeTasker launcher
         ;;
     esac
   '';
-
-  # Home Assistant starts and stops sshd through Tasker, which may only run
-  # native scripts from its allowlisted directory. The launcher drives the
-  # guest's runit sshd instead of starting a separate, unsupervised one.
-  nixpp.nativeFiles.".config/termuxpp/tasker/set-managed-sshd".source = ./scripts/set-managed-sshd.sh;
 }
