@@ -1,6 +1,5 @@
-{ inputs }:
+{ inputs, homes }:
 let
-  homes = import ./homes.nix { inherit inputs; };
   check =
     hostname: home:
     let
@@ -65,7 +64,7 @@ let
     assert c.home.sessionVariables.NIX_CONF_DIR == "/home/pschmitt/.config/nix";
     assert c.programs.zsh.enable;
     assert c.programs.zsh.dotDir == "/home/pschmitt/.config/zsh";
-    # ZDOTDIR comes from the guest /etc/zshenv (systems.nix), not ~/.zshenv.
+    # ZDOTDIR comes from the guest /etc/zshenv (mk-system.nix), not ~/.zshenv.
     assert !c.home.file.".zshenv".enable;
     assert c.dotfiles.zsh.nixShell.default;
     # No systemd, NixOS system or desktop session on the phones: their local

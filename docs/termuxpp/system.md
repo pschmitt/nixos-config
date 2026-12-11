@@ -55,7 +55,7 @@ the top-level path, then let the phones substitute (`nixpp upgrade`). The
 `termuxppConfigurations.<host>.system`.
 
 The whole system builds on `aarch64-linux`, the Android executables included:
-`profiles/specializations/termuxpp/systems.nix` takes the runtime
+`profiles/specializations/termuxpp/mk-system.nix` takes the runtime
 `nixpp-runtime-termux`, its bootstrap seed, the launcher and `rbw-termux` from
 TermuxPP's packages for the aarch64 nixpkgs, which link with nixpkgs' clang and
 lld against the NDK's Bionic sysroot (the NDK's own toolchain runs on x86_64
@@ -393,8 +393,13 @@ systemd; it also evaluates the real `zf10` and `p11` configurations. Run it on a
 worker:
 
 ```sh
-nix build --impure --no-link -L --expr \
-  'import ./profiles/specializations/termuxpp/sops-tests.nix { inputs = (builtins.getFlake (toString ./.)).inputs; }'
+nix build --impure --no-link -L --expr '
+  let f = builtins.getFlake (toString ./.); in
+  import ./profiles/specializations/termuxpp/sops-tests.nix {
+    inherit (f) inputs;
+    homes = f.homeConfigurations;
+    systems = f.termuxppConfigurations;
+  }'
 ```
 
 ## Upstream assessment

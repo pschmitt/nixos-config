@@ -56,8 +56,10 @@ nix build '.#homeConfigurations.p11.activationPackage' -o p11-home
 
 nix eval --impure --option restrict-eval true \
   --option allowed-uris 'github: gitlab: https: git+https:' -I . --json --expr '
+  let f = builtins.getFlake (toString ./.); in
   import ./profiles/specializations/termuxpp/tests.nix {
-    inputs = (builtins.getFlake (toString ./.)).inputs;
+    inherit (f) inputs;
+    homes = f.homeConfigurations;
   }'
 
 nix develop --command nixfmt --check profiles/specializations/termuxpp/*.nix

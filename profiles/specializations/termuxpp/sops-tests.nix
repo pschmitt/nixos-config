@@ -1,7 +1,12 @@
 # Worker tests for the sops-nix support of both guest layers.
 #
-#   nix build --impure --expr \
-#     'import ./profiles/specializations/termuxpp/sops-tests.nix { inputs = (builtins.getFlake (toString ./.)).inputs; }'
+#   nix build --impure --expr '
+#     let f = builtins.getFlake (toString ./.); in
+#     import ./profiles/specializations/termuxpp/sops-tests.nix {
+#       inherit (f) inputs;
+#       homes = f.homeConfigurations;
+#       systems = f.termuxppConfigurations;
+#     }'
 #
 # Behavior is architecture independent, so the scripts are run natively on
 # x86_64 (no emulation); the real guest configurations are only evaluated.
@@ -9,6 +14,10 @@
 # values; nothing secret is committed and no value is ever printed.
 {
   inputs,
+  # The real guest configurations (homeConfigurations and
+  # termuxppConfigurations of the flake): evaluated only, never built here.
+  homes,
+  systems,
   system ? "x86_64-linux",
 }:
 let
@@ -121,14 +130,11 @@ let
   homeFull = mkHome homeSecrets { "hm.conf" = placeholder: "value=${placeholder.hm_token}\n"; };
   homeNone = mkHome { } { };
 
-  # The real guest configurations: evaluated only, never built here.
-  guestHomes = import ./homes.nix { inherit inputs; };
-  guestSystems = import ./systems.nix { inherit inputs; };
   # Verify the configured system and Home Manager locations for both phones.
   guestChecks = lib.mapAttrsToList (
     hostname: guest:
     let
-      systemConfig = guestSystems.${hostname}.config;
+      systemConfig = systems.${hostname}.config;
     in
     assert guest.config.home.activation ? sops-nix;
     assert guest.config.sops.defaultSecretsMountPoint == "%r/secrets.d";
@@ -136,7 +142,7 @@ let
     assert systemConfig.sops.defaultSymlinkPath == "/run/secrets";
     assert systemConfig.system.build.secretsActivation != null;
     true
-  ) guestHomes;
+  ) homes;
 
   # Evaluation of a system configuration that must be rejected.
   rejected =

@@ -1,7 +1,7 @@
 # The private values every TermuxPP guest shares for reaching the rworker
 # controller and the signed cache: the bootstrap's `nixpp setup` config
 # (setup-config.nix) and the guests' /etc/nixpp/upgrade.json `lease` section
-# (systems.nix) are both rendered from them. They come from
+# (mk-system.nix) are both rendered from them. They come from
 # nixos-config-private (lib.termuxppSetup), the controller's host key from its
 # data/ssh-hosts.generated.json and the cache keys from cache-public-keys.nix.
 { lib, inputs }:
