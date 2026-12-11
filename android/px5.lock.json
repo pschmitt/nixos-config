@@ -123,12 +123,6 @@
       "url": "https://github.com/KieronQuinn/Smartspacer/releases/download/1.11.6/Smartspacer-v1.11.6.apk",
       "version": "1.11.6"
     },
-    "com.lgeha.nuts": {
-      "arch": "arm64",
-      "hash": "sha256-aD6/GKNPzc6XhvDNv3Vnu+N9V2H64p6VhgjuHeZVRdM=",
-      "store": "gplay",
-      "versionCode": 52001414
-    },
     "com.mcu.reolink": {
       "arch": "arm64",
       "hash": "sha256-pGlaxXlYfv6qg96HIox8FIaIALLbb620J+dvuTWSyEQ=",

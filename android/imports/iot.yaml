@@ -10,5 +10,9 @@ apps:
   - name: "Reolink"
     pkg: com.mcu.reolink
 
+  # Not wanted on px5 (redfin).
   - name: "LG ThinQ"
     pkg: com.lgeha.nuts
+    if:
+      not:
+        ro.product.device: redfin
