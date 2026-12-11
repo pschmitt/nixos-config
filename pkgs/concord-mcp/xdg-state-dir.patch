@@ -1,7 +1,8 @@
-diff -ru orig/src/cli/commands/copilot-spool.ts src/src/cli/commands/copilot-spool.ts
---- a/src/cli/commands/copilot-spool.ts	2026-10-31 10:45:31.228047046 +0100
-+++ b/src/cli/commands/copilot-spool.ts	2026-10-31 10:46:29.554555205 +0100
-@@ -4,7 +4,7 @@
+diff --git a/src/cli/commands/copilot-spool.ts b/src/cli/commands/copilot-spool.ts
+index 9e515e3..38f91d6 100644
+--- a/src/cli/commands/copilot-spool.ts
++++ b/src/cli/commands/copilot-spool.ts
+@@ -4,7 +4,7 @@ import { join } from 'node:path';
  
  import { z } from 'zod';
  
@@ -10,7 +11,7 @@ diff -ru orig/src/cli/commands/copilot-spool.ts src/src/cli/commands/copilot-spo
  import type { DeliverableMessage } from '../../domain/pull-inbox.js';
  
  /**
-@@ -37,7 +37,7 @@
+@@ -39,7 +39,7 @@ const spooledSchema = z.array(
   * repository: an operator-chosen id such as `alpha` may run in several.
   */
  export function fileSpool(repoRoot: string, env: NodeJS.ProcessEnv = process.env): MessageSpool {
@@ -19,10 +20,11 @@ diff -ru orig/src/cli/commands/copilot-spool.ts src/src/cli/commands/copilot-spo
    const pathFor = (agentId: string): string =>
      join(
        dir,
-diff -ru orig/src/cli/commands/setup.ts src/src/cli/commands/setup.ts
---- a/src/cli/commands/setup.ts	2026-10-31 10:45:31.228232913 +0100
-+++ b/src/cli/commands/setup.ts	2026-10-31 10:46:29.554671889 +0100
-@@ -374,7 +374,7 @@
+diff --git a/src/cli/commands/setup.ts b/src/cli/commands/setup.ts
+index 3078fee..f3528c1 100644
+--- a/src/cli/commands/setup.ts
++++ b/src/cli/commands/setup.ts
+@@ -427,7 +427,7 @@ export function registerSetupCommand(program: Command): void {
                ? '\nGlobal mode on: agents use Concord in repositories without concord setup, ' +
                    (result.state.kind === 'cloud'
                      ? 'through Concord Cloud while this machine is linked.\n'
@@ -31,10 +33,11 @@ diff -ru orig/src/cli/commands/setup.ts src/src/cli/commands/setup.ts
                : '\nGlobal mode off.\n',
            );
            for (const warning of result.globalMode.warnings) {
-diff -ru orig/src/cloud/settings.ts src/src/cloud/settings.ts
---- a/src/cloud/settings.ts	2026-10-31 10:45:31.228504777 +0100
-+++ b/src/cloud/settings.ts	2026-10-31 10:46:29.554481600 +0100
-@@ -11,7 +11,8 @@
+diff --git a/src/cloud/settings.ts b/src/cloud/settings.ts
+index 981bcee..d699526 100644
+--- a/src/cloud/settings.ts
++++ b/src/cloud/settings.ts
+@@ -11,7 +11,8 @@ import { dirname, join } from 'node:path';
  
  import { z } from 'zod';
  
@@ -44,7 +47,7 @@ diff -ru orig/src/cloud/settings.ts src/src/cloud/settings.ts
  
  /**
   * Where Concord Cloud mode is configured, all of it per user and machine:
-@@ -49,7 +50,7 @@
+@@ -49,7 +50,7 @@ const credentialsSchema = z.union([
  export type CloudCredentials = z.infer<typeof credentialsSchema>;
  
  export function credentialsPath(env: NodeJS.ProcessEnv): string {
@@ -53,7 +56,7 @@ diff -ru orig/src/cloud/settings.ts src/src/cloud/settings.ts
  }
  
  /**
-@@ -60,7 +61,7 @@
+@@ -60,7 +61,7 @@ export function credentialsPath(env: NodeJS.ProcessEnv): string {
  const machineSchema = z.object({ machineKey: z.string().min(1) });
  
  export function machinePath(env: NodeJS.ProcessEnv): string {
@@ -62,10 +65,11 @@ diff -ru orig/src/cloud/settings.ts src/src/cloud/settings.ts
  }
  
  export function readMachineKey(env: NodeJS.ProcessEnv): string | undefined {
-diff -ru orig/src/config/user-config.ts src/src/config/user-config.ts
---- a/src/config/user-config.ts	2026-10-31 10:45:31.228576787 +0100
-+++ b/src/config/user-config.ts	2026-10-31 10:46:29.554187594 +0100
-@@ -3,7 +3,7 @@
+diff --git a/src/config/user-config.ts b/src/config/user-config.ts
+index 9f75b55..2040ec6 100644
+--- a/src/config/user-config.ts
++++ b/src/config/user-config.ts
+@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
  
  import { z } from 'zod';
  
@@ -74,7 +78,7 @@ diff -ru orig/src/config/user-config.ts src/src/config/user-config.ts
  
  /**
   * The machine-wide store: every repository that was never set up, plus
-@@ -39,9 +39,16 @@
+@@ -41,9 +41,16 @@ export interface UserConfig {
    readonly cloudLink?: boolean;
  }
  
@@ -93,18 +97,19 @@ diff -ru orig/src/config/user-config.ts src/src/config/user-config.ts
  }
  
  export function globalDatabasePath(env: NodeJS.ProcessEnv): string {
-diff -ru orig/src/install/adapters/index.ts src/src/install/adapters/index.ts
---- a/src/install/adapters/index.ts	2026-10-31 10:45:31.229052266 +0100
-+++ b/src/install/adapters/index.ts	2026-10-31 10:46:29.554363140 +0100
-@@ -8,6 +8,7 @@
+diff --git a/src/install/adapters/index.ts b/src/install/adapters/index.ts
+index 4d9c221..c1e9659 100644
+--- a/src/install/adapters/index.ts
++++ b/src/install/adapters/index.ts
+@@ -25,6 +25,7 @@ import {
    type MonitorKind,
  } from '../../domain/harness-config.js';
  import { userHome } from '../../config/paths.js';
 +import { userConcordDir } from '../../config/user-config.js';
  import { installOpencode, statusOpencode } from './opencode.js';
+ import { installVibe, statusVibe } from './vibe.js';
  import { atLeast, executablePath, run, versionTuple } from './probe.js';
-   devinMcpInstalled,
-@@ -878,7 +879,7 @@
+@@ -857,7 +858,7 @@ export function installGlobalAdapters(
        ? entry
        : { ...entry, status: 'error' as const, detail: `Installation failed: ${failure}` };
    });
@@ -113,10 +118,10 @@ diff -ru orig/src/install/adapters/index.ts src/src/install/adapters/index.ts
    try {
      mkdirSync(dirname(statePath), { recursive: true });
      writeFileSync(statePath, `${JSON.stringify({ version: 1, adapters: report }, null, 2)}\n`, {
-@@ -881,6 +882,6 @@
-   uninstallDevinMcpConfig(env);
-   removeDevinUserHooks(env);
-   uninstallKiroUserConfigs(env);
+@@ -937,7 +938,7 @@ export function uninstallGlobalAdapters(env: NodeJS.ProcessEnv = process.env): A
+   } catch {
+     // Malformed or unreadable hooks config is left untouched.
+   }
 -  const statePath = join(userHome(env), '.concord', 'adapters.json');
 +  const statePath = join(userConcordDir(env), 'adapters.json');
    if (existsSync(statePath)) rmSync(statePath);
