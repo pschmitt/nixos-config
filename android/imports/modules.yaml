@@ -41,3 +41,12 @@ modules:
     name: "Zygisk Next"
     source: github
     repo: Dr-TSNG/ZygiskNext
+
+  # LSPosed successor (JingMatrix); runs on Zygisk Next above. Hosts the
+  # Xposed modules the devices declare with xposed: (Enable Screenshot).
+  # Two release assets (Debug/Release); asset: picks Release.
+  - id: zygisk_vector
+    name: "Vector"
+    source: github
+    repo: JingMatrix/Vector
+    asset: 'Release\.zip$'

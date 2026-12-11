@@ -74,21 +74,11 @@ apps:
     asset: '^stricknani-.*-app-arm64-v8a-release\.apk$'
 
   # Lets screenshots and screen recordings capture FLAG_SECURE windows in
-  # every app. An LSPosed module: needs Vector below, which declaroid
-  # enables with the System Framework and System UI scopes.
+  # every app. An LSPosed module: needs Vector (imports/modules.yaml), which
+  # declaroid enables with the System Framework and System UI scopes.
   - name: "Enable Screenshot"
     pkg: io.github.lsposed.disableflagsecure
     store: github
     repo: LSPosed/DisableFlagSecure
     xposed:
       scope: [system, com.android.systemui]
-
-modules:
-  # LSPosed successor (JingMatrix); runs on Zygisk Next from
-  # imports/modules.yaml. Two release assets (Debug/Release); asset: picks
-  # Release.
-  - id: zygisk_vector
-    name: "Vector"
-    source: github
-    repo: JingMatrix/Vector
-    asset: 'Release\.zip$'

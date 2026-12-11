@@ -372,6 +372,12 @@
       "store": "fdroid",
       "url": "https://f-droid.org/repo/io.github.hddq.restoid_342.apk"
     },
+    "io.github.lsposed.disableflagsecure": {
+      "sha256": "dcf2006ad130ed58e97cc2bc506e9548044349ebd651c07c7646dd51acb4e852",
+      "store": "github",
+      "url": "https://github.com/LSPosed/DisableFlagSecure/releases/download/v5.0.1/app-release.apk",
+      "version": "v5.0.1"
+    },
     "io.homeassistant.companion.android": {
       "arch": "arm64",
       "hash": "sha256-znffQijYUI5ZF3tHlZ29iPcLGcsKqZJIzO33UZ9zvRI=",

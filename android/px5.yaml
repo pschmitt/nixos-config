@@ -75,3 +75,13 @@ apps:
   # Misc
   - name: "heat it"
     pkg:  de.ka.kamedi.heat_it
+
+  # Lets screenshots and screen recordings capture FLAG_SECURE windows in
+  # every app. An LSPosed module: needs Vector (imports/modules.yaml), which
+  # declaroid enables with the System Framework and System UI scopes.
+  - name: "Enable Screenshot"
+    pkg: io.github.lsposed.disableflagsecure
+    store: github
+    repo: LSPosed/DisableFlagSecure
+    xposed:
+      scope: [system, com.android.systemui]
