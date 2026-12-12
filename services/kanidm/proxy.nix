@@ -107,6 +107,15 @@ let
     locations = {
       "/oauth2/".proxyPass = config.services.oauth2-proxy.httpAddress;
       "= /icon.svg".alias = icon;
+      # auth_request takes no query string: add the group in proxy_pass.
+      "= /internal/portal-auth" = {
+        proxyPass = "${config.services.oauth2-proxy.httpAddress}/oauth2/auth?allowed_groups=admins";
+        extraConfig = ''
+          internal;
+          proxy_pass_request_body off;
+          proxy_set_header Content-Length "";
+        '';
+      };
       # The list names internal services, so it needs a signed-in user. A
       # server without gated sites of its own (the standby) sends people to
       # Kanidm's app list instead.
@@ -117,7 +126,7 @@ let
           ''
             # Like the gated sites it lists, the portal is for admins only;
             # anyone else gets Kanidm's list of the apps they may use.
-            auth_request /oauth2/auth?allowed_groups=admins;
+            auth_request /internal/portal-auth;
             error_page 401 =302 /oauth2/start?rd=${origin}/;
             error_page 403 =302 ${config.services.kanidm.server.settings.origin}/ui/apps;
             # A URI ending in "/" goes through the index module, so serve the
