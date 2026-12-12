@@ -113,15 +113,19 @@ let
         hash = "sha256-iO4OxeaxypcXcuCQQpcljjHb+qXdPVQK7vwgCas3t/0=";
       };
     };
-    # The nginx SSO gate (proxy.nix); its landing page lists the gated sites.
+    # oauth2-proxy, the nginx SSO gate (proxy.nix); its landing page lists the
+    # gated sites.
     nginx-proxy = {
-      displayName = "Protected apps";
+      displayName = "oauth2-proxy";
       landing = "https://sso.${config.domains.main}";
       callback = "/oauth2/callback";
       secret = "kanidm/proxy-client-secret";
       pkce = true;
       groupScope = "groups_name";
-      icon = ./protected-apps.svg;
+      icon = {
+        url = "https://raw.githubusercontent.com/oauth2-proxy/oauth2-proxy/v7.15.6/docs/static/img/logos/OAuth2_Proxy_icon.svg";
+        hash = "sha256-7d14/2OgFEcZxC0DKJdvwgmfynv5BTj8wOBhYwpcAWU=";
+      };
     };
     silo = {
       displayName = "Silo";
@@ -249,7 +253,7 @@ in
               redirect = client.landing + client.callback;
             in
             if client ? extraRedirects then [ redirect ] ++ client.extraRedirects else redirect;
-          imageFile = if builtins.isAttrs client.icon then pkgs.fetchurl client.icon else client.icon;
+          imageFile = pkgs.fetchurl client.icon;
           public = client.public or false;
           allowInsecureClientDisablePkce = !client.pkce;
           preferShortUsername = !(client.spnUsername or false);

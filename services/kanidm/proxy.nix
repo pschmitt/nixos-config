@@ -37,7 +37,7 @@ let
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Protected apps</title>
+      <title>oauth2-proxy: protected apps</title>
       <link rel="icon" href="/icon.svg">
       <style>
         :root { color-scheme: dark; }
@@ -70,7 +70,10 @@ let
     </html>
   '';
 
-  icon = ./protected-apps.svg;
+  icon = pkgs.fetchurl {
+    url = "https://raw.githubusercontent.com/oauth2-proxy/oauth2-proxy/v7.15.6/docs/static/img/logos/OAuth2_Proxy_icon.svg";
+    hash = "sha256-7d14/2OgFEcZxC0DKJdvwgmfynv5BTj8wOBhYwpcAWU=";
+  };
 
   gateway = {
     extraConfig = "access_log off;";
