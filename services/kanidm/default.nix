@@ -6,20 +6,6 @@
 }:
 let
   clients = {
-    hermes = {
-      displayName = "Hermes";
-      landing = "https://hermes.${config.domains.main}";
-      callback = "/auth/callback";
-      public = true;
-      pkce = true;
-      accessGroup = "hermes-access";
-      # Hermes keeps receiving the full SPN (user@id.brkn.lol) as username.
-      spnUsername = true;
-      icon = {
-        url = "https://raw.githubusercontent.com/NousResearch/hermes-agent/0e8f424dc84a3403e8fff81c1d7e8a52c2fdc204/apps/docs/public/img/apple-touch-icon.png";
-        hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
-      };
-    };
     alles = {
       displayName = "Alles";
       landing = "https://alles.${config.domains.main}";
@@ -53,6 +39,20 @@ let
       icon = {
         url = "https://raw.githubusercontent.com/endurain-project/endurain/v0.21.2/frontend/public/apple-touch-icon.png";
         hash = "sha256-tNxm18ORWju8eGA3+kuqwp+mX1AkVmDzr1ySleIdCbM=";
+      };
+    };
+    hermes = {
+      displayName = "Hermes";
+      landing = "https://hermes.${config.domains.main}";
+      callback = "/auth/callback";
+      public = true;
+      pkce = true;
+      accessGroup = "hermes-access";
+      # Hermes keeps receiving the full SPN (user@id.brkn.lol) as username.
+      spnUsername = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/NousResearch/hermes-agent/0e8f424dc84a3403e8fff81c1d7e8a52c2fdc204/apps/docs/public/img/apple-touch-icon.png";
+        hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
       };
     };
     nextcloud = {
