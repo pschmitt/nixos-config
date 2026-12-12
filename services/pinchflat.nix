@@ -57,7 +57,6 @@ in
       sso = {
         enable = true;
         provider = "kanidm";
-        kanidmMeshBypass = true;
       };
       locations."/" = {
         proxyPass = "http://127.0.0.1:${toString pinchflatPort}";

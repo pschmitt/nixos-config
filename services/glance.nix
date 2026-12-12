@@ -71,8 +71,7 @@ let
   glanceRestartingPage = ''<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Dashboard restarting</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#151519;color:#b8b8c0;font:14px system-ui,-apple-system,sans-serif">Dashboard restarting, retrying every 5s...</body>'';
 
   # Both the public and the mesh hostnames proxy the same way; they differ
-  # only in how they get their certificate, and in whether the SSO gate lets the
-  # request through (see kanidmMeshBypass).
+  # only in how they get their certificate.
   glanceVirtualHost = {
     forceSSL = true;
     sso = {
@@ -1280,9 +1279,5 @@ in
         };
       };
     };
-
-    # Require the SSO gate before proxying, matching the other private dashboards
-    # on this host (see services/hermes.nix).
-    services.sso.extraAuthenticatedDomains = [ glanceHost ];
   };
 }

@@ -1,6 +1,5 @@
 {
   imports = [
-    ./services/sso.nix
     ./services/crowdstrike.nix
     ./services/harmonia.nix
     ./services/home-assistant-sshfs.nix

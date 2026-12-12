@@ -16,7 +16,6 @@
 }:
 let
   inherit (lib)
-    concatStringsSep
     literalExpression
     mkBefore
     mkDefault
@@ -28,10 +27,7 @@ let
     ;
 
   cfg = config.services.nginx.sso;
-  ssoPolicy = config.services.sso;
-  inherit (config.domains) main mesh;
   kanidmProxy = "sso.${config.domains.main}";
-  trustedNetworks = import ../services/auth-proxy-trusted-networks.nix;
 
   kanidmLocationSnippet = ''
     auth_request /internal/kanidm/auth;
@@ -83,11 +79,6 @@ let
   kanidmServerSnippet = a: ''
     location = /internal/kanidm/auth {
       ${bypassSnippet a}
-      ${optionalString a.kanidmMeshBypass ''
-        if ($kanidm_mesh_client = "1") {
-          return 200;
-        }
-      ''}
       ${kanidmProxyHeaders}
       proxy_pass https://${kanidmProxy}/oauth2/auth${
         optionalString (a.kanidmGroup != null) "?allowed_groups=${a.kanidmGroup}"
@@ -117,18 +108,7 @@ let
     };
 
   vhostModule =
-    { name, config, ... }:
-    let
-      domain = if config.serverName != null then config.serverName else name;
-      # Same reach as the old network bypass: one label below the main
-      # domain, or any mesh name, minus domains that always need a login.
-      meshBypassDefault =
-        (
-          builtins.match "[^.]+\\.${lib.escapeRegex main}" domain != null
-          || lib.any (d: lib.hasSuffix ".${d}" domain) mesh
-        )
-        && !(lib.elem domain ssoPolicy.extraAuthenticatedDomains);
-    in
+    { config, ... }:
     {
       options = {
         sso = {
@@ -137,12 +117,6 @@ let
             type = types.enum [ "kanidm" ];
             default = "kanidm";
             description = "Identity provider for this virtual host's auth_request gate.";
-          };
-          kanidmMeshBypass = mkOption {
-            type = types.bool;
-            default = meshBypassDefault;
-            defaultText = literalExpression "true for one-label main-domain and mesh names not listed in services.sso.extraAuthenticatedDomains";
-            description = "Skip the Kanidm gate for clients on the trusted mesh and local networks.";
           };
           kanidmGroup = mkOption {
             type = types.nullOr (types.strMatching "[a-zA-Z0-9._-]+");
@@ -208,18 +182,6 @@ let
     };
 in
 {
-  config.services.nginx.appendHttpConfig =
-    mkIf
-      (lib.any (vhost: vhost.sso.enable && vhost.sso.provider == "kanidm" && vhost.sso.kanidmMeshBypass) (
-        builtins.attrValues config.services.nginx.virtualHosts
-      ))
-      ''
-        geo $kanidm_mesh_client {
-          default 0;
-          ${concatStringsSep "\n" (map (network: "${network} 1;") trustedNetworks)}
-        }
-      '';
-
   options.services.nginx = {
     virtualHosts = mkOption {
       type = types.attrsOf (types.submodule vhostModule);
