@@ -22,10 +22,11 @@ let
     audiobookshelf = {
       displayName = "Audiobookshelf";
       landing = "https://abs.${config.domains.main}";
-      callback = "/auth/openid/callback";
+      # ABS is served under /audiobookshelf/ (its router base path).
+      callback = "/audiobookshelf/auth/openid/callback";
       # The app (Android/iOS) signs in through its own redirects.
       extraRedirects = [
-        "https://abs.${config.domains.main}/auth/openid/mobile-redirect"
+        "https://abs.${config.domains.main}/audiobookshelf/auth/openid/mobile-redirect"
         "audiobookshelf://oauth"
       ];
       secret = "kanidm/audiobookshelf-client-secret";
