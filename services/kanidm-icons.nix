@@ -2,9 +2,17 @@
 let
   # Pin the upstream artwork independently of the running applications.
   icons = {
+    alles = {
+      url = "https://raw.githubusercontent.com/pschmitt/alles/56fe468a4089c8aeb11130982e5d857ca879c003/web/icons/apple-touch-icon.png";
+      hash = "sha256-6bomrUI0RyCM8ZsSOBSoy0uQvo4JUow0WffDyGv8L1I=";
+    };
     dawarich = {
       url = "https://raw.githubusercontent.com/Freika/dawarich/32ee5dbf06ceb401ad49b1b0854f6cf0d7e56165/app/assets/images/favicon/apple-touch-icon.png";
       hash = "sha256-cFrrjmmZ6ayy3/MrlL9k/HHWHH3xiIOya5rWkwIH26E=";
+    };
+    endurain = {
+      url = "https://raw.githubusercontent.com/endurain-project/endurain/v0.21.2/frontend/public/apple-touch-icon.png";
+      hash = "sha256-tNxm18ORWju8eGA3+kuqwp+mX1AkVmDzr1ySleIdCbM=";
     };
     filebrowser-quantum = {
       url = "https://raw.githubusercontent.com/gtsteffaniak/filebrowser/27e618070dea6984690833905e7b35188b5309d7/frontend/public/img/icons/favicon.svg";
@@ -13,6 +21,10 @@ let
     hermes = {
       url = "https://raw.githubusercontent.com/NousResearch/hermes-agent/0e8f424dc84a3403e8fff81c1d7e8a52c2fdc204/apps/docs/public/img/apple-touch-icon.png";
       hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
+    };
+    nextcloud = {
+      url = "https://raw.githubusercontent.com/nextcloud/server/v35.0.3/core/img/logo/logo.svg";
+      hash = "sha256-e3YiiNW3v01dP9g8XKrBeS3FJfGqtLcJaMufuaEThn8=";
     };
     opentodo = {
       url = "https://raw.githubusercontent.com/OpenTodoApp/OpenTodo/d7d46dcfac423f43acce8ed7cc0421d5f45e7d15/web/public/favicon.svg";
