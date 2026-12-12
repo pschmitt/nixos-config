@@ -1,0 +1,79 @@
+{ config, pkgs, ... }:
+let
+  host = "id.${config.domains.main}";
+  origin = "https://${host}";
+  listen = "127.0.0.1:8443";
+  certificate = config.security.acme.certs.${host};
+  hermesUrl = "https://hermes.${config.domains.main}";
+in
+{
+  services.kanidm = {
+    package = pkgs.kanidm_1_12;
+    server = {
+      enable = true;
+      settings = {
+        domain = host;
+        inherit origin;
+        bindaddress = listen;
+        tls_chain = "${certificate.directory}/fullchain.pem";
+        tls_key = "${certificate.directory}/key.pem";
+        http_client_address_info.x-forward-for = [ "127.0.0.1" ];
+        online_backup.versions = 7;
+      };
+    };
+    client = {
+      enable = true;
+      settings.uri = origin;
+    };
+    provision = {
+      enable = true;
+      persons.${config.mainUser.username} = {
+        displayName = config.mainUser.fullName;
+        mailAddresses = [ config.mainUser.email.personal ];
+      };
+      groups.hermes-access.members = [ config.mainUser.username ];
+      systems.oauth2.hermes = {
+        displayName = "Hermes";
+        public = true;
+        originUrl = "${hermesUrl}/auth/callback";
+        originLanding = hermesUrl;
+        scopeMaps.hermes-access = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
+    };
+  };
+
+  security.acme.certs.${host} = {
+    group = "kanidm-tls";
+    reloadServices = [ "kanidm.service" ];
+  };
+  users.groups.kanidm-tls = { };
+  systemd.services.nginx.serviceConfig.SupplementaryGroups = [ certificate.group ];
+  systemd.services.kanidm = {
+    after = [ "acme-${host}.service" ];
+    wants = [ "acme-${host}.service" ];
+    serviceConfig.SupplementaryGroups = [ certificate.group ];
+  };
+
+  services.nginx.virtualHosts.${host} = {
+    enableACME = true;
+    forceSSL = true;
+    locations."/" = {
+      proxyPass = "https://${listen}";
+      recommendedProxySettings = false;
+      extraConfig = ''
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_ssl_name ${host};
+        proxy_ssl_server_name on;
+        proxy_ssl_trusted_certificate ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+      '';
+    };
+  };
+}
