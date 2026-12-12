@@ -8,6 +8,8 @@ let
   host = "sso.${config.domains.main}";
   origin = "https://${host}";
   secret = name: config.sops.secrets."kanidm/${name}".path;
+  kanidmHost = config.services.kanidm.server.settings.domain;
+  inherit (config.services.kanidm.ingress) backendPort;
 
   # Virtual hosts on this server that sign in through this proxy.
   protectedApps = lib.sort (a: b: a.name < b.name) (
@@ -68,30 +70,33 @@ let
     </html>
   '';
 
-  icon = pkgs.writeText "protected-apps.svg" ''
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-      <rect width="128" height="128" rx="28" fill="#3b4ba8"/>
-      <g fill="#ffffff">
-        <rect x="28" y="28" width="30" height="30" rx="7"/>
-        <rect x="70" y="28" width="30" height="30" rx="7"/>
-        <rect x="28" y="70" width="30" height="30" rx="7"/>
-      </g>
-      <path d="M85 68l15 6v10c0 9-6.5 15.5-15 18-8.5-2.5-15-9-15-18V74z" fill="#ffd166"/>
-    </svg>
-  '';
+  icon = ./protected-apps.svg;
+
+  gateway = {
+    extraConfig = "access_log off;";
+    locations = {
+      "/oauth2/".proxyPass = config.services.oauth2-proxy.httpAddress;
+      "= /icon.svg".alias = icon;
+      # The list names internal services, so it needs a signed-in user. A
+      # server without gated sites of its own (the standby) sends people to
+      # Kanidm's app list instead.
+      "= /".extraConfig =
+        if protectedApps == [ ] then
+          "return 302 ${config.services.kanidm.server.settings.origin}/ui/apps;"
+        else
+          ''
+            auth_request /oauth2/auth;
+            error_page 401 =302 /oauth2/start?rd=${origin}/;
+            default_type text/html;
+            alias ${portal};
+          '';
+    };
+  };
 in
 {
   sops.secrets = {
     "kanidm/proxy-client-secret" = config.sops.mkHostSecret { };
     "kanidm/proxy-cookie-secret" = config.sops.mkHostSecret { };
-  };
-
-  sops.templates."kanidm/nginx-proxy-secret" = {
-    content = config.sops.placeholder."kanidm/proxy-client-secret";
-    owner = "kanidm";
-    group = "kanidm";
-    mode = "0400";
-    restartUnits = [ "kanidm.service" ];
   };
 
   systemd.services.oauth2-proxy = {
@@ -100,23 +105,6 @@ in
   };
 
   services = {
-    # Owner-only sites behind the gate (authelia.kanidmGroup).
-    kanidm.provision.groups.sso-admins.members = [ config.mainUser.username ];
-    kanidm.provision.systems.oauth2.nginx-proxy = {
-      displayName = "Protected apps";
-      imageFile = icon;
-      originLanding = origin;
-      originUrl = "${origin}/oauth2/callback";
-      basicSecretFile = config.sops.templates."kanidm/nginx-proxy-secret".path;
-      preferShortUsername = true;
-      scopeMaps.idm_all_persons = [
-        "openid"
-        "profile"
-        "email"
-        "groups_name"
-      ];
-    };
-
     oauth2-proxy = {
       enable = true;
       provider = "oidc";
@@ -146,27 +134,42 @@ in
       };
     };
 
-    # Authelia's old address: old bookmarks and links land on Kanidm.
-    nginx.virtualHosts."auth.${config.domains.main}" = {
-      enableACME = true;
-      forceSSL = true;
-      locations."/".return = "301 ${config.services.kanidm.server.settings.origin}/";
-    };
-
-    nginx.virtualHosts.${host} = {
-      useACMEHost = "wildcard.${config.domains.main}";
-      forceSSL = true;
-      extraConfig = "access_log off;";
-      locations = {
-        "/oauth2/".proxyPass = config.services.oauth2-proxy.httpAddress;
-        # The list names internal services, so it needs a signed-in user.
-        "= /".extraConfig = ''
-          auth_request /oauth2/auth;
-          error_page 401 =302 /oauth2/start?rd=${origin}/;
-          default_type text/html;
-          alias ${portal};
+    nginx.virtualHosts = {
+      ${host} = gateway // {
+        enableACME = true;
+        forceSSL = true;
+      };
+    }
+    // lib.optionalAttrs (backendPort != null) {
+      # The load balancer forwards TLS by SNI to this port on both servers.
+      sso-load-balancer = gateway // {
+        serverName = host;
+        useACMEHost = host;
+        onlySSL = true;
+        listen = [
+          {
+            addr = "0.0.0.0";
+            port = backendPort;
+            ssl = true;
+          }
+        ];
+      };
+      # The load balancer's health check (no SNI) lands on Kanidm's backend
+      # vhost: fail it when this gateway is down too, so both fail over.
+      kanidm-load-balancer.locations."= /status" = {
+        proxyPass = "https://${config.services.kanidm.server.settings.bindaddress}";
+        recommendedProxySettings = false;
+        extraConfig = ''
+          auth_request /internal/gateway-ping;
+          proxy_set_header Host ${kanidmHost};
+          proxy_ssl_name ${kanidmHost};
+          proxy_ssl_server_name on;
         '';
-        "= /icon.svg".alias = icon;
+      };
+      kanidm-load-balancer.locations."= /internal/gateway-ping" = {
+        proxyPass = "${config.services.oauth2-proxy.httpAddress}/ping";
+        recommendedProxySettings = false;
+        extraConfig = "internal;";
       };
     };
   };

@@ -113,6 +113,16 @@ let
         hash = "sha256-iO4OxeaxypcXcuCQQpcljjHb+qXdPVQK7vwgCas3t/0=";
       };
     };
+    # The nginx SSO gate (proxy.nix); its landing page lists the gated sites.
+    nginx-proxy = {
+      displayName = "Protected apps";
+      landing = "https://sso.${config.domains.main}";
+      callback = "/oauth2/callback";
+      secret = "kanidm/proxy-client-secret";
+      pkce = true;
+      groupScope = "groups_name";
+      icon = ./protected-apps.svg;
+    };
     silo = {
       displayName = "Silo";
       landing = "https://silo.${config.domains.main}";
@@ -206,6 +216,13 @@ in
       };
     };
 
+  # Authelia's old address: old bookmarks and links land on Kanidm.
+  services.nginx.virtualHosts."auth.${config.domains.main}" = {
+    enableACME = true;
+    forceSSL = true;
+    locations."/".return = "301 ${config.services.kanidm.server.settings.origin}/";
+  };
+
   services.kanidm = {
     package = pkgs.kanidm_1_12.withSecretProvisioning;
     provision = {
@@ -219,6 +236,8 @@ in
         circus-admin.members = [ config.mainUser.username ];
         hermes-access.members = [ config.mainUser.username ];
         monarch-admin.members = [ config.mainUser.username ];
+        # Owner-only sites behind the nginx gate (authelia.kanidmGroup).
+        sso-admins.members = [ config.mainUser.username ];
       };
       systems.oauth2 = lib.mapAttrs (
         name: client:
@@ -230,7 +249,7 @@ in
               redirect = client.landing + client.callback;
             in
             if client ? extraRedirects then [ redirect ] ++ client.extraRedirects else redirect;
-          imageFile = pkgs.fetchurl client.icon;
+          imageFile = if builtins.isAttrs client.icon then pkgs.fetchurl client.icon else client.icon;
           public = client.public or false;
           allowInsecureClientDisablePkce = !client.pkce;
           preferShortUsername = !(client.spnUsername or false);
