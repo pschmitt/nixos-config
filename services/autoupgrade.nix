@@ -1,4 +1,5 @@
-_: {
+{ lib, ... }:
+{
   # https://search.nixos.org/options?channel=unstable&type=options&query=system.autoUpgrade
   system.autoUpgrade = {
     enable = true;
@@ -11,9 +12,9 @@ _: {
       "--fallback"
     ];
 
-    dates = "02:30";
-    randomizedDelaySec = "7200";
-    fixedRandomDelay = true;
+    dates = lib.mkDefault "02:30";
+    randomizedDelaySec = lib.mkDefault "7200";
+    fixedRandomDelay = lib.mkDefault true;
 
     allowReboot = false;
     rebootWindow = {

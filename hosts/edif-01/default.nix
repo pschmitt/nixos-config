@@ -15,6 +15,14 @@
   # The image module leaves the name to the metadata service; pin it.
   networking.hostName = lib.mkForce "edif-01";
 
+  # edif-01 and edif-02 share wiit-edge-002's egress proxy (a vLLM image
+  # is ~26 GB): fixed slots three hours apart, no random delay. edif-02 05:00,
+  # edif-03 (own proxy) 03:30.
+  system.autoUpgrade = {
+    dates = "02:00";
+    randomizedDelaySec = "0";
+  };
+
   # The guest boots in BIOS mode. Disko provides a BIOS boot partition and
   # a separate /boot filesystem; install GRUB on the root disk.
   hardware.biosBoot = true;

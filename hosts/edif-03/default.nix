@@ -17,6 +17,13 @@
   # The image module leaves the name to the metadata service; pin it.
   networking.hostName = lib.mkForce "edif-03";
 
+  # Own egress proxy (wiit-edge-001); a fixed slot between edif-01 (02:00)
+  # and edif-02 (05:00).
+  system.autoUpgrade = {
+    dates = "03:30";
+    randomizedDelaySec = "0";
+  };
+
   # The guest boots in BIOS mode. Disko provides a BIOS boot partition and
   # a separate /boot filesystem; install GRUB on the root disk.
   hardware.biosBoot = true;
