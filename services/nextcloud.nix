@@ -198,8 +198,8 @@ in
         after = [ "mnt-data.mount" ];
       })
     // {
-      # Each provider uses the same UID mapping so existing accounts keep
-      # their files and shares during the migration.
+      # Maps accounts by preferred_username (no unique UID), so the existing
+      # Database-backend accounts keep their files and shares.
       nextcloud-oidc-provider = {
         description = "Configure OIDC providers for Nextcloud";
         wantedBy = [ "multi-user.target" ];
@@ -215,17 +215,6 @@ in
           User = "nextcloud";
         };
         script = ''
-          ${config.services.nextcloud.occ}/bin/nextcloud-occ user_oidc:provider Authelia \
-            --clientid=nextcloud \
-            --clientsecret="$(< ${config.sops.secrets."nextcloud/oidc-client-secret".path})" \
-            --discoveryuri=https://auth.${domain}/.well-known/openid-configuration \
-            --scope="openid email profile groups" \
-            --unique-uid=0 \
-            --mapping-uid=preferred_username \
-            --mapping-display-name=name \
-            --mapping-email=email \
-            --check-bearer=0 \
-            --send-id-token-hint=1
           ${config.services.nextcloud.occ}/bin/nextcloud-occ user_oidc:provider Kanidm \
             --clientid=nextcloud \
             --clientsecret="$(< ${config.sops.secrets."nextcloud/oidc-client-secret".path})" \
