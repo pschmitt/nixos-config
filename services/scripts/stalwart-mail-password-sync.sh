@@ -47,16 +47,27 @@ stalwart-cli query Account --fields id,name,domainId,@type --json |
   ' > "$work/accounts.json"
 
 # SMTP AUTH against the local submission listener. The login goes to curl in
-# a config file, never on the command line.
+# a config file, never on the command line. Prints "ok", "wrong" (the server
+# refused the login: curl exit 67) or "error" (anything else, e.g. a dropped
+# connection when Stalwart throttles many logins in a row; retried first).
 smtp_login() {
-  local address="$1"
+  local address="$1" attempt rc
   jq -r --arg a "$address" '
     def q: gsub("\\\\"; "\\\\") | gsub("\""; "\\\"");
     "user = \"" + ($a | q) + ":" + (.[$a] | q) + "\""
   ' "$work/passwords.json" > "$work/curlrc"
-  curl --silent --show-error --max-time 20 \
-    --url "smtp://${mail_host}:587" --resolve "${mail_host}:587:127.0.0.1" \
-    --ssl-reqd --request NOOP --config "$work/curlrc" > /dev/null 2>&1
+  for attempt in 1 2 3 4 5; do
+    rc=0
+    curl --silent --max-time 20 \
+      --url "smtp://${mail_host}:587" --resolve "${mail_host}:587:127.0.0.1" \
+      --ssl-reqd --request NOOP --config "$work/curlrc" > /dev/null 2>&1 || rc=$?
+    case "$rc" in
+      0) echo ok; return ;;
+      67) echo wrong; return ;;
+    esac
+    sleep $((attempt * 2))
+  done
+  echo error
 }
 
 failed=0
@@ -66,17 +77,24 @@ while IFS= read -r address; do
     echo "skip    $address (no such account)"
     continue
   fi
-  if smtp_login "$address"; then
-    echo "ok      $address"
-    continue
-  fi
+  case "$(smtp_login "$address")" in
+    ok)
+      echo "ok      $address"
+      continue
+      ;;
+    error)
+      echo "ERROR   $address (no answer from the SMTP listener, left alone)"
+      failed=1
+      continue
+      ;;
+  esac
   if ((dry_run)); then
     echo "differs $address"
     continue
   fi
   jq --arg a "$address" '{"credentials/0/secret": .[$a]}' "$work/passwords.json" |
     stalwart-cli update Account "$id" --stdin > /dev/null
-  if smtp_login "$address"; then
+  if [[ "$(smtp_login "$address")" == ok ]]; then
     echo "set     $address"
   else
     echo "FAILED  $address (set, but the login still fails)"
