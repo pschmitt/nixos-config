@@ -156,7 +156,24 @@ in
             proxy_send_timeout 60s;
           '';
         };
+        # The daemon checks the cluster secret or a token derived from it on
+        # every route (CDP sockets, API, peers), except the two pages that
+        # hand out its sign-in cookie: those stay behind the SSO gate.
         "/" = {
+          proxyPass = "http://127.0.0.1:3001";
+          proxyWebsockets = true;
+          recommendedProxySettings = true;
+          sso = false;
+          extraConfig = ''
+            proxy_read_timeout 3600s;
+            proxy_send_timeout 3600s;
+          '';
+        };
+        "= /" = {
+          proxyPass = "http://127.0.0.1:3001";
+          recommendedProxySettings = true;
+        };
+        "/handoff/" = {
           proxyPass = "http://127.0.0.1:3001";
           proxyWebsockets = true;
           recommendedProxySettings = true;
