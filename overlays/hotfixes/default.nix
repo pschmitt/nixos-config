@@ -9,6 +9,7 @@ let
     (import ./onnxruntime.nix { inherit prev; })
     (import ./redis-dawarich.nix { inherit prev; })
     (import ./segger-jlink.nix { inherit prev; })
+    (import ./shelfmark.nix { inherit final prev; })
     (import ./tmux.nix { inherit prev; })
   ];
 
