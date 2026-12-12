@@ -180,6 +180,7 @@ in
         kanidm-load-balancer = proxy // {
           serverName = host;
           useACMEHost = host;
+          onlySSL = true;
           listen = [
             {
               addr = "0.0.0.0";
