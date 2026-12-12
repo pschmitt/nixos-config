@@ -8,6 +8,13 @@
     wantedBy = [ "multi-user.target" ];
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
+    # rustdesk shells out to loginctl, ps etc. to find the active session.
+    path = with pkgs; [
+      coreutils
+      procps
+      systemd
+      util-linux
+    ];
     serviceConfig = {
       ExecStart = "${pkgs.rustdesk}/bin/rustdesk --service";
       Restart = "on-failure";
