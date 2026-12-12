@@ -37,6 +37,8 @@ let
   secretName = name: "kanidm/oauth2/${name}";
 in
 {
+  imports = [ ./kanidm-icons.nix ];
+
   sops.templates = lib.mapAttrs' (
     name: client:
     lib.nameValuePair (secretName name) {
