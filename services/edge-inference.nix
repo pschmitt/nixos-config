@@ -15,8 +15,8 @@ let
   cfg = config.services.edgeInference;
   inherit (lib) mkOption types;
 
-  stateDir = "/var/lib/local-coding";
-  etcDir = "/etc/local-coding";
+  stateDir = "/var/lib/edge-inference";
+  etcDir = "/etc/edge-inference";
 
   hf = pkgs.python3.withPackages (ps: [
     ps.huggingface-hub
@@ -181,9 +181,9 @@ in
     };
 
     runtimeFiles.declarative = lib.mkEnableOption ''
-      rendering the runtime files under /etc/local-coding from sops-nix
-      (`local-coding/vllm-api-key`, `local-coding/tunnel-key` and
-      `local-coding/monit-password` in the host's SOPS file) and the options
+      rendering the runtime files under /etc/edge-inference from sops-nix
+      (`edge-inference/vllm-api-key`, `edge-inference/tunnel-key` and
+      `edge-inference/monit-password` in the host's SOPS file) and the options
       above, instead of staging them by hand
     '';
 
@@ -239,7 +239,7 @@ in
       containers.containersConf.settings.engine.image_parallel_copies = 6;
       oci-containers = {
         backend = "podman";
-        containers.local-coding = {
+        containers.edge-inference = {
           ports = [ "127.0.0.1:8000:8000" ];
           volumes = [ "${stateDir}:/root/.cache/huggingface" ];
           environment = config.networking.proxy.envVars;
@@ -291,7 +291,7 @@ in
     };
 
     fileSystems.${stateDir} = {
-      device = "/dev/disk/by-label/local-coding";
+      device = "/dev/disk/by-label/edge-inference";
       fsType = "ext4";
       options = [
         "nofail"
@@ -360,34 +360,34 @@ in
             if status = 2 then alert
           '';
         };
-        podman-local-coding = unitCheck "podman-local-coding";
-        local-coding-tunnel = unitCheck "local-coding-tunnel";
+        podman-edge-inference = unitCheck "podman-edge-inference";
+        edge-inference-tunnel = unitCheck "edge-inference-tunnel";
       };
     };
 
     sops = lib.mkMerge [
       (lib.mkIf cfg.runtimeFiles.declarative {
         secrets = {
-          "local-coding/vllm-api-key" = config.sops.mkHostSecret { };
-          "local-coding/tunnel-key" = config.sops.mkHostSecret {
+          "edge-inference/vllm-api-key" = config.sops.mkHostSecret { };
+          "edge-inference/tunnel-key" = config.sops.mkHostSecret {
             path = "${etcDir}/tunnel-key";
             mode = "0400";
           };
-          "local-coding/monit-password" = config.sops.mkHostSecret { };
+          "edge-inference/monit-password" = config.sops.mkHostSecret { };
         };
         templates = {
-          "local-coding/vllm.env" = {
+          "edge-inference/vllm.env" = {
             path = "${etcDir}/vllm.env";
             mode = "0400";
             content = ''
-              VLLM_API_KEY=${config.sops.placeholder."local-coding/vllm-api-key"}
+              VLLM_API_KEY=${config.sops.placeholder."edge-inference/vllm-api-key"}
             '';
           };
-          "local-coding/monit-htpasswd" = {
+          "edge-inference/monit-htpasswd" = {
             path = "${etcDir}/monit-htpasswd";
             mode = "0400";
             content = ''
-              monit:${config.sops.placeholder."local-coding/monit-password"}
+              monit:${config.sops.placeholder."edge-inference/monit-password"}
             '';
           };
         };
@@ -396,7 +396,9 @@ in
       (lib.mkIf (cfg.mmonitHost != null) {
         secrets."monit/config/mmonit" = { };
         templates."edge-inference-mmonit" = {
-          content = config.sops.placeholder."monit/config/mmonit";
+          # The secret has no trailing newline; without one Monit cannot parse
+          # the line that follows the include.
+          content = config.sops.placeholder."monit/config/mmonit" + "\n";
           mode = "0400";
           reloadUnits = [ "monit.service" ];
         };
@@ -404,7 +406,7 @@ in
     ];
 
     environment.etc = {
-      "local-coding/ssh_config".text = ''
+      "edge-inference/ssh_config".text = ''
         Host *
           BatchMode yes
           ExitOnForwardFailure yes
@@ -417,10 +419,10 @@ in
       '';
     }
     // lib.optionalAttrs cfg.runtimeFiles.declarative {
-      "local-coding/tunnel.env".text = ''
+      "edge-inference/tunnel.env".text = ''
         LOCAL_CODING_TUNNEL_DESTINATION=${cfg.tunnel.destination}
       '';
-      "local-coding/known-hosts".text = lib.concatLines cfg.tunnel.knownHosts;
+      "edge-inference/known-hosts".text = lib.concatLines cfg.tunnel.knownHosts;
     };
 
     systemd = {
@@ -440,7 +442,7 @@ in
 
         # Fetch the weights separately: a stalled stream through the egress
         # proxy would otherwise hang vLLM's startup without any retry.
-        local-coding-weights = {
+        edge-inference-weights = {
           description = "Download the local coding model weights";
           unitConfig = {
             ConditionPathIsMountPoint = stateDir;
@@ -464,8 +466,8 @@ in
           };
         };
 
-        podman-local-coding = {
-          requires = [ "local-coding-weights.service" ];
+        podman-edge-inference = {
+          requires = [ "edge-inference-weights.service" ];
           unitConfig = {
             ConditionPathIsMountPoint = stateDir;
             ConditionPathExists = "${etcDir}/vllm.env";
@@ -473,12 +475,12 @@ in
           };
           after = [
             "nvidia-container-toolkit-cdi-generator.service"
-            "local-coding-weights.service"
+            "edge-inference-weights.service"
           ];
           environment = config.networking.proxy.envVars;
         };
 
-        local-coding-tunnel = {
+        edge-inference-tunnel = {
           description = "Reverse SSH tunnel for the local coding API";
           wantedBy = [ "multi-user.target" ];
           wants = [ "network-online.target" ];
