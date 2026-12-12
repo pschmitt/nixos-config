@@ -12,8 +12,15 @@
   # lives in home-manager/gui/noctalia-shell.nix.
   home-manager.users.${config.mainUser.username}.programs.noctalia.enable = true;
 
+  # The vault's GPG keys as virtual OpenPGP smartcards: pcscd with
+  # vsmartcard's vpcd reader here, rbw-agent's cards and scdaemon reading
+  # cards through pcscd in Home Manager (rbw docs/gpg.md).
+  programs.rbw.gpgCard.enable = true;
+  home-manager.users.${config.mainUser.username}.programs.rbw.gpgCard.enable = true;
+
   imports = [
     inputs.hardware.nixosModules.common-pc-laptop
+    inputs.rbw.nixosModules.gpg-card
 
     ../../../services/bitwarden.nix
     ../../../services/kmscon.nix
