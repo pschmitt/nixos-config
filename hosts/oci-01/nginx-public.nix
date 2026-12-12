@@ -163,11 +163,6 @@ in
       extraDomainNames = lib.remove mailHost mailHosts;
       group = "nginx";
     };
-    "oci-01-pschmitt-dev" = {
-      domain = "pschmitt.dev";
-      extraDomainNames = [ "*.pschmitt.dev" ];
-      group = "nginx";
-    };
     "oci-01-schmi-tt" = {
       domain = "schmi.tt";
       extraDomainNames = [
@@ -259,36 +254,14 @@ in
     '';
 
     virtualHosts = {
-      "pschmitt.dev" = {
-        listen = lib.mkForce publicListen;
-        useACMEHost = "oci-01-pschmitt-dev";
-        forceSSL = true;
-      };
-      "p.schmi.tt" = {
-        listen = lib.mkForce publicListen;
-        useACMEHost = "oci-01-schmi-tt";
-        forceSSL = true;
-      };
-      "philipp.schmi.tt" = {
-        listen = lib.mkForce publicListen;
-        useACMEHost = "oci-01-schmi-tt";
-        forceSSL = true;
-      };
-      "github.pschmitt.dev" = {
-        listen = lib.mkForce publicListen;
-        useACMEHost = "oci-01-pschmitt-dev";
-        forceSSL = true;
-      };
-      "gh.pschmitt.dev" = {
-        listen = lib.mkForce publicListen;
-        useACMEHost = "oci-01-pschmitt-dev";
-        forceSSL = true;
-      };
-      "schmitt.co" = {
-        listen = lib.mkForce publicListen;
-        useACMEHost = "oci-01-schmitt-co";
-        forceSSL = true;
-      };
+      # services/static-sites.nix: :443 belongs to the stream proxy above.
+      "gh.pschmitt.dev".listen = lib.mkForce publicListen;
+      "github.pschmitt.dev".listen = lib.mkForce publicListen;
+      "p.${mainDomain}".listen = lib.mkForce publicListen;
+      "p.schmi.tt".listen = lib.mkForce publicListen;
+      "philipp.schmi.tt".listen = lib.mkForce publicListen;
+      "pschmitt.dev".listen = lib.mkForce publicListen;
+      "schmitt.co".listen = lib.mkForce publicListen;
 
       "${healthchecksHost}" = {
         listen = lib.mkForce publicListen;

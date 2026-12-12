@@ -179,6 +179,8 @@ in
       // lib.optionalAttrs (cfg.ingress.backendPort != null) {
         kanidm-load-balancer = proxy // {
           serverName = host;
+          # The load balancer's health check sends no SNI or Host header.
+          default = true;
           useACMEHost = host;
           onlySSL = true;
           listen = [

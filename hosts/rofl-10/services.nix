@@ -48,6 +48,7 @@ in
     ../../services/rclone-bisync.nix
     ../../services/restic-remote.nix
     ../../services/searxng.nix
+    ../../services/static-sites.nix
     ../../services/stricknani.nix
     ../../services/tagesschau.nix
     ../../services/taskwarrior
@@ -70,6 +71,7 @@ in
       defaultEnableACMEForDefaultHosts = false;
       defaultUseACMEHostForDefaultHosts = wildcardCert;
     };
+    static-sites.loadBalancerPort = config.services.kanidm.ingress.backendPort;
     kanidm = {
       ingress.backendPort = 9443;
       replicationPeer = {

@@ -1,8 +1,6 @@
 {
   config,
   lib,
-  inputs,
-  pkgs,
   ...
 }:
 
@@ -95,14 +93,6 @@ lib.mkMerge [
               rewrite ^ /internal/kanidm/sign-in? last;
             '';
 
-          };
-        };
-
-        "p.${config.domains.main}" = {
-          enableACME = true;
-          forceSSL = true;
-          locations."/" = {
-            root = inputs.pschmitt-dev.packages.${pkgs.stdenv.hostPlatform.system}.default;
           };
         };
       })
