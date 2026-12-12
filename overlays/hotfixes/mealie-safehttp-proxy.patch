@@ -1,0 +1,15 @@
+--- a/mealie/pkgs/safehttp/transport.py
++++ b/mealie/pkgs/safehttp/transport.py
+@@ -186,6 +186,12 @@
+ 
+         super().__init__(**kwargs)
+ 
++        # Keep curl's ambient proxy settings from changing the validated route.
++        if kwargs.get("proxy") is None:
++            self._session.curl_options[CurlOpt.PROXY] = ""
++        else:
++            self._session.curl_options[CurlOpt.NOPROXY] = ""
++
+     def _validate(self, request: httpx.Request) -> list[str] | None:
+         """Validate the request target. Returns the curl RESOLVE pins, or None for an IP literal."""
+         # Force our timeout onto every request.

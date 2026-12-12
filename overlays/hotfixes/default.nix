@@ -6,6 +6,7 @@ let
     (import ./dawarich.nix { inherit prev; })
     (import ./home-assistant-cli.nix { inherit prev; })
     (import ./matrix-synapse.nix { inherit final prev; })
+    (import ./mealie.nix { inherit final prev; })
     (import ./onnxruntime.nix { inherit prev; })
     (import ./redis-dawarich.nix { inherit prev; })
     (import ./segger-jlink.nix { inherit prev; })
