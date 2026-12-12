@@ -1118,6 +1118,14 @@
                 system = "x86_64-linux";
                 deviceType = "server";
               };
+              edif-02 = {
+                system = "x86_64-linux";
+                deviceType = "server";
+              };
+              edif-03 = {
+                system = "x86_64-linux";
+                deviceType = "server";
+              };
               oci-03 = {
                 system = "aarch64-linux";
                 deviceType = "server";

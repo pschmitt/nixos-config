@@ -101,17 +101,10 @@ main() {
       ;;
   esac
 
-  if [[ ! -f "${private_root}/templates/tofu/${TEMPLATE_TYPE}/host.tf" ]]
-  then
-    echo "Error: No private Tofu template for '${TEMPLATE_TYPE}' under ${private_root}." >&2
-    return 1
-  fi
-
-  local TOFU_DIR="${private_root}/tofu"
   if [[ "$TEMPLATE_TYPE" == "edge-inference" ]]
   then
-    # Edge guests live in their own tofu root and have a private host module.
-    TOFU_DIR="${TOFU_DIR}/edge-inference"
+    # Edge guests are created outside of tofu (OpenStack project of the site)
+    # and installed in place; only the private host module is needed.
     local private_host="${private_root}/hosts/${NEW_HOSTNAME}.nix"
     if [[ ! -e "$private_host" ]]
     then
@@ -119,19 +112,26 @@ main() {
         > "$private_host"
       echo "Fill in the site values in $private_host"
     fi
+
+    echo "Config created for $NEW_HOSTNAME"
+    echo "Add it to hostConfigs in flake.nix and, once the guest has an address,"
+    echo "to the unlock controller in ${private_root}/services/edif-controller.nix."
+    return 0
   fi
 
+  if [[ ! -f "${private_root}/templates/tofu/${TEMPLATE_TYPE}/host.tf" ]]
+  then
+    echo "Error: No private Tofu template for '${TEMPLATE_TYPE}' under ${private_root}." >&2
+    return 1
+  fi
+
+  local TOFU_DIR="${private_root}/tofu"
   TOFU_CONF="${TOFU_DIR}/${NEW_HOSTNAME}.tf"
   sed "s#\${REPLACEME}#${NEW_HOSTNAME}#g" "${private_root}/templates/tofu/${TEMPLATE_TYPE}/host.tf" \
     > "$TOFU_CONF"
   tofu fmt "$TOFU_CONF"
 
   echo "Config created for $NEW_HOSTNAME"
-  if [[ "$TEMPLATE_TYPE" == "edge-inference" ]]
-  then
-    echo "Add it to hostConfigs in flake.nix, then follow tofu/edge-inference/README.md (Adding a guest)."
-    return 0
-  fi
   echo "To deploy, run this from ${private_root}:"
   echo "just tofu init && just tofu apply -target=module.nix-${NEW_HOSTNAME}"
 }

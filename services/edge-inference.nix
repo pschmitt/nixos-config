@@ -81,6 +81,49 @@ in
       description = "Number of GPUs the model is sharded over.";
     };
 
+    dtype = mkOption {
+      type = types.str;
+      default = "bfloat16";
+      description = "Activation data type passed to vLLM as --dtype.";
+    };
+
+    maxModelLen = mkOption {
+      type = types.ints.positive;
+      default = 131072;
+      description = ''
+        Context window passed as --max-model-len. OpenCode's system prompt and
+        tool definitions alone exceed 32K. The model's native window is 262K,
+        but the KV cache has to hold it: size it to the GPU memory left after
+        the weights.
+      '';
+    };
+
+    speculativeConfig = mkOption {
+      type = types.nullOr (types.attrsOf types.anything);
+      default = {
+        method = "mtp";
+        num_speculative_tokens = 2;
+      };
+      description = ''
+        Speculative decoding configuration, passed as JSON to
+        --speculative-config; null disables it. The default uses the
+        checkpoint's MTP head (on the dual A100 host one stream went from 39
+        to 91 tok/s, acceptance ~2.8 of 3). Do not raise
+        --max-num-batched-tokens to 16384: the extra activation memory leaves
+        too little KV cache for 128K.
+      '';
+    };
+
+    extraArgs = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [
+        "--gpu-memory-utilization"
+        "0.93"
+      ];
+      description = "Further vLLM arguments, appended to the command line.";
+    };
+
     egressProxy = mkOption {
       type = types.str;
       example = "proxy.example:3128";
@@ -159,12 +202,9 @@ in
             "--tensor-parallel-size"
             (toString cfg.tensorParallelSize)
             "--dtype"
-            "bfloat16"
-            # OpenCode's system prompt and tool definitions alone exceed
-            # 32K. The KV cache holds ~179K tokens; the model's native
-            # window is 262K.
+            cfg.dtype
             "--max-model-len"
-            "131072"
+            (toString cfg.maxModelLen)
             "--limit-mm-per-prompt"
             ''{"image":0,"video":0}''
             "--enable-auto-tool-choice"
@@ -172,16 +212,12 @@ in
             "qwen3_coder"
             "--reasoning-parser"
             "qwen3"
-            # The checkpoint ships an MTP head: speculative decoding with it
-            # took one stream from 39 to 91 tok/s (acceptance ~2.8 of 3).
-            # Do not raise --max-num-batched-tokens to 16384: the extra
-            # activation memory leaves too little KV cache for 128K.
+          ]
+          ++ lib.optionals (cfg.speculativeConfig != null) [
             "--speculative-config"
-            (builtins.toJSON {
-              method = "mtp";
-              num_speculative_tokens = 2;
-            })
-          ];
+            (builtins.toJSON cfg.speculativeConfig)
+          ]
+          ++ cfg.extraArgs;
         }
         // (
           if cfg.bakeVllmImage then
