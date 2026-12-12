@@ -100,6 +100,8 @@ in
   };
 
   services = {
+    # Owner-only sites behind the gate (authelia.kanidmGroup).
+    kanidm.provision.groups.sso-admins.members = [ config.mainUser.username ];
     kanidm.provision.systems.oauth2.nginx-proxy = {
       displayName = "Protected apps";
       imageFile = icon;
@@ -142,6 +144,13 @@ in
         skip-provider-button = true;
         whitelist-domain = [ ".${config.domains.main}" ];
       };
+    };
+
+    # Authelia's old address: old bookmarks and links land on Kanidm.
+    nginx.virtualHosts."auth.${config.domains.main}" = {
+      enableACME = true;
+      forceSSL = true;
+      locations."/".return = "301 ${config.services.kanidm.server.settings.origin}/";
     };
 
     nginx.virtualHosts.${host} = {

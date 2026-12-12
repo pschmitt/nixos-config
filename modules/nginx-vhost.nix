@@ -28,6 +28,8 @@ let
     ;
 
   cfg = config.services.nginx.authelia;
+  ssoPolicy = config.services.authelia;
+  inherit (config.domains) main mesh;
   kanidmProxy = "sso.${config.domains.main}";
   trustedNetworks = import ../services/auth-proxy-trusted-networks.nix;
 
@@ -188,7 +190,18 @@ let
     };
 
   vhostModule =
-    { config, ... }:
+    { name, config, ... }:
+    let
+      domain = if config.serverName != null then config.serverName else name;
+      # Same reach as Authelia's old network bypass: one label below the main
+      # domain, or any mesh name, minus domains that always need a login.
+      meshBypassDefault =
+        (
+          builtins.match "[^.]+\\.${lib.escapeRegex main}" domain != null
+          || lib.any (d: lib.hasSuffix ".${d}" domain) mesh
+        )
+        && !(lib.elem domain (ssoPolicy.extraTwoFactorDomains ++ ssoPolicy.extraAuthenticatedDomains));
+    in
     {
       options = {
         authelia = {
@@ -198,10 +211,15 @@ let
               "authelia"
               "kanidm"
             ];
-            default = "authelia";
+            default = "kanidm";
             description = "Identity provider for this virtual host's auth_request gate.";
           };
-          kanidmMeshBypass = mkEnableOption "Kanidm authentication bypass for trusted mesh sources";
+          kanidmMeshBypass = mkOption {
+            type = types.bool;
+            default = meshBypassDefault;
+            defaultText = literalExpression "true for one-label main-domain and mesh names not listed in services.authelia.extra{TwoFactor,Authenticated}Domains";
+            description = "Skip the Kanidm gate for clients on the trusted mesh and local networks.";
+          };
           kanidmGroup = mkOption {
             type = types.nullOr (types.strMatching "[a-zA-Z0-9._-]+");
             default = null;

@@ -40,12 +40,15 @@ let
   # for when the user is away from the mesh. The browser hosts (fnuc has no static
   # IP) are not exposed themselves: browser.<host>.${domain} (DNS records in
   # nixos-config-private's tofu) points at this host, which reaches them over the
-  # mesh. Protected end-to-end by Authelia two-factor authentication.
+  # mesh. Protected end-to-end by the Kanidm gate, owner only (sso-admins).
   vhost = host: {
     # Two labels deep: not covered by the *.${domain} wildcard cert.
     enableACME = true;
     forceSSL = true;
-    authelia.enable = true;
+    authelia = {
+      enable = true;
+      kanidmGroup = "sso-admins";
+    };
     locations = {
       "/" = proxyLocation host;
       "= /api/extension/config" = proxyLocation host // {
@@ -94,7 +97,10 @@ let
   };
   anyVhost = {
     forceSSL = true;
-    authelia.enable = true;
+    authelia = {
+      enable = true;
+      kanidmGroup = "sso-admins";
+    };
     locations = {
       "= /api/extension/config" = {
         proxyPass = "http://browser_daemon";
@@ -198,18 +204,4 @@ in
       };
   };
 
-  # Driving a logged-in browser is control-plane access: only the owner, with
-  # two factors. The built-in rules before these still let mesh/local clients
-  # through without a login, like every other service on this host.
-  services.authelia.extraAccessControlRules = [
-    {
-      policy = "two_factor";
-      domain = names;
-      subject = [ "user:pschmitt" ];
-    }
-    {
-      policy = "deny";
-      domain = names;
-    }
-  ];
 }
