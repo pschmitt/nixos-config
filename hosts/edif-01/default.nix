@@ -7,6 +7,7 @@
     "${modulesPath}/virtualisation/openstack-config.nix"
     ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/base
+    ../../services/autoupgrade.nix
     ../../services/edge-inference.nix
     ../../services/initrd-luks-ssh-unlock.nix
   ];

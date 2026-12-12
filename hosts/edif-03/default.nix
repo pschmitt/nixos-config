@@ -8,6 +8,7 @@
     "${modulesPath}/virtualisation/openstack-config.nix"
     ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/base
+    ../../services/autoupgrade.nix
     ../../services/edge-inference.nix
     ../../services/edge-inference/single-a100-40gb.nix
     ../../services/initrd-luks-ssh-unlock.nix
