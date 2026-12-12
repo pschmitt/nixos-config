@@ -31,7 +31,6 @@ lib.mkMerge [
           # Only /private/ is gated (by hand below); everything else is public.
           sso = {
             enable = true;
-            kanidmGroup = "sso-admins";
           };
           locations = {
             "/" = {

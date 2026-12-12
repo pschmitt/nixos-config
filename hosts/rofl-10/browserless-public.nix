@@ -47,7 +47,6 @@ let
     forceSSL = true;
     sso = {
       enable = true;
-      kanidmGroup = "sso-admins";
       displayName = "browser-daemon";
     };
     locations = {
@@ -100,7 +99,6 @@ let
     forceSSL = true;
     sso = {
       enable = true;
-      kanidmGroup = "sso-admins";
       displayName = "browser-daemon";
     };
     locations = {

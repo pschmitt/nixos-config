@@ -115,8 +115,11 @@ let
           "return 302 ${config.services.kanidm.server.settings.origin}/ui/apps;"
         else
           ''
-            auth_request /oauth2/auth;
+            # Like the gated sites it lists, the portal is for admins only;
+            # anyone else gets Kanidm's list of the apps they may use.
+            auth_request /oauth2/auth?allowed_groups=admins;
             error_page 401 =302 /oauth2/start?rd=${origin}/;
+            error_page 403 =302 ${config.services.kanidm.server.settings.origin}/ui/apps;
             # A URI ending in "/" goes through the index module, so serve the
             # file with try_files rather than an alias.
             root ${portal};

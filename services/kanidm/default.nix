@@ -22,6 +22,7 @@ let
     audiobookshelf = {
       displayName = "Audiobookshelf";
       landing = "https://abs.${config.domains.main}";
+      accessGroup = "media";
       # ABS is served under /audiobookshelf/ (its router base path).
       callback = "/audiobookshelf/auth/openid/callback";
       # The app (Android/iOS) signs in through its own redirects.
@@ -55,6 +56,7 @@ let
     dawarich = {
       displayName = "Dawarich";
       landing = "https://dawarich.${config.domains.main}";
+      accessGroup = "dawarich-users";
       callback = "/users/auth/openid_connect/callback";
       secret = "compose/dawarich/oidc-client-secret";
       pkce = false;
@@ -118,6 +120,7 @@ let
     nextcloud = {
       displayName = "Nextcloud";
       landing = "https://c.${config.domains.main}";
+      accessGroup = "nextcloud-users";
       callback = "/apps/user_oidc/code";
       secret = "nextcloud/oidc-client-secret";
       pkce = true;
@@ -132,6 +135,9 @@ let
     nginx-proxy = {
       displayName = "oauth2-proxy";
       landing = "https://sso.${config.domains.main}";
+      # Every person may sign in; each gated site checks its own group
+      # (sso.kanidmGroup).
+      accessGroup = "idm_all_persons";
       callback = "/oauth2/callback";
       secret = "kanidm/proxy-client-secret";
       pkce = true;
@@ -157,6 +163,7 @@ let
     stricknani = {
       displayName = "Stricknani";
       landing = "https://wolle.anika.blue";
+      accessGroup = "stricknani-users";
       # The provider id in the callback path is fixed to "authelia" in Stricknani.
       callback = "/api/v2/auth/oidc/callback/authelia";
       secret = "stricknani/oidc/clientSecret";
@@ -169,6 +176,7 @@ let
     trek = {
       displayName = "TREK";
       landing = "https://trek.${config.domains.main}";
+      accessGroup = "trek-users";
       callback = "/api/auth/oidc/callback";
       secret = "trek/oidc-client-secret";
       pkce = true;
@@ -227,7 +235,19 @@ in
             mailAddresses = [ config.sops.placeholder."kanidm/second-user-email" ];
           };
           # Merged with the groups below (member lists are appended).
-          groups.mealie-users.members = [ secondUser ];
+          groups =
+            lib.genAttrs
+              [
+                "dawarich-users"
+                "media"
+                "mealie-users"
+                "nextcloud-users"
+                "stricknani-users"
+                "trek-users"
+              ]
+              (_: {
+                members = [ secondUser ];
+              });
         };
         owner = "kanidm";
         group = "kanidm";
@@ -252,17 +272,29 @@ in
         displayName = config.mainUser.fullName;
         mailAddresses = [ config.mainUser.email.personal ];
       };
-      groups = {
-        # Administrators: apps that map an admin role from a group claim
-        # (Mealie's OIDC_ADMIN_GROUP).
-        admins.members = [ config.mainUser.username ];
-        circus-admin.members = [ config.mainUser.username ];
-        hermes-access.members = [ config.mainUser.username ];
-        mealie-users.members = [ config.mainUser.username ];
-        monarch-admin.members = [ config.mainUser.username ];
-        # Owner-only sites behind the nginx gate (sso.kanidmGroup).
-        sso-admins.members = [ config.mainUser.username ];
-      };
+      # Access is granted by group: a client without accessGroup and a gated
+      # site without sso.kanidmGroup are for admins only. Further members
+      # (other people) come from the private people.json above.
+      groups =
+        lib.genAttrs
+          [
+            # Owner only: the default for clients and gated sites, and the admin
+            # role for apps that map one from a group claim (Mealie).
+            "admins"
+            "circus-admin"
+            "dawarich-users"
+            "hermes-access"
+            # Media services for the household: Audiobookshelf, Seerr.
+            "media"
+            "mealie-users"
+            "monarch-admin"
+            "nextcloud-users"
+            "stricknani-users"
+            "trek-users"
+          ]
+          (_: {
+            members = [ config.mainUser.username ];
+          });
       systems.oauth2 = lib.mapAttrs (
         name: client:
         {
@@ -278,7 +310,7 @@ in
           allowInsecureClientDisablePkce = !client.pkce;
           preferShortUsername = !(client.spnUsername or false);
           enableLegacyCrypto = client.legacyCrypto or false;
-          scopeMaps.${client.accessGroup or "idm_all_persons"} = [
+          scopeMaps.${client.accessGroup or "admins"} = [
             "openid"
             "profile"
             "email"

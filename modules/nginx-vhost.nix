@@ -146,8 +146,12 @@ let
           };
           kanidmGroup = mkOption {
             type = types.nullOr (types.strMatching "[a-zA-Z0-9._-]+");
-            default = null;
-            description = "Kanidm group required on this virtual host.";
+            default = "admins";
+            description = ''
+              Kanidm group required on this virtual host. Defaults to the
+              owner-only `admins` group, so a new site is closed to everyone
+              else until it names a group; null admits every Kanidm person.
+            '';
           };
 
           displayName = mkOption {
