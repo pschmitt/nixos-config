@@ -6,16 +6,16 @@
 
 buildGoModule rec {
   pname = "playconsole-cli";
-  version = "0.5.18";
+  version = "0.5.20";
 
   src = fetchFromGitHub {
     owner = "AndroidPoet";
     repo = "playconsole-cli";
     rev = "v${version}";
-    hash = "sha256-1LpavJRoA7Cdi3AvGRSDIn6IMrqJw1hGtBqLJtRreIw=";
+    hash = "sha256-QhrdJ4cXZewc4j6GBEfpfmt2YTSFaTVEwo4en5+zho4=";
   };
 
-  vendorHash = "sha256-pJ1RHJmDJ2vSRv4Eq0GMQXYtkDUAmUDCELy2LvKnTCI=";
+  vendorHash = "sha256-oH/xfbGlqiHP/0a3DCM4CEUrcj/LZLB2treQrNVOQtM=";
 
   subPackages = [ "cmd/playconsole-cli" ];
 
