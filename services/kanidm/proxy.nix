@@ -171,6 +171,8 @@ in
       };
     };
 
+    ha-ingress.hostnames = lib.optional (backendPort != null) host;
+
     # Like Kanidm's own vhost: a standby without public ingress serves the
     # gateway on the load balancer port only.
     nginx.virtualHosts =

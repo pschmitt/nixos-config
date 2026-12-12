@@ -164,28 +164,32 @@ in
       '';
     };
 
-    services.nginx.virtualHosts =
-      lib.optionalAttrs cfg.ingress.public {
-        ${host} = proxy // {
-          enableACME = true;
-          forceSSL = true;
+    services = {
+      ha-ingress.hostnames = lib.optional (backendPort != null) host;
+
+      nginx.virtualHosts =
+        lib.optionalAttrs cfg.ingress.public {
+          ${host} = proxy // {
+            enableACME = true;
+            forceSSL = true;
+          };
+        }
+        // lib.optionalAttrs (backendPort != null) {
+          ha-ingress-kanidm = proxy // {
+            serverName = host;
+            # The load balancer's health check sends no SNI or Host header.
+            default = true;
+            useACMEHost = host;
+            onlySSL = true;
+            listen = [
+              {
+                addr = "0.0.0.0";
+                port = backendPort;
+                ssl = true;
+              }
+            ];
+          };
         };
-      }
-      // lib.optionalAttrs (backendPort != null) {
-        ha-ingress-kanidm = proxy // {
-          serverName = host;
-          # The load balancer's health check sends no SNI or Host header.
-          default = true;
-          useACMEHost = host;
-          onlySSL = true;
-          listen = [
-            {
-              addr = "0.0.0.0";
-              port = backendPort;
-              ssl = true;
-            }
-          ];
-        };
-      };
+    };
   };
 }

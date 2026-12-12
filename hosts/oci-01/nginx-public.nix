@@ -254,7 +254,10 @@ in
     '';
 
     virtualHosts = {
-      # services/static-sites.nix: :443 belongs to the stream proxy above.
+      # services/static-sites.nix, services/kanidm: :443 belongs to the stream
+      # proxy above.
+      "id.${mainDomain}".listen = lib.mkForce publicListen;
+      "sso.${mainDomain}".listen = lib.mkForce publicListen;
       "gh.pschmitt.dev".listen = lib.mkForce publicListen;
       "github.pschmitt.dev".listen = lib.mkForce publicListen;
       "p.${mainDomain}".listen = lib.mkForce publicListen;

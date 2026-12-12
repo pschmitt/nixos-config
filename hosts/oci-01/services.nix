@@ -5,6 +5,7 @@
     ../../services/turris-ssh-tunnel.nix
 
     ./bulwark.nix
+    ./ha-ingress.nix
     ./http-static.nix
     ./kanidm.nix
     ./mail-autoconfig.nix

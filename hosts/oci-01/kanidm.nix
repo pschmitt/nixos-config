@@ -7,8 +7,11 @@
 
   services.ha-ingress.backendPort = 9443;
 
+  # Serve the issuer locally too, so SSO here keeps working when the load
+  # balancer is gone and DNS points at this host (./ha-ingress.nix).
+  networking.hosts."127.0.0.1" = [ config.services.kanidm.server.settings.domain ];
+
   services.kanidm = {
-    ingress.public = false;
     replicationPeer = {
       origin = "repl://rofl-10.${config.domains.vpn}:8444";
       certificateSecret = "kanidm/replication-peer-certificate";
