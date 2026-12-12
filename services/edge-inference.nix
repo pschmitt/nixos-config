@@ -502,7 +502,11 @@ in
               # Monit, pulled by Monarch through the receiver
               "-R 127.0.0.1:${toString cfg.tunnel.monitPort}:127.0.0.1:2812"
               # M/Monit, which this Monit reports to (mmonitHost)
-              (lib.optionalString (cfg.mmonitHost != null) "-L 127.0.0.1:443:${cfg.mmonitHost}:443")
+              # on both loopbacks: the name also resolves to ::1 here, and Monit
+              # does not fall back to IPv4 after a refused connection
+              (lib.optionalString (
+                cfg.mmonitHost != null
+              ) "-L 127.0.0.1:443:${cfg.mmonitHost}:443 -L [::1]:443:${cfg.mmonitHost}:443")
               "\${LOCAL_CODING_TUNNEL_DESTINATION}"
             ];
             Restart = "always";
