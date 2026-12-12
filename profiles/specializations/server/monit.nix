@@ -157,15 +157,12 @@ in
   sops = {
     secrets = {
       "monit/config/httpd" = { };
-      "monit/config/mmonit" = { };
       "monarch/collector/password" = { };
     };
 
     templates.monitSecretConfig = {
       content = builtins.concatStringsSep "\n" [
-        # only include the mmonit config if this is not a cattle server
-        (lib.optionalString (!config.hardware.cattle) config.sops.placeholder."monit/config/mmonit")
-        # Monarch has no license to protect, so cattle servers report to it too
+        # Monarch (M/Monit is retired); every server reports to it
         "set mmonit https://monit:${
           config.sops.placeholder."monarch/collector/password"
         }@monarch.${config.domains.main}/collector"
@@ -185,8 +182,6 @@ in
   };
 
   services.monit = {
-    # monit runs on every server; cattle servers merely skip the M/Monit
-    # registration (see the sops template above) to stay off the license.
     enable = true;
     checks = builtins.listToAttrs filesystemChecks // {
       system = {

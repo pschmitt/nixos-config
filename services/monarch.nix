@@ -17,7 +17,7 @@ in
     "monarch/admin/email" = config.sops.mkHostSecret { };
     "monarch/oidc/client-secret" = config.sops.mkHostSecret { };
     "monarch/homeassistant/password" = config.sops.mkHostSecret { };
-    # shared: monit agents report with it (see monit/config/mmonit)
+    # shared: monit agents report with it (profiles/specializations/server/monit.nix)
     "monarch/collector/password" = { };
     # shared: monarchctl on the workstations and home servers uses it
     "monarch/cli/token" = { };
