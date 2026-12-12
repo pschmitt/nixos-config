@@ -20,7 +20,9 @@
       revision = lib.mkDefault "c3a462cc3d38cf351f3b26cbd763469eeb74ef81";
     };
     tensorParallelSize = lib.mkDefault 1;
-    maxModelLen = lib.mkDefault 98304;
+    maxModelLen = lib.mkDefault 131072;
+    # Trial: MTP drafts cost KV cache and weights this GPU cannot spare.
+    speculativeConfig = lib.mkDefault null;
     extraArgs = [
       "--gpu-memory-utilization"
       "0.96"
@@ -30,7 +32,7 @@
       # block; at 48K (bf16 KV cache) only 77 fit, below vLLM's default of 256, and CUDA
       # graph capture refused to start.
       "--max-num-seqs"
-      "64"
+      "16"
     ];
   };
 }
