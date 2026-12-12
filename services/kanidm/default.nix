@@ -5,8 +5,21 @@
   ...
 }:
 let
-  hermesUrl = "https://hermes.${config.domains.main}";
   clients = {
+    hermes = {
+      displayName = "Hermes";
+      landing = "https://hermes.${config.domains.main}";
+      callback = "/auth/callback";
+      public = true;
+      pkce = true;
+      accessGroup = "hermes-access";
+      # Hermes keeps receiving the full SPN (user@id.brkn.lol) as username.
+      spnUsername = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/NousResearch/hermes-agent/0e8f424dc84a3403e8fff81c1d7e8a52c2fdc204/apps/docs/public/img/apple-touch-icon.png";
+        hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
+      };
+    };
     alles = {
       displayName = "Alles";
       landing = "https://alles.${config.domains.main}";
@@ -100,7 +113,7 @@ in
         mode = "0400";
         restartUnits = [ "kanidm.service" ];
       }
-    ) clients
+    ) (lib.filterAttrs (_: client: client ? secret) clients)
     // {
       ${provisionedPeople} = {
         content = builtins.toJSON {
@@ -126,41 +139,28 @@ in
         mailAddresses = [ config.mainUser.email.personal ];
       };
       groups.hermes-access.members = [ config.mainUser.username ];
-      systems.oauth2 =
-        lib.mapAttrs (name: client: {
+      systems.oauth2 = lib.mapAttrs (
+        name: client:
+        {
           inherit (client) displayName;
           originLanding = client.landing;
           originUrl = client.landing + client.callback;
-          basicSecretFile = config.sops.templates.${secretName name}.path;
           imageFile = pkgs.fetchurl client.icon;
+          public = client.public or false;
           allowInsecureClientDisablePkce = !client.pkce;
-          preferShortUsername = true;
+          preferShortUsername = !(client.spnUsername or false);
           enableLegacyCrypto = client.legacyCrypto or false;
-          scopeMaps.idm_all_persons = [
+          scopeMaps.${client.accessGroup or "idm_all_persons"} = [
             "openid"
             "profile"
             "email"
           ]
           ++ lib.optional (client ? groupScope) client.groupScope;
-        }) clients
-        // {
-          hermes = {
-            displayName = "Hermes";
-            imageFile = pkgs.fetchurl {
-              url = "https://raw.githubusercontent.com/NousResearch/hermes-agent/0e8f424dc84a3403e8fff81c1d7e8a52c2fdc204/apps/docs/public/img/apple-touch-icon.png";
-              hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
-            };
-            public = true;
-            originUrl = "${hermesUrl}/auth/callback";
-            originLanding = hermesUrl;
-            scopeMaps.hermes-access = [
-              "openid"
-              "profile"
-              "email"
-            ];
-          };
-        };
+        }
+        // lib.optionalAttrs (client ? secret) {
+          basicSecretFile = config.sops.templates.${secretName name}.path;
+        }
+      ) clients;
     };
   };
-
 }
