@@ -61,6 +61,8 @@ in
   services.nginx.virtualHosts.${host} = {
     enableACME = true;
     forceSSL = true;
+    # Credential enrollment links carry a one-time token in the query string.
+    extraConfig = "access_log off;";
     locations."/" = {
       proxyPass = "https://${listen}";
       recommendedProxySettings = false;
