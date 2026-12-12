@@ -5,7 +5,9 @@
 # through Marlin kernels, activations stay in bf16. What is left of the 40 GiB
 # holds the KV cache. On hardware (2026-12-12) 0.93 of the GPU leaves 4.12 GiB
 # for it, while one 64K request needs 5.07 GiB (MTP drafts included, about
-# 81 KiB per token): vLLM refused to start. 48K needs 3.8 GiB. The 128K
+# 81 KiB per token): vLLM refused to start. 48K needs about 4 GiB; with the
+# CUDA graphs for 64 sequences only 3.35 GiB was left at 0.93, so vLLM gets
+# 0.96 of the GPU (nothing else runs on it). The 128K
 # window of the dual-GPU host does not fit; CLIProxyAPI therefore serves
 # these guests under their own model name with this window.
 { lib, ... }:
@@ -19,7 +21,7 @@
     maxModelLen = lib.mkDefault 49152;
     extraArgs = [
       "--gpu-memory-utilization"
-      "0.93"
+      "0.96"
       # Every running sequence needs one Mamba (linear attention) state
       # block; at 48K only 77 fit, below vLLM's default of 256, and CUDA
       # graph capture refused to start.
