@@ -10,13 +10,16 @@
 
   # Noctalia is the default Quickshell bar on all laptops; its configuration
   # lives in home-manager/gui/noctalia-shell.nix.
-  home-manager.users.${config.mainUser.username}.programs.noctalia.enable = true;
+  home-manager.users.${config.mainUser.username}.programs = {
+    noctalia.enable = true;
+    # rbw-agent's virtual OpenPGP cards, and scdaemon reading cards through
+    # pcscd (rbw docs/gpg.md).
+    rbw.gpgCard.enable = true;
+  };
 
   # The vault's GPG keys as virtual OpenPGP smartcards: pcscd with
-  # vsmartcard's vpcd reader here, rbw-agent's cards and scdaemon reading
-  # cards through pcscd in Home Manager (rbw docs/gpg.md).
+  # vsmartcard's vpcd reader.
   programs.rbw.gpgCard.enable = true;
-  home-manager.users.${config.mainUser.username}.programs.rbw.gpgCard.enable = true;
 
   imports = [
     inputs.hardware.nixosModules.common-pc-laptop
