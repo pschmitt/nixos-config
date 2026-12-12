@@ -64,6 +64,11 @@ in
               type = lib.types.str;
               description = "SOPS secret name for the peer's base64 replication certificate.";
             };
+            automaticRefresh = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = "Replace this server's database from the peer when they diverge. Set on one side only.";
+            };
           };
         }
       );
@@ -115,6 +120,10 @@ in
       lib.mkForce replicatedConfig.path
     );
 
+    sops.secrets = lib.optionalAttrs (peer != null) {
+      ${peer.certificateSecret} = config.sops.mkHostSecret { };
+    };
+
     sops.templates."kanidm/server.toml" = lib.mkIf (peer != null) {
       file = (pkgs.formats.toml { }).generate "kanidm-server.toml" (
         lib.converge (lib.filterAttrsRecursive (_: value: value != null)) (
@@ -124,6 +133,7 @@ in
               ${peer.origin} = {
                 type = "mutual-pull";
                 partner_cert = config.sops.placeholder.${peer.certificateSecret};
+                automatic_refresh = peer.automaticRefresh;
               };
             };
           }
@@ -135,26 +145,29 @@ in
       restartUnits = [ "kanidm.service" ];
     };
 
-    networking.nftables.tables.kanidm-replication = lib.mkIf (replication != null) {
-      family = "inet";
-      content = ''
-        chain input {
-          type filter hook input priority filter - 10; policy accept;
-          tcp dport ${replicationPort} iifname != { ${
-            lib.concatMapStringsSep ", " builtins.toJSON replicationInterfaces
-          } } drop
-        }
+    networking = {
+      # Cloud security groups limit this port to the load balancer.
+      firewall.allowedTCPPorts = lib.optional (cfg.ingress.backendPort != null) cfg.ingress.backendPort;
+
+      nftables.tables.kanidm-replication = lib.mkIf (replication != null) {
+        family = "inet";
+        content = ''
+          chain input {
+            type filter hook input priority filter - 10; policy accept;
+            tcp dport ${replicationPort} iifname != { ${
+              lib.concatMapStringsSep ", " builtins.toJSON replicationInterfaces
+            } } drop
+          }
+        '';
+      };
+
+      firewall.extraCommands = lib.mkIf (replication != null && !config.networking.nftables.enable) ''
+        ip46tables -I nixos-fw -p tcp --dport ${replicationPort} -j DROP
+        ${lib.concatMapStringsSep "\n" (interface: ''
+          ip46tables -I nixos-fw -i ${lib.escapeShellArg interface} -p tcp --dport ${replicationPort} -j nixos-fw-accept
+        '') replicationInterfaces}
       '';
     };
-
-    networking.firewall.extraCommands =
-      lib.mkIf (replication != null && !config.networking.nftables.enable)
-        ''
-          ip46tables -I nixos-fw -p tcp --dport ${replicationPort} -j DROP
-          ${lib.concatMapStringsSep "\n" (interface: ''
-            ip46tables -I nixos-fw -i ${lib.escapeShellArg interface} -p tcp --dport ${replicationPort} -j nixos-fw-accept
-          '') replicationInterfaces}
-        '';
 
     services.nginx.virtualHosts =
       lib.optionalAttrs cfg.ingress.public {

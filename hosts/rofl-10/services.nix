@@ -71,9 +71,16 @@ in
       defaultEnableACMEForDefaultHosts = false;
       defaultUseACMEHostForDefaultHosts = wildcardCert;
     };
-    kanidm.server.settings.replication = {
-      origin = "repl://${config.networking.hostName}.${config.domains.vpn}:8444";
-      bindaddress = "0.0.0.0:8444";
+    kanidm = {
+      ingress.backendPort = 9443;
+      replicationPeer = {
+        origin = "repl://oci-01.${config.domains.vpn}:8444";
+        certificateSecret = "kanidm/replication-peer-certificate";
+      };
+      server.settings.replication = {
+        origin = "repl://${config.networking.hostName}.${config.domains.vpn}:8444";
+        bindaddress = "0.0.0.0:8444";
+      };
     };
     luks-ssh-unlock.helper = {
       enable = true;
@@ -87,5 +94,4 @@ in
     domain = "*.${config.domains.main}";
     group = "nginx";
   };
-
 }

@@ -3,7 +3,16 @@
   imports = [ ../../services/kanidm-server.nix ];
 
   services.kanidm = {
-    ingress.public = false;
+    ingress = {
+      public = false;
+      backendPort = 9443;
+    };
+    replicationPeer = {
+      origin = "repl://rofl-10.${config.domains.vpn}:8444";
+      certificateSecret = "kanidm/replication-peer-certificate";
+      # Bootstrap this standby from the primary's database.
+      automaticRefresh = true;
+    };
     server.settings = {
       bindaddress = "127.0.0.1:8445";
       replication = {
