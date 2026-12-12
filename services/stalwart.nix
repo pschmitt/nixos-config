@@ -153,6 +153,23 @@ let
     ];
     text = builtins.readFile ./scripts/stalwart-dns-reconcile.sh;
   };
+  # Mail passwords are not part of the provisioning plan. The admin pipes
+  # them in from the private repository: `just mail-sync`.
+  mailPasswordSync = pkgs.writeShellApplication {
+    name = "stalwart-mail-password-sync";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+      pkgs.stalwart-cli
+    ];
+    text = ''
+      user_file=${config.sops.secrets."stalwart/provisioning-username".path}
+      password_file=${config.sops.secrets."stalwart/provisioning-password".path}
+      mail_host=${mailHost}
+    ''
+    + builtins.readFile ./scripts/stalwart-mail-password-sync.sh;
+  };
   provisioningSecret = config.sops.mkHostSecret {
     mode = "0400";
     restartUnits = [ "stalwart-provision.service" ];
@@ -181,6 +198,8 @@ let
 in
 {
   imports = [ ../modules/stalwart-upstream/provision.nix ];
+
+  environment.systemPackages = [ mailPasswordSync ];
 
   security.acme.certs."${mailHost}" = {
     group = config.services.stalwart.group;
