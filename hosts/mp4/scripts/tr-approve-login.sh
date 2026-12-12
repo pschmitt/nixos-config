@@ -112,7 +112,7 @@ is_locked() {
 }
 
 unlock_device() {
-  local power
+  local power deadline
   power="$(root "dumpsys power")"
   if [[ $power != *mWakefulness=Awake* ]]
   then
@@ -126,22 +126,44 @@ unlock_device() {
     return 0
   fi
   log "device is locked, unlocking"
-  root "wm dismiss-keyguard" >/dev/null
-  sleep 1
   if [[ -z $DEVICE_PIN ]]
   then
     log "device is locked and no device PIN was given"
     return 1
   fi
-  root "input text $DEVICE_PIN && input keyevent KEYCODE_ENTER" >/dev/null
-  sleep 1.5
-  if is_locked
+  root "wm dismiss-keyguard" >/dev/null || return 1
+  deadline=$(( SECONDS + 10 ))
+  while (( SECONDS < deadline ))
+  do
+    dump_ui
+    if [[ $XML == *'resource-id="com.android.systemui:id/pinEntry"'* ]]
+    then
+      break
+    fi
+    sleep 0.5
+  done
+  if [[ $XML != *'resource-id="com.android.systemui:id/pinEntry"'* ]]
   then
-    log "device did not unlock"
+    log "Android PIN screen did not appear"
     return 1
   fi
-  UNLOCKED=1
-  log "device unlocked"
+
+  # Submit once so a rejected PIN cannot trigger repeated lockout attempts.
+  log "Android PIN screen ready, submitting device PIN"
+  root "input -d 0 text $DEVICE_PIN && input -d 0 keyevent KEYCODE_ENTER" >/dev/null || return 1
+  deadline=$(( SECONDS + 8 ))
+  while (( SECONDS < deadline ))
+  do
+    if ! is_locked
+    then
+      UNLOCKED=1
+      log "device unlocked"
+      return 0
+    fi
+    sleep 0.5
+  done
+  log "device remained locked after PIN submission"
+  return 1
 }
 
 # am start, not monkey: monkey gets killed when started from the guest's su.
