@@ -23,7 +23,7 @@ in
     serverAliases = builtins.tail meshHosts;
     enableACME = true;
     forceSSL = true;
-    authelia = {
+    sso = {
       enable = true;
       haIngressBypass = false;
     };

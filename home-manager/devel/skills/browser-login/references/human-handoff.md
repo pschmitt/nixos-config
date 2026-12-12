@@ -25,7 +25,7 @@ page and node in `BD_PAGE` and `BD_NODE`):
 - **Link:** Home Assistant says whether the user is home. Home:
   `https://browser.<node>.nb.brkn.lol/handoff/?page=<id>` (mesh only, no
   login). Away: `https://browser.<node>.brkn.lol/handoff/?page=<id>`
-  (Authelia, owner only, two-factor; the vhost on rofl-10,
+  (Kanidm SSO, owner only; the vhost on rofl-10,
   `hosts/rofl-10/browserless-public.nix`, proxies only `/handoff/`,
   `/json/list` and one page's websocket).
 - **The view** (`handoff.html` in browser-daemon) is made for phones: tap =

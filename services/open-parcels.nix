@@ -42,7 +42,7 @@ in
     ];
   };
 
-  services.nginx.virtualHosts.${host}.authelia.displayName = "Open Parcels";
+  services.nginx.virtualHosts.${host}.sso.displayName = "Open Parcels";
 
   services.containerServices.services.open-parcels = {
     inherit port;

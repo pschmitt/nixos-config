@@ -2,7 +2,7 @@
   imports = [
     ../../modules/container-services.nix
     ../../services/audiobookshelf.nix
-    ../../services/authelia-nginx-bypass.nix
+    ../../services/sso-nginx-bypass.nix
     ../../services/http.nix
     ../../services/tor.nix
 

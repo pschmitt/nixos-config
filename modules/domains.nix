@@ -59,8 +59,8 @@
     description = ''
       Given a service name, the <name>.<host>.<mesh domain> hostname on each
       mesh network, for use as an nginx virtual host plus serverAliases.
-      Authelia bypasses these for requests that actually come from the mesh
-      (see services/authelia.nix), so a service exposed under them needs no
+      The SSO gate bypasses these for requests that actually come from the mesh
+      (see kanidmMeshBypass in modules/nginx-vhost.nix), so a service exposed under them needs no
       login there while staying authenticated everywhere else.
     '';
   };

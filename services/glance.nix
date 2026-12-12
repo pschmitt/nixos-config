@@ -8,7 +8,7 @@ let
   domain = config.domains.main;
   glanceHost = "home.${domain}";
   # home.<host>.<mesh domain>. Reaching one of these actually routes over the
-  # mesh, so Authelia's mesh bypass applies and no login is asked for;
+  # mesh, so the SSO gate's mesh bypass applies and no login is asked for;
   # ${glanceHost} resolves to the WAN address and hairpins, so it never looks
   # like mesh traffic (and is two-factor on purpose, see below).
   meshHosts = config.domains.meshHosts "home";
@@ -71,11 +71,11 @@ let
   glanceRestartingPage = ''<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>Dashboard restarting</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#151519;color:#b8b8c0;font:14px system-ui,-apple-system,sans-serif">Dashboard restarting, retrying every 5s...</body>'';
 
   # Both the public and the mesh hostnames proxy the same way; they differ
-  # only in how they get their certificate, and in whether Authelia lets the
-  # request through (see the access_control rule below).
+  # only in how they get their certificate, and in whether the SSO gate lets the
+  # request through (see kanidmMeshBypass).
   glanceVirtualHost = {
     forceSSL = true;
-    authelia = {
+    sso = {
       enable = true;
       displayName = "Glance";
     };
@@ -93,7 +93,7 @@ let
       ${opsgenieAckPath}.extraConfig = opsgenieAckConfig;
       ${githubMergePath}.extraConfig = githubMergeConfig;
       "@restarting" = {
-        authelia = false;
+        sso = false;
         extraConfig = ''
           default_type text/html;
           add_header Retry-After 5 always;
@@ -559,7 +559,7 @@ let
   };
 
   # Ack buttons POST to /opsgenie/<team>/... on this same vhost; nginx
-  # (opsgenieAckConfig below) checks Authelia, adds the team's GenieKey and
+  # (opsgenieAckConfig below) checks the SSO gate, adds the team's GenieKey and
   # forwards to the OpsGenie API, so the keys never reach the browser. The
   # X-Glance header is a cheap CSRF guard: a cross-site form cannot set it.
   # The list is cached for 5m, so an acked alert may reappear on a reload
@@ -738,11 +738,11 @@ let
   '';
 
   # The dashboard's write actions (OpsGenie Ack, GitHub Merge) POST/PUT to
-  # paths on this same vhost. nginx checks Authelia and a custom X-Glance
+  # paths on this same vhost. nginx checks the SSO gate and a custom X-Glance
   # header (a cheap CSRF guard: a cross-site form cannot set it), injects
   # the credential and forwards to the API, so no key ever reaches the
-  # browser. Cookies (the Authelia session) are stripped before anything
-  # leaves. Locations use named captures, since the Authelia subrequest and
+  # browser. Cookies (the SSO session) are stripped before anything
+  # leaves. Locations use named captures, since the auth_request subrequest and
   # maps can clobber numbered ones, and the upstream goes through a variable
   # so a DNS hiccup at boot cannot stop nginx from starting.
   mkApiProxyConfig =
@@ -1281,8 +1281,8 @@ in
       };
     };
 
-    # Require Authelia before proxying, matching the other private dashboards
+    # Require the SSO gate before proxying, matching the other private dashboards
     # on this host (see services/hermes.nix).
-    services.authelia.extraTwoFactorDomains = [ glanceHost ];
+    services.sso.extraAuthenticatedDomains = [ glanceHost ];
   };
 }

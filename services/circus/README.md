@@ -25,13 +25,13 @@ agent.
 
 | Endpoint | Where | Access |
 | --- | --- | --- |
-| `https://circus.brkn.lol` | nginx, rofl-15 | Authelia |
+| `https://circus.brkn.lol` | nginx, rofl-15 | Kanidm SSO |
 | `https://circus.brkn.lol/api/v1/webhooks/` | nginx, rofl-15 | public, HMAC (`githubWebhook.enable`) |
 | `https://circus.rofl-15.vpn.brkn.lol/nix-cache/` | nginx, rofl-15 | NetBird and Tailscale addresses only |
 | `circus+tls://circus.rofl-15.vpn.brkn.lol:8443` (agent RPC) | queue-runner | trusted tailnet interfaces only |
 | `127.0.0.1:3000` | circus-server | local |
 
-Sign in to [the build dashboard](https://build.brkn.lol/) through Authelia
+Sign in to [the build dashboard](https://build.brkn.lol/) through Kanidm
 OIDC. On homelab servers and workstations, `circusctl` opens an SSH tunnel to
 the local API and reads the "API Token" field from the `circus.brkn.lol` rbw
 entry. Use `CIRCUS_URL` and `CIRCUS_API_KEY` or the equivalent CLI flags for

@@ -34,13 +34,13 @@ in
     inherit serverAliases;
     enableACME = true;
     forceSSL = true;
-    authelia = {
+    sso = {
       enable = true;
       haIngressBypass = false;
     };
 
     locations."= /" = {
-      authelia = false;
+      sso = false;
       return = "302 /vnc.html?autoconnect=true&resize=remote";
     };
 

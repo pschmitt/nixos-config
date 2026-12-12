@@ -241,7 +241,7 @@ in
         circus-admin.members = [ config.mainUser.username ];
         hermes-access.members = [ config.mainUser.username ];
         monarch-admin.members = [ config.mainUser.username ];
-        # Owner-only sites behind the nginx gate (authelia.kanidmGroup).
+        # Owner-only sites behind the nginx gate (sso.kanidmGroup).
         sso-admins.members = [ config.mainUser.username ];
       };
       systems.oauth2 = lib.mapAttrs (

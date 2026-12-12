@@ -84,7 +84,7 @@ in
   assertions = [
     {
       assertion = !cfg.approval.enable || cfg.webhookHostNames != [ ];
-      message = "services.teams-live.approval needs services.teams-live.webhookHostNames: the approval page is served there, never behind Authelia on the default host.";
+      message = "services.teams-live.approval needs services.teams-live.webhookHostNames: the approval page is served there, never behind the SSO gate on the default host.";
     }
   ];
 
@@ -293,7 +293,7 @@ in
       ${defaultHost} = {
         enableACME = true;
         forceSSL = true;
-        authelia = {
+        sso = {
           enable = true;
           displayName = "teams-live";
         };
@@ -302,12 +302,12 @@ in
           "^~ /webhook/" = {
             proxyPass = backend;
             recommendedProxySettings = true;
-            authelia = false;
+            sso = false;
           };
           "= /healthz" = {
             proxyPass = backend;
             recommendedProxySettings = true;
-            authelia = false;
+            sso = false;
           };
           "/" = {
             proxyPass = backend;
@@ -316,7 +316,7 @@ in
         };
       };
     }
-    # Webhook and health check only, no Authelia: GitLab authenticates with
+    # Webhook and health check only, no SSO gate: GitLab authenticates with
     # the shared secret and no other path is proxied.
     // lib.genAttrs cfg.webhookHostNames (_: {
       enableACME = true;

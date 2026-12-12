@@ -191,10 +191,11 @@
 ## Service conventions
 - **nginx**: every certificate uses DNS-01; `modules/nginx-vhost.nix`
   defaults `acmeRoot` to null, so do not set it per vhost. Put a vhost behind
-  Authelia with `authelia.enable = true` (plus `authelia.haIngressBypass`,
-  `forceHeaderBypass`, `apiKeyBypass` or `resolver` as needed); every
-  location then gets the auth_request directives, and a location that must
-  stay public sets `authelia = false` (redirect-only locations, feeds,
+  the Kanidm SSO gate (oauth2-proxy) with `sso.enable = true` (plus
+  `sso.kanidmGroup`, `sso.haIngressBypass`, `forceHeaderBypass` or
+  `apiKeyBypass` as needed); every location then gets the auth_request
+  directives, and a location that must stay public sets `sso = false`
+  (redirect-only locations, feeds,
   endpoints with their own auth).
 - **Monit**: declare checks with `services.monit.checks.<name>`
   (`modules/monit-checks.nix`): typed target/group/dependsOn/restartUnit/

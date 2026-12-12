@@ -13,7 +13,7 @@ let
   # answer to: a browser sends them as Origin while the vhost rewrites Host.
   # Public share links (/share/<node>/<token>[/<what>]): no login, the daemon
   # checks the token. Only these paths: its other pages hand out a sign-in
-  # cookie and rely on Authelia in front.
+  # cookie and rely on the SSO gate in front.
   shareLocation = "~ ^/share/[A-Za-z0-9_.-]+/[A-Za-z0-9_-]+(/[a-z]+)?$";
   publicNames = [
     "browser.${config.domains.main}"
@@ -131,7 +131,7 @@ in
       serverAliases = builtins.tail hosts;
       enableACME = true;
       forceSSL = true;
-      authelia = {
+      sso = {
         enable = true;
         haIngressBypass = false;
         displayName = "browser-daemon";
@@ -142,15 +142,15 @@ in
           proxyPass = "http://127.0.0.1:3001";
           recommendedProxySettings = true;
           # Public, read-only endpoint used by extension origin discovery.
-          authelia = false;
+          sso = false;
         };
         "= /api/extension/connect" = {
           proxyPass = "http://127.0.0.1:3001";
           proxyWebsockets = true;
           recommendedProxySettings = true;
           # Authenticated by the daemon's origin-bound, single-use pairing
-          # code in the first frame. Extensions cannot use Authelia cookies.
-          authelia = false;
+          # code in the first frame. Extensions cannot use SSO cookies.
+          sso = false;
           extraConfig = ''
             proxy_read_timeout 60s;
             proxy_send_timeout 60s;
@@ -168,7 +168,7 @@ in
         ${shareLocation} = {
           proxyPass = "http://127.0.0.1:3001";
           recommendedProxySettings = true;
-          authelia = false;
+          sso = false;
           extraConfig = ''
             proxy_read_timeout 3600s;
           '';

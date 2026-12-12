@@ -6,11 +6,11 @@
       default = [ ];
       description = ''
         Extra public names that serve only the GitLab webhook and the health
-        check of teams-live, without Authelia: the webhook authenticates by its
+        check of teams-live, without the SSO gate: the webhook authenticates by its
         shared secret, and nothing but the webhook, the health check and, when
         enabled, the approval page is exposed on these names. The first
         one is the URL registered with GitLab; without any, it is the
-        Authelia-protected default name.
+        SSO-protected default name.
       '';
     };
 

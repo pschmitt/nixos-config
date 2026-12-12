@@ -287,7 +287,7 @@ in
       serverAliases = smokepingAliases;
       enableACME = true;
       forceSSL = true;
-      authelia = {
+      sso = {
         enable = true;
         haIngressBypass = false;
       };

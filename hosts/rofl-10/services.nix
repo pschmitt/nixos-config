@@ -10,7 +10,7 @@ in
     ../../services/anika-blue.nix
     ../../services/archivebox.nix
     ../../services/atuin.nix
-    ../../services/authelia-nginx-bypass.nix
+    ../../services/sso-nginx-bypass.nix
     ../../services/backups/bitwarden.nix
     ../../services/bichon.nix
     ../../services/bentopdf.nix

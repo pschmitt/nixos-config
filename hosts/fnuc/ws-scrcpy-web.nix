@@ -35,8 +35,8 @@ in
     inherit serverAliases;
     enableACME = true;
     forceSSL = true;
-    # Authelia is bypassed for requests that come in over the mesh
-    authelia = {
+    # The SSO gate is bypassed for requests that come in over the mesh
+    sso = {
       enable = true;
       haIngressBypass = false;
     };

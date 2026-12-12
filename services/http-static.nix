@@ -29,13 +29,13 @@ lib.mkMerge [
           addSSL = true; # required to actually response on https requests
           root = "/mnt/data/blobs";
           # Only /private/ is gated (by hand below); everything else is public.
-          authelia = {
+          sso = {
             enable = true;
             kanidmGroup = "sso-admins";
           };
           locations = {
             "/" = {
-              authelia = false;
+              sso = false;
               extraConfig = ''
                 fancyindex on;
                 fancyindex_css_href /fancyindex.css;
@@ -49,21 +49,21 @@ lib.mkMerge [
 
             "= /favicon.svg" = {
               alias = ./http-static/favicon.svg;
-              authelia = false;
+              sso = false;
             };
             "= /fancyindex.css" = {
               alias = ./http-static/fancyindex.css;
-              authelia = false;
+              sso = false;
             };
             "= /fancyindex.js" = {
               alias = ./http-static/fancyindex.js;
-              authelia = false;
+              sso = false;
             };
 
             "/private/" = {
               # Browsers sign in through Kanidm; download clients that cannot
               # complete an interactive login use Basic Auth instead.
-              authelia = false;
+              sso = false;
               extraConfig = ''
                 fancyindex on;
                 fancyindex_css_href /fancyindex.css;

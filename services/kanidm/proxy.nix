@@ -18,7 +18,7 @@ let
   inherit (config.domains) main vpn;
   isMesh = domain: lib.any (mesh: lib.hasSuffix ".${mesh}" domain) config.domains.mesh;
   gatedVhosts = lib.filterAttrs (
-    _: vhost: vhost.authelia.enable && vhost.authelia.provider == "kanidm"
+    _: vhost: vhost.sso.enable && vhost.sso.provider == "kanidm"
   ) config.services.nginx.virtualHosts;
   appOf =
     vhostName: vhost:
@@ -34,9 +34,7 @@ let
       inherit domain label;
       mesh = isMesh domain;
       name =
-        (
-          if vhost.authelia.displayName != null then vhost.authelia.displayName else lib.toSentenceCase label
-        )
+        (if vhost.sso.displayName != null then vhost.sso.displayName else lib.toSentenceCase label)
         + lib.optionalString (domain != "${label}.${main}") " (${site})";
     };
   allApps = lib.mapAttrsToList appOf gatedVhosts;

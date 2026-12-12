@@ -33,7 +33,7 @@ trusted jobset.
 ## API access
 
 Find the API access details in `services/circus/README.md` in the NixOS
-repository. If the public endpoint redirects to Authelia, use an SSH
+repository. If the public endpoint redirects to the Kanidm sign-in, use an SSH
 local forward to the Circus server's loopback listener. If already on the
 server, use loopback directly. Follow secret-hygiene and rbw when retrieving
 the API key. Pass it through `CIRCUS_API_KEY` for `circusctl`, or feed the

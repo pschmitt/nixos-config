@@ -9,7 +9,7 @@ let
   inherit (cfg.settings.server) port;
   faviconLocation = {
     alias = ./favicon.ico;
-    authelia = false;
+    sso = false;
   };
 
   # NetBird and Tailscale (trusted interfaces on the build nodes): the
@@ -44,19 +44,14 @@ in
     ${publicHost} = {
       enableACME = true;
       forceSSL = true;
-      authelia = {
-        enable = true;
-        # The authz endpoint is on another host: resolve it at runtime.
-        resolver.addresses =
-          if config.networking.nameservers != [ ] then config.networking.nameservers else [ "127.0.0.53" ];
-      };
+      sso.enable = true;
       locations = {
         "= /favicon.ico" = faviconLocation;
         # The flow cookie is scoped to the host that starts OIDC. Start
         # on the callback host even when following a public dashboard link.
         "= /api/v1/auth/oidc/authelia" = lib.mkIf ((cfg.settings.oauth.oidc or { }) ? authelia) {
           return = "302 https://${buildHost}/api/v1/auth/oidc/authelia$is_args$args";
-          authelia = false;
+          sso = false;
         };
         "/" = {
           proxyPass = "http://127.0.0.1:${toString port}";
@@ -75,11 +70,11 @@ in
         };
         "= /api/v1/auth/oidc/authelia-main" = {
           proxyPass = "http://127.0.0.1:${toString port}";
-          authelia = false;
+          sso = false;
         };
         "= /api/v1/auth/oidc/authelia-main/callback" = {
           proxyPass = "http://127.0.0.1:${toString port}";
-          authelia = false;
+          sso = false;
           extraConfig = "access_log off;\n";
         };
       }
@@ -87,11 +82,11 @@ in
         # GitHub cannot log in; Circus checks the HMAC signature.
         "/api/v1/webhooks/" = {
           proxyPass = "http://127.0.0.1:${toString port}";
-          authelia = false;
+          sso = false;
         };
         "= /api/v1/webhooks/github" = {
           proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.githubWebhook.port}";
-          authelia = false;
+          sso = false;
         };
       };
     };
@@ -115,13 +110,9 @@ in
       {
         enableACME = true;
         forceSSL = true;
-        authelia = {
-          enable = true;
-          resolver.addresses =
-            if config.networking.nameservers != [ ] then config.networking.nameservers else [ "127.0.0.53" ];
-        };
+        sso.enable = true;
         locations =
-          lib.mapAttrs (_: location: location // lib.optionalAttrs oidc { authelia = false; }) (
+          lib.mapAttrs (_: location: location // lib.optionalAttrs oidc { sso = false; }) (
             dashboardRoutes
             // {
               "= /favicon.ico" = faviconLocation;
@@ -140,9 +131,9 @@ in
           )
           // lib.optionalAttrs oidc {
             # Circus protects dashboard data with its OIDC session. Keep
-            # explicit local login and sign-in errors behind Authelia.
+            # explicit local login and sign-in errors behind the SSO gate.
             "= /login" = login // {
-              authelia = true;
+              sso = true;
               extraConfig = login.extraConfig + ''
                 set $circus_login_mode "$request_method:$arg_error:$arg_local";
                 if ($circus_login_mode = "GET::") {
@@ -160,11 +151,7 @@ in
       serverAliases = lib.remove tailnetHost (config.domains.meshHosts "circus");
       enableACME = true;
       forceSSL = true;
-      authelia = {
-        enable = true;
-        resolver.addresses =
-          if config.networking.nameservers != [ ] then config.networking.nameservers else [ "127.0.0.53" ];
-      };
+      sso.enable = true;
       locations = {
         "/".return = "404";
         "= /dash".return = "302 https://${buildHost}/";
@@ -184,7 +171,7 @@ in
       // {
         "/nix-cache/" = {
           proxyPass = "http://127.0.0.1:${toString port}";
-          authelia = false;
+          sso = false;
           extraConfig = ''
             ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
             deny all;
@@ -195,7 +182,7 @@ in
         # Any of the project's jobsets: its hosts are split across several.
         "~ ^/job/${cfg.hostOutputs.project}/[a-z0-9_-]+/hosts\\.[a-z0-9-]+/latest$" = {
           proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.autoscaler.port}";
-          authelia = false;
+          sso = false;
           extraConfig = ''
             ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
             deny all;

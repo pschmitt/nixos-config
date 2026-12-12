@@ -14,7 +14,7 @@ let
   cfg = config.services.circus;
   inherit (config.networking) hostName;
 
-  # Public dashboard behind Authelia, and the tailnet-only vhost (and its
+  # Public dashboard behind the SSO gate, and the tailnet-only vhost (and its
   # certificate). Agents get the vpn name of it, whose record points at
   # whichever of NetBird and Tailscale works.
   publicHost = "circus.${config.domains.main}";

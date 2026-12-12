@@ -54,7 +54,7 @@ in
       inherit serverAliases;
       enableACME = true;
       forceSSL = true;
-      authelia = {
+      sso = {
         enable = true;
         haIngressBypass = false;
       };

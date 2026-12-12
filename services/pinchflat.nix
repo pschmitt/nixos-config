@@ -54,7 +54,7 @@ in
     nginx.virtualHosts."${pinchflatDomain}" = {
       enableACME = true;
       forceSSL = true;
-      authelia = {
+      sso = {
         enable = true;
         provider = "kanidm";
         kanidmMeshBypass = true;
@@ -67,7 +67,7 @@ in
       locations."~* (^/sources/[^/]+/feed(_image)?|^/media/[^/]+/(stream|episode_image))(\\.[a-zA-Z0-9]+)?$" =
         {
           # Podcast feeds and media stay reachable for podcast apps.
-          authelia = false;
+          sso = false;
           proxyPass = "http://127.0.0.1:${toString pinchflatPort}";
           proxyWebsockets = true;
           recommendedProxySettings = true;

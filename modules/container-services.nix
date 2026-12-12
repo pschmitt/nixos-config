@@ -24,26 +24,6 @@ let
 
   cfg = config.services.containerServices;
 
-  autheliaDomain = "auth.${config.domains.main}";
-
-  # Effective Authz URL (can be overridden via options below)
-  defaultAuthzURL =
-    if cfg.authelia.authzURL != null then
-      cfg.authelia.authzURL
-    else
-      "https://${autheliaDomain}/api/authz/auth-request";
-
-  autheliaResolverAddresses =
-    let
-      configured = cfg.authelia.resolver.addresses;
-      fallback =
-        let
-          inherit (config.networking) nameservers;
-        in
-        if nameservers != [ ] then nameservers else [ "127.0.0.53" ];
-    in
-    if configured != null then configured else fallback;
-
   serviceType = types.submodule (_: {
     options = {
       port = mkOption {
@@ -203,7 +183,7 @@ let
                 Supported values are:
                   - "basic": HTTP basic authentication backed by an htpasswd
                     file.
-                  - "sso": Authelia single sign-on protection.
+                  - "sso": Kanidm single sign-on gate (services.nginx.virtualHosts.<name>.sso).
               '';
             };
 
@@ -383,14 +363,9 @@ let
         locations = {
           "/" = locationAttrs;
         };
-        authelia = {
+        sso = {
           enable = wantsSsoAuth;
           haIngressBypass = false;
-          authzURL = defaultAuthzURL;
-          resolver = {
-            addresses = autheliaResolverAddresses;
-            inherit (cfg.authelia.resolver) validity timeout;
-          };
         };
       };
     };
@@ -414,46 +389,6 @@ in
       type = types.attrsOf serviceType;
       default = { };
       description = "Container services exposed through nginx and monitored by Monit.";
-    };
-
-    # Where should the auth_request subrequest go?
-    # - For local Authelia: "http://127.0.0.1:9091/api/authz/auth-request"
-    # - For remote portal:  "https://auth.${config.domains.main}/api/authz/auth-request"
-    authelia.authzURL = mkOption {
-      type = types.nullOr types.str;
-      default = null;
-      description = ''
-        Full URL for the Authelia Authz endpoint used by NGINX auth_request.
-        If null, defaults to "https://auth.${config.domains.main}/api/authz/auth-request".
-      '';
-    };
-
-    authelia.resolver = {
-      addresses = mkOption {
-        type = types.nullOr (types.listOf types.str);
-        default = null;
-        description = ''
-          List of DNS resolver addresses exposed to NGINX when proxying Authelia
-          authorization subrequests. When null, falls back to the system
-          nameservers (or 127.0.0.53 if none are defined).
-        '';
-      };
-
-      validity = mkOption {
-        type = types.str;
-        default = "30s";
-        description = ''
-          Resolver cache validity for the Authelia authorization upstream.
-        '';
-      };
-
-      timeout = mkOption {
-        type = types.str;
-        default = "5s";
-        description = ''
-          Timeout applied to Authelia authorization DNS lookups.
-        '';
-      };
     };
 
     defaultEnableACME = mkOption {

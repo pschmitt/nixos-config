@@ -32,7 +32,7 @@ handoff.html in the browser-daemon repository):
   mesh    https://browser.HOST.${BROWSER_MESH_DOMAIN:-nb.brkn.lol}/handoff/?page=ID
           tailnet/Netbird only, no login
   public  https://browser.HOST.${BROWSER_PUBLIC_DOMAIN:-brkn.lol}/handoff/?page=ID
-          reachable from anywhere, Authelia (owner only, two-factor)
+          reachable from anywhere, Kanidm SSO (owner only)
 The user is usually not on the mesh when away, hence auto.
 
 Tell the user in MESSAGE what to do ("Solve the CAPTCHA, then tap Next"), keep
