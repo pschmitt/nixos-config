@@ -14,7 +14,6 @@
     ./noctalia.nix
     ./power.nix
     ./prompt.nix
-    ./rustdesk.nix
   ];
 
   dotfiles.desktop.browser.node.enable = true;
