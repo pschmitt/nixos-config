@@ -102,6 +102,8 @@ in
     "kanidm/proxy-cookie-secret" = config.sops.mkHostSecret { };
   };
 
+  security.acme.certs.${host}.group = config.services.nginx.group;
+
   systemd.services.oauth2-proxy = {
     after = [ "kanidm.service" ];
     wants = [ "kanidm.service" ];
@@ -137,43 +139,46 @@ in
       };
     };
 
-    nginx.virtualHosts = {
-      ${host} = gateway // {
-        enableACME = true;
-        forceSSL = true;
+    # Like Kanidm's own vhost: a standby without public ingress serves the
+    # gateway on the load balancer port only.
+    nginx.virtualHosts =
+      lib.optionalAttrs config.services.kanidm.ingress.public {
+        ${host} = gateway // {
+          useACMEHost = host;
+          forceSSL = true;
+        };
+      }
+      // lib.optionalAttrs (backendPort != null) {
+        # The load balancer forwards TLS by SNI to this port on both servers.
+        sso-load-balancer = gateway // {
+          serverName = host;
+          useACMEHost = host;
+          onlySSL = true;
+          listen = [
+            {
+              addr = "0.0.0.0";
+              port = backendPort;
+              ssl = true;
+            }
+          ];
+        };
+        # The load balancer's health check (no SNI) lands on Kanidm's backend
+        # vhost: fail it when this gateway is down too, so both fail over.
+        kanidm-load-balancer.locations."= /status" = {
+          proxyPass = "https://${config.services.kanidm.server.settings.bindaddress}";
+          recommendedProxySettings = false;
+          extraConfig = ''
+            auth_request /internal/gateway-ping;
+            proxy_set_header Host ${kanidmHost};
+            proxy_ssl_name ${kanidmHost};
+            proxy_ssl_server_name on;
+          '';
+        };
+        kanidm-load-balancer.locations."= /internal/gateway-ping" = {
+          proxyPass = "${config.services.oauth2-proxy.httpAddress}/ping";
+          recommendedProxySettings = false;
+          extraConfig = "internal;";
+        };
       };
-    }
-    // lib.optionalAttrs (backendPort != null) {
-      # The load balancer forwards TLS by SNI to this port on both servers.
-      sso-load-balancer = gateway // {
-        serverName = host;
-        useACMEHost = host;
-        onlySSL = true;
-        listen = [
-          {
-            addr = "0.0.0.0";
-            port = backendPort;
-            ssl = true;
-          }
-        ];
-      };
-      # The load balancer's health check (no SNI) lands on Kanidm's backend
-      # vhost: fail it when this gateway is down too, so both fail over.
-      kanidm-load-balancer.locations."= /status" = {
-        proxyPass = "https://${config.services.kanidm.server.settings.bindaddress}";
-        recommendedProxySettings = false;
-        extraConfig = ''
-          auth_request /internal/gateway-ping;
-          proxy_set_header Host ${kanidmHost};
-          proxy_ssl_name ${kanidmHost};
-          proxy_ssl_server_name on;
-        '';
-      };
-      kanidm-load-balancer.locations."= /internal/gateway-ping" = {
-        proxyPass = "${config.services.oauth2-proxy.httpAddress}/ping";
-        recommendedProxySettings = false;
-        extraConfig = "internal;";
-      };
-    };
   };
 }
