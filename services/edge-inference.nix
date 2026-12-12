@@ -55,7 +55,7 @@ let
 in
 {
   options.services.edgeInference = {
-    enable = lib.mkEnableOption "the local coding inference stack";
+    enable = lib.mkEnableOption "the edge inference stack (vLLM behind a reverse SSH tunnel)";
 
     bakeVllmImage = lib.mkEnableOption ''
       shipping the vLLM container image inside the system closure instead of
@@ -124,17 +124,6 @@ in
       description = "Further vLLM arguments, appended to the command line.";
     };
 
-    mmonitHost = mkOption {
-      type = types.nullOr types.str;
-      default = "mmonit.${config.domains.main}";
-      description = ''
-        M/Monit host the guest's Monit reports to. Monit cannot use the egress
-        proxy, so the tunnel forwards the guest's 127.0.0.1:443 to this host's
-        port 443 through the receiver, and the name resolves to 127.0.0.1 here
-        (TLS and SNI stay intact). The receiver must permit opening it. Null
-        reports to Monarch only (by pull).
-      '';
-    };
     egressProxy = mkOption {
       type = types.str;
       example = "proxy.example:3128";
@@ -218,8 +207,6 @@ in
         default = "http://${cfg.egressProxy}";
         noProxy = "127.0.0.1,localhost";
       };
-      # Reached through the tunnel's forward (mmonitHost).
-      hosts = lib.mkIf (cfg.mmonitHost != null) { "127.0.0.1" = [ cfg.mmonitHost ]; };
     };
 
     nixpkgs.config.allowUnfree = true;
@@ -313,10 +300,6 @@ in
         set httpd port 2812 and
           use address 127.0.0.1
           allow cleartext ${etcDir}/monit-htpasswd
-      ''
-      + lib.optionalString (cfg.mmonitHost != null) ''
-
-        include ${config.sops.templates."edge-inference-mmonit".path}
       '';
 
       checks = {
@@ -365,45 +348,32 @@ in
       };
     };
 
-    sops = lib.mkMerge [
-      (lib.mkIf cfg.runtimeFiles.declarative {
-        secrets = {
-          "edge-inference/vllm-api-key" = config.sops.mkHostSecret { };
-          "edge-inference/tunnel-key" = config.sops.mkHostSecret {
-            path = "${etcDir}/tunnel-key";
-            mode = "0400";
-          };
-          "edge-inference/monit-password" = config.sops.mkHostSecret { };
-        };
-        templates = {
-          "edge-inference/vllm.env" = {
-            path = "${etcDir}/vllm.env";
-            mode = "0400";
-            content = ''
-              VLLM_API_KEY=${config.sops.placeholder."edge-inference/vllm-api-key"}
-            '';
-          };
-          "edge-inference/monit-htpasswd" = {
-            path = "${etcDir}/monit-htpasswd";
-            mode = "0400";
-            content = ''
-              monit:${config.sops.placeholder."edge-inference/monit-password"}
-            '';
-          };
-        };
-      })
-      # The servers' shared `set mmonit` line (profiles/specializations/server/monit.nix).
-      (lib.mkIf (cfg.mmonitHost != null) {
-        secrets."monit/config/mmonit" = { };
-        templates."edge-inference-mmonit" = {
-          # The secret has no trailing newline; without one Monit cannot parse
-          # the line that follows the include.
-          content = config.sops.placeholder."monit/config/mmonit" + "\n";
+    sops = lib.mkIf cfg.runtimeFiles.declarative {
+      secrets = {
+        "edge-inference/vllm-api-key" = config.sops.mkHostSecret { };
+        "edge-inference/tunnel-key" = config.sops.mkHostSecret {
+          path = "${etcDir}/tunnel-key";
           mode = "0400";
-          reloadUnits = [ "monit.service" ];
         };
-      })
-    ];
+        "edge-inference/monit-password" = config.sops.mkHostSecret { };
+      };
+      templates = {
+        "edge-inference/vllm.env" = {
+          path = "${etcDir}/vllm.env";
+          mode = "0400";
+          content = ''
+            VLLM_API_KEY=${config.sops.placeholder."edge-inference/vllm-api-key"}
+          '';
+        };
+        "edge-inference/monit-htpasswd" = {
+          path = "${etcDir}/monit-htpasswd";
+          mode = "0400";
+          content = ''
+            monit:${config.sops.placeholder."edge-inference/monit-password"}
+          '';
+        };
+      };
+    };
 
     environment.etc = {
       "edge-inference/ssh_config".text = ''
@@ -420,7 +390,7 @@ in
     }
     // lib.optionalAttrs cfg.runtimeFiles.declarative {
       "edge-inference/tunnel.env".text = ''
-        LOCAL_CODING_TUNNEL_DESTINATION=${cfg.tunnel.destination}
+        EDGE_INFERENCE_TUNNEL_DESTINATION=${cfg.tunnel.destination}
       '';
       "edge-inference/known-hosts".text = lib.concatLines cfg.tunnel.knownHosts;
     };
@@ -443,7 +413,7 @@ in
         # Fetch the weights separately: a stalled stream through the egress
         # proxy would otherwise hang vLLM's startup without any retry.
         edge-inference-weights = {
-          description = "Download the local coding model weights";
+          description = "Download the edge inference model weights";
           unitConfig = {
             ConditionPathIsMountPoint = stateDir;
             RequiresMountsFor = stateDir;
@@ -481,7 +451,7 @@ in
         };
 
         edge-inference-tunnel = {
-          description = "Reverse SSH tunnel for the local coding API";
+          description = "Reverse SSH tunnel for the edge inference API";
           wantedBy = [ "multi-user.target" ];
           wants = [ "network-online.target" ];
           after = [ "network-online.target" ];
@@ -501,13 +471,7 @@ in
               "-R 127.0.0.1:${toString cfg.tunnel.apiPort}:127.0.0.1:8000"
               # Monit, pulled by Monarch through the receiver
               "-R 127.0.0.1:${toString cfg.tunnel.monitPort}:127.0.0.1:2812"
-              # M/Monit, which this Monit reports to (mmonitHost)
-              # on both loopbacks: the name also resolves to ::1 here, and Monit
-              # does not fall back to IPv4 after a refused connection
-              (lib.optionalString (
-                cfg.mmonitHost != null
-              ) "-L 127.0.0.1:443:${cfg.mmonitHost}:443 -L [::1]:443:${cfg.mmonitHost}:443")
-              "\${LOCAL_CODING_TUNNEL_DESTINATION}"
+              "\${EDGE_INFERENCE_TUNNEL_DESTINATION}"
             ];
             Restart = "always";
             RestartSec = "10s";
