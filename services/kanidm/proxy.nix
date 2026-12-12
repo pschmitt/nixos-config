@@ -31,7 +31,7 @@ let
       )
   );
 
-  portal = pkgs.writeText "protected-apps.html" ''
+  portal = pkgs.writeTextDir "index.html" ''
     <!DOCTYPE html>
     <html lang="en">
     <head>
@@ -90,8 +90,10 @@ let
           ''
             auth_request /oauth2/auth;
             error_page 401 =302 /oauth2/start?rd=${origin}/;
-            default_type text/html;
-            alias ${portal};
+            # A URI ending in "/" goes through the index module, so serve the
+            # file with try_files rather than an alias.
+            root ${portal};
+            try_files /index.html =404;
           '';
     };
   };
