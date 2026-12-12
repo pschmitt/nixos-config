@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  outputs,
   pkgs,
   ...
 }:
@@ -11,15 +12,24 @@ let
   kanidmHost = config.services.kanidm.server.settings.domain;
   inherit (config.services.ha-ingress) backendPort;
 
-  # Virtual hosts on this server that sign in through this proxy. A mesh-only
-  # vhost is named after its first mesh domain (Tailscale); show its
-  # .vpn name instead, and leave out mesh copies of an app that already has
-  # a public name here.
+  # Virtual hosts on every server that sign in through this proxy: this
+  # host's own, plus the other servers' (read lazily from their
+  # configurations; only names and sso settings are evaluated). A mesh-only
+  # vhost is named after its first mesh domain (Tailscale); show its .vpn
+  # name instead, and leave out mesh copies of an app that already has a
+  # public name.
   inherit (config.domains) main vpn;
   isMesh = domain: lib.any (mesh: lib.hasSuffix ".${mesh}" domain) config.domains.mesh;
-  gatedVhosts = lib.filterAttrs (
-    _: vhost: vhost.sso.enable && vhost.sso.provider == "kanidm"
-  ) config.services.nginx.virtualHosts;
+  otherServers = lib.filterAttrs (
+    name: system:
+    name != config.networking.hostName && (system.config.hardware.type or null) == "server"
+  ) outputs.nixosConfigurations;
+  fleetVhosts = lib.concatMap (cfg: lib.attrsToList cfg.services.nginx.virtualHosts) (
+    [ config ] ++ map (system: system.config) (lib.attrValues otherServers)
+  );
+  gatedVhosts = lib.filter (
+    { value, ... }: value.sso.enable && value.sso.provider == "kanidm"
+  ) fleetVhosts;
   appOf =
     vhostName: vhost:
     let
@@ -33,11 +43,16 @@ let
     {
       inherit domain label;
       mesh = isMesh domain;
+      named = vhost.sso.displayName != null;
       name =
         (if vhost.sso.displayName != null then vhost.sso.displayName else lib.toSentenceCase label)
-        + lib.optionalString (domain != "${label}.${main}") " (${site})";
+        + lib.optionalString (outputs.nixosConfigurations ? ${site}) " (${site})";
     };
-  allApps = lib.mapAttrsToList appOf gatedVhosts;
+  # Several hosts can serve the same domain (HA pairs, a circus vhost on
+  # each circus host): keep one entry per domain, preferring a named one.
+  allApps = lib.mapAttrsToList (_: apps: lib.findFirst (app: app.named) (lib.head apps) apps) (
+    lib.groupBy (app: app.domain) (map ({ name, value }: appOf name value) gatedVhosts)
+  );
   publicLabels = map (app: app.label) (lib.filter (app: !app.mesh) allApps);
   protectedApps = lib.sort (a: b: a.name < b.name) (
     lib.filter (app: !(app.mesh && lib.elem app.label publicLabels)) allApps
