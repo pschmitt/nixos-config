@@ -32,7 +32,8 @@ in
       basicSecretFile = config.sops.secrets."filebrowser-quantum/oidc-client-secret".path;
       allowInsecureClientDisablePkce = true;
       preferShortUsername = true;
-      scopeMaps.idm_all_persons = [
+      # Owner only, like every client without its own group (kanidm/default.nix).
+      scopeMaps.admins = [
         "openid"
         "email"
         "profile"
