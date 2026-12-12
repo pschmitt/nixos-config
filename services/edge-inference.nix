@@ -134,6 +134,48 @@ in
       '';
     };
 
+    tunnel = {
+      apiPort = mkOption {
+        type = types.port;
+        default = 18000;
+        description = ''
+          Port on the receiver's loopback that the tunnel forwards to the local
+          vLLM API. Every guest needs its own port on a shared receiver.
+        '';
+      };
+      monitPort = mkOption {
+        type = types.port;
+        default = 18812;
+        description = ''
+          Port on the receiver's loopback that the tunnel forwards to this
+          guest's Monit.
+        '';
+      };
+      destination = mkOption {
+        type = types.str;
+        example = "edge-inference@receiver.example";
+        description = ''
+          user@host of the tunnel receiver (written to tunnel.env). Only used
+          with `runtimeFiles.declarative`.
+        '';
+      };
+      knownHosts = mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = ''
+          known_hosts lines pinning the receiver's host key. Only used with
+          `runtimeFiles.declarative`.
+        '';
+      };
+    };
+
+    runtimeFiles.declarative = lib.mkEnableOption ''
+      rendering the runtime files under /etc/local-coding from sops-nix
+      (`local-coding/vllm-api-key`, `local-coding/tunnel-key` and
+      `local-coding/monit-password` in the host's SOPS file) and the options
+      above, instead of staging them by hand
+    '';
+
     gatewayNeighbor = mkOption {
       type = types.nullOr (
         types.submodule {
@@ -306,17 +348,52 @@ in
       };
     };
 
-    environment.etc."local-coding/ssh_config".text = ''
-      Host *
-        BatchMode yes
-        ExitOnForwardFailure yes
-        ServerAliveInterval 20
-        ServerAliveCountMax 3
-        StrictHostKeyChecking yes
-        UserKnownHostsFile ${etcDir}/known-hosts
-        IdentitiesOnly yes
-        ProxyCommand ${lib.getExe' pkgs.netcat-openbsd "nc"} -X connect -x ${cfg.egressProxy} %h %p
-    '';
+    sops = lib.mkIf cfg.runtimeFiles.declarative {
+      secrets = {
+        "local-coding/vllm-api-key" = config.sops.mkHostSecret { };
+        "local-coding/tunnel-key" = config.sops.mkHostSecret {
+          path = "${etcDir}/tunnel-key";
+          mode = "0400";
+        };
+        "local-coding/monit-password" = config.sops.mkHostSecret { };
+      };
+      templates = {
+        "local-coding/vllm.env" = {
+          path = "${etcDir}/vllm.env";
+          mode = "0400";
+          content = ''
+            VLLM_API_KEY=${config.sops.placeholder."local-coding/vllm-api-key"}
+          '';
+        };
+        "local-coding/monit-htpasswd" = {
+          path = "${etcDir}/monit-htpasswd";
+          mode = "0400";
+          content = ''
+            monit:${config.sops.placeholder."local-coding/monit-password"}
+          '';
+        };
+      };
+    };
+
+    environment.etc = {
+      "local-coding/ssh_config".text = ''
+        Host *
+          BatchMode yes
+          ExitOnForwardFailure yes
+          ServerAliveInterval 20
+          ServerAliveCountMax 3
+          StrictHostKeyChecking yes
+          UserKnownHostsFile ${etcDir}/known-hosts
+          IdentitiesOnly yes
+          ProxyCommand ${lib.getExe' pkgs.netcat-openbsd "nc"} -X connect -x ${cfg.egressProxy} %h %p
+      '';
+    }
+    // lib.optionalAttrs cfg.runtimeFiles.declarative {
+      "local-coding/tunnel.env".text = ''
+        LOCAL_CODING_TUNNEL_DESTINATION=${cfg.tunnel.destination}
+      '';
+      "local-coding/known-hosts".text = lib.concatLines cfg.tunnel.knownHosts;
+    };
 
     systemd = {
       network.networks."10-shared" = {
@@ -391,9 +468,9 @@ in
               "-NT"
               "-F ${etcDir}/ssh_config"
               "-i %d/ssh-key"
-              "-R 127.0.0.1:18000:127.0.0.1:8000"
+              "-R 127.0.0.1:${toString cfg.tunnel.apiPort}:127.0.0.1:8000"
               # Monit, pulled by Monarch through the receiver
-              "-R 127.0.0.1:18812:127.0.0.1:2812"
+              "-R 127.0.0.1:${toString cfg.tunnel.monitPort}:127.0.0.1:2812"
               "\${LOCAL_CODING_TUNNEL_DESTINATION}"
             ];
             Restart = "always";
