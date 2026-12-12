@@ -270,11 +270,11 @@ main() {
       cached_src="$(cat "$cache_file" 2>/dev/null || true)"
       if [[ "$art_file" != "$cached_src" ]]; then
         mkdir -p "$(dirname "$cache_file")"
-        ssh -o BatchMode=yes hv "mkdir -p /config/www/playerctl" 2>/dev/null \
-          && scp -q "$art_file" "hv:/config/www/playerctl/${remote_name}" 2>/dev/null \
+        ssh -o BatchMode=yes hv "mkdir -p /config/media_art" 2>/dev/null \
+          && scp -q "$art_file" "hv:/config/media_art/${remote_name}" 2>/dev/null \
           && echo "$art_file" > "$cache_file"
       fi
-      art_url_attr="/local/playerctl/${remote_name}"
+      art_url_attr="/config/media_art/${remote_name}"
     fi
   fi
 
