@@ -1,6 +1,6 @@
 { config, ... }:
 {
-  imports = [ ../../services/kanidm-server.nix ];
+  imports = [ ../../services/kanidm/server.nix ];
 
   services.kanidm = {
     ingress = {

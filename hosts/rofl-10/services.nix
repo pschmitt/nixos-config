@@ -29,8 +29,8 @@ in
     ../../services/http-static.nix
     ../../services/http.nix
     ../../services/immich.nix
-    ../../services/kanidm-proxy.nix
-    ../../services/kanidm.nix
+    ../../services/kanidm
+    ../../services/kanidm/proxy.nix
     ../../services/linkding.nix
     ../../services/luks-ssh-unlock/homelab.nix
     ../../services/matrix.nix

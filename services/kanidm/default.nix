@@ -60,8 +60,8 @@ let
 in
 {
   imports = [
-    ./kanidm-icons.nix
-    ./kanidm-server.nix
+    ./icons.nix
+    ./server.nix
   ];
 
   sops.secrets = {
