@@ -88,6 +88,19 @@ let
         hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
       };
     };
+    mealie = {
+      displayName = "Mealie";
+      landing = "https://nom.${config.domains.main}";
+      callback = "/login";
+      secret = "mealie/oidc-client-secret";
+      pkce = true;
+      accessGroup = "mealie-users";
+      groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/mealie-recipes/mealie/v3.32.0/frontend/public/icons/android-chrome-512x512.png";
+        hash = "sha256-/vhOedacjk6w+Z1GpNTrslK34/Om3QzMNf4b5HldYMs=";
+      };
+    };
     monarch = {
       displayName = "Monarch";
       landing = "https://monarch.${config.domains.main}";
@@ -213,6 +226,8 @@ in
             displayName = "Anika";
             mailAddresses = [ config.sops.placeholder."kanidm/second-user-email" ];
           };
+          # Merged with the groups below (member lists are appended).
+          groups.mealie-users.members = [ secondUser ];
         };
         owner = "kanidm";
         group = "kanidm";
@@ -238,8 +253,12 @@ in
         mailAddresses = [ config.mainUser.email.personal ];
       };
       groups = {
+        # Administrators: apps that map an admin role from a group claim
+        # (Mealie's OIDC_ADMIN_GROUP).
+        admins.members = [ config.mainUser.username ];
         circus-admin.members = [ config.mainUser.username ];
         hermes-access.members = [ config.mainUser.username ];
+        mealie-users.members = [ config.mainUser.username ];
         monarch-admin.members = [ config.mainUser.username ];
         # Owner-only sites behind the nginx gate (sso.kanidmGroup).
         sso-admins.members = [ config.mainUser.username ];

@@ -20,7 +20,17 @@ let
   mealieVersion = "v3.32.0";
 in
 {
-  sops.secrets."mealie/openai-api-key" = config.sops.mkHostSecret {
+  sops.secrets = {
+    "mealie/openai-api-key" = config.sops.mkHostSecret {
+      restartUnits = [ "${config.virtualisation.oci-containers.backend}-mealie.service" ];
+    };
+    # Shared with the Kanidm client (services/kanidm).
+    "mealie/oidc-client-secret" = config.sops.mkHostSecret { };
+  };
+  sops.templates."mealie-oidc.env" = {
+    content = ''
+      OIDC_CLIENT_SECRET=${config.sops.placeholder."mealie/oidc-client-secret"}
+    '';
     restartUnits = [ "${config.virtualisation.oci-containers.backend}-mealie.service" ];
   };
 
@@ -39,9 +49,21 @@ in
       PGID = "1000";
       TZ = config.time.timeZone;
       BASE_URL = "https://${mealieHost}";
+      # Sign-in through Kanidm. Existing accounts are matched by email; the
+      # admin flag follows the "admins" group on every login.
+      OIDC_AUTH_ENABLED = "true";
+      OIDC_PROVIDER_NAME = "Kanidm";
+      OIDC_CONFIGURATION_URL = "https://id.${config.domains.main}/oauth2/openid/mealie/.well-known/openid-configuration";
+      OIDC_CLIENT_ID = "mealie";
+      OIDC_SCOPES_OVERRIDE = "openid email profile groups_name";
+      OIDC_USER_GROUP = "mealie-users";
+      OIDC_ADMIN_GROUP = "admins";
+      OIDC_SIGNUP_ENABLED = "false";
+      OIDC_REMEMBER_ME = "true";
     };
     environmentFiles = [
       config.sops.secrets."mealie/openai-api-key".path
+      config.sops.templates."mealie-oidc.env".path
     ];
     # extraOptions = [
     #   "--memory=1000m"
