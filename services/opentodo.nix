@@ -53,15 +53,30 @@ in
     restartTriggers = [ version ];
   };
 
+  services.kanidm.provision = {
+    groups.opentodo-access.members = [ config.mainUser.username ];
+    systems.oauth2.opentodo = {
+      displayName = "OpenTodo";
+      public = true;
+      originUrl = "https://${host}/api/v1/auth/oidc/callback";
+      originLanding = "https://${host}";
+      scopeMaps.opentodo-access = [
+        "openid"
+        "profile"
+        "email"
+      ];
+    };
+  };
+
   virtualisation.oci-containers.containers.opentodo = {
     image = "ghcr.io/opentodoapp/opentodo:${version}";
     pull = "always";
     environment = {
       OPENTODO_BASE_URL = "https://${host}";
       OPENTODO_SETUP_CODE = "required";
-      OPENTODO_OIDC_ISSUER = "https://auth.${config.domains.main}";
+      OPENTODO_OIDC_ISSUER = "${config.services.kanidm.server.settings.origin}/oauth2/openid/opentodo";
       OPENTODO_OIDC_CLIENT_ID = "opentodo";
-      OPENTODO_OIDC_DISPLAY_NAME = "Authelia";
+      OPENTODO_OIDC_DISPLAY_NAME = "Kanidm";
     };
     ports = [ "127.0.0.1:${toString port}:8080" ];
     volumes = [ "${dataDir}:/data" ];
