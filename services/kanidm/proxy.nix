@@ -11,24 +11,34 @@ let
   kanidmHost = config.services.kanidm.server.settings.domain;
   inherit (config.services.ha-ingress) backendPort;
 
-  # Virtual hosts on this server that sign in through this proxy.
+  # Virtual hosts on this server that sign in through this proxy. A mesh-only
+  # vhost is named after its first mesh domain (Tailscale); show its
+  # .vpn name instead, and leave out mesh copies of an app that already has
+  # a public name here.
+  inherit (config.domains) main vpn;
+  isMesh = domain: lib.any (mesh: lib.hasSuffix ".${mesh}" domain) config.domains.mesh;
+  gatedVhosts = lib.filterAttrs (
+    _: vhost: vhost.authelia.enable && vhost.authelia.provider == "kanidm"
+  ) config.services.nginx.virtualHosts;
+  appOf =
+    vhostName: vhost:
+    let
+      primary = if vhost.serverName != null then vhost.serverName else vhostName;
+      domain = lib.findFirst (lib.hasSuffix ".${vpn}") primary ([ primary ] ++ vhost.serverAliases);
+      labels = lib.splitString "." domain;
+      label = lib.head labels;
+      # browser.rofl-13.brkn.lol -> "Browser (rofl-13)"
+      site = lib.elemAt labels 1;
+    in
+    {
+      inherit domain label;
+      mesh = isMesh domain;
+      name = lib.toSentenceCase label + lib.optionalString (domain != "${label}.${main}") " (${site})";
+    };
+  allApps = lib.mapAttrsToList appOf gatedVhosts;
+  publicLabels = map (app: app.label) (lib.filter (app: !app.mesh) allApps);
   protectedApps = lib.sort (a: b: a.name < b.name) (
-    lib.mapAttrsToList
-      (
-        vhostName: vhost:
-        let
-          domain = if vhost.serverName != null then vhost.serverName else vhostName;
-        in
-        {
-          inherit domain;
-          name = lib.toSentenceCase (lib.head (lib.splitString "." domain));
-        }
-      )
-      (
-        lib.filterAttrs (
-          _: vhost: vhost.authelia.enable && vhost.authelia.provider == "kanidm"
-        ) config.services.nginx.virtualHosts
-      )
+    lib.filter (app: !(app.mesh && lib.elem app.label publicLabels)) allApps
   );
 
   portal = pkgs.writeTextDir "index.html" ''
