@@ -3,12 +3,11 @@
 # The bf16 Qwen3.8-27B (~55 GB) does not fit. The official FP8 build is ~29 GiB
 # of weights; Ampere has no FP8 tensor cores, so vLLM runs it weight-only
 # through Marlin kernels, activations stay in bf16. What is left of the 40 GiB
-# holds the KV cache: only 16 of 64 layers use full attention, 64 KiB per
-# token in bf16, so 64K tokens take 4 GiB. The 128K window of the dual-GPU
-# host does not leave room for activations and CUDA graphs.
-#
-# Not yet validated on hardware: if vLLM aborts with a memory error at start,
-# lower maxModelLen or --gpu-memory-utilization before anything else.
+# holds the KV cache. On hardware (2026-12-12) 0.93 of the GPU leaves 4.12 GiB
+# for it, while one 64K request needs 5.07 GiB (MTP drafts included, about
+# 81 KiB per token): vLLM refused to start. 48K needs 3.8 GiB. The 128K
+# window of the dual-GPU host does not fit; CLIProxyAPI therefore serves
+# these guests under their own model name with this window.
 { lib, ... }:
 {
   services.edgeInference = {
@@ -17,7 +16,7 @@
       revision = lib.mkDefault "c3a462cc3d38cf351f3b26cbd763469eeb74ef81";
     };
     tensorParallelSize = lib.mkDefault 1;
-    maxModelLen = lib.mkDefault 65536;
+    maxModelLen = lib.mkDefault 49152;
     extraArgs = [
       "--gpu-memory-utilization"
       "0.93"
