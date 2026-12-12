@@ -188,6 +188,12 @@ in
             proxy_set_header Host ${kanidmHost};
             proxy_ssl_name ${kanidmHost};
             proxy_ssl_server_name on;
+            # Same upstream (and TLS session cache) as the verified Kanidm
+            # locations: an unverified session from here would be resumed
+            # there and fail with "unable to get local issuer certificate".
+            proxy_ssl_verify on;
+            proxy_ssl_verify_depth 4;
+            proxy_ssl_trusted_certificate ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt;
           '';
         };
         ha-ingress-kanidm.locations."= /internal/gateway-ping" = {
