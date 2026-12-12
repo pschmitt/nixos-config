@@ -15,6 +15,10 @@ let
       pkce = true;
       groupScope = "groups";
       legacyCrypto = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/pschmitt/alles/56fe468a4089c8aeb11130982e5d857ca879c003/web/icons/apple-touch-icon.png";
+        hash = "sha256-6bomrUI0RyCM8ZsSOBSoy0uQvo4JUow0WffDyGv8L1I=";
+      };
     };
     dawarich = {
       displayName = "Dawarich";
@@ -22,6 +26,10 @@ let
       callback = "/users/auth/openid_connect/callback";
       secret = "compose/dawarich/oidc-client-secret";
       pkce = false;
+      icon = {
+        url = "https://raw.githubusercontent.com/Freika/dawarich/32ee5dbf06ceb401ad49b1b0854f6cf0d7e56165/app/assets/images/favicon/apple-touch-icon.png";
+        hash = "sha256-cFrrjmmZ6ayy3/MrlL9k/HHWHH3xiIOya5rWkwIH26E=";
+      };
     };
     endurain = {
       displayName = "Endurain";
@@ -29,6 +37,10 @@ let
       callback = "/api/v1/public/idp/callback/kanidm";
       secret = "kanidm/endurain-client-secret";
       pkce = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/endurain-project/endurain/v0.21.2/frontend/public/apple-touch-icon.png";
+        hash = "sha256-tNxm18ORWju8eGA3+kuqwp+mX1AkVmDzr1ySleIdCbM=";
+      };
     };
     nextcloud = {
       displayName = "Nextcloud";
@@ -37,6 +49,10 @@ let
       secret = "nextcloud/oidc-client-secret";
       pkce = true;
       groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/nextcloud/server/v35.0.3/core/img/favicon-touch.png";
+        hash = "sha256-iO4OxeaxypcXcuCQQpcljjHb+qXdPVQK7vwgCas3t/0=";
+      };
     };
     trek = {
       displayName = "TREK";
@@ -45,6 +61,10 @@ let
       secret = "trek/oidc-client-secret";
       pkce = true;
       groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/mauriceboe/trek/b97d3b49042e5c031209817565166ecee6ff2e6d/client/public/icons/icon.svg";
+        hash = "sha256-DWXxUmn4RNFgi9sx4BYhG29cQs6ndd+ZVhG0P83CxxQ=";
+      };
     };
     wallos = {
       displayName = "Wallos";
@@ -52,6 +72,10 @@ let
       callback = "/index.php";
       secret = "wallos/oidc-client-secret";
       pkce = false;
+      icon = {
+        url = "https://raw.githubusercontent.com/ellite/Wallos/8119df430006d8e62f87a06dd3380578135803a2/images/icon/apple-touch-icon.png";
+        hash = "sha256-EZZf3+XED1/ku7CwRw9EGFFpp8coS0HRo+Dnx7sY318=";
+      };
     };
   };
   secretName = name: "kanidm/oauth2/${name}";
@@ -59,10 +83,7 @@ let
   secondUser = config.sops.placeholder."kanidm/second-user";
 in
 {
-  imports = [
-    ./icons.nix
-    ./server.nix
-  ];
+  imports = [ ./server.nix ];
 
   sops.secrets = {
     "kanidm/endurain-client-secret" = config.sops.mkHostSecret { };
@@ -111,6 +132,7 @@ in
           originLanding = client.landing;
           originUrl = client.landing + client.callback;
           basicSecretFile = config.sops.templates.${secretName name}.path;
+          imageFile = pkgs.fetchurl client.icon;
           allowInsecureClientDisablePkce = !client.pkce;
           preferShortUsername = true;
           enableLegacyCrypto = client.legacyCrypto or false;
@@ -124,6 +146,10 @@ in
         // {
           hermes = {
             displayName = "Hermes";
+            imageFile = pkgs.fetchurl {
+              url = "https://raw.githubusercontent.com/NousResearch/hermes-agent/0e8f424dc84a3403e8fff81c1d7e8a52c2fdc204/apps/docs/public/img/apple-touch-icon.png";
+              hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
+            };
             public = true;
             originUrl = "${hermesUrl}/auth/callback";
             originLanding = hermesUrl;

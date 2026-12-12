@@ -57,6 +57,10 @@ in
     groups.opentodo-access.members = [ config.mainUser.username ];
     systems.oauth2.opentodo = {
       displayName = "OpenTodo";
+      imageFile = pkgs.fetchurl {
+        url = "https://raw.githubusercontent.com/OpenTodoApp/OpenTodo/d7d46dcfac423f43acce8ed7cc0421d5f45e7d15/web/public/favicon.svg";
+        hash = "sha256-/nQlxYhjZ17f50G5SDUiEoev7jpARFOdoTJqRSA5bv0=";
+      };
       public = true;
       originUrl = "https://${host}/api/v1/auth/oidc/callback";
       originLanding = "https://${host}";

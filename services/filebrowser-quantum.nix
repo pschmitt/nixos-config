@@ -23,6 +23,10 @@ in
     groups.filebrowser-admin.members = [ adminUsername ];
     systems.oauth2.filebrowser-quantum = {
       displayName = "FileBrowser Quantum";
+      imageFile = pkgs.fetchurl {
+        url = "https://raw.githubusercontent.com/gtsteffaniak/filebrowser/27e618070dea6984690833905e7b35188b5309d7/frontend/public/img/icons/favicon.svg";
+        hash = "sha256-BPyW1T3qQsqWUfLIR30bxPxZo0fpTYdYHoC8/NUuBWk=";
+      };
       originUrl = "${externalUrl}/api/auth/oidc/callback";
       originLanding = externalUrl;
       basicSecretFile = config.sops.secrets."filebrowser-quantum/oidc-client-secret".path;
