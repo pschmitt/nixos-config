@@ -545,9 +545,8 @@ in
       ]);
       settings = modelRouting.settings // {
         plugins.enabled = [ "homeassistant" ];
-        # The browser UI is the gateway Webapp. Hermes >= 0.23 only serves it
-        # behind a login (Authelia OIDC, see systemd.services.hermes-agent.environment)
-        # once it knows its public URL; nginx proxies to this loopback listener.
+        # The gateway Webapp handles Kanidm sign-in using its public URL.
+        # nginx proxies to the loopback listener.
         webapp = {
           enabled = true;
           host = "127.0.0.1";
@@ -641,17 +640,7 @@ in
         enableACME = false;
         useACMEHost = "wildcard.${config.domains.main}";
         forceSSL = true;
-        authelia.enable = true;
-        locations = {
-          "/" = webappProxy;
-          # OIDC redirect back from Authelia: the browser is already signed in
-          # there, and the long code/state query plus cookies make the nginx
-          # auth_request subrequest fail with 431. Hermes checks state and the
-          # PKCE verifier itself, so this location stays public.
-          "= /auth/callback" = webappProxy // {
-            authelia = false;
-          };
-        };
+        locations."/" = webappProxy;
       };
 
       # Keep ai.brkn.lol as a convenient alias without maintaining a second
@@ -705,9 +694,9 @@ in
     services = {
       # The browser UI is the gateway Webapp (settings.webapp below), served by
       # hermes-agent.service itself; the standalone dashboard is deprecated.
-      # Sign-in goes through Authelia OIDC (public PKCE client, no secret).
+      # Kanidm publishes a separate issuer for each OIDC client.
       hermes-agent.environment = {
-        HERMES_DASHBOARD_OIDC_ISSUER = "https://auth.${config.domains.main}";
+        HERMES_DASHBOARD_OIDC_ISSUER = "${config.services.kanidm.server.settings.origin}/oauth2/openid/hermes";
         HERMES_DASHBOARD_OIDC_CLIENT_ID = "hermes";
       };
 
@@ -859,10 +848,6 @@ in
     # system GitHub token (profiles/base/nix/secrets.nix).
     extraGroups = [ "nix-access-tokens" ];
   };
-
-  # Require Authelia before proxying, including from the mesh. The Webapp
-  # itself is loopback-only, so NGINX is its only external entry point.
-  services.authelia.extraTwoFactorDomains = [ hermesHost ];
 
   # signal-cli-daemon above binds 0.0.0.0 so Home Assistant can reach it over
   # the mesh, relying on tailscale0/nb-netbird-io being in
