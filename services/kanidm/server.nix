@@ -7,6 +7,7 @@
 let
   host = "id.${config.domains.main}";
   cfg = config.services.kanidm;
+  inherit (config.services.ha-ingress) backendPort;
   peer = cfg.replicationPeer;
   replication = cfg.server.settings.replication or null;
   replicationPort = lib.last (lib.splitString ":" replication.bindaddress);
@@ -39,17 +40,14 @@ let
   };
 in
 {
+  imports = [ ../../modules/ha-ingress.nix ];
+
   options.services.kanidm = {
     ingress = {
       public = lib.mkOption {
         type = lib.types.bool;
         default = true;
         description = "Serve the issuer on the regular public HTTPS listener.";
-      };
-      backendPort = lib.mkOption {
-        type = lib.types.nullOr lib.types.port;
-        default = null;
-        description = "Separate HTTPS port for a load balancer to reach Kanidm.";
       };
     };
     replicationPeer = lib.mkOption {
@@ -146,9 +144,6 @@ in
     };
 
     networking = {
-      # Cloud security groups limit this port to the load balancer.
-      firewall.allowedTCPPorts = lib.optional (cfg.ingress.backendPort != null) cfg.ingress.backendPort;
-
       nftables.tables.kanidm-replication = lib.mkIf (replication != null) {
         family = "inet";
         content = ''
@@ -176,8 +171,8 @@ in
           forceSSL = true;
         };
       }
-      // lib.optionalAttrs (cfg.ingress.backendPort != null) {
-        kanidm-load-balancer = proxy // {
+      // lib.optionalAttrs (backendPort != null) {
+        ha-ingress-kanidm = proxy // {
           serverName = host;
           # The load balancer's health check sends no SNI or Host header.
           default = true;
@@ -186,7 +181,7 @@ in
           listen = [
             {
               addr = "0.0.0.0";
-              port = cfg.ingress.backendPort;
+              port = backendPort;
               ssl = true;
             }
           ];

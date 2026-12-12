@@ -8,7 +8,7 @@
 # Stateless sites, identical on every host that imports this module, so the
 # OpenStack load balancer can send them to whichever backend is up.
 let
-  cfg = config.services.static-sites;
+  inherit (config.services.ha-ingress) backendPort;
   site = inputs.pschmitt-dev.packages.${pkgs.stdenv.hostPlatform.system}.default;
   resume = "https://p.schmi.tt/resume-pschmitt-2024.pdf";
   github = "301 https://github.com/pschmitt";
@@ -40,13 +40,9 @@ let
   };
 in
 {
-  options.services.static-sites.loadBalancerPort = lib.mkOption {
-    type = lib.types.nullOr lib.types.port;
-    default = null;
-    description = "HTTPS port the load balancer reaches these sites on, besides 443.";
-  };
+  imports = [ ../modules/ha-ingress.nix ];
 
-  config.services.nginx.virtualHosts = lib.mkMerge (
+  services.nginx.virtualHosts = lib.mkMerge (
     lib.mapAttrsToList (
       name: vhost:
       {
@@ -55,15 +51,15 @@ in
           forceSSL = true;
         };
       }
-      // lib.optionalAttrs (cfg.loadBalancerPort != null) {
-        "load-balancer-${name}" = vhost // {
+      // lib.optionalAttrs (backendPort != null) {
+        "ha-ingress-${name}" = vhost // {
           serverName = name;
           useACMEHost = name;
           onlySSL = true;
           listen = [
             {
               addr = "0.0.0.0";
-              port = cfg.loadBalancerPort;
+              port = backendPort;
               ssl = true;
             }
           ];

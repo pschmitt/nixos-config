@@ -1,11 +1,8 @@
-{ config, ... }:
 {
   imports = [
     ../../services/http.nix
     ../../services/static-sites.nix
   ];
-
-  services.static-sites.loadBalancerPort = config.services.kanidm.ingress.backendPort;
 
   services.monit.checks = {
     oci-01-http-static = {

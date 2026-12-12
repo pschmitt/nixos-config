@@ -5,11 +5,10 @@
     ../../services/kanidm/server.nix
   ];
 
+  services.ha-ingress.backendPort = 9443;
+
   services.kanidm = {
-    ingress = {
-      public = false;
-      backendPort = 9443;
-    };
+    ingress.public = false;
     replicationPeer = {
       origin = "repl://rofl-10.${config.domains.vpn}:8444";
       certificateSecret = "kanidm/replication-peer-certificate";

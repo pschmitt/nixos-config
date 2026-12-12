@@ -71,9 +71,8 @@ in
       defaultEnableACMEForDefaultHosts = false;
       defaultUseACMEHostForDefaultHosts = wildcardCert;
     };
-    static-sites.loadBalancerPort = config.services.kanidm.ingress.backendPort;
+    ha-ingress.backendPort = 9443;
     kanidm = {
-      ingress.backendPort = 9443;
       replicationPeer = {
         origin = "repl://oci-01.${config.domains.vpn}:8444";
         certificateSecret = "kanidm/replication-peer-certificate";

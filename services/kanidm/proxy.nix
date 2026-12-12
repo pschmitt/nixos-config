@@ -9,7 +9,7 @@ let
   origin = "https://${host}";
   secret = name: config.sops.secrets."kanidm/${name}".path;
   kanidmHost = config.services.kanidm.server.settings.domain;
-  inherit (config.services.kanidm.ingress) backendPort;
+  inherit (config.services.ha-ingress) backendPort;
 
   # Virtual hosts on this server that sign in through this proxy.
   protectedApps = lib.sort (a: b: a.name < b.name) (
@@ -150,7 +150,7 @@ in
       }
       // lib.optionalAttrs (backendPort != null) {
         # The load balancer forwards TLS by SNI to this port on both servers.
-        sso-load-balancer = gateway // {
+        ha-ingress-sso = gateway // {
           serverName = host;
           useACMEHost = host;
           onlySSL = true;
@@ -164,7 +164,7 @@ in
         };
         # The load balancer's health check (no SNI) lands on Kanidm's backend
         # vhost: fail it when this gateway is down too, so both fail over.
-        kanidm-load-balancer.locations."= /status" = {
+        ha-ingress-kanidm.locations."= /status" = {
           proxyPass = "https://${config.services.kanidm.server.settings.bindaddress}";
           recommendedProxySettings = false;
           extraConfig = ''
@@ -174,7 +174,7 @@ in
             proxy_ssl_server_name on;
           '';
         };
-        kanidm-load-balancer.locations."= /internal/gateway-ping" = {
+        ha-ingress-kanidm.locations."= /internal/gateway-ping" = {
           proxyPass = "${config.services.oauth2-proxy.httpAddress}/ping";
           recommendedProxySettings = false;
           extraConfig = "internal;";
