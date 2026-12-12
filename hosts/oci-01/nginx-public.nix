@@ -1,62 +1,9 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ config, lib, ... }:
 let
   mainDomain = config.domains.main;
   mailHost = "mail.${mainDomain}";
   mailAlias = "mail.pschmitt.dev";
   healthchecksHost = "hc.${mainDomain}";
-  # The Nabu Casa remote-UI hostname is a per-instance secret (its UUID
-  # subdomain grants direct access to this HA instance), so it's injected at
-  # activation time via sops rather than baked into the Nix store -- see
-  # sops.secrets."nabu-casa/hass-relay-host" below. Referenced only as the
-  # nginx variable $nabu_casa_hass_host, never as a literal string here.
-  nabuCasaHostVar = "$nabu_casa_hass_host";
-  # Common headers for the hass.${mainDomain} failover chain below (each tier
-  # sets its own Host on top of these).
-  haProxyHeaders = ''
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_set_header X-Forwarded-Host $host;
-  '';
-  haMeshProxy =
-    {
-      upstream,
-      fallback ? null,
-      readTimeout ? "60s",
-    }:
-    {
-      proxyWebsockets = true;
-      recommendedProxySettings = false;
-      extraConfig = ''
-        proxy_pass http://${upstream};
-        proxy_set_header Host $host;
-        ${haProxyHeaders}
-        proxy_connect_timeout 2s;
-        proxy_read_timeout ${readTimeout};
-        proxy_buffering off;
-        ${lib.optionalString (fallback != null) "error_page 502 503 504 = ${fallback};"}
-      '';
-    };
-  haRelayProxy = readTimeout: {
-    proxyPass = "https://${nabuCasaHostVar}";
-    proxyWebsockets = true;
-    recommendedProxySettings = false;
-    extraConfig = ''
-      resolver 1.1.1.1 9.9.9.9 valid=300s;
-      proxy_set_header Host ${nabuCasaHostVar};
-      ${haProxyHeaders}
-      proxy_ssl_server_name on;
-      proxy_ssl_name ${nabuCasaHostVar};
-      proxy_connect_timeout 3s;
-      proxy_read_timeout ${readTimeout};
-      proxy_buffering off;
-    '';
-  };
   publicListen = [
     {
       addr = "0.0.0.0";
@@ -116,10 +63,6 @@ let
     "healthchecks.${mainDomain}"
     "oci-yum.${mainDomain}"
     "traefik.${mainDomain}"
-    "ha.${mainDomain}"
-    "hass.${mainDomain}"
-    "homeassistant.${mainDomain}"
-    "home-assistant.${mainDomain}"
   ];
   mailHosts = [
     mailHost
@@ -132,21 +75,6 @@ let
   ];
 in
 {
-  sops.secrets."nabu-casa/hass-relay-host" = config.sops.mkHostSecret {
-    owner = config.services.nginx.user;
-  };
-
-  # Keeps the Nabu Casa remote-UI hostname (a per-instance secret UUID
-  # subdomain) out of the world-readable Nix store: nginx picks it up as
-  # $nabu_casa_hass_host via `include`, decrypted only into /run at
-  # activation. Shared by hass.${mainDomain} and hass.ber.schmi.tt below.
-  sops.templates."nginx/nabu-casa-hass.conf" = {
-    owner = config.services.nginx.user;
-    content = ''
-      set $nabu_casa_hass_host "${config.sops.placeholder."nabu-casa/hass-relay-host"}";
-    '';
-  };
-
   systemd.services.nginx = {
     wants = [ "stalwart-network-config.service" ];
     after = [ "stalwart-network-config.service" ];
@@ -197,47 +125,6 @@ in
       valid = "30s";
     };
 
-    # Gives the hass_mesh upstream below (Tailscale + Netbird) real active
-    # health checks -- periodic probes that mark a server down independently
-    # of live traffic, instead of only reacting after a client request hits
-    # it -- since stock nginx open source has none.
-    additionalModules = [ pkgs.nginxModules.upstream-check ];
-
-    upstreams.hass_mesh = {
-      # Prefer Netbird: Tailscale can select HA's LAN endpoint over a
-      # Netbird subnet route, nesting the tunnels and slowing bulk transfers.
-      # Keep Tailscale as the actively checked backup.
-      servers = {
-        "ha.${config.domains.netbird}:8123" = { };
-        "ha.${config.domains.tailscale}:8123" = {
-          backup = true;
-        };
-      };
-      extraConfig = ''
-        check interval=5000 rise=2 fall=2 timeout=2000 type=http;
-        check_http_send "GET / HTTP/1.0\r\nConnection: close\r\n\r\n";
-        check_http_expect_alive http_2xx http_3xx;
-      '';
-    };
-
-    # Same actively-checked Tailscale+Netbird pattern for the separate
-    # "dieppe" HA instance. It has no Nabu Casa (or other) fallback tier, so
-    # its vhost below proxies straight to this upstream with nothing after
-    # it -- a request just gets a 502 if both mesh peers are down.
-    upstreams.hass_dieppe_mesh = {
-      servers = {
-        "homeassistant-dieppe.${config.domains.tailnet}:8123" = { };
-        "homeassistant-dieppe.${config.domains.netbird}:8123" = {
-          backup = true;
-        };
-      };
-      extraConfig = ''
-        check interval=5000 rise=2 fall=2 timeout=2000 type=http;
-        check_http_send "GET / HTTP/1.0\r\nConnection: close\r\n\r\n";
-        check_http_expect_alive http_2xx http_3xx;
-      '';
-    };
-
     streamConfig = ''
       map $ssl_preread_protocol $oci_01_public_backend {
         default 127.0.0.1:8443;
@@ -254,10 +141,13 @@ in
     '';
 
     virtualHosts = {
-      # services/static-sites.nix, services/kanidm: :443 belongs to the stream
-      # proxy above.
+      # services/{static-sites,hass-proxy}.nix, services/kanidm: :443 belongs
+      # to the stream proxy above.
       "id.${mainDomain}".listen = lib.mkForce publicListen;
       "sso.${mainDomain}".listen = lib.mkForce publicListen;
+      "hass.${mainDomain}".listen = lib.mkForce publicListen;
+      "hass.ber.schmi.tt".listen = lib.mkForce publicListen;
+      "hass.dieppe.schmi.tt".listen = lib.mkForce publicListen;
       "gh.pschmitt.dev".listen = lib.mkForce publicListen;
       "github.pschmitt.dev".listen = lib.mkForce publicListen;
       "p.${mainDomain}".listen = lib.mkForce publicListen;
@@ -307,91 +197,6 @@ in
           "autoconfig.pschmitt.dev"
           "autodiscover.pschmitt.dev"
         ];
-      };
-
-      # oci-01 is already a Tailscale + Netbird peer, and the HA VM joins
-      # both meshes directly (node "ha" on both Tailscale and Netbird) -- so
-      # reach it straight over mesh first instead of always going out to the
-      # Nabu Casa remote-UI relay. The mesh tier
-      # (hass_mesh upstream above) is actively health-checked, so a downed
-      # peer is already known before a request arrives; Nabu Casa is the
-      # last-resort tier, reached via a per-request error_page fallback
-      # (bounded timeout) since it can't join the same upstream -- it needs
-      # HTTPS plus a different Host/SNI, which one nginx upstream can't mix
-      # with the mesh's plain-HTTP servers. Nabu Casa stays as the last
-      # resort for off-mesh/away access, since it's the only tier reachable
-      # from the public internet (see 2026-09-19: it silently black-holes
-      # at the TLS layer instead of erring when HA's cloud tunnel is down,
-      # which is exactly the failure this guards against).
-      "hass.${mainDomain}" = {
-        serverAliases = [
-          "ha.${mainDomain}"
-          "homeassistant.${mainDomain}"
-          "home-assistant.${mainDomain}"
-        ];
-        listen = lib.mkForce publicListen;
-        useACMEHost = "oci-01-brkn-lol";
-        forceSSL = true;
-        # Set this before the location's generated $nix_proxy_target rewrite.
-        extraConfig = ''
-          include ${config.sops.templates."nginx/nabu-casa-hass.conf".path};
-        '';
-        # Keep ordinary HTTP reads bounded, while allowing quiet WebSockets.
-        locations = {
-          "/" = haMeshProxy {
-            upstream = "hass_mesh";
-            fallback = "@hass_nabucasa";
-          };
-          "= /api/websocket" = haMeshProxy {
-            upstream = "hass_mesh";
-            fallback = "@hass_nabucasa_websocket";
-            readTimeout = "3600s";
-          };
-          "@hass_nabucasa" = haRelayProxy "60s";
-          "@hass_nabucasa_websocket" = haRelayProxy "3600s";
-        };
-      };
-
-      "hass.ber.schmi.tt" = publicProxy {
-        cert = "oci-01-schmi-tt";
-        backend = "https://${nabuCasaHostVar}";
-        aliases = [
-          "ha.ber.schmi.tt"
-          "homeassistant.ber.schmi.tt"
-          "home-assistant.ber.schmi.tt"
-        ];
-        websockets = true;
-        proxyHost = nabuCasaHostVar;
-        serverExtraConfig = ''
-          include ${config.sops.templates."nginx/nabu-casa-hass.conf".path};
-        '';
-        extraLocations."= /api/websocket" = haRelayProxy "3600s";
-        extraConfig = ''
-          resolver 1.1.1.1 9.9.9.9 valid=300s;
-          proxy_ssl_server_name on;
-          proxy_ssl_name ${nabuCasaHostVar};
-          proxy_connect_timeout 3s;
-          proxy_read_timeout 60s;
-          proxy_buffering off;
-        '';
-      };
-
-      "hass.dieppe.schmi.tt" = {
-        serverAliases = [
-          "ha.dieppe.schmi.tt"
-          "homeassistant.dieppe.schmi.tt"
-          "home-assistant.dieppe.schmi.tt"
-        ];
-        listen = lib.mkForce publicListen;
-        useACMEHost = "oci-01-schmi-tt";
-        forceSSL = true;
-        locations = {
-          "/" = haMeshProxy { upstream = "hass_dieppe_mesh"; };
-          "= /api/websocket" = haMeshProxy {
-            upstream = "hass_dieppe_mesh";
-            readTimeout = "3600s";
-          };
-        };
       };
 
       "oci-yum.${mainDomain}" = publicProxy {

@@ -24,6 +24,7 @@ in
     ../../services/github-backup.nix
     ../../services/glance.nix
     ../../services/harmonia.nix
+    ../../services/hass-proxy.nix
     ../../services/hermes.nix
     ../../services/http-static.nix
     ../../services/http.nix

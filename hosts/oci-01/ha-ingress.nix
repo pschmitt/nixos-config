@@ -4,7 +4,7 @@
 {
   services.ha-ingress.dnsFailover = {
     enable = true;
-    loadBalancerName = "ha-ingress.${config.domains.main}";
+    loadBalancerName = "lb.${config.domains.main}";
     fallbackName = "${config.networking.hostName}.${config.domains.main}";
     probeHost = config.services.kanidm.server.settings.domain;
     cloudflare = {
