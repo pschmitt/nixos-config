@@ -10,6 +10,8 @@
     wants = [ "network-online.target" ];
     # rustdesk shells out to loginctl, ps etc. to find the active session.
     path = with pkgs; [
+      "/run/wrappers"
+      bash
       coreutils
       procps
       systemd
