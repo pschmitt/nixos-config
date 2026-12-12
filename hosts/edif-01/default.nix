@@ -1,26 +1,40 @@
 # EDGE inference guest (dual A100). Not a rofl-style cloud VM: the site's
-# network has no inbound path and only an egress proxy, so the host boots the
-# OpenStack image built from this configuration and is deployed in place
-# (see tofu/edge-inference in the private repository).
+# network has no inbound path and only an egress proxy. It is installed on
+# the existing OpenStack guest (see tofu/edge-inference in the private repo).
 { lib, modulesPath, ... }:
 {
   imports = [
-    "${modulesPath}/../maintainers/scripts/openstack/openstack-image.nix"
+    "${modulesPath}/virtualisation/openstack-config.nix"
+    ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/base
     ../../services/edge-inference.nix
+    ../../services/initrd-luks-ssh-unlock.nix
   ];
 
   # The image module leaves the name to the metadata service; pin it.
   networking.hostName = lib.mkForce "edif-01";
 
-  # The image boots BIOS from an MBR disk without an ESP: GRUB on /dev/vda
-  # (set by the image module), not the base profile's systemd-boot or
-  # EFI-capable GRUB.
+  # The guest boots in BIOS mode. Disko provides a BIOS boot partition and
+  # a separate /boot filesystem; install GRUB on the root disk.
   hardware.biosBoot = true;
   boot.loader.grub = {
+    # Disko supplies /dev/vda through grub.devices.
+    device = lib.mkForce "";
     efiSupport = lib.mkForce false;
     efiInstallAsRemovable = lib.mkForce false;
   };
+
+  # This guest has an ephemeral root disk without a stable by-id symlink.
+  # The persistent inference volume is separate and must never be formatted.
+  # The shared layout requires an ID even when its device is overridden.
+  hardware.disko.openstack.rootDiskId = "unused";
+  disko.devices.disk.system.device = lib.mkForce "/dev/vda";
+  fileSystems."/" = {
+    device = lib.mkForce "/dev/mapper/encrypted";
+    fsType = lib.mkForce "btrfs";
+    autoResize = lib.mkForce false;
+  };
+  boot.growPartition = lib.mkForce false;
 
   # The base profile's container feature defaults to Docker; vLLM runs in
   # podman here (CDI GPU passthrough).
