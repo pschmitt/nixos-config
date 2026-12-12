@@ -2,7 +2,7 @@
 let
   port = 28170;
   externalUrl = "https://files.${config.domains.main}";
-  autheliaIssuerUrl = "https://auth.${config.domains.main}";
+  issuer = "${config.services.kanidm.server.settings.origin}/oauth2/openid/filebrowser-quantum";
   adminUsername = config.mainUser.username;
   stateDir = "/var/lib/filebrowser-quantum";
 in
@@ -14,7 +14,26 @@ in
     };
     "filebrowser-quantum/oidc-client-secret" = config.sops.mkHostSecret {
       owner = "syncthing";
-      mode = "0400";
+      group = "kanidm";
+      mode = "0440";
+    };
+  };
+
+  services.kanidm.provision = {
+    groups.filebrowser-admin.members = [ adminUsername ];
+    systems.oauth2.filebrowser-quantum = {
+      displayName = "FileBrowser Quantum";
+      originUrl = "${externalUrl}/api/auth/oidc/callback";
+      originLanding = externalUrl;
+      basicSecretFile = config.sops.secrets."filebrowser-quantum/oidc-client-secret".path;
+      allowInsecureClientDisablePkce = true;
+      preferShortUsername = true;
+      scopeMaps.idm_all_persons = [
+        "openid"
+        "email"
+        "profile"
+        "groups_name"
+      ];
     };
   };
 
@@ -38,7 +57,7 @@ in
             config:
               # Read-only by default (view + download only). In 2.0 the file
               # permissions live on the source; userDefaults below only
-              # holds account-level ones. Being in Authelia's
+              # holds account-level ones. Being in Kanidm's
               # "filebrowser-admin" group makes an account admin, which is
               # separate from these: an admin still needs modify/create/
               # delete granted explicitly (Settings > Users) to write.
@@ -61,9 +80,9 @@ in
       auth:
         # Set on every boot (backend/cmd/user.go: any existing user matching
         # adminUsername gets promoted to admin and its password reset to
-        # adminPassword). Logging in via OIDC as this same Authelia username
+        # adminPassword). Logging in via OIDC as this same username
         # resolves to this same admin account -- and adminGroup below does
-        # the same for anyone else in Authelia's "admin" group.
+        # the same for anyone in the dedicated Kanidm group.
         adminUsername: "${adminUsername}"
         adminPassword: "${config.sops.placeholder."filebrowser-quantum/admin-password"}"
         methods:
@@ -75,23 +94,14 @@ in
             enabled: false
             signup: false
           oidc:
-            # Real OIDC login against Authelia (client registered in
-            # services/authelia.nix's oidc.yml template) -- FileBrowser
-            # Quantum handles its own login/redirect flow end-to-end, so
-            # this service is NOT behind nginx's Authelia auth_request gate
-            # (see services.containerServices below). Public share links
-            # under /public/ are unaffected either way.
+            # FileBrowser Quantum handles Kanidm sign-in itself. Public
+            # share links under /public/ keep their application access rules.
             enabled: true
-            # Authelia's shared "admin" group covers other apps too (e.g.
-            # abergmann is also in it) -- use a dedicated group so FBQ admin
-            # status is scoped to just the Authelia users actually meant to
-            # administer this app (currently only pschmitt; see
-            # authelia/users-database in the private rofl-10 secrets file).
             adminGroup: "filebrowser-admin"
             clientId: "filebrowser-quantum"
             clientSecret: "${config.sops.placeholder."filebrowser-quantum/oidc-client-secret"}"
-            issuerUrl: "${autheliaIssuerUrl}"
-            scopes: "openid email profile groups"
+            issuerUrl: "${issuer}"
+            scopes: "openid email profile groups_name"
     '';
     owner = "syncthing";
     group = "syncthing";

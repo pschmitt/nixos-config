@@ -8,7 +8,7 @@ let
 in
 {
   services.kanidm = {
-    package = pkgs.kanidm_1_12;
+    package = pkgs.kanidm_1_12.withSecretProvisioning;
     server = {
       enable = true;
       settings = {
