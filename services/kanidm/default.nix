@@ -147,8 +147,6 @@ let
       callback = "/api/v2/auth/oidc/callback/authelia";
       secret = "stricknani/oidc/clientSecret";
       pkce = true;
-      # Stricknani only accepts RS256 ID tokens.
-      legacyCrypto = true;
       icon = {
         url = "https://raw.githubusercontent.com/pschmitt/stricknani/16b078bb05ec70e6d4ac8d323c209223b14c2fc0/web/static/icons/icon-512.png";
         hash = "sha256-ffKAeJy8dX1FdiEGdCwlXcFTWqFqT9UqClNzFeNVWiQ=";
