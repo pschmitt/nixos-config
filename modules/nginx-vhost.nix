@@ -226,6 +226,16 @@ let
             description = "Kanidm group required on this virtual host.";
           };
 
+          displayName = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            example = "Glance";
+            description = ''
+              Name of the app on the oauth2-proxy portal. Defaults to the
+              host name's first label.
+            '';
+          };
+
           authzURL = mkOption {
             type = types.str;
             default = cfg.authzURL;

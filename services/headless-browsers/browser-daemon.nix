@@ -134,6 +134,7 @@ in
       authelia = {
         enable = true;
         haIngressBypass = false;
+        displayName = "browser-daemon";
       };
 
       locations = {

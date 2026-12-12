@@ -42,6 +42,8 @@ in
     ];
   };
 
+  services.nginx.virtualHosts.${host}.authelia.displayName = "Open Parcels";
+
   services.containerServices.services.open-parcels = {
     inherit port;
     hosts = [ host ];

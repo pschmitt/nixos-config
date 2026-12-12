@@ -293,7 +293,10 @@ in
       ${defaultHost} = {
         enableACME = true;
         forceSSL = true;
-        authelia.enable = true;
+        authelia = {
+          enable = true;
+          displayName = "teams-live";
+        };
 
         locations = {
           "^~ /webhook/" = {

@@ -48,6 +48,7 @@ let
     authelia = {
       enable = true;
       kanidmGroup = "sso-admins";
+      displayName = "browser-daemon";
     };
     locations = {
       "/" = proxyLocation host;
@@ -100,6 +101,7 @@ let
     authelia = {
       enable = true;
       kanidmGroup = "sso-admins";
+      displayName = "browser-daemon";
     };
     locations = {
       "= /api/extension/config" = {

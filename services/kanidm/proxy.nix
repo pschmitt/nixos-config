@@ -33,7 +33,11 @@ let
     {
       inherit domain label;
       mesh = isMesh domain;
-      name = lib.toSentenceCase label + lib.optionalString (domain != "${label}.${main}") " (${site})";
+      name =
+        (
+          if vhost.authelia.displayName != null then vhost.authelia.displayName else lib.toSentenceCase label
+        )
+        + lib.optionalString (domain != "${label}.${main}") " (${site})";
     };
   allApps = lib.mapAttrsToList appOf gatedVhosts;
   publicLabels = map (app: app.label) (lib.filter (app: !app.mesh) allApps);

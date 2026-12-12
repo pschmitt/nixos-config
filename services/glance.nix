@@ -75,7 +75,10 @@ let
   # request through (see the access_control rule below).
   glanceVirtualHost = {
     forceSSL = true;
-    authelia.enable = true;
+    authelia = {
+      enable = true;
+      displayName = "Glance";
+    };
     locations = {
       "/" = {
         proxyPass = "http://127.0.0.1:${toString glancePort}";
