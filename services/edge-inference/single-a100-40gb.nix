@@ -20,6 +20,11 @@
     extraArgs = [
       "--gpu-memory-utilization"
       "0.93"
+      # Every running sequence needs one Mamba (linear attention) state
+      # block; at 48K only 77 fit, below vLLM's default of 256, and CUDA
+      # graph capture refused to start.
+      "--max-num-seqs"
+      "64"
     ];
   };
 }
