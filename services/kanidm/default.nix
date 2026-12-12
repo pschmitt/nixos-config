@@ -19,6 +19,38 @@ let
         hash = "sha256-6bomrUI0RyCM8ZsSOBSoy0uQvo4JUow0WffDyGv8L1I=";
       };
     };
+    audiobookshelf = {
+      displayName = "Audiobookshelf";
+      landing = "https://abs.${config.domains.main}";
+      callback = "/auth/openid/callback";
+      # The app (Android/iOS) signs in through its own redirects.
+      extraRedirects = [
+        "https://abs.${config.domains.main}/auth/openid/mobile-redirect"
+        "audiobookshelf://oauth"
+      ];
+      secret = "kanidm/audiobookshelf-client-secret";
+      pkce = true;
+      groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/advplyr/audiobookshelf/v2.38.0/client/static/icon192.png";
+        hash = "sha256-+E8xQ09ODEtFJyKVdPDJR6RDQx2UQDzXTOQXtWa2pvM=";
+      };
+    };
+    circus-dashboard = {
+      displayName = "Circus";
+      landing = "https://circus.${config.domains.main}";
+      callback = "/api/v1/auth/oidc/authelia-main/callback";
+      # The build.* dashboard is a second Circus provider entry.
+      extraRedirects = [ "https://build.${config.domains.main}/api/v1/auth/oidc/authelia/callback" ];
+      secret = "circus/oidc-client-secret";
+      pkce = true;
+      groupScope = "groups_name";
+      accessGroup = "circus-admin";
+      icon = {
+        url = "https://raw.githubusercontent.com/pschmitt/circus/e9e2d3213a6cd199c91b1e728c5496df03773afe/crates/server/static/favicon.svg";
+        hash = "sha256-3cKpoLpsOiG8BP1ccKLvwXH0i7CIE6MKH1/xhd47sM0=";
+      };
+    };
     dawarich = {
       displayName = "Dawarich";
       landing = "https://dawarich.${config.domains.main}";
@@ -55,6 +87,20 @@ let
         hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
       };
     };
+    monarch = {
+      displayName = "Monarch";
+      landing = "https://monarch.${config.domains.main}";
+      callback = "/api/auth/oidc/callback";
+      # Same value as monarch/oidc/client-secret in the oci-03 host file.
+      secret = "kanidm/monarch-client-secret";
+      pkce = true;
+      groupScope = "groups_name";
+      accessGroup = "monarch-admin";
+      icon = {
+        url = "https://raw.githubusercontent.com/pschmitt/monarch/b09108c3575f4b4277ff0a8417bc22d4164ad40f/web/public/apple-touch-icon.png";
+        hash = "sha256-yUvTPaHoVZPVFHZAZHCOKwZuIlmEL2Fs30hOFOHkNuw=";
+      };
+    };
     nextcloud = {
       displayName = "Nextcloud";
       landing = "https://c.${config.domains.main}";
@@ -65,6 +111,31 @@ let
       icon = {
         url = "https://raw.githubusercontent.com/nextcloud/server/v35.0.3/core/img/favicon-touch.png";
         hash = "sha256-iO4OxeaxypcXcuCQQpcljjHb+qXdPVQK7vwgCas3t/0=";
+      };
+    };
+    silo = {
+      displayName = "Silo";
+      landing = "https://silo.${config.domains.main}";
+      # Provider 6 in Silo's own (UI-managed) OAuth settings.
+      callback = "/api/v2/auth/oauth/6/callback";
+      secret = "kanidm/silo-client-secret";
+      pkce = true;
+      groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/Silo-Server/silo-server/411711cd6a4563345fbfc4fec3bbd5622b6d6a4a/web/public/web-app-icon-512.png";
+        hash = "sha256-3s6JZZXkrxCHs9GRP4uEU6qPjwKlbUdfp2RiiE6VyTU=";
+      };
+    };
+    stricknani = {
+      displayName = "Stricknani";
+      landing = "https://wolle.anika.blue";
+      # The provider id in the callback path is fixed to "authelia" in Stricknani.
+      callback = "/api/v2/auth/oidc/callback/authelia";
+      secret = "stricknani/oidc/clientSecret";
+      pkce = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/pschmitt/stricknani/16b078bb05ec70e6d4ac8d323c209223b14c2fc0/web/static/icons/icon-512.png";
+        hash = "sha256-ffKAeJy8dX1FdiEGdCwlXcFTWqFqT9UqClNzFeNVWiQ=";
       };
     };
     trek = {
@@ -99,9 +170,15 @@ in
   imports = [ ./server.nix ];
 
   sops.secrets = {
+    # Secrets of apps on other hosts: copies of what the app reads (monarch,
+    # audiobookshelf) or the app's own value (silo). Circus' is the shared one.
+    "circus/oidc-client-secret" = { };
+    "kanidm/audiobookshelf-client-secret" = config.sops.mkHostSecret { };
     "kanidm/endurain-client-secret" = config.sops.mkHostSecret { };
+    "kanidm/monarch-client-secret" = config.sops.mkHostSecret { };
     "kanidm/second-user" = config.sops.mkHostSecret { };
     "kanidm/second-user-email" = config.sops.mkHostSecret { };
+    "kanidm/silo-client-secret" = config.sops.mkHostSecret { };
   };
   sops.templates =
     lib.mapAttrs' (
@@ -138,13 +215,21 @@ in
         displayName = config.mainUser.fullName;
         mailAddresses = [ config.mainUser.email.personal ];
       };
-      groups.hermes-access.members = [ config.mainUser.username ];
+      groups = {
+        circus-admin.members = [ config.mainUser.username ];
+        hermes-access.members = [ config.mainUser.username ];
+        monarch-admin.members = [ config.mainUser.username ];
+      };
       systems.oauth2 = lib.mapAttrs (
         name: client:
         {
           inherit (client) displayName;
           originLanding = client.landing;
-          originUrl = client.landing + client.callback;
+          originUrl =
+            let
+              redirect = client.landing + client.callback;
+            in
+            if client ? extraRedirects then [ redirect ] ++ client.extraRedirects else redirect;
           imageFile = pkgs.fetchurl client.icon;
           public = client.public or false;
           allowInsecureClientDisablePkce = !client.pkce;

@@ -3,7 +3,7 @@
 # flake input). Data lives in /var/lib/stricknani (stricknani.sqlite3 +
 # media/), the module's defaults.
 #
-# - No SOPS env file: secrets (the Authelia OIDC client secret and the Sentry
+# - No SOPS env file: secrets (the Kanidm OIDC client secret and the Sentry
 #   DSN) are passed as file paths.
 # - Link imports, AI (via Hermes) and Wayback snapshots of pattern links are on;
 #   OCR stays disabled.
@@ -105,9 +105,10 @@ in
 
     oidc = {
       enable = true;
-      issuer = "https://auth.${config.domains.main}";
+      issuer = "${config.services.kanidm.server.settings.origin}/oauth2/openid/stricknani";
       clientId = "stricknani";
       clientSecretFile = config.sops.secrets."stricknani/oidc/clientSecret".path;
+      # "authelia" is only the fixed provider id in Stricknani's route and DB.
       callbackUri = "https://${oidcHost}/api/v2/auth/oidc/callback/authelia";
       nativeRedirectUris = [ "stricknani://oidc-callback" ];
     };

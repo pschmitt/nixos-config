@@ -30,14 +30,21 @@ in
       listen = "127.0.0.1:${toString port}";
       public_url = "https://${domain}";
       oidc = {
-        # client registered in services/authelia.nix (oidc.yml template)
-        issuer = "https://auth.${config.domains.main}";
+        # client registered in services/kanidm/default.nix (rofl-10)
+        issuer = "https://id.${config.domains.main}/oauth2/openid/monarch";
         client_id = "monarch";
-        display_name = "Authelia";
-        admin_groups = [ "admin" ];
+        display_name = "Kanidm";
+        # groups_name: short group names in the groups claim
+        scopes = [
+          "openid"
+          "profile"
+          "email"
+          "groups_name"
+        ];
+        admin_groups = [ "monarch-admin" ];
         # first sign-in adopts the local account with the same username
         link_local_users = true;
-        # nobody else in Authelia gets in
+        # nobody else in Kanidm gets in (the client is limited to monarch-admin anyway)
         default_role = "none";
       };
     };
