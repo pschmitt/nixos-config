@@ -5,6 +5,7 @@ let
   packageOverrides = [
     (import ./dawarich.nix { inherit prev; })
     (import ./home-assistant-cli.nix { inherit prev; })
+    (import ./changedetection-io.nix { inherit final prev; })
     (import ./matrix-synapse.nix { inherit final prev; })
     (import ./mealie.nix { inherit final prev; })
     (import ./onnxruntime.nix { inherit prev; })
