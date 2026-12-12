@@ -2,7 +2,7 @@
 # upstream NixOS module (nix/module.nix of the `alles` flake input).
 #
 # Connectors are named credential sets; the users file (SOPS) maps each
-# Authelia user to the sets they use and holds their names and person
+# OIDC user to the sets they use and holds their names and person
 # entities, so neither lands in this repository or the Nix store.
 {
   config,
@@ -87,7 +87,7 @@ in
       };
 
       oidc = {
-        issuer = "https://auth.${config.domains.main}";
+        issuer = "${config.services.kanidm.server.settings.origin}/oauth2/openid/alles";
         client_id = "alles";
         client_secret_file = secret "alles/oidc/clientSecret";
       };

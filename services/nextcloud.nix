@@ -198,12 +198,16 @@ in
         after = [ "mnt-data.mount" ];
       })
     // {
-      # Register Authelia as an OpenID Connect login provider (user_oidc app).
-      # Idempotent: user_oidc:provider creates or updates it by identifier.
+      # Each provider uses the same UID mapping so existing accounts keep
+      # their files and shares during the migration.
       nextcloud-oidc-provider = {
-        description = "Configure Authelia OIDC provider for Nextcloud";
+        description = "Configure OIDC providers for Nextcloud";
         wantedBy = [ "multi-user.target" ];
-        after = [ "nextcloud-setup.service" ];
+        after = [
+          "nextcloud-setup.service"
+          "kanidm.service"
+        ];
+        wants = [ "kanidm.service" ];
         requires = [ "nextcloud-setup.service" ];
         serviceConfig = {
           Type = "oneshot";
@@ -216,6 +220,17 @@ in
             --clientsecret="$(< ${config.sops.secrets."nextcloud/oidc-client-secret".path})" \
             --discoveryuri=https://auth.${domain}/.well-known/openid-configuration \
             --scope="openid email profile groups" \
+            --unique-uid=0 \
+            --mapping-uid=preferred_username \
+            --mapping-display-name=name \
+            --mapping-email=email \
+            --check-bearer=0 \
+            --send-id-token-hint=1
+          ${config.services.nextcloud.occ}/bin/nextcloud-occ user_oidc:provider Kanidm \
+            --clientid=nextcloud \
+            --clientsecret="$(< ${config.sops.secrets."nextcloud/oidc-client-secret".path})" \
+            --discoveryuri=${config.services.kanidm.server.settings.origin}/oauth2/openid/nextcloud/.well-known/openid-configuration \
+            --scope="openid email profile groups_name" \
             --unique-uid=0 \
             --mapping-uid=preferred_username \
             --mapping-display-name=name \
