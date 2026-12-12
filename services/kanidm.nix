@@ -1,12 +1,53 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   host = "id.${config.domains.main}";
   origin = "https://${host}";
   listen = "127.0.0.1:8443";
   certificate = config.security.acme.certs.${host};
   hermesUrl = "https://hermes.${config.domains.main}";
+  clients = {
+    dawarich = {
+      displayName = "Dawarich";
+      landing = "https://dawarich.${config.domains.main}";
+      callback = "/users/auth/openid_connect/callback";
+      secret = "compose/dawarich/oidc-client-secret";
+      pkce = false;
+    };
+    trek = {
+      displayName = "TREK";
+      landing = "https://trek.${config.domains.main}";
+      callback = "/api/auth/oidc/callback";
+      secret = "trek/oidc-client-secret";
+      pkce = true;
+      groups = true;
+    };
+    wallos = {
+      displayName = "Wallos";
+      landing = "https://subs.${config.domains.main}";
+      callback = "/index.php";
+      secret = "wallos/oidc-client-secret";
+      pkce = false;
+    };
+  };
+  secretName = name: "kanidm/oauth2/${name}";
 in
 {
+  sops.templates = lib.mapAttrs' (
+    name: client:
+    lib.nameValuePair (secretName name) {
+      content = config.sops.placeholder.${client.secret};
+      owner = "kanidm";
+      group = "kanidm";
+      mode = "0400";
+      restartUnits = [ "kanidm.service" ];
+    }
+  ) clients;
+
   services.kanidm = {
     package = pkgs.kanidm_1_12.withSecretProvisioning;
     server = {
@@ -32,17 +73,34 @@ in
         mailAddresses = [ config.mainUser.email.personal ];
       };
       groups.hermes-access.members = [ config.mainUser.username ];
-      systems.oauth2.hermes = {
-        displayName = "Hermes";
-        public = true;
-        originUrl = "${hermesUrl}/auth/callback";
-        originLanding = hermesUrl;
-        scopeMaps.hermes-access = [
-          "openid"
-          "profile"
-          "email"
-        ];
-      };
+      systems.oauth2 =
+        lib.mapAttrs (name: client: {
+          inherit (client) displayName;
+          originLanding = client.landing;
+          originUrl = client.landing + client.callback;
+          basicSecretFile = config.sops.templates.${secretName name}.path;
+          allowInsecureClientDisablePkce = !client.pkce;
+          preferShortUsername = true;
+          scopeMaps.idm_all_persons = [
+            "openid"
+            "profile"
+            "email"
+          ]
+          ++ lib.optional (client.groups or false) "groups_name";
+        }) clients
+        // {
+          hermes = {
+            displayName = "Hermes";
+            public = true;
+            originUrl = "${hermesUrl}/auth/callback";
+            originLanding = hermesUrl;
+            scopeMaps.hermes-access = [
+              "openid"
+              "profile"
+              "email"
+            ];
+          };
+        };
     };
   };
 

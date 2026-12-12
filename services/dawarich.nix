@@ -42,11 +42,11 @@ in
   sops.templates."dawarich.env" = {
     restartUnits = dawarichUnits;
     content = ''
-      OIDC_CLIENT_ID=${config.sops.placeholder."compose/dawarich/oidc-client-id"}
+      OIDC_CLIENT_ID=dawarich
       OIDC_CLIENT_SECRET=${config.sops.placeholder."compose/dawarich/oidc-client-secret"}
-      OIDC_ISSUER=https://auth.${config.domains.main}
+      OIDC_ISSUER=${config.services.kanidm.server.settings.origin}/oauth2/openid/dawarich
       OIDC_REDIRECT_URI=https://dawarich.${config.domains.main}/users/auth/openid_connect/callback
-      OIDC_PROVIDER_NAME=Authelia
+      OIDC_PROVIDER_NAME=Kanidm
       OIDC_AUTO_REGISTER=false
       ALLOW_EMAIL_PASSWORD_LOGIN=true
     '';

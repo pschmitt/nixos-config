@@ -112,7 +112,11 @@ in
   systemd.services.filebrowser-quantum = {
     description = "FileBrowser Quantum";
     documentation = [ "https://github.com/gtsteffaniak/filebrowser" ];
-    after = [ "network.target" ];
+    after = [
+      "network.target"
+      "kanidm.service"
+    ];
+    wants = [ "kanidm.service" ];
     wantedBy = [ "multi-user.target" ];
 
     serviceConfig = {

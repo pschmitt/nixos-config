@@ -32,9 +32,9 @@ in
     environment = {
       TZ = config.time.timeZone;
       OIDC_ENABLED = "true";
-      OIDC_PROVIDER_NAME = "Authelia";
+      OIDC_PROVIDER_NAME = "Kanidm";
       OIDC_CLIENT_ID = "wallos";
-      OIDC_ISSUER = "https://auth.${config.domains.main}";
+      OIDC_ISSUER = "${config.services.kanidm.server.settings.origin}/oauth2/openid/wallos";
       OIDC_REDIRECT_URL = "https://${wallosHost}/index.php";
       OIDC_USER_IDENTIFIER = "sub";
       OIDC_SCOPES = "openid email profile";
@@ -47,7 +47,6 @@ in
   services.containerServices.services.wallos = {
     port = wallosPort;
     hosts = [ wallosHost ];
-    auth.enable = true;
     monitoring = {
       restart.systemdUnit = "${config.virtualisation.oci-containers.backend}-wallos.service";
       failCycles = 3;
