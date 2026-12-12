@@ -90,6 +90,27 @@ let
         hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
       };
     };
+    jellyfin = {
+      displayName = "Jellyfin";
+      landing = "https://tv.${config.domains.main}";
+      accessGroup = "media";
+      # SSO Authentication plugin (K0lin's fork for Jellyfin 12), provider
+      # "kanidm"; its config lives in Jellyfin's own (UI-managed) settings.
+      callback = "/sso/OID/redirect/kanidm";
+      # Jellyfin answers on several names and redirects to the one used.
+      extraRedirects = map (host: "https://${host}.${config.domains.main}/sso/OID/redirect/kanidm") [
+        "jelly"
+        "jellyfin"
+        "media"
+      ];
+      secret = "kanidm/jellyfin-client-secret";
+      pkce = true;
+      groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/jellyfin/jellyfin-ux/69a2b7b1237732a134dd501ff55b9404cf2d1601/branding/SVG/icon-transparent.svg";
+        hash = "sha256-gXwltHRCsZIlBEj+SM1fJl/pGDvHWqEgMLvjNUlSVdE=";
+      };
+    };
     mealie = {
       displayName = "Mealie";
       landing = "https://nom.${config.domains.main}";
@@ -211,6 +232,7 @@ in
     "circus/oidc-client-secret" = { };
     "kanidm/audiobookshelf-client-secret" = config.sops.mkHostSecret { };
     "kanidm/endurain-client-secret" = config.sops.mkHostSecret { };
+    "kanidm/jellyfin-client-secret" = config.sops.mkHostSecret { };
     "kanidm/monarch-client-secret" = config.sops.mkHostSecret { };
     "kanidm/second-user" = config.sops.mkHostSecret { };
     "kanidm/second-user-email" = config.sops.mkHostSecret { };
