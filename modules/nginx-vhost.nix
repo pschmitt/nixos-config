@@ -8,7 +8,12 @@
 #   It adds the internal authz endpoint to the server block and the
 #   auth_request directives to every location; a location opts out with
 #   `authelia = false`.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   inherit (lib)
     concatStringsSep
@@ -23,8 +28,22 @@ let
     ;
 
   cfg = config.services.nginx.authelia;
+  kanidmProxy = "sso.${config.domains.main}";
+  trustedNetworks = import ../services/auth-proxy-trusted-networks.nix;
 
-  locationSnippet = ''
+  kanidmLocationSnippet = ''
+    auth_request /internal/kanidm/auth;
+    auth_request_set $user $upstream_http_x_auth_request_preferred_username;
+    auth_request_set $groups $upstream_http_x_auth_request_groups;
+    auth_request_set $email $upstream_http_x_auth_request_email;
+    proxy_set_header Remote-User $user;
+    proxy_set_header Remote-Groups $groups;
+    proxy_set_header Remote-Email $email;
+    proxy_set_header Remote-Name $user;
+    error_page 401 = /internal/kanidm/sign-in?;
+  '';
+
+  autheliaLocationSnippet = ''
     ## Send a subrequest to Authelia to verify if the user is authenticated and has permission to access the resource.
     auth_request /internal/authelia/authz;
 
@@ -47,30 +66,69 @@ let
     error_page 401 =302 $redirection_url;
   '';
 
-  serverSnippet = a: ''
+  bypassSnippet = a: ''
+    ${optionalString a.apiKeyBypass ''
+      # The application validates this header.
+      if ($http_x_api_key) {
+        return 200;
+      }
+    ''}
+    ${optionalString a.haIngressBypass ''
+      if ($authelia_ha_bypass = "1") {
+        return 200;
+      }
+    ''}
+    ${optionalString a.forceHeaderBypass ''
+      if ($authelia_force_header_bypass = "1") {
+        return 200;
+      }
+    ''}
+  '';
+
+  kanidmProxyHeaders = ''
+    internal;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Authorization "";
+    proxy_set_header Host ${kanidmProxy};
+    proxy_set_header X-Forwarded-Host ${kanidmProxy};
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_ssl_server_name on;
+    proxy_ssl_name ${kanidmProxy};
+    proxy_ssl_verify on;
+    proxy_ssl_verify_depth 3;
+    proxy_ssl_trusted_certificate ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt;
+  '';
+
+  kanidmServerSnippet = a: ''
+    location = /internal/kanidm/auth {
+      ${bypassSnippet a}
+      ${optionalString a.kanidmMeshBypass ''
+        if ($kanidm_mesh_client = "1") {
+          return 200;
+        }
+      ''}
+      ${kanidmProxyHeaders}
+      proxy_pass https://${kanidmProxy}/oauth2/auth${
+        optionalString (a.kanidmGroup != null) "?allowed_groups=${a.kanidmGroup}"
+      };
+    }
+
+    location = /internal/kanidm/sign-in {
+      ${kanidmProxyHeaders}
+      proxy_method GET;
+      proxy_set_header X-Auth-Request-Redirect https://$host$request_uri;
+      proxy_pass https://${kanidmProxy}/oauth2/start;
+    }
+  '';
+
+  autheliaServerSnippet = a: ''
     set $upstream_authelia ${a.authzURL};
 
     ## Virtual endpoint created by nginx to forward auth requests.
     location /internal/authelia/authz {
-      ${optionalString a.apiKeyBypass ''
-        ## Bypass Authelia if an API key is present -- the app behind this
-        ## vhost is responsible for validating it.
-        if ($http_x_api_key) {
-          return 200;
-        }
-      ''}
-      ${optionalString a.haIngressBypass ''
-        ## Bypass Authelia for HA ingress proxy (Bearer token set by HA)
-        if ($authelia_ha_bypass = "1") {
-          return 200;
-        }
-      ''}
-      ${optionalString a.forceHeaderBypass ''
-        ## Bypass Authelia for callers presenting the host's secret header.
-        if ($authelia_force_header_bypass = "1") {
-          return 200;
-        }
-      ''}
+      ${bypassSnippet a}
 
       ## Essential Proxy Configuration
       internal;
@@ -122,7 +180,11 @@ let
         description = "Whether this location requires Authelia SSO.";
       };
 
-      config.extraConfig = mkIf config.authelia (mkBefore locationSnippet);
+      config.extraConfig = mkIf config.authelia (
+        mkBefore (
+          if vhost.authelia.provider == "kanidm" then kanidmLocationSnippet else autheliaLocationSnippet
+        )
+      );
     };
 
   vhostModule =
@@ -131,6 +193,20 @@ let
       options = {
         authelia = {
           enable = mkEnableOption "Authelia SSO (nginx auth_request) for this virtual host";
+          provider = mkOption {
+            type = types.enum [
+              "authelia"
+              "kanidm"
+            ];
+            default = "authelia";
+            description = "Identity provider for this virtual host's auth_request gate.";
+          };
+          kanidmMeshBypass = mkEnableOption "Kanidm authentication bypass for trusted mesh sources";
+          kanidmGroup = mkOption {
+            type = types.nullOr (types.strMatching "[a-zA-Z0-9._-]+");
+            default = null;
+            description = "Kanidm group required on this virtual host.";
+          };
 
           authzURL = mkOption {
             type = types.str;
@@ -208,11 +284,31 @@ let
 
       config = {
         acmeRoot = mkDefault null;
-        extraConfig = mkIf config.authelia.enable (mkBefore (serverSnippet config.authelia));
+        extraConfig = mkIf config.authelia.enable (
+          mkBefore (
+            if config.authelia.provider == "kanidm" then
+              kanidmServerSnippet config.authelia
+            else
+              autheliaServerSnippet config.authelia
+          )
+        );
       };
     };
 in
 {
+  config.services.nginx.appendHttpConfig =
+    mkIf
+      (lib.any (
+        vhost:
+        vhost.authelia.enable && vhost.authelia.provider == "kanidm" && vhost.authelia.kanidmMeshBypass
+      ) (builtins.attrValues config.services.nginx.virtualHosts))
+      ''
+        geo $kanidm_mesh_client {
+          default 0;
+          ${concatStringsSep "\n" (map (network: "${network} 1;") trustedNetworks)}
+        }
+      '';
+
   options.services.nginx = {
     virtualHosts = mkOption {
       type = types.attrsOf (types.submodule vhostModule);

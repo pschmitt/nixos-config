@@ -29,6 +29,7 @@ in
     ../../services/http-static.nix
     ../../services/http.nix
     ../../services/immich.nix
+    ../../services/kanidm-proxy.nix
     ../../services/kanidm.nix
     ../../services/linkding.nix
     ../../services/luks-ssh-unlock/homelab.nix
@@ -64,21 +65,27 @@ in
     ./syncthing.nix
   ];
 
-  services.luks-ssh-unlock.helper = {
-    enable = true;
-    adminUsers = [ config.mainUser.username ];
+  services = {
+    containerServices = {
+      enable = true;
+      defaultEnableACMEForDefaultHosts = false;
+      defaultUseACMEHostForDefaultHosts = wildcardCert;
+    };
+    kanidm.server.settings.replication = {
+      origin = "repl://${config.networking.hostName}.${config.domains.vpn}:8444";
+      bindaddress = "0.0.0.0:8444";
+    };
+    luks-ssh-unlock.helper = {
+      enable = true;
+      adminUsers = [ config.mainUser.username ];
+    };
   };
 
   programs.zsh.shellAliases.lsu = "luks-ssh-unlock";
-
-  services.containerServices = {
-    enable = true;
-    defaultEnableACMEForDefaultHosts = false;
-    defaultUseACMEHostForDefaultHosts = wildcardCert;
-  };
 
   security.acme.certs."${wildcardCert}" = {
     domain = "*.${config.domains.main}";
     group = "nginx";
   };
+
 }

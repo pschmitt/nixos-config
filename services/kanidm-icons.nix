@@ -23,8 +23,8 @@ let
       hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
     };
     nextcloud = {
-      url = "https://raw.githubusercontent.com/nextcloud/server/v35.0.3/core/img/logo/logo.svg";
-      hash = "sha256-e3YiiNW3v01dP9g8XKrBeS3FJfGqtLcJaMufuaEThn8=";
+      url = "https://raw.githubusercontent.com/nextcloud/server/v35.0.3/core/img/favicon-touch.png";
+      hash = "sha256-iO4OxeaxypcXcuCQQpcljjHb+qXdPVQK7vwgCas3t/0=";
     };
     opentodo = {
       url = "https://raw.githubusercontent.com/OpenTodoApp/OpenTodo/d7d46dcfac423f43acce8ed7cc0421d5f45e7d15/web/public/favicon.svg";

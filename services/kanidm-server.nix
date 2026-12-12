@@ -7,6 +7,17 @@
 let
   host = "id.${config.domains.main}";
   cfg = config.services.kanidm;
+  peer = cfg.replicationPeer;
+  replication = cfg.server.settings.replication or null;
+  replicationPort = lib.last (lib.splitString ":" replication.bindaddress);
+  replicationInterfaces = [
+    "lo"
+  ]
+  ++ lib.optionals config.services.netbird.enable (
+    map (client: client.interface) (builtins.attrValues config.services.netbird.clients)
+  )
+  ++ lib.optional config.services.tailscale.enable config.services.tailscale.interfaceName;
+  replicatedConfig = config.sops.templates."kanidm/server.toml";
   certificate = config.security.acme.certs.${host};
   proxy = {
     # Enrollment links carry a one-time token in the query string.
@@ -28,16 +39,36 @@ let
   };
 in
 {
-  options.services.kanidm.ingress = {
-    public = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Serve the issuer on the regular public HTTPS listener.";
+  options.services.kanidm = {
+    ingress = {
+      public = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Serve the issuer on the regular public HTTPS listener.";
+      };
+      backendPort = lib.mkOption {
+        type = lib.types.nullOr lib.types.port;
+        default = null;
+        description = "Separate HTTPS port for a load balancer to reach Kanidm.";
+      };
     };
-    backendPort = lib.mkOption {
-      type = lib.types.nullOr lib.types.port;
+    replicationPeer = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            origin = lib.mkOption {
+              type = lib.types.str;
+              description = "Replication URL of the other Kanidm server.";
+            };
+            certificateSecret = lib.mkOption {
+              type = lib.types.str;
+              description = "SOPS secret name for the peer's base64 replication certificate.";
+            };
+          };
+        }
+      );
       default = null;
-      description = "Separate HTTPS port for a load balancer to reach Kanidm.";
+      description = "A trusted peer for mutual database replication.";
     };
   };
 
@@ -71,8 +102,59 @@ in
     systemd.services.kanidm = {
       after = [ "acme-${host}.service" ];
       wants = [ "acme-${host}.service" ];
-      serviceConfig.SupplementaryGroups = [ certificate.group ];
+      serviceConfig = {
+        SupplementaryGroups = [ certificate.group ];
+        BindReadOnlyPaths = lib.mkIf (peer != null) [ replicatedConfig.path ];
+        ExecStart = lib.mkIf (peer != null) (
+          lib.mkForce "${cfg.package}/bin/kanidmd server -c ${replicatedConfig.path}"
+        );
+      };
     };
+
+    environment.etc."kanidm/server.toml".source = lib.mkIf (peer != null) (
+      lib.mkForce replicatedConfig.path
+    );
+
+    sops.templates."kanidm/server.toml" = lib.mkIf (peer != null) {
+      file = (pkgs.formats.toml { }).generate "kanidm-server.toml" (
+        lib.converge (lib.filterAttrsRecursive (_: value: value != null)) (
+          cfg.server.settings
+          // {
+            replication = cfg.server.settings.replication // {
+              ${peer.origin} = {
+                type = "mutual-pull";
+                partner_cert = config.sops.placeholder.${peer.certificateSecret};
+              };
+            };
+          }
+        )
+      );
+      owner = "kanidm";
+      group = "kanidm";
+      mode = "0400";
+      restartUnits = [ "kanidm.service" ];
+    };
+
+    networking.nftables.tables.kanidm-replication = lib.mkIf (replication != null) {
+      family = "inet";
+      content = ''
+        chain input {
+          type filter hook input priority filter - 10; policy accept;
+          tcp dport ${replicationPort} iifname != { ${
+            lib.concatMapStringsSep ", " builtins.toJSON replicationInterfaces
+          } } drop
+        }
+      '';
+    };
+
+    networking.firewall.extraCommands =
+      lib.mkIf (replication != null && !config.networking.nftables.enable)
+        ''
+          ip46tables -I nixos-fw -p tcp --dport ${replicationPort} -j DROP
+          ${lib.concatMapStringsSep "\n" (interface: ''
+            ip46tables -I nixos-fw -i ${lib.escapeShellArg interface} -p tcp --dport ${replicationPort} -j nixos-fw-accept
+          '') replicationInterfaces}
+        '';
 
     services.nginx.virtualHosts =
       lib.optionalAttrs cfg.ingress.public {

@@ -54,7 +54,11 @@ in
     nginx.virtualHosts."${pinchflatDomain}" = {
       enableACME = true;
       forceSSL = true;
-      authelia.enable = true;
+      authelia = {
+        enable = true;
+        provider = "kanidm";
+        kanidmMeshBypass = true;
+      };
       locations."/" = {
         proxyPass = "http://127.0.0.1:${toString pinchflatPort}";
         proxyWebsockets = true;

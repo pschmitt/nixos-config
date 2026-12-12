@@ -6,6 +6,7 @@
 
     ./bulwark.nix
     ./http-static.nix
+    ./kanidm.nix
     ./mail-autoconfig.nix
     ./nginx-public.nix
     ./restic.nix

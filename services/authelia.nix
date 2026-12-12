@@ -37,18 +37,7 @@ let
   # host (previously turris.${config.domains.main}): its A record is the home
   # WAN IP, so hairpinned/NAT-reflected traffic appeared "trusted" and skipped
   # auth entirely. The mesh range can't be spoofed that way.
-  bypassNetworks = [
-    "127.0.0.1/32"
-    "::1/128"
-    "100.64.0.0/10"
-    # Both meshes hand out IPv6 as well, and clients prefer it when it is
-    # available -- so without these a browser on the mesh arrives from a ULA
-    # address and the bypass above silently never applies. Tailscale's own /48
-    # and this Netbird network's routed /64; deliberately that /64 rather than
-    # Netbird's whole /48, to keep the bypass as narrow as what is routed.
-    "fd7a:115c:a1e0::/48"
-    "fd8d:fa54:9081:c944::/64"
-  ];
+  bypassNetworks = import ./auth-proxy-trusted-networks.nix;
   # Every <service>.<host>.<mesh domain> name, in one rule. Those names only
   # resolve to mesh addresses, but nginx answers on 0.0.0.0, so a request can
   # still arrive at such a vhost by sending its SNI to the WAN address -- the
