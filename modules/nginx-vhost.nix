@@ -99,7 +99,7 @@ let
     proxy_ssl_server_name on;
     proxy_ssl_name ${kanidmProxy};
     proxy_ssl_verify on;
-    proxy_ssl_verify_depth 3;
+    proxy_ssl_verify_depth 4;
     proxy_ssl_trusted_certificate ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt;
   '';
 
