@@ -42,6 +42,7 @@ upright).
 
 ${bold}Options:${reset}
   ${cyan}-n${reset}, ${cyan}--copies${reset} COUNT     copies of every page (default: 1)
+  ${cyan}-1${reset}, ${cyan}--one-sided${reset}        print on one side of the paper (default: both sides)
   ${cyan}-o${reset}, ${cyan}--output${reset} FILE      write a PDF instead of printing (${cyan}-${reset}: to stdout)
   ${cyan}-m${reset}, ${cyan}--mail${reset} ADDRESS     mail the PDF to ADDRESS instead of printing
       ${cyan}--duplex${reset}           scan both sides of the sheets (default)
@@ -64,6 +65,7 @@ EOF
 colors_for 2
 
 copies=1
+sides=two-sided-long-edge
 duplex=1
 mode=gray
 dpi=300
@@ -104,6 +106,7 @@ do
     --dpi | --dpi=*) short=r; takes_value=1 ;;
     --inbox | --inbox=*) short=i; takes_value=1 ;;
     --listen) short=l; takes_value=0 ;;
+    --one-sided) short=1; takes_value=0 ;;
     --duplex) short=""; takes_value=0 ;;
     --no-duplex) short=D; takes_value=0 ;;
     --color) short=c; takes_value=0 ;;
@@ -147,7 +150,7 @@ do
 done
 set -- "${args[@]}"
 
-while getopts ":n:o:m:i:lDcr:BOskh" opt
+while getopts ":n:o:m:i:l1Dcr:BOskh" opt
 do
   case "$opt" in
     n) copies="$OPTARG" ;;
@@ -155,6 +158,7 @@ do
     m) mail_to="$OPTARG"; print=0 ;;
     i) inbox="$OPTARG" ;;
     l) listen=1; print=0 ;;
+    1) sides=one-sided ;;
     D) duplex=0 ;;
     c) mode=color ;;
     r) dpi="$OPTARG" ;;
@@ -199,6 +203,10 @@ fi
 if [[ -n "$SCAN_COPY_REMOTE" ]]
 then
   remote_args=(scan-copy -n "$copies" -r "$dpi")
+  if [[ "$sides" == one-sided ]]
+  then
+    remote_args+=(-1)
+  fi
   if [[ "$duplex" -eq 0 ]]
   then
     remote_args+=(-D)
@@ -516,8 +524,13 @@ fi
 
 if [[ "$print" -eq 1 ]]
 then
-  info "Printing ${#pages[@]} page(s) x ${copies} on ${bold}${SCAN_COPY_PRINTER}${reset} ..."
-  lp -d "$SCAN_COPY_PRINTER" -n "$copies" -o fit-to-page -o media=A4 "${pages[@]}"
+  info "Printing ${#pages[@]} page(s) x ${copies} on ${bold}${SCAN_COPY_PRINTER}${reset} (${sides}) ..."
+  # One document, so the pages pair up front and back (CUPS starts every
+  # document of a job on a new sheet). Collated: every copy is a whole set.
+  print_pdf="$(mktemp "${out}/print-XXXXXX.pdf")"
+  img2pdf --pagesize A4 --output "$print_pdf" "${pages[@]}"
+  lp -d "$SCAN_COPY_PRINTER" -n "$copies" -o collate=true -o sides="$sides" \
+    -o fit-to-page -o media=A4 "$print_pdf"
 fi
 
 if [[ "$keep" -eq 1 ]]
