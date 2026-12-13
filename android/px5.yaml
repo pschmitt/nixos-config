@@ -61,6 +61,11 @@ modules:
     repo: Tools-cx-app/meta-magic_mount-rs
     asset: 'arm64\.zip$'
 
+# Stop charging at 70 % (LineageOS charging control); merges with the
+# settings of imports/base.yaml.
+settings:
+  charging_limit: 70
+
 apps:
   # Finance: no banking apps on px5 (no imports/banking.yaml), only Trade
   # Republic, like mp4.
