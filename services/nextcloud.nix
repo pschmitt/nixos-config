@@ -119,6 +119,8 @@ in
           "100.64.0.0/10"
         ];
         "overwrite.cli.url" = "https://${primaryHost}";
+        # Stable random identifier; keep it fixed across evaluations.
+        serverid = "be9f02be7eb71b044cfe28893ff9a195ba273fe7";
         default_phone_region = "DE";
         loglevel = 0;
       };
