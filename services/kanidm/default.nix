@@ -88,6 +88,34 @@ let
         hash = "sha256-mXvqG5TJtApPWdRbEnEZpRs2Ttt9nWiQRdSpeHZznok=";
       };
     };
+    immich = {
+      displayName = "Immich";
+      landing = "https://img.${config.domains.main}";
+      callback = "/auth/login";
+      extraRedirects = [
+        "https://img.${config.domains.main}/user-settings"
+        "app.immich:///oauth-callback"
+      ]
+      ++
+        lib.concatMap
+          (host: [
+            "https://${host}.${config.domains.main}/auth/login"
+            "https://${host}.${config.domains.main}/user-settings"
+          ])
+          [
+            "immich"
+            "img.${config.networking.hostName}"
+            "immich.${config.networking.hostName}"
+          ];
+      secret = "immich/oidc-client-secret";
+      accessGroup = "media";
+      pkce = false;
+      legacyCrypto = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/immich-app/immich/v3.4.2/docs/static/img/favicon.png";
+        hash = "sha256-dxJ2MbymRMTQ8z9yZViGsmIUg6D/DwYyt7+X1fnj4og=";
+      };
+    };
     linkding = {
       displayName = "Linkding";
       landing = "https://linkding.${config.domains.main}";
@@ -283,6 +311,7 @@ in
     # audiobookshelf) or the app's own value (silo). Circus' is the shared one.
     "circus/oidc-client-secret" = { };
     "forgejo/oidc-client-secret" = config.sops.mkHostSecret { };
+    "immich/oidc-client-secret" = config.sops.mkHostSecret { };
     "kanidm/audiobookshelf-client-secret" = config.sops.mkHostSecret { };
     "kanidm/endurain-client-secret" = config.sops.mkHostSecret { };
     "kanidm/jellyfin-client-secret" = config.sops.mkHostSecret { };
