@@ -131,6 +131,11 @@ in
     (lib.mkIf cfg.share {
       services.printing = {
         listenAddresses = [ "*:631" ];
+        # Clients reach it by many names (LAN, NetBird, Tailscale): CUPS
+        # rejects a Host: it does not know. Who may print is allowFrom's job.
+        extraConf = ''
+          ServerAlias *
+        '';
         browsing = true;
         defaultShared = true;
       };
