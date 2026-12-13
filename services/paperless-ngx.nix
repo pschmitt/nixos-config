@@ -36,7 +36,27 @@ let
   ];
 in
 {
-  sops.secrets."paperless-ngx/adminPassword" = config.sops.mkHostSecret {
+  sops.secrets = {
+    "paperless-ngx/adminPassword" = config.sops.mkHostSecret { };
+    "paperless-ngx/oidc-client-secret" = config.sops.mkHostSecret { };
+  };
+  sops.templates."paperless-oidc.env" = {
+    owner = config.services.paperless.user;
+    content = ''
+      PAPERLESS_SOCIALACCOUNT_PROVIDERS='${
+        builtins.toJSON {
+          openid_connect.APPS = [
+            {
+              provider_id = "kanidm";
+              name = "Kanidm";
+              client_id = "paperless";
+              secret = config.sops.placeholder."paperless-ngx/oidc-client-secret";
+              settings.server_url = "${config.services.kanidm.server.settings.origin}/oauth2/openid/paperless/.well-known/openid-configuration";
+            }
+          ];
+        }
+      }'
+    '';
   };
 
   systemd = {
@@ -127,6 +147,7 @@ in
       # https://docs.paperless-ngx.com/configuration/
       settings = {
         PAPERLESS_ADMIN_USER = config.mainUser.username;
+        PAPERLESS_APPS = "allauth.socialaccount.providers.openid_connect";
 
         PAPERLESS_ALLOWED_HOSTS = lib.concatStringsSep "," hostnames;
         PAPERLESS_CORS_ALLOWED_HOSTS = lib.concatStringsSep "," hostnamesWithSchema;
@@ -141,6 +162,7 @@ in
         PAPERLESS_FILENAME_FORMAT = "{original_name}";
       };
       passwordFile = config.sops.secrets."paperless-ngx/adminPassword".path;
+      environmentFile = config.sops.templates."paperless-oidc.env".path;
     };
 
     # networking.firewall.allowedTCPPorts = [ config.services.paperless.port ];

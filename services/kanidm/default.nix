@@ -76,6 +76,17 @@ let
         hash = "sha256-tNxm18ORWju8eGA3+kuqwp+mX1AkVmDzr1ySleIdCbM=";
       };
     };
+    paperless = {
+      displayName = "Paperless-ngx";
+      landing = "https://paperless.${config.domains.main}";
+      callback = "/accounts/oidc/kanidm/login/callback/";
+      secret = "paperless-ngx/oidc-client-secret";
+      pkce = false;
+      icon = {
+        url = "https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/8afd3d5a56d6e254d46444c28c9fb8ed3e0def40/docs/assets/favicon.png";
+        hash = "sha256-l5qXk0Ive85ATT5Du8V33aCxGXbgifZIkWiG99HHiY4=";
+      };
+    };
     hermes = {
       displayName = "Hermes";
       landing = "https://hermes.${config.domains.main}";
