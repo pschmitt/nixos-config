@@ -14,7 +14,7 @@ let
   # Hoisted so obs-control can depend on them (not top-level nixpkgs attrs).
   emoji-fzf = pkgs.callPackage ./emoji-fzf { };
   ha-tts = pkgs.callPackage ./local/ha-tts { };
-  # Hoisted so scan-copy can depend on it.
+  # Hoisted so scan-tools can depend on it.
   scansnack = pkgs.python3Packages.callPackage ./scansnack { };
   soundboard = pkgs.callPackage ./local/soundboard { inherit ha-tts; };
   timew-is-on = pkgs.callPackage ./local/timew-is-on { };
@@ -53,7 +53,7 @@ in
   ldif2json = pkgs.callPackage ./local/ldif2json { };
   pinentry-guess = pkgs.callPackage ./local/pinentry-guess { };
   pycolumn = pkgs.callPackage ./local/pycolumn { };
-  scan-copy = pkgs.callPackage ./local/scan-copy { inherit scansnack; };
+  scan-tools = pkgs.callPackage ./local/scan-tools { inherit scansnack; };
   inherit scansnack;
   teams-messages = pkgs.callPackage ./local/teams-messages { inherit inputs; };
   yup = pkgs.callPackage ./local/yup { };

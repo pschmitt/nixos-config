@@ -59,7 +59,7 @@ in
   programs.hrworks.enable = true;
 
   # fnuc runs the Scan-button listener and holds the scanner's one connection:
-  # scan-copy and scan-pdf run there and the PDF comes back.
+  # scan-pdf and scan-mail run there (a PDF comes back), scan-copy prints it here.
   services.scansnap.remoteHost = lib.mkDefault "fnuc";
 
   # fnuc switches the printer on for every job: print through its queue (over
