@@ -45,8 +45,9 @@ in
       example = "printserver.example.org";
       description = ''
         CUPS host whose bro queue prints for this one (and switches the
-        printer on). The job goes there as the application made it, and that
-        host's driver renders it. null: print to the printer directly.
+        printer on). This host's driver renders the job, with all its options
+        (duplex, ...) in the print dialogs, and that host passes it on as is.
+        null: print to the printer directly.
       '';
     };
 
@@ -92,28 +93,25 @@ in
               description = "Brother HL-L2340DW";
               location = "home";
             }
-            // (
-              if viaServer then
-                {
-                  deviceUri = "ipp://${cfg.server}:631/printers/bro";
-                  # Raw: the server's queue has the driver.
-                  model = "raw";
-                }
-              else
-                {
-                  deviceUri = if cfg.autoPower.enable then "autopower:/${printerUri}" else printerUri;
-                  model = "brother-HLL2340D-cups-en.ppd";
-                  ppdOptions = {
-                    PageSize = "A4";
-                    MediaType = "PLAIN";
-                    InputSlot = "TRAY1";
-                    Duplex = "None";
-                    Resolution = "600dpi";
-                    TonerSaveMode = "OFF";
-                  }
-                  // lib.optionalAttrs cfg.share { printer-is-shared = "true"; };
-                }
-            )
+            // {
+              deviceUri =
+                if viaServer then
+                  "ipp://${cfg.server}:631/printers/bro"
+                else if cfg.autoPower.enable then
+                  "autopower:/${printerUri}"
+                else
+                  printerUri;
+              model = "brother-HLL2340D-cups-en.ppd";
+              ppdOptions = {
+                PageSize = "A4";
+                MediaType = "PLAIN";
+                InputSlot = "TRAY1";
+                Duplex = "None";
+                Resolution = "600dpi";
+                TonerSaveMode = "OFF";
+              }
+              // lib.optionalAttrs cfg.share { printer-is-shared = "true"; };
+            }
           )
         ];
       };
