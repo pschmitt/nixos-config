@@ -52,7 +52,11 @@
     oci-containers.backend = lib.mkForce "podman";
   };
 
-  services.edgeInference.enable = true;
+  services.edgeInference = {
+    enable = true;
+    # Two A100s have room for the vision encoder next to the 128K cache.
+    maxImagesPerPrompt = 4;
+  };
 
   # Pinned per host: bumping it changes stateful service defaults.
   # https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion

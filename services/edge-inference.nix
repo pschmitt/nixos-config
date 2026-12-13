@@ -98,6 +98,17 @@ in
       '';
     };
 
+    maxImagesPerPrompt = mkOption {
+      type = types.ints.unsigned;
+      default = 0;
+      description = ''
+        Images accepted per request (--limit-mm-per-prompt). 0 keeps vLLM
+        from loading the vision encoder and reserving its activation memory,
+        which goes to the KV cache instead; the single-A100 guests need every
+        bit of it for the 128K window. Video stays off.
+      '';
+    };
+
     speculativeConfig = mkOption {
       type = types.nullOr (types.attrsOf types.anything);
       default = {
@@ -248,7 +259,10 @@ in
             "--max-model-len"
             (toString cfg.maxModelLen)
             "--limit-mm-per-prompt"
-            ''{"image":0,"video":0}''
+            (builtins.toJSON {
+              image = cfg.maxImagesPerPrompt;
+              video = 0;
+            })
             "--enable-auto-tool-choice"
             "--tool-call-parser"
             "qwen3_coder"
