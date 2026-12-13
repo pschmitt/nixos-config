@@ -41,6 +41,13 @@ in
       mode = "0400";
       restartUnits = [ "netbox.service" ];
     };
+    # Shared with the Kanidm client (services/kanidm).
+    "netbox/oidc-client-secret" = config.sops.mkHostSecret {
+      owner = "netbox";
+      group = "netbox";
+      mode = "0400";
+      restartUnits = [ "netbox.service" ];
+    };
     "netbox/apiTokenPeppers" = config.sops.mkHostSecret {
       owner = "netbox";
       group = "netbox";
@@ -70,6 +77,34 @@ in
           netboxHost
           "127.0.0.1"
         ];
+        # Sign-in through Kanidm (python-social-auth, OIDC). Local accounts keep
+        # working. An existing user is linked by email; the Kanidm group
+        # netbox-users gates access (scope map), "admins" makes a superuser.
+        REMOTE_AUTH_ENABLED = true;
+        REMOTE_AUTH_BACKEND = "social_core.backends.open_id_connect.OpenIdConnectAuth";
+        SOCIAL_AUTH_OIDC_OIDC_ENDPOINT = "${config.services.kanidm.server.settings.origin}/oauth2/openid/netbox";
+        SOCIAL_AUTH_OIDC_KEY = "netbox";
+        SOCIAL_AUTH_OIDC_SCOPE = [
+          "openid"
+          "profile"
+          "email"
+          "groups_name"
+        ];
+        SOCIAL_AUTH_OIDC_PKCE_CODE_CHALLENGE_METHOD = "S256";
+        SOCIAL_AUTH_REDIRECT_IS_HTTPS = true;
+        SOCIAL_AUTH_PIPELINE = [
+          "social_core.pipeline.social_auth.social_details"
+          "social_core.pipeline.social_auth.social_uid"
+          "social_core.pipeline.social_auth.auth_allowed"
+          "social_core.pipeline.social_auth.social_user"
+          "social_core.pipeline.social_auth.associate_by_email"
+          "social_core.pipeline.user.get_username"
+          "social_core.pipeline.user.create_user"
+          "social_core.pipeline.social_auth.associate_user"
+          "social_core.pipeline.social_auth.load_extra_data"
+          "social_core.pipeline.user.user_details"
+          "netbox.configuration.kanidm_roles"
+        ];
         PLUGINS = [
           "netbox_custom_objects"
           "netbox_documents"
@@ -79,6 +114,21 @@ in
         ];
       };
       extraConfig = ''
+        with open('${config.sops.secrets."netbox/oidc-client-secret".path}') as f:
+            SOCIAL_AUTH_OIDC_SECRET = f.read().strip()
+
+
+        def kanidm_roles(response, user=None, **kwargs):
+            # Superuser follows the Kanidm "admins" group on every login.
+            if user is None:
+                return
+            is_admin = 'admins' in (response.get('groups') or [])
+            if user.is_superuser != is_admin or user.is_staff != is_admin:
+                user.is_superuser = is_admin
+                user.is_staff = is_admin
+                user.save()
+
+
         PLUGINS_CONFIG = {
             'netbox_custom_objects': {},
             'netbox_documents': {

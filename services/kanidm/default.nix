@@ -138,6 +138,19 @@ let
         hash = "sha256-yUvTPaHoVZPVFHZAZHCOKwZuIlmEL2Fs30hOFOHkNuw=";
       };
     };
+    netbox = {
+      displayName = "NetBox";
+      landing = "https://netbox.${config.domains.main}";
+      accessGroup = "netbox-users";
+      callback = "/oauth/complete/oidc/";
+      secret = "netbox/oidc-client-secret";
+      pkce = true;
+      groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/netbox-community/netbox/v4.4.0/netbox/project-static/img/netbox_icon.svg";
+        hash = "sha256-qA5x7KgxW+EtHwBe1ohH98eu2Lm/cdq/hHnNQLlquuY=";
+      };
+    };
     nextcloud = {
       displayName = "Nextcloud";
       landing = "https://c.${config.domains.main}";
@@ -310,6 +323,7 @@ in
             "media"
             "mealie-users"
             "monarch-admin"
+            "netbox-users"
             "nextcloud-users"
             "stricknani-users"
             "trek-users"
