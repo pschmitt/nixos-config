@@ -91,6 +91,7 @@ in
           "groups_name"
         ];
         SOCIAL_AUTH_REDIRECT_IS_HTTPS = true;
+        SOCIAL_AUTH_RAISE_EXCEPTIONS = true;
         SOCIAL_AUTH_PIPELINE = [
           "social_core.pipeline.social_auth.social_details"
           "social_core.pipeline.social_auth.social_uid"
