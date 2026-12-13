@@ -420,6 +420,9 @@ write_pdf() {
   else
     img2pdf --pagesize A4 --output "$result" "${pages[@]}" || return 1
   fi
+  # mktemp makes it 0600; a sync client copies that mode, and Nextcloud (another
+  # user) could then not read the file. Same mode as a new file of the umask.
+  chmod "$(printf '%o' $((0666 & ~$(umask))))" "$result"
   mv -f "$result" "$1"
 }
 
