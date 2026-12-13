@@ -4,6 +4,14 @@ store: gplay
 enforce: true
 grant_permissions: true
 
+# Repos the F-Droid client gets, so it updates the apps from them too
+# (declaroid docs/fdroid.md). Those of izzyondroid/fdroid_repo apps, such
+# as FUTO's, are added anyway.
+fdroid:
+  repos:
+    - url: https://fdroid.brkn.lol/repo
+      fingerprint: 579730edc1eb7054f3c522eef5c712492829c63157c3c881002d1f62a4db4e8b
+
 settings:
   clock: 24h
   battery_percentage: true
