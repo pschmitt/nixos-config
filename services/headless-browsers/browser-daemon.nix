@@ -11,10 +11,6 @@ let
   ];
   # The names rofl-10's public vhosts (hosts/rofl-10/browserless-public.nix)
   # answer to: a browser sends them as Origin while the vhost rewrites Host.
-  # Public share links (/share/<node>/<token>[/<what>]): no login, the daemon
-  # checks the token. Only these paths: its other pages hand out a sign-in
-  # cookie and rely on the SSO gate in front.
-  shareLocation = "~ ^/share/[A-Za-z0-9_.-]+/[A-Za-z0-9_-]+(/[a-z]+)?$";
   publicNames = [
     "browser.${config.domains.main}"
   ]
@@ -29,8 +25,26 @@ let
     socksPort
     httpProxyPort
   ];
+  # rofl-10's public vhosts reach this node under its mesh name and pass the
+  # name the browser used as X-Forwarded-Host: the daemon builds its OIDC
+  # redirect URI from it (only names in allowedHosts are accepted). Direct
+  # mesh requests keep their own Host (the map in services.nginx below).
+  daemonLocation = extraConfig: {
+    proxyPass = "http://127.0.0.1:3001";
+    proxyWebsockets = true;
+    recommendedProxySettings = false;
+    extraConfig = ''
+      proxy_set_header Host $host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-Host $browser_daemon_forwarded_host;
+    ''
+    + extraConfig;
+  };
 in
 {
+  sops.secrets."browser-daemon/oidc-client-secret" = { };
   sops.secrets."browser-daemon/cluster-secret" = {
     owner = "browser-daemon";
     group = "browser-daemon";
@@ -90,6 +104,14 @@ in
         ++ map (h: "https://browser.${h}.${config.domains.netbird}") meshNodes;
       peers = map (h: "https://browser.${h}.${config.domains.netbird}") meshNodes;
       clusterSecretFile = config.sops.secrets."browser-daemon/cluster-secret".path;
+      # Sign-in for the dashboard and handoff pages (services/kanidm).
+      oidc = {
+        enable = true;
+        issuerUrl = "https://id.${config.domains.main}/oauth2/openid/browser-daemon";
+        clientId = "browser-daemon";
+        clientSecretFile = config.sops.secrets."browser-daemon/oidc-client-secret".path;
+        allowedGroups = [ "admins" ];
+      };
       # An X display per session, streamed to the handoff view as H.264 (x264
       # unless a host has a GPU encoder): under motion ~67% of a core instead of
       # ~147% for the JPEG screencast.
@@ -127,69 +149,31 @@ in
       };
     };
 
+    nginx.appendHttpConfig = ''
+      map $http_x_forwarded_host $browser_daemon_forwarded_host {
+        "" $host;
+        default $http_x_forwarded_host;
+      }
+    '';
+
+    # No SSO gate: the daemon signs people in through Kanidm itself (OIDC,
+    # client "browser-daemon") and checks the cluster secret or a token
+    # derived from it on every other route (CDP sockets, API, peers).
     nginx.virtualHosts.${builtins.head hosts} = {
       serverAliases = builtins.tail hosts;
       enableACME = true;
       forceSSL = true;
-      sso = {
-        enable = true;
-        haIngressBypass = false;
-        displayName = "browser-daemon";
-      };
-
       locations = {
-        "= /api/extension/config" = {
-          proxyPass = "http://127.0.0.1:3001";
-          recommendedProxySettings = true;
-          # Public, read-only endpoint used by extension origin discovery.
-          sso = false;
-        };
-        "= /api/extension/connect" = {
-          proxyPass = "http://127.0.0.1:3001";
-          proxyWebsockets = true;
-          recommendedProxySettings = true;
-          # Authenticated by the daemon's origin-bound, single-use pairing
-          # code in the first frame. Extensions cannot use SSO cookies.
-          sso = false;
-          extraConfig = ''
-            proxy_read_timeout 60s;
-            proxy_send_timeout 60s;
-          '';
-        };
-        # The daemon checks the cluster secret or a token derived from it on
-        # every route (CDP sockets, API, peers), except the two pages that
-        # hand out its sign-in cookie: those stay behind the SSO gate.
-        "/" = {
-          proxyPass = "http://127.0.0.1:3001";
-          proxyWebsockets = true;
-          recommendedProxySettings = true;
-          sso = false;
-          extraConfig = ''
-            proxy_read_timeout 3600s;
-            proxy_send_timeout 3600s;
-          '';
-        };
-        "= /" = {
-          proxyPass = "http://127.0.0.1:3001";
-          recommendedProxySettings = true;
-        };
-        "/handoff/" = {
-          proxyPass = "http://127.0.0.1:3001";
-          proxyWebsockets = true;
-          recommendedProxySettings = true;
-          extraConfig = ''
-            proxy_read_timeout 3600s;
-            proxy_send_timeout 3600s;
-          '';
-        };
-        ${shareLocation} = {
-          proxyPass = "http://127.0.0.1:3001";
-          recommendedProxySettings = true;
-          sso = false;
-          extraConfig = ''
-            proxy_read_timeout 3600s;
-          '';
-        };
+        # Authenticated by the daemon's origin-bound, single-use pairing code
+        # in the first frame.
+        "= /api/extension/connect" = daemonLocation ''
+          proxy_read_timeout 60s;
+          proxy_send_timeout 60s;
+        '';
+        "/" = daemonLocation ''
+          proxy_read_timeout 3600s;
+          proxy_send_timeout 3600s;
+        '';
       };
     };
 

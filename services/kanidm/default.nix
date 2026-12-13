@@ -38,6 +38,36 @@ let
         hash = "sha256-+E8xQ09ODEtFJyKVdPDJR6RDQx2UQDzXTOQXtWa2pvM=";
       };
     };
+    browser-daemon = {
+      displayName = "Browser Daemon";
+      landing = "https://browser.${config.domains.main}";
+      callback = "/auth/oidc/callback";
+      # Every name a browser reaches a daemon by: rofl-10's public vhosts
+      # (hosts/rofl-10/browserless-public.nix) and each node's mesh names.
+      extraRedirects =
+        let
+          nodes = [
+            "fnuc"
+            "lrz"
+            "rofl-10"
+            "rofl-13"
+            "rofl-14"
+            "rofl-15"
+            "rofl-16"
+          ];
+        in
+        map (domain: "https://${domain}/auth/oidc/callback") (
+          map (node: "browser.${node}.${config.domains.main}") nodes
+          ++ lib.concatMap (mesh: map (node: "browser.${node}.${mesh}") nodes) config.domains.mesh
+        );
+      secret = "browser-daemon/oidc-client-secret";
+      pkce = true;
+      groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/pschmitt/browser-daemon/957f04b/assets/icons/icon-192.png";
+        hash = "sha256-9KzfVi6UnagEyrB/dqgKoOvn8iqbbzc13/zpynEL6I8=";
+      };
+    };
     circus-dashboard = {
       displayName = "Circus";
       landing = "https://circus.${config.domains.main}";
@@ -309,6 +339,7 @@ in
   sops.secrets = {
     # Secrets of apps on other hosts: copies of what the app reads (monarch,
     # audiobookshelf) or the app's own value (silo). Circus' is the shared one.
+    "browser-daemon/oidc-client-secret" = { };
     "circus/oidc-client-secret" = { };
     "forgejo/oidc-client-secret" = config.sops.mkHostSecret { };
     "immich/oidc-client-secret" = config.sops.mkHostSecret { };
