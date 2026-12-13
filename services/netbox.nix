@@ -122,9 +122,8 @@ in
             if user is None:
                 return
             is_admin = 'admins' in (response.get('groups') or [])
-            if user.is_superuser != is_admin or user.is_staff != is_admin:
+            if user.is_superuser != is_admin:
                 user.is_superuser = is_admin
-                user.is_staff = is_admin
                 user.save()
 
 
