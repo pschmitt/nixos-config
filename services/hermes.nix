@@ -167,6 +167,16 @@ let
       MAIL_PASSWORD_FILE = config.sops.secrets."hermes/mail/${profile}-password".path;
       MAIL_SMTP_HOST = "mail.${config.domains.main}";
       MAIL_SMTP_PORT = "465";
+      # Only files shared in the profile's chats, never the rest of the state
+      # dir (keys, configs). The model sees them as @file:<path below HOME>.
+      MAIL_ATTACH_BASE = config.services.hermes-agent.stateDir;
+      MAIL_ATTACH_DIRS =
+        lib.concatMapStringsSep ":"
+          (d: "${config.services.hermes-agent.stateDir}/.hermes/profiles/${profile}/${d}")
+          [
+            "attachments"
+            "uploads"
+          ];
     };
     connect_timeout = 30;
     timeout = 90;
