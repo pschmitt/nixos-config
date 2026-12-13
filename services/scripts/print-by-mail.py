@@ -28,18 +28,24 @@ def log(text):
     print(text, file=sys.stderr, flush=True)
 
 
-def authenticated(msg, sender, authserv_id):
+def authenticated(msg, sender, authserv_id, local_domains=()):
     """DMARC passed for the From domain, says our own mail server.
 
     Only the first Authentication-Results header of our server counts: it
-    adds its own on top, so one a sender forged sits below it.
+    adds its own on top, so one a sender forged sits below it. Mail our
+    server got from one of its own accounts (submission, after login) has
+    none: for our own domains that is the good case, as mail from outside
+    claiming such a sender always gets one (and fails DMARC).
     """
     domain = sender.rsplit("@", 1)[-1]
-    for header in msg.get_all("Authentication-Results") or []:
+    ours = [
+        h for h in (msg.get_all("Authentication-Results") or [])
+        if " ".join(str(h).split()).split(";", 1)[0].strip().split(" ")[0].lower() == authserv_id.lower()
+    ]
+    if not ours:
+        return domain in local_domains
+    for header in ours:
         header = " ".join(str(header).split())
-        server = header.split(";", 1)[0].strip().split(" ")[0]
-        if server.lower() != authserv_id.lower():
-            continue
         match = re.search(r"\bdmarc=(\w+)", header)
         if not match or match.group(1).lower() != "pass":
             return False
@@ -133,7 +139,7 @@ def handle(args, allowed, msg):
     if sender not in allowed:
         log(f"rejected: {sender} is not allowed to print")
         return args.rejected_folder
-    if not authenticated(msg, sender, args.authserv_id):
+    if not authenticated(msg, sender, args.authserv_id, args.local_domain):
         log(f"rejected: mail from {sender} did not pass DMARC")
         return args.rejected_folder
 
@@ -173,6 +179,7 @@ def main():
     ap.add_argument("--address", required=True, help="the print address")
     ap.add_argument("--allowed-file", required=True, help="allowed senders, one per line")
     ap.add_argument("--authserv-id", required=True, help="our mail server in Authentication-Results")
+    ap.add_argument("--local-domain", action="append", default=[], help="our own mail domain: its accounts submit without DMARC")
     ap.add_argument("--printer", default="bro")
     ap.add_argument("--done-folder", default="Printed")
     ap.add_argument("--rejected-folder", default="Print rejected")

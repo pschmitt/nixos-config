@@ -76,6 +76,8 @@ in
           config.sops.secrets."print-by-mail/allowed-senders".path
           "--authserv-id"
           cfg.authservId
+          "--local-domain"
+          config.domains.main
           "--printer"
           cfg.printer
         ];
