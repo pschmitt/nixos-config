@@ -38,6 +38,13 @@ in
 
     root.enabled = false;
 
+    # Asus Battery care: its lowest charging limit (80, 90 or 100) and
+    # "Steady charging"; merges with the settings of imports/base.yaml.
+    settings = {
+      charging_limit = 80;
+      slow_charging = true;
+    };
+
     # `declaroid lock -c ~/.config/declaroid/devices/zf10.yaml -o android/zf10.lock.json`
     lockFile = ./zf10.lock.json;
 

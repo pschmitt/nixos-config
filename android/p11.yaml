@@ -55,6 +55,11 @@ profiles:
 root:
   enabled: false
 
+# Charging optimization "Limit to 80 %" (the only limit a Pixel offers);
+# merges with the settings of imports/base.yaml.
+settings:
+  charging_limit: 80
+
 apps:
   # Navigation & Travel
   - name: "DB Navigator"
