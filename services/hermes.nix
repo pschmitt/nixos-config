@@ -196,9 +196,21 @@ let
       timeout = 90;
     };
 
-  # The latest Scan-button scan (Syncthing copies them here from fnuc), for
-  # Anika's profile to send on. Only scans newer than 4 hours, copied into
-  # the profile's scans/ folder; the rest of Documents stays out of reach.
+  # The latest Scan-button scan, for Anika's profile to send on. Syncthing
+  # brings the scans from fnuc into Documents, which Hermes cannot read:
+  # hermes-scans-inbox copies the ones newer than 4 hours into scansInbox,
+  # and the MCP server offers the newest of those.
+  scansSource = "${config.services.syncthing.managed.folders.documents.dir}/Incoming/local";
+  scansInbox = "${config.services.hermes-agent.stateDir}/scans-inbox";
+  scansMaxAgeHours = 4;
+  hermesScansInbox = pkgs.writeShellApplication {
+    name = "hermes-scans-inbox";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.findutils
+    ];
+    text = builtins.readFile ./scripts/hermes-scans-inbox.sh;
+  };
   hermesScansMcp = pkgs.writers.writePython3Bin "hermes-scans-mcp" {
     libraries = [ pkgs.python3Packages.mcp ];
     flakeIgnore = [ "E501" ];
@@ -211,10 +223,10 @@ let
     {
       command = lib.getExe hermesScansMcp;
       env = {
-        SCAN_SOURCE_DIR = "${config.services.syncthing.managed.folders.documents.dir}/Incoming/local";
+        SCAN_SOURCE_DIR = scansInbox;
         SCAN_COPY_DIR = "${stateDir}/${home}/scans";
         SCAN_ATTACH_BASE = stateDir;
-        SCAN_MAX_AGE_HOURS = "4";
+        SCAN_MAX_AGE_HOURS = toString scansMaxAgeHours;
       };
       connect_timeout = 30;
       timeout = 60;
@@ -892,6 +904,22 @@ in
           ProtectSystem = lib.mkForce "full";
         };
       };
+      hermes-scans-inbox = {
+        description = "Copy recent scans for Hermes";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = lib.escapeShellArgs [
+            (lib.getExe hermesScansInbox)
+            scansSource
+            scansInbox
+            (toString (scansMaxAgeHours * 60))
+            config.services.hermes-agent.user
+          ];
+          PrivateTmp = true;
+          ProtectHome = true;
+          NoNewPrivileges = true;
+        };
+      };
       hermes-ops = {
         description = "Privileged operations requested by Hermes";
         environment = {
@@ -915,6 +943,20 @@ in
           ProtectSystem = "off";
           TimeoutStartSec = "30min";
         };
+      };
+    };
+
+    paths.hermes-scans-inbox = {
+      description = "Copy new scans for Hermes";
+      wantedBy = [ "paths.target" ];
+      pathConfig.PathModified = scansSource;
+    };
+    timers.hermes-scans-inbox = {
+      description = "Drop Hermes' copies of old scans";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "2min";
+        OnUnitActiveSec = "15min";
       };
     };
 

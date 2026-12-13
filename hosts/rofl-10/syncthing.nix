@@ -44,6 +44,15 @@ in
         documents = {
           label = "Documents";
           dir = "/mnt/data/srv/syncthing/documents";
+          # Private papers: closed to every other account on this shared
+          # host. Nextcloud serves the folder (its /Documents external
+          # storage), paperless-forwarder feeds Paperless from it. Hermes
+          # gets only recent scans, copied by hermes-scans-inbox.
+          mode = "0750";
+          readers = [
+            "nextcloud"
+            "paperless"
+          ];
           devices = documentsDevices;
           # Allow this server to push local edits back out, unlike the
           # receive-only default for other folders.

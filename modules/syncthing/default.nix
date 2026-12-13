@@ -39,6 +39,20 @@
               default = null;
               description = "Override the Syncthing folder type. Defaults to receiveonly on the server and sendreceive on clients.";
             };
+            mode = lib.mkOption {
+              type = lib.types.strMatching "0[0-7]{3}";
+              default = "0755";
+              description = ''
+                Mode of the folder's root directory on the server. The root is
+                not a synced item, so Syncthing leaves it alone: a closed mode
+                here keeps every other account out of the whole folder.
+              '';
+            };
+            readers = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+              description = "Further accounts that may read the folder on the server (an ACL on its root directory, next to `mode`).";
+            };
           };
         }
       );
@@ -161,8 +175,45 @@
         };
       };
 
-      systemd.tmpfiles.rules = lib.optionals cfg.server (
-        lib.mapAttrsToList (_: path: "d ${path} 0755 syncthing syncthing -") folderPaths
-      );
+      systemd.tmpfiles.rules =
+        let
+          bits =
+            digit:
+            lib.elemAt [
+              "---"
+              "--x"
+              "-w-"
+              "-wx"
+              "r--"
+              "r-x"
+              "rw-"
+              "rwx"
+            ] (lib.toInt digit);
+          # The whole ACL (not "a+"), so a reader dropped from the list loses
+          # its access on the next activation.
+          acl =
+            folder:
+            let
+              d = lib.stringToCharacters (lib.substring 1 3 folder.mode);
+            in
+            lib.concatStringsSep "," (
+              [
+                "user::${bits (lib.elemAt d 0)}"
+                "group::${bits (lib.elemAt d 1)}"
+                "other::${bits (lib.elemAt d 2)}"
+              ]
+              ++ map (u: "user:${u}:r-x") folder.readers
+              ++ [ "mask::r-x" ]
+            );
+        in
+        lib.optionals cfg.server (
+          lib.concatLists (
+            lib.mapAttrsToList (
+              name: folder:
+              [ "d ${folderPaths.${name}} ${folder.mode} syncthing syncthing -" ]
+              ++ lib.optional (folder.readers != [ ]) "a ${folderPaths.${name}} - - - - ${acl folder}"
+            ) cfg.folders
+          )
+        );
     };
 }
