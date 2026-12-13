@@ -33,7 +33,7 @@ usage() {
 ${bold}Usage:${reset}
   scan-copy [${cyan}OPTIONS${reset}]   scan the sheets in the feeder and print them
   scan-pdf  [${cyan}OPTIONS${reset}]   scan them into one PDF in the current directory
-                      (scan-YYYY-MM-DD_HH.MM.SS.pdf unless ${cyan}-o${reset} names it)
+                      (scan-YYYY-MM-DD_HH-MM-SS.pdf unless ${cyan}-o${reset} names it)
   scan-listen [${cyan}OPTIONS${reset}] wait for the Scan button on the scanner: every press
                       becomes one PDF in the inbox (~/Documents/Incoming/local)
 
@@ -82,7 +82,7 @@ inbox="${SCAN_COPY_INBOX:-$HOME/Documents/Incoming/local}"
 if [[ "${0##*/}" == "scan-pdf" ]]
 then
   print=0
-  pdf_out="scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
+  pdf_out="scan-$(date +%Y-%m-%d_%H-%M-%S).pdf"
 elif [[ "${0##*/}" == "scan-listen" ]]
 then
   print=0
@@ -364,7 +364,7 @@ fi
 # names one.
 if [[ ( -n "$mail_to" || "$to_stdout" -eq 1 ) && -z "$pdf_out" ]]
 then
-  pdf_out="${out}/scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
+  pdf_out="${out}/scan-$(date +%Y-%m-%d_%H-%M-%S).pdf"
 fi
 
 scan_args=(--mode "$mode" --dpi "$dpi" --page a4 --out "$out")
@@ -451,7 +451,7 @@ listen_session() {
     if [[ "$line" == *" sheet(s) → "* ]]
     then
       dir="${line#*→ }"
-      pdf="${inbox}/scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
+      pdf="${inbox}/scan-$(date +%Y-%m-%d_%H-%M-%S).pdf"
       if load_pages "$dir" && write_pdf "$pdf"
       then
         ok "Wrote ${bold}${pdf}${reset} (${#pages[@]} page(s))"
