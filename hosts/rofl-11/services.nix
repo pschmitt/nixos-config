@@ -2,8 +2,8 @@
   imports = [
     ../../modules/container-services.nix
     ../../services/audiobookshelf.nix
-    ../../services/sso-nginx-bypass.nix
-    ../../services/http.nix
+    ../../services/http/sso-bypass.nix
+    ../../services/http
     ../../services/tor.nix
 
     ./restic.nix

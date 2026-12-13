@@ -1,6 +1,6 @@
 {
   imports = [
-    ../../services/http.nix
+    ../../services/http
     ../../services/monarch.nix
     ../../services/parsedmarc.nix
     ../../services/restic

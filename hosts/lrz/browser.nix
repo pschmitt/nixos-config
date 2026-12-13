@@ -21,7 +21,7 @@ let
   };
 in
 {
-  imports = [ ../../services/http.nix ];
+  imports = [ ../../services/http ];
 
   users = {
     groups.lrz-browser = { };

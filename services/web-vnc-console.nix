@@ -12,7 +12,7 @@ let
   serverAliases = builtins.tail allHosts;
 in
 {
-  imports = [ ./http.nix ];
+  imports = [ ./http ];
 
   systemd.services.novnc = {
     description = "noVNC Web Console for Home Assistant VM";

@@ -1032,7 +1032,7 @@
         am-i-mullvad = ./profiles/features/network/snek/am-i-mullvad.nix;
         browser-daemon = ./modules/browser-daemon.nix;
         harmonia = ./services/harmonia.nix;
-        http = ./services/http.nix;
+        http = ./services/http;
         nfs-client = ./services/nfs/nfs-client.nix;
         sshfs = ./modules/sshfs.nix;
       };

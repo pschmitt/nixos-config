@@ -38,8 +38,8 @@ lib.mkMerge [
               extraConfig = ''
                 fancyindex on;
                 fancyindex_css_href /fancyindex.css;
-                fancyindex_header ${./http-static/fancyindex-header.html} local;
-                fancyindex_footer ${./http-static/fancyindex-footer.html} local;
+                fancyindex_header ${./static/fancyindex-header.html} local;
+                fancyindex_footer ${./static/fancyindex-footer.html} local;
                 fancyindex_show_path off;
                 fancyindex_exact_size off;
                 fancyindex_localtime on;
@@ -47,15 +47,15 @@ lib.mkMerge [
             };
 
             "= /favicon.svg" = {
-              alias = ./http-static/favicon.svg;
+              alias = ./static/favicon.svg;
               sso = false;
             };
             "= /fancyindex.css" = {
-              alias = ./http-static/fancyindex.css;
+              alias = ./static/fancyindex.css;
               sso = false;
             };
             "= /fancyindex.js" = {
-              alias = ./http-static/fancyindex.js;
+              alias = ./static/fancyindex.js;
               sso = false;
             };
 
@@ -66,8 +66,8 @@ lib.mkMerge [
               extraConfig = ''
                 fancyindex on;
                 fancyindex_css_href /fancyindex.css;
-                fancyindex_header ${./http-static/fancyindex-header.html} local;
-                fancyindex_footer ${./http-static/fancyindex-footer.html} local;
+                fancyindex_header ${./static/fancyindex-header.html} local;
+                fancyindex_footer ${./static/fancyindex-footer.html} local;
                 fancyindex_show_path off;
                 fancyindex_exact_size off;
                 fancyindex_localtime on;

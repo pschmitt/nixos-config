@@ -141,7 +141,7 @@ in
     '';
 
     virtualHosts = {
-      # services/{static-sites,hass-proxy}.nix, services/kanidm: :443 belongs
+      # services/http/{static-sites,home-assistant}.nix, services/kanidm: :443 belongs
       # to the stream proxy above.
       "id.${mainDomain}".listen = lib.mkForce publicListen;
       "sso.${mainDomain}".listen = lib.mkForce publicListen;

@@ -1,7 +1,7 @@
 # Repo-wide extensions of services.nginx.virtualHosts:
 #
 # - acmeRoot defaults to null: every certificate is issued via DNS-01
-#   (security.acme.defaults in services/http.nix), never via the HTTP-01
+#   (security.acme.defaults in services/http/default.nix), never via the HTTP-01
 #   webroot. https://github.com/NixOS/nixpkgs/issues/210807
 #
 # - sso.enable puts the vhost behind the Kanidm SSO gate (oauth2-proxy at
@@ -144,7 +144,7 @@ let
             defaultText = literalExpression "config.services.nginx.sso.bypassMaps";
             description = ''
               Skip the SSO gate for Home Assistant's ingress proxy ($sso_ha_bypass).
-              Requires the maps from services/sso-nginx-bypass.nix; nginx
+              Requires the maps from services/http/sso-bypass.nix; nginx
               refuses to start on an unknown variable otherwise.
             '';
           };
@@ -193,7 +193,7 @@ in
         default = false;
         description = ''
           Whether the $sso_ha_bypass and $sso_force_header_bypass maps
-          are defined on this host (set by services/sso-nginx-bypass.nix).
+          are defined on this host (set by services/http/sso-bypass.nix).
           Default for every vhost's sso.haIngressBypass.
         '';
       };

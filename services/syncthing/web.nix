@@ -12,7 +12,7 @@ let
   ip6tables = "${pkgs.iptables}/bin/ip6tables";
 in
 {
-  imports = [ ../http.nix ];
+  imports = [ ../http ];
 
   services.syncthing.settings.gui = {
     address = "127.0.0.1:8384";

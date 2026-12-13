@@ -10,7 +10,7 @@ in
     ../../services/anika-blue.nix
     ../../services/archivebox.nix
     ../../services/atuin.nix
-    ../../services/sso-nginx-bypass.nix
+    ../../services/http/sso-bypass.nix
     ../../services/backups/bitwarden.nix
     ../../services/bichon.nix
     ../../services/bentopdf.nix
@@ -24,10 +24,10 @@ in
     ../../services/github-backup.nix
     ../../services/glance.nix
     ../../services/harmonia.nix
-    ../../services/hass-proxy.nix
+    ../../services/http/home-assistant.nix
     ../../services/hermes.nix
-    ../../services/http-static.nix
-    ../../services/http.nix
+    ../../services/http/static.nix
+    ../../services/http
     ../../services/immich.nix
     ../../services/kanidm
     ../../services/kanidm/proxy.nix
@@ -49,7 +49,7 @@ in
     ../../services/rclone-bisync.nix
     ../../services/restic-remote.nix
     ../../services/searxng.nix
-    ../../services/static-sites.nix
+    ../../services/http/static-sites.nix
     ../../services/stricknani.nix
     ../../services/tagesschau.nix
     ../../services/taskwarrior

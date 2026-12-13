@@ -1,7 +1,7 @@
 {
   imports = [
     ../../services/healthchecks.nix
-    ../../services/hass-proxy.nix
+    ../../services/http/home-assistant.nix
     ../../services/stalwart.nix
     ../../services/turris-ssh-tunnel.nix
 

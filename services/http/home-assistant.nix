@@ -131,7 +131,7 @@ let
   '';
 in
 {
-  imports = [ ../modules/ha-ingress.nix ];
+  imports = [ ../../modules/ha-ingress.nix ];
 
   sops.secrets."nabu-casa/hass-relay-host" = config.sops.mkHostSecret {
     owner = config.services.nginx.user;

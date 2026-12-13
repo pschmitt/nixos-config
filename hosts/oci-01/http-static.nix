@@ -1,7 +1,7 @@
 {
   imports = [
-    ../../services/http.nix
-    ../../services/static-sites.nix
+    ../../services/http
+    ../../services/http/static-sites.nix
   ];
 
   services.monit.checks = {

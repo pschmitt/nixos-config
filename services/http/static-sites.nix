@@ -40,7 +40,7 @@ let
   };
 in
 {
-  imports = [ ../modules/ha-ingress.nix ];
+  imports = [ ../../modules/ha-ingress.nix ];
 
   services.ha-ingress.hostnames = lib.optionals (backendPort != null) (lib.attrNames sites);
 
