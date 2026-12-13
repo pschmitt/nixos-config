@@ -31,6 +31,22 @@ let
     + builtins.readFile ../../services/scripts/cups-autopower.sh;
   };
 
+  # The Brother PPD for a host that prints through the server: same options
+  # (duplex, ...) in the dialogs, but no Brother filter. The job goes to the
+  # server as PDF with its options, and the server's Brother driver renders
+  # it. With the filter, the rendered job went out labelled as PDF (its
+  # *cupsFilter line names application/vnd.cups-pdf), and the server ran the
+  # Brother filter on it a second time: nothing came out.
+  viaServerPpd = pkgs.runCommand "brother-hll2340d-via-server-ppd" { } ''
+    mkdir -p "$out/share/cups/model"
+    sed -e '/^\*cupsFilter:/d' \
+      -e 's/^\*PCFileName: .*/*PCFileName: "HLL2340DS.PPD"\n*cupsFilter: "application\/vnd.cups-pdf 0 -"/' \
+      -e 's/^\*NickName: .*/*NickName: "Brother HL-L2340D via print server"/' \
+      ${pkgs.cups-brother-hll2340dw}/share/cups/model/brother-HLL2340D-cups-en.ppd \
+      > "$out/share/cups/model/brother-HLL2340D-via-server.ppd"
+    grep -q '^\*cupsFilter: "application/vnd.cups-pdf 0 -"' "$out/share/cups/model/brother-HLL2340D-via-server.ppd"
+  '';
+
   # CUPS looks for backends in lib/cups/backend of its drivers.
   autopowerBackend = pkgs.runCommand "cups-autopower-backend" { } ''
     mkdir -p "$out/lib/cups/backend"
@@ -45,9 +61,9 @@ in
       example = "printserver.example.org";
       description = ''
         CUPS host whose bro queue prints for this one (and switches the
-        printer on). This host's driver renders the job, with all its options
-        (duplex, ...) in the print dialogs, and that host passes it on as is.
-        null: print to the printer directly.
+        printer on). The print dialogs here show the Brother options (duplex,
+        ...); the job goes there as PDF with them, and that host's driver
+        renders it. null: print to the printer directly.
       '';
     };
 
@@ -81,7 +97,8 @@ in
         drivers = [
           pkgs.cups-brother-hll2340dw
         ]
-        ++ lib.optional cfg.autoPower.enable autopowerBackend;
+        ++ lib.optional cfg.autoPower.enable autopowerBackend
+        ++ lib.optional viaServer viaServerPpd;
       };
 
       hardware.printers = {
@@ -101,7 +118,7 @@ in
                   "autopower:/${printerUri}"
                 else
                   printerUri;
-              model = "brother-HLL2340D-cups-en.ppd";
+              model = if viaServer then "brother-HLL2340D-via-server.ppd" else "brother-HLL2340D-cups-en.ppd";
               ppdOptions = {
                 PageSize = "A4";
                 MediaType = "PLAIN";
