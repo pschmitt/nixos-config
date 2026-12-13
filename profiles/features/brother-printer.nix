@@ -12,7 +12,7 @@
 
 let
   cfg = config.services.printing.homePrinter;
-  printerUri = "ipp://printer.lan:631";
+  printerUri = "ipp://printer.lan:631/ipp";
   viaServer = cfg.server != null;
 
   autopower = pkgs.writeShellApplication {
@@ -31,20 +31,23 @@ let
     + builtins.readFile ../../services/scripts/cups-autopower.sh;
   };
 
-  # The Brother PPD for a host that prints through the server: same options
-  # (duplex, ...) in the dialogs, but no Brother filter. The job goes to the
-  # server as PDF with its options, and the server's Brother driver renders
-  # it. With the filter, the rendered job went out labelled as PDF (its
-  # *cupsFilter line names application/vnd.cups-pdf), and the server ran the
-  # Brother filter on it a second time: nothing came out.
-  viaServerPpd = pkgs.runCommand "brother-hll2340d-via-server-ppd" { } ''
+  # The printer's own driverless mode (IPP Everywhere: CUPS sends it
+  # raster pages). The PPD is what `lpadmin -m everywhere` made from the
+  # printer; it is stored here because that needs the printer switched on
+  # when CUPS sets up the queue. Brother's driver (cups-brother-hll2340dw)
+  # printed nothing at all for two-sided jobs.
+  #
+  # A host that prints through the server gets the same options (duplex,
+  # ...) in its dialogs, but sends the job there as PDF with them, and the
+  # server renders it.
+  ppds = pkgs.runCommand "brother-hll2340d-ppds" { } ''
     mkdir -p "$out/share/cups/model"
-    sed -e '/^\*cupsFilter:/d' \
-      -e 's/^\*PCFileName: .*/*PCFileName: "HLL2340DS.PPD"\n*cupsFilter: "application\/vnd.cups-pdf 0 -"/' \
-      -e 's/^\*NickName: .*/*NickName: "Brother HL-L2340D via print server"/' \
-      ${pkgs.cups-brother-hll2340dw}/share/cups/model/brother-HLL2340D-cups-en.ppd \
-      > "$out/share/cups/model/brother-HLL2340D-via-server.ppd"
-    grep -q '^\*cupsFilter: "application/vnd.cups-pdf 0 -"' "$out/share/cups/model/brother-HLL2340D-via-server.ppd"
+    cp ${./brother-printer-everywhere.ppd} "$out/share/cups/model/brother-hll2340d-everywhere.ppd"
+    sed -e '/^\*cupsFilter2:/d' \
+      -e 's/^\*PCFileName: .*/*PCFileName: "ippevesv.ppd"\n*cupsFilter: "application\/vnd.cups-pdf 0 -"/' \
+      -e 's/^\*NickName: .*/*NickName: "HL-L2340D series - via print server"/' \
+      ${./brother-printer-everywhere.ppd} > "$out/share/cups/model/brother-hll2340d-via-server.ppd"
+    grep -q '^\*cupsFilter: "application/vnd.cups-pdf 0 -"' "$out/share/cups/model/brother-hll2340d-via-server.ppd"
   '';
 
   # CUPS looks for backends in lib/cups/backend of its drivers.
@@ -61,9 +64,9 @@ in
       example = "printserver.example.org";
       description = ''
         CUPS host whose bro queue prints for this one (and switches the
-        printer on). The print dialogs here show the Brother options (duplex,
-        ...); the job goes there as PDF with them, and that host's driver
-        renders it. null: print to the printer directly.
+        printer on). The print dialogs here show the printer's options
+        (duplex, ...); the job goes there as PDF with them, and that host
+        renders it for the printer. null: print to the printer directly.
       '';
     };
 
@@ -94,11 +97,7 @@ in
 
       services.printing = {
         enable = true;
-        drivers = [
-          pkgs.cups-brother-hll2340dw
-        ]
-        ++ lib.optional cfg.autoPower.enable autopowerBackend
-        ++ lib.optional viaServer viaServerPpd;
+        drivers = [ ppds ] ++ lib.optional cfg.autoPower.enable autopowerBackend;
       };
 
       hardware.printers = {
@@ -118,15 +117,13 @@ in
                   "autopower:/${printerUri}"
                 else
                   printerUri;
-              model = if viaServer then "brother-HLL2340D-via-server.ppd" else "brother-HLL2340D-cups-en.ppd";
+              model = if viaServer then "brother-hll2340d-via-server.ppd" else "brother-hll2340d-everywhere.ppd";
               ppdOptions = {
                 PageSize = "A4";
-                MediaType = "PLAIN";
-                InputSlot = "TRAY1";
                 # Both sides by default (long edge); one side is a choice per job.
                 Duplex = "DuplexNoTumble";
-                Resolution = "600dpi";
-                TonerSaveMode = "OFF";
+                # 600 dpi, as Brother's driver printed; Normal is 300.
+                cupsPrintQuality = "High";
               }
               // lib.optionalAttrs cfg.share { printer-is-shared = "true"; };
             }
