@@ -316,12 +316,27 @@ write_pdf() {
 # listen_session: scan on every press of the Scan button until the scanner
 # goes away (switched off, out of Wi-Fi) or the connection fails.
 listen_session() {
-  local line dir pdf
+  local line dir pdf in_traceback=0
   # A coprocess, to be able to stop scansnap: it never gives up on its own
   # and reports every failed reconnect, forever.
   coproc LISTEN { exec scansnap ix500 --ip "$ip" listen "${scan_args[@]}" 2>&1; }
-  while IFS= read -r line <&"${LISTEN[0]}"
+  # (bash unsets LISTEN as soon as the process is gone, hence the default)
+  while [[ -n "${LISTEN[0]:-}" ]] && IFS= read -r line <&"${LISTEN[0]}"
   do
+    # A Python traceback is noise here: keep its last line only.
+    if [[ "$line" == "Traceback "* ]]
+    then
+      in_traceback=1
+      continue
+    elif [[ "$in_traceback" -eq 1 && "$line" == [[:space:]]* ]]
+    then
+      continue
+    elif [[ "$in_traceback" -eq 1 ]]
+    then
+      in_traceback=0
+      warn "Cannot talk to the scanner: ${line} (is another scansnap or ScanSnap Home connected?)"
+      continue
+    fi
     printf '%s\n' "$line" >&2
     if [[ "$line" == *" sheet(s) → "* ]]
     then
@@ -339,11 +354,11 @@ listen_session() {
       fi
     elif [[ "$line" == "Reconnecting failed:"* ]]
     then
-      kill "$LISTEN_PID" 2> /dev/null || true
+      kill "${LISTEN_PID:-}" 2> /dev/null || true
       break
     fi
   done
-  wait "$LISTEN_PID" 2> /dev/null || true
+  wait "${LISTEN_PID:-}" 2> /dev/null || true
 }
 
 if [[ "$listen" -eq 1 ]]
