@@ -1,10 +1,13 @@
 # scan-copy — put paper in the ScanSnap feeder, run it, get copies from the
 # printer. Scanner host, printer queue and the Wi-Fi password file come from
-# SCAN_COPY_SCANNER, SCAN_COPY_PRINTER and SCAN_COPY_PASSWORD_FILE.
+# SCAN_COPY_SCANNER, SCAN_COPY_PRINTER and SCAN_COPY_PASSWORD_FILE. With
+# SCAN_COPY_REMOTE set, the scan runs on that SSH host (the one next to the
+# scanner) and a PDF comes back.
 
 # Colors for the stream given as $1, only on a terminal (and not with NO_COLOR).
+# CLICOLOR_FORCE keeps them when another scan-copy relays this one over SSH.
 colors_for() {
-  if [[ -t "$1" && -z "${NO_COLOR:-}" ]]
+  if [[ ( -t "$1" || -n "${CLICOLOR_FORCE:-}" ) && -z "${NO_COLOR:-}" ]]
   then
     bold=$'\e[1m'
     dim=$'\e[2m'
@@ -39,7 +42,7 @@ upright).
 
 ${bold}Options:${reset}
   ${cyan}-n${reset}, ${cyan}--copies${reset} COUNT     copies of every page (default: 1)
-  ${cyan}-o${reset}, ${cyan}--output${reset} FILE      write a PDF instead of printing
+  ${cyan}-o${reset}, ${cyan}--output${reset} FILE      write a PDF instead of printing (${cyan}-${reset}: to stdout)
   ${cyan}-m${reset}, ${cyan}--mail${reset} ADDRESS     mail the PDF to ADDRESS instead of printing
       ${cyan}--duplex${reset}           scan both sides of the sheets (default)
   ${cyan}-D${reset}, ${cyan}--no-duplex${reset}        scan the front of every sheet only
@@ -191,6 +194,98 @@ then
   exit 2
 fi
 
+# Another host talks to the scanner: run the scan there. A PDF comes back over
+# SSH (stdout); printing, mailing and kept pages happen on that host.
+if [[ -n "$SCAN_COPY_REMOTE" ]]
+then
+  remote_args=(scan-copy -n "$copies" -r "$dpi")
+  if [[ "$duplex" -eq 0 ]]
+  then
+    remote_args+=(-D)
+  fi
+  if [[ "$mode" == color ]]
+  then
+    remote_args+=(-c)
+  fi
+  if [[ "$drop_blank" -eq 0 ]]
+  then
+    remote_args+=(-B)
+  fi
+  if [[ "$ocr" -eq 0 ]]
+  then
+    remote_args+=(-O)
+  fi
+  if [[ -n "$mail_to" ]]
+  then
+    remote_args+=(-m "$mail_to")
+  fi
+  if [[ -n "$pdf_out" ]]
+  then
+    remote_args+=(-o -)
+  elif [[ "$print" -eq 0 && -z "$mail_to" ]]
+  then
+    remote_args+=(-s)
+  elif [[ "$keep" -eq 1 ]]
+  then
+    remote_args+=(-k)
+  fi
+  if [[ "$keep" -eq 1 ]]
+  then
+    warn "Scanned pages are kept on ${SCAN_COPY_REMOTE}, not here"
+  fi
+
+  info "Scanning through ${bold}${SCAN_COPY_REMOTE}${reset} (the host next to the scanner)"
+  # Quoted here on purpose: the remote shell runs it as one command line.
+  remote_cmd="$(printf '%q ' "${remote_args[@]}")"
+
+  if [[ -z "$pdf_out" ]]
+  then
+    # A terminal on the remote side: its colors, and Ctrl+C reaches the scan.
+    ssh_args=()
+    if [[ -t 0 && -t 1 ]]
+    then
+      ssh_args=(-t)
+    fi
+    # shellcheck disable=SC2029
+    exec ssh "${ssh_args[@]}" "$SCAN_COPY_REMOTE" "$remote_cmd"
+  fi
+
+  # The PDF is the remote stdout: no terminal there (it would mangle it).
+  if [[ -t 2 && -z "${NO_COLOR:-}" ]]
+  then
+    remote_cmd="CLICOLOR_FORCE=1 ${remote_cmd}"
+  fi
+  if [[ "$pdf_out" == - ]]
+  then
+    # shellcheck disable=SC2029
+    exec ssh "$SCAN_COPY_REMOTE" "$remote_cmd"
+  fi
+  part="${pdf_out}.part"
+  # shellcheck disable=SC2029
+  if ssh "$SCAN_COPY_REMOTE" "$remote_cmd" > "$part" && [[ -s "$part" ]]
+  then
+    mv -f "$part" "$pdf_out"
+    ok "Wrote ${bold}${pdf_out}${reset}"
+    exit 0
+  fi
+  rm -f "$part"
+  err "the scan on ${SCAN_COPY_REMOTE} failed"
+  exit 1
+fi
+
+# -o -: the PDF goes to stdout (how a remote scan-copy gets it back).
+to_stdout=0
+if [[ "$pdf_out" == - ]]
+then
+  if [[ "$listen" -eq 1 ]]
+  then
+    err "--listen cannot write to stdout"
+    exit 2
+  fi
+  to_stdout=1
+  pdf_out=""
+fi
+
 if [[ ! -r "$SCAN_COPY_PASSWORD_FILE" ]]
 then
   err "cannot read the scanner password file: ${SCAN_COPY_PASSWORD_FILE}"
@@ -257,8 +352,9 @@ then
   listener_stopped=1
 fi
 
-# Mailing needs a PDF; keep it in the temporary directory unless -o names one.
-if [[ -n "$mail_to" && -z "$pdf_out" ]]
+# Mailing and stdout need a PDF; keep it in the temporary directory unless -o
+# names one.
+if [[ ( -n "$mail_to" || "$to_stdout" -eq 1 ) && -z "$pdf_out" ]]
 then
   pdf_out="${out}/scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
 fi
@@ -403,7 +499,12 @@ load_pages "$out" || exit 1
 if [[ -n "$pdf_out" ]]
 then
   write_pdf "$pdf_out" || exit 1
-  ok "Wrote ${bold}${pdf_out}${reset} (${#pages[@]} page(s))"
+  if [[ "$to_stdout" -eq 1 ]]
+  then
+    ok "Scanned ${#pages[@]} page(s)"
+  else
+    ok "Wrote ${bold}${pdf_out}${reset} (${#pages[@]} page(s))"
+  fi
 fi
 
 if [[ -n "$mail_to" ]]
@@ -422,4 +523,10 @@ fi
 if [[ "$keep" -eq 1 ]]
 then
   info "Pages kept in ${out}"
+fi
+
+# Last, after every message: the PDF on stdout.
+if [[ "$to_stdout" -eq 1 ]]
+then
+  cat "$pdf_out"
 fi

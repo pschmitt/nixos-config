@@ -58,6 +58,10 @@ in
   system.nixosConfigSymlink.enable = true;
   programs.hrworks.enable = true;
 
+  # fnuc runs the Scan-button listener and holds the scanner's one connection:
+  # scan-copy and scan-pdf run there and the PDF comes back.
+  services.scansnap.remoteHost = lib.mkDefault "fnuc";
+
   # Install the nixos-upgrade service on laptops, but don't schedule it —
   # unlike servers, laptops upgrade on demand (systemctl start
   # nixos-upgrade.service), not on a timer.

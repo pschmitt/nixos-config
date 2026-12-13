@@ -8,6 +8,7 @@
   cups,
   findutils,
   getent,
+  openssh,
   gawk,
   img2pdf,
   iputils,
@@ -25,6 +26,9 @@
   # The Scan-button listener (scan-listen, --listen) is for the one host that
   # runs it: the scanner serves a single connection.
   listener ? false,
+  # SSH host that talks to the scanner: scans run there and a PDF comes back
+  # (empty: this host talks to the scanner).
+  remote ? "",
   # Sender of scans mailed with -m: an msmtp account, and an optional From
   # address (empty: the account's own).
   mailAccount ? "default",
@@ -99,6 +103,7 @@ let
       iputils
       msmtp
       ocrmypdf
+      openssh
       scan-drop-blank
       scan-send-mail
       scansnack
@@ -112,6 +117,7 @@ let
       : "''${SCAN_COPY_MAIL_ACCOUNT:=${mailAccount}}"
       : "''${SCAN_COPY_MAIL_FROM:=${mailFrom}}"
       : "''${SCAN_COPY_WAIT:=60}"
+      : "''${SCAN_COPY_REMOTE=${remote}}"
       : "''${SCAN_COPY_LISTENER:=${if listener then "1" else "0"}}"
       : "''${SCAN_COPY_OCR_LANGUAGES:=${lib.concatStringsSep "+" ocrLanguages}}"
     ''
