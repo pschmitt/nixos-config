@@ -24,6 +24,8 @@ let
     passwordFile = if local then config.sops.secrets."scan-copy/password".path else "";
     listener = cfg.listener.enable;
     remote = if local then "" else cfg.remoteHost;
+    # An alias of this host's mail account (msmtp's default).
+    mailFrom = "Scanner <scanner@${config.domains.main}>";
   };
 in
 {
