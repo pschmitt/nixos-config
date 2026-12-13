@@ -278,6 +278,18 @@ let
         hash = "sha256-7d14/2OgFEcZxC0DKJdvwgmfynv5BTj8wOBhYwpcAWU=";
       };
     };
+    rworker = {
+      displayName = "rworker";
+      landing = "https://rworker.${config.domains.main}";
+      callback = "/auth/callback";
+      secret = "rworker/oidc-client-secret";
+      pkce = true;
+      groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/pschmitt/rworker/75ce59c/assets/rworker-icon.svg";
+        hash = "sha256-N7zcV2QL8IdmWp5uy434Gy3ge1b5LvmWSTOM+dw+R8I=";
+      };
+    };
     silo = {
       displayName = "Silo";
       landing = "https://silo.${config.domains.main}";
@@ -350,6 +362,7 @@ in
     "kanidm/second-user" = config.sops.mkHostSecret { };
     "kanidm/second-user-email" = config.sops.mkHostSecret { };
     "kanidm/silo-client-secret" = config.sops.mkHostSecret { };
+    "rworker/oidc-client-secret" = config.sops.mkHostSecret { };
   };
   sops.templates =
     lib.mapAttrs' (
