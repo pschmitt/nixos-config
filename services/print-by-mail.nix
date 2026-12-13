@@ -28,6 +28,12 @@ in
       description = "The print address: an alias of this host's mail account.";
     };
 
+    aliases = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ "printer@${config.domains.main}" ];
+      description = "Further addresses that print the same way (also aliases of this host's mail account).";
+    };
+
     printer = lib.mkOption {
       type = lib.types.str;
       default = "bro";
@@ -62,25 +68,33 @@ in
         Type = "oneshot";
         # The mail account's password belongs to the main user.
         User = config.mainUser.username;
-        ExecStart = lib.escapeShellArgs [
-          (lib.getExe print-by-mail)
-          "--host"
-          "mail.${config.domains.main}"
-          "--user"
-          account
-          "--password-file"
-          config.sops.secrets."mail/brkn-lol".path
-          "--address"
-          cfg.address
-          "--allowed-file"
-          config.sops.secrets."print-by-mail/allowed-senders".path
-          "--authserv-id"
-          cfg.authservId
-          "--local-domain"
-          config.domains.main
-          "--printer"
-          cfg.printer
-        ];
+        ExecStart = lib.escapeShellArgs (
+          [
+            (lib.getExe print-by-mail)
+            "--host"
+            "mail.${config.domains.main}"
+            "--user"
+            account
+            "--password-file"
+            config.sops.secrets."mail/brkn-lol".path
+            "--address"
+            cfg.address
+          ]
+          ++ lib.concatMap (a: [
+            "--alias"
+            a
+          ]) cfg.aliases
+          ++ [
+            "--allowed-file"
+            config.sops.secrets."print-by-mail/allowed-senders".path
+            "--authserv-id"
+            cfg.authservId
+            "--local-domain"
+            config.domains.main
+            "--printer"
+            cfg.printer
+          ]
+        );
         PrivateTmp = true;
         NoNewPrivileges = true;
       };

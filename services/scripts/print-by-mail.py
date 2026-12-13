@@ -131,7 +131,7 @@ def handle(args, allowed, msg):
     """Print a mail's attachments; the folder to move the mail to."""
     sender = parseaddr(str(msg["From"] or ""))[1].lower()
     subject = str(msg["Subject"] or "")
-    own = {args.address.lower(), args.user.lower()}
+    own = {a.lower() for a in [args.address, args.user, *args.alias]}
     auto = str(msg["Auto-Submitted"] or "no").lower()
     if sender in own or auto != "no":
         log(f"ignoring automatic mail from {sender or '(none)'}")
@@ -177,6 +177,7 @@ def main():
     ap.add_argument("--password-file", required=True)
     ap.add_argument("--account", default="default", help="msmtp account for replies")
     ap.add_argument("--address", required=True, help="the print address")
+    ap.add_argument("--alias", action="append", default=[], help="another address that prints the same way")
     ap.add_argument("--allowed-file", required=True, help="allowed senders, one per line")
     ap.add_argument("--authserv-id", required=True, help="our mail server in Authentication-Results")
     ap.add_argument("--local-domain", action="append", default=[], help="our own mail domain: its accounts submit without DMARC")
@@ -195,9 +196,12 @@ def main():
     for folder in (args.done_folder, args.rejected_folder):
         imap.create(f'"{folder}"')
     imap.select("INBOX")
-    addr = args.address
-    typ, data = imap.uid("SEARCH", None, "UNDELETED", "OR", "TO", addr, "OR", "CC", addr, "HEADER", "Delivered-To", addr)
-    uids = data[0].split() if typ == "OK" and data and data[0] else []
+    uids = []
+    for addr in [args.address, *args.alias]:
+        typ, data = imap.uid("SEARCH", None, "UNDELETED", "OR", "TO", addr, "OR", "CC", addr, "HEADER", "Delivered-To", addr)
+        for uid in data[0].split() if typ == "OK" and data and data[0] else []:
+            if uid not in uids:
+                uids.append(uid)
     failed = 0
     for uid in uids:
         typ, fetched = imap.uid("FETCH", uid, "(BODY.PEEK[])")
