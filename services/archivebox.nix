@@ -64,7 +64,7 @@ in
   };
 
   systemd.services = lib.mkMerge [
-    (lib.genAttrs units (unit: {
+    (lib.genAttrs units (_unit: {
       requires = networkUnits;
       after = networkUnits;
       restartIfChanged = true;

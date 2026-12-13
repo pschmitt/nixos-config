@@ -18,7 +18,7 @@ let
   # vhost is named after its first mesh domain (Tailscale); show its .vpn
   # name instead, and leave out mesh copies of an app that already has a
   # public name.
-  inherit (config.domains) main vpn;
+  inherit (config.domains) vpn;
   isMesh = domain: lib.any (mesh: lib.hasSuffix ".${mesh}" domain) config.domains.mesh;
   otherServers = lib.filterAttrs (
     name: system:

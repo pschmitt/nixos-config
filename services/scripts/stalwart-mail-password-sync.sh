@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2154  # user_file, password_file, mail_host come from the wrapper
 # Set Stalwart mail account passwords from a JSON object
 # {"<address>": "<password>"} read on stdin. An account is changed only when
 # an SMTP login with the given password fails, so a run with nothing to do

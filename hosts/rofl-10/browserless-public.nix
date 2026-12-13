@@ -153,7 +153,6 @@ let
       };
     };
   };
-  names = map publicHost browserHosts ++ [ anyHost ];
 in
 {
   services.nginx = {
