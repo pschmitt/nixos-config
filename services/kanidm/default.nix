@@ -378,7 +378,7 @@ in
           mailAddresses = [ config.mainUser.email.personal ];
         };
         # Test account for AI agents: its only credential is a passkey in
-        # rbw (entry "kanidm agent"), used to check OIDC sign-ins end to end.
+        # rbw (entry "Kanidm (agent)"), used to check OIDC sign-ins end to end.
         # Kept out of admins; add it to an app's access group only to test it.
         agent = {
           displayName = "AI Agent";
