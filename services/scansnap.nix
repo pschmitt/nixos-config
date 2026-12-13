@@ -17,7 +17,10 @@
 
 let
   passwordFile = config.sops.secrets."scan-copy/password".path;
-  scan-copy = pkgs.scan-copy.override { inherit passwordFile; };
+  scan-copy = pkgs.scan-copy.override {
+    inherit passwordFile;
+    listener = config.services.scansnap.listener.enable;
+  };
 in
 {
   imports = [ ../profiles/features/brother-printer.nix ];

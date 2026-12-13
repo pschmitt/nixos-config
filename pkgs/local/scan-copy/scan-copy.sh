@@ -173,6 +173,12 @@ do
   esac
 done
 
+if [[ "$listen" -eq 1 && "$SCAN_COPY_LISTENER" != 1 ]]
+then
+  err "the Scan-button listener is not enabled on this host (the scanner serves one connection: services.scansnap.listener.enable picks the host)"
+  exit 2
+fi
+
 if [[ "$listen" -eq 1 && -n "$mail_to" ]]
 then
   err "--listen cannot be combined with --mail"

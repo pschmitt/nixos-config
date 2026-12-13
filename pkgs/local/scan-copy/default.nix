@@ -22,6 +22,9 @@
   scanner ? "scanner.lan",
   printer ? "bro",
   passwordFile ? "/run/secrets/scan-copy/password",
+  # The Scan-button listener (scan-listen, --listen) is for the one host that
+  # runs it: the scanner serves a single connection.
+  listener ? false,
   # Sender of scans mailed with -m: an msmtp account, and an optional From
   # address (empty: the account's own).
   mailAccount ? "default",
@@ -109,6 +112,7 @@ let
       : "''${SCAN_COPY_MAIL_ACCOUNT:=${mailAccount}}"
       : "''${SCAN_COPY_MAIL_FROM:=${mailFrom}}"
       : "''${SCAN_COPY_WAIT:=60}"
+      : "''${SCAN_COPY_LISTENER:=${if listener then "1" else "0"}}"
       : "''${SCAN_COPY_OCR_LANGUAGES:=${lib.concatStringsSep "+" ocrLanguages}}"
     ''
     + builtins.readFile ./scan-copy.sh;
@@ -128,6 +132,6 @@ symlinkJoin {
   # (scan-listen) when it is started under these names.
   postBuild = ''
     ln -s scan-copy "$out/bin/scan-pdf"
-    ln -s scan-copy "$out/bin/scan-listen"
+    ${lib.optionalString listener ''ln -s scan-copy "$out/bin/scan-listen"''}
   '';
 }
