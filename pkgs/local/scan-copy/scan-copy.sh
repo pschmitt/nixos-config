@@ -414,7 +414,11 @@ write_pdf() {
     plain="$(mktemp "${out}/plain-XXXXXX.pdf")"
     img2pdf --pagesize A4 --output "$plain" "${pages[@]}" || return 1
     info "Running OCR (${SCAN_COPY_OCR_LANGUAGES}) ..."
-    ocrmypdf --quiet --rotate-pages --deskew --output-type pdf \
+    # Upside-down text pages score about 14 in tesseract's orientation
+    # check, right at ocrmypdf's default threshold (14), and were left
+    # upside down; pages too faint or text-poor to judge score below 1.
+    ocrmypdf --quiet --rotate-pages --rotate-pages-threshold 5 --deskew \
+      --output-type pdf \
       -l "$SCAN_COPY_OCR_LANGUAGES" "$plain" "$result" || return 1
     rm -f "$plain"
   else
