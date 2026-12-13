@@ -1,8 +1,0 @@
-# Small, colorful personal projects that should follow the rooted sign devices.
-# This import is intentionally selected by mp4.yaml and px5.yaml only.
-apps:
-  - name: "AUGH!"
-    pkg: dev.pschmitt.augh
-    store: github
-    repo: pschmitt/augh
-    asset: '^augh-.*-app-release\.apk$'

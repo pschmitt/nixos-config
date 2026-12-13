@@ -43,7 +43,6 @@ in
 {
   imports = [
     inputs.declaroid.homeManagerModules.default
-    ../../android/zf10.nix
   ];
 
   sops = {
@@ -103,11 +102,9 @@ in
     ) scrcpyDevices
   );
 
-  # Devices move from YAML (android/*.yaml) to Nix one at a time: zf10 is
-  # declared in android/zf10.nix, the others stay YAML in the live checkout
-  # (extraConfigs, absolute paths). declaroid's module writes a meta config
-  # over both to ~/.config/declaroid/apps.yaml, so `apply` with no -c never
-  # falls back to a stale or wrong default config.
+  # The device configs are the flake's declaroidConfigurations
+  # (android/*.nix). declaroid's module writes a meta config over them to
+  # ~/.config/declaroid/apps.yaml, so `apply` with no -c applies them all.
   #
   # bundle: `apply` installs the APKs pinned in android/*.lock.json from the
   # checkout's android-apks output, built on demand (substituted from
@@ -118,10 +115,7 @@ in
     in
     {
       enable = true;
-      extraConfigs = map (name: "${checkout}/android/${name}.yaml") [
-        "mp4"
-        "px5"
-      ];
+      configurations = inputs.self.declaroidConfigurations;
       bundle = "git+file://${checkout}#android-apks";
     };
 }

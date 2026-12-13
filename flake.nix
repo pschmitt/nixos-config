@@ -817,6 +817,34 @@
       # `termuxppConfigurations.<host>.system`.
       termuxppConfigurations = nixpkgs.lib.mapAttrs mkTermuxppSystem termuxppHostConfigs;
 
+      # The Android devices' declaroid configs (android/<device>.nix and the
+      # shared modules under android/imports), evaluated like hosts; Home
+      # Manager installs them for `declaroid apply`
+      # (home-manager/devel/android.nix).
+      declaroidConfigurations =
+        nixpkgs.lib.genAttrs
+          [
+            "mp4"
+            "p11"
+            "px5"
+            "zf10"
+          ]
+          (
+            name:
+            inputs.declaroid.lib.declaroidConfiguration {
+              pkgs = nixpkgs.legacyPackages.x86_64-linux;
+              inherit name;
+              modules = [
+                ./android/${name}.nix
+                {
+                  lockFile = ./android/${name}.lock.json;
+                  # `declaroid lock` writes the lock file into the checkout.
+                  lockPath = "~/devel/private/pschmitt/nixos-config.git/android/${name}.lock.json";
+                }
+              ];
+            }
+          );
+
       # Your custom packages
       # Accessible through 'nix build', 'nix shell', etc
       packages = forAllSystems (
@@ -972,6 +1000,15 @@
         // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
           # Boots the nixbot worker image and checks its encrypted disk.
           rworker-boot = self.nixosConfigurations.rworker.config.system.build.bootTest;
+
+          # Every device's declaroid config evaluates (types, conflicts) and
+          # renders.
+          declaroid-configs = pkgs.linkFarm "declaroid-configs" (
+            nixpkgs.lib.mapAttrsToList (name: configuration: {
+              name = "${name}.yaml";
+              path = configuration.config.build.yaml;
+            }) self.declaroidConfigurations
+          );
         }
       );
 
