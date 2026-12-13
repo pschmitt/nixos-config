@@ -41,9 +41,9 @@ let
     circus-dashboard = {
       displayName = "Circus";
       landing = "https://circus.${config.domains.main}";
-      callback = "/api/v1/auth/oidc/authelia-main/callback";
+      callback = "/api/v1/auth/oidc/kanidm-main/callback";
       # The build.* dashboard is a second Circus provider entry.
-      extraRedirects = [ "https://build.${config.domains.main}/api/v1/auth/oidc/authelia/callback" ];
+      extraRedirects = [ "https://build.${config.domains.main}/api/v1/auth/oidc/kanidm/callback" ];
       secret = "circus/oidc-client-secret";
       pkce = true;
       groupScope = "groups_name";

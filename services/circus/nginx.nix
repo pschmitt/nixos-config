@@ -49,30 +49,34 @@ in
         "= /favicon.ico" = faviconLocation;
         # The flow cookie is scoped to the host that starts OIDC. Start
         # on the callback host even when following a public dashboard link.
-        "= /api/v1/auth/oidc/authelia" = lib.mkIf ((cfg.settings.oauth.oidc or { }) ? authelia) {
-          return = "302 https://${buildHost}/api/v1/auth/oidc/authelia$is_args$args";
+        "= /api/v1/auth/oidc/kanidm" = lib.mkIf ((cfg.settings.oauth.oidc or { }) ? kanidm) {
+          return = "302 https://${buildHost}/api/v1/auth/oidc/kanidm$is_args$args";
           sso = false;
         };
         "/" = {
           proxyPass = "http://127.0.0.1:${toString port}";
           proxyWebsockets = true;
+          # Circus refuses anonymous requests (401) and signs in through
+          # Kanidm itself; only an explicit local login (/login below) stays
+          # behind the SSO gate.
+          sso = !((cfg.settings.oauth.oidc or { }) ? kanidm-main);
         };
       }
-      // lib.optionalAttrs ((cfg.settings.oauth.oidc or { }) ? authelia-main) {
+      // lib.optionalAttrs ((cfg.settings.oauth.oidc or { }) ? kanidm-main) {
         "= /login" = {
           proxyPass = "http://127.0.0.1:${toString port}";
           extraConfig = ''
             set $circus_login_mode "$request_method:$arg_error:$arg_local";
             if ($circus_login_mode = "GET::") {
-              return 302 /api/v1/auth/oidc/authelia-main$is_args$args;
+              return 302 /api/v1/auth/oidc/kanidm-main$is_args$args;
             }
           '';
         };
-        "= /api/v1/auth/oidc/authelia-main" = {
+        "= /api/v1/auth/oidc/kanidm-main" = {
           proxyPass = "http://127.0.0.1:${toString port}";
           sso = false;
         };
-        "= /api/v1/auth/oidc/authelia-main/callback" = {
+        "= /api/v1/auth/oidc/kanidm-main/callback" = {
           proxyPass = "http://127.0.0.1:${toString port}";
           sso = false;
           extraConfig = "access_log off;\n";
@@ -93,7 +97,7 @@ in
 
     ${buildHost} =
       let
-        oidc = (config.services.circus.settings.oauth.oidc or { }) ? authelia;
+        oidc = (config.services.circus.settings.oauth.oidc or { }) ? kanidm;
         login = dashboardLocation false "GET POST" "/login";
         dashboardRoutes = {
           "/" = {
@@ -118,8 +122,8 @@ in
               "= /favicon.ico" = faviconLocation;
             }
             // lib.optionalAttrs oidc {
-              "= /api/v1/auth/oidc/authelia" = dashboardLocation false "GET" "";
-              "= /api/v1/auth/oidc/authelia/callback" =
+              "= /api/v1/auth/oidc/kanidm" = dashboardLocation false "GET" "";
+              "= /api/v1/auth/oidc/kanidm/callback" =
                 let
                   callback = dashboardLocation false "GET" "";
                 in
@@ -137,7 +141,7 @@ in
               extraConfig = login.extraConfig + ''
                 set $circus_login_mode "$request_method:$arg_error:$arg_local";
                 if ($circus_login_mode = "GET::") {
-                  return 302 /api/v1/auth/oidc/authelia$is_args$args;
+                  return 302 /api/v1/auth/oidc/kanidm$is_args$args;
                 }
               '';
             };
