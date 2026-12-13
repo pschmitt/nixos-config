@@ -23,8 +23,7 @@ let
   # A value teams-live reads from the secret file at startup (docs/nix.md).
   secretValue = name: { _secret = secrets.${name}.path; };
 
-  defaultHost = "teams-live.${config.domains.main}";
-  webhookHost = lib.head (cfg.webhookHostNames ++ [ defaultHost ]);
+  webhookHost = lib.head cfg.webhookHostNames;
   webhookPort = 3005;
   backend = "http://127.0.0.1:${toString webhookPort}";
   approvalBackend = "http://127.0.0.1:${toString cfg.approval.port}";
@@ -83,8 +82,8 @@ in
 
   assertions = [
     {
-      assertion = !cfg.approval.enable || cfg.webhookHostNames != [ ];
-      message = "services.teams-live.approval needs services.teams-live.webhookHostNames: the approval page is served there, never behind the SSO gate on the default host.";
+      assertion = cfg.webhookHostNames != [ ];
+      message = "services.teams-live needs services.teams-live.webhookHostNames: the GitLab webhook (and the approval page) are served there.";
     }
   ];
 
@@ -289,36 +288,9 @@ in
       };
     };
 
-    nginx.virtualHosts = {
-      ${defaultHost} = {
-        enableACME = true;
-        forceSSL = true;
-        sso = {
-          enable = true;
-          displayName = "teams-live";
-        };
-
-        locations = {
-          "^~ /webhook/" = {
-            proxyPass = backend;
-            recommendedProxySettings = true;
-            sso = false;
-          };
-          "= /healthz" = {
-            proxyPass = backend;
-            recommendedProxySettings = true;
-            sso = false;
-          };
-          "/" = {
-            proxyPass = backend;
-            recommendedProxySettings = true;
-          };
-        };
-      };
-    }
-    # Webhook and health check only, no SSO gate: GitLab authenticates with
-    # the shared secret and no other path is proxied.
-    // lib.genAttrs cfg.webhookHostNames (_: {
+    # Webhook, health check, approval page and dashboard only, no SSO gate:
+    # GitLab authenticates with the shared secret, people with GitLab.
+    nginx.virtualHosts = lib.genAttrs cfg.webhookHostNames (_: {
       enableACME = true;
       forceSSL = true;
       locations = {

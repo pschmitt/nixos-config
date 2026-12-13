@@ -5,12 +5,11 @@
       type = lib.types.listOf lib.types.str;
       default = [ ];
       description = ''
-        Extra public names that serve only the GitLab webhook and the health
-        check of teams-live, without the SSO gate: the webhook authenticates by its
-        shared secret, and nothing but the webhook, the health check and, when
-        enabled, the approval page is exposed on these names. The first
-        one is the URL registered with GitLab; without any, it is the
-        SSO-protected default name.
+        Public names that serve the GitLab webhook and the health check of
+        teams-live: the webhook authenticates by its shared secret, and
+        nothing but the webhook, the health check and, when enabled, the
+        approval page and dashboard is exposed on these names. The first one
+        is the URL registered with GitLab. At least one is required.
       '';
     };
 
