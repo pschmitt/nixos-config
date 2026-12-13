@@ -20,11 +20,10 @@
           "Bearer ${config.sops.placeholder."nginx/ha_ingress_key"}" 1;
           default                                                      0;
         }
-        # The header and secret names keep the old service name: they are shared
-        # with clients (alles) and the encrypted secrets file.
-        map $http_x_authelia_bypass $sso_force_header_bypass {
-          ${lib.optionalString (builtins.hasAttr "authelia/forceBypassHeader" config.sops.secrets) ''
-            "${config.sops.placeholder."authelia/forceBypassHeader"}" 1;
+        # Server-to-server clients (alles) send the shared secret as X-SSO-Bypass.
+        map $http_x_sso_bypass $sso_force_header_bypass {
+          ${lib.optionalString (builtins.hasAttr "sso/forceBypassHeader" config.sops.secrets) ''
+            "${config.sops.placeholder."sso/forceBypassHeader"}" 1;
           ''}
           default 0;
         }
