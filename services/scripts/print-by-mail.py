@@ -83,11 +83,13 @@ def print_file(printer, title, path, image):
 
 def reply(args, msg, sender, results):
     printed = [r for r in results if r[0] == "ok"]
-    subject = str(msg["Subject"] or "(no subject)")
     out = EmailMessage()
     out["From"] = f"Printer <{args.address}>"
     out["To"] = sender
-    out["Subject"] = ("🖨️ Printed: " if printed else "🖨️ Nothing printed: ") + subject
+    # The original subject behind "Re:": mail clients (Gmail above all) only
+    # thread a reply whose subject matches; the outcome is in the body.
+    subject = " ".join(str(msg["Subject"] or "").split())
+    out["Subject"] = subject if subject.lower().startswith("re:") else ("Re: " + subject).strip()
     out["Auto-Submitted"] = "auto-replied"
     if msg["Message-ID"]:
         out["In-Reply-To"] = msg["Message-ID"]
