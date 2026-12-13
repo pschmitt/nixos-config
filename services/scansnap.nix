@@ -25,11 +25,11 @@ in
   options.services.scansnap.listener.enable =
     lib.mkEnableOption "the scan-listen user service (Scan button to PDF in ~/Documents/Incoming/local)";
 
-  sops.secrets."scan-copy/password" = {
-    owner = config.mainUser.username;
-  };
-
   config = {
+    sops.secrets."scan-copy/password" = {
+      owner = config.mainUser.username;
+    };
+
     environment.systemPackages = [
       pkgs.scansnack
       scan-copy
