@@ -8,7 +8,8 @@
 }:
 
 buildPythonApplication rec {
-  pname = "scansnack";
+  # The project name (pyproject.toml); the repository is called scansnack.
+  pname = "scansnap-bridge";
   version = "0.6.2";
 
   src = fetchFromGitHub {

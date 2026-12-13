@@ -4,8 +4,8 @@
 
 usage() {
   cat <<EOF
-Usage: scan-copy [-n COPIES] [-o FILE.pdf] [-d] [-c] [-r DPI] [-B] [-O] [-s] [-k]
-       scan-pdf  [-o FILE.pdf] [-d] [-c] [-r DPI] [-B] [-O]
+Usage: scan-copy [-n COPIES] [-o FILE.pdf] [-m ADDRESS] [-d] [-c] [-r DPI] [-B] [-O] [-s] [-k]
+       scan-pdf  [-o FILE.pdf] [-m ADDRESS] [-d] [-c] [-r DPI] [-B] [-O]
 
 scan-copy prints what it scans; scan-pdf (same tool) writes one PDF into the
 current directory instead: scan-YYYY-MM-DD_HH.MM.SS.pdf unless -o names it.
@@ -14,6 +14,7 @@ upright).
 
   -n COPIES  copies of every page (default: 1)
   -o FILE    write a PDF instead of printing
+  -m ADDRESS mail the PDF to ADDRESS instead of printing
   -d         scan both sides of the sheets (default: front only)
   -c         color scan (default: grayscale)
   -r DPI     scan resolution: 150, 200, 300 or 600 (default: 300)
@@ -32,6 +33,7 @@ dpi=300
 print=1
 keep=0
 pdf_out=""
+mail_to=""
 drop_blank=1
 ocr=1
 
@@ -42,11 +44,12 @@ then
   pdf_out="scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
 fi
 
-while getopts "n:o:dcr:BOskh" opt
+while getopts "n:o:m:dcr:BOskh" opt
 do
   case "$opt" in
     n) copies="$OPTARG" ;;
     o) pdf_out="$OPTARG"; print=0 ;;
+    m) mail_to="$OPTARG"; print=0 ;;
     d) duplex=1 ;;
     c) mode=color ;;
     r) dpi="$OPTARG" ;;
@@ -79,6 +82,23 @@ then
   exit 1
 fi
 
+# The scanner sleeps and joins the Wi-Fi a little after it is switched on.
+if ! ping -c 1 -W 2 "$ip" > /dev/null 2>&1
+then
+  echo "Waiting for the scanner (switch it on, open the lid) ..." >&2
+  deadline=$((SECONDS + SCAN_COPY_WAIT))
+  until ping -c 1 -W 2 "$ip" > /dev/null 2>&1
+  do
+    if [[ "$SECONDS" -ge "$deadline" ]]
+    then
+      # ping may be unavailable here: let the scan itself say if it is down.
+      echo "scan-copy: no answer from ${ip}, trying anyway" >&2
+      break
+    fi
+    sleep 2
+  done
+fi
+
 out="$(mktemp -d)"
 cleanup() {
   if [[ "$keep" -eq 0 ]]
@@ -87,6 +107,12 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+
+# Mailing needs a PDF; keep it in the temporary directory unless -o names one.
+if [[ -n "$mail_to" && -z "$pdf_out" ]]
+then
+  pdf_out="${out}/scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
+fi
 
 scan_args=(scan --mode "$mode" --dpi "$dpi" --page a4 --out "$out")
 if [[ "$duplex" -eq 0 ]]
@@ -137,6 +163,13 @@ then
     img2pdf --pagesize A4 --output "$pdf_out" "${pages[@]}"
   fi
   echo "Wrote ${pdf_out} (${#pages[@]} page(s))" >&2
+fi
+
+if [[ -n "$mail_to" ]]
+then
+  scan-send-mail --to "$mail_to" --from "$SCAN_COPY_MAIL_FROM" \
+    --account "$SCAN_COPY_MAIL_ACCOUNT" --pages "${#pages[@]}" "$pdf_out"
+  echo "Mailed ${pdf_out##*/} to ${mail_to}" >&2
 fi
 
 if [[ "$print" -eq 1 ]]
