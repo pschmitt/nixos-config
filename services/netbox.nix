@@ -90,7 +90,6 @@ in
           "email"
           "groups_name"
         ];
-        SOCIAL_AUTH_OIDC_PKCE_CODE_CHALLENGE_METHOD = "S256";
         SOCIAL_AUTH_REDIRECT_IS_HTTPS = true;
         SOCIAL_AUTH_PIPELINE = [
           "social_core.pipeline.social_auth.social_details"

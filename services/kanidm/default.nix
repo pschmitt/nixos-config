@@ -144,7 +144,8 @@ let
       accessGroup = "netbox-users";
       callback = "/oauth/complete/oidc/";
       secret = "netbox/oidc-client-secret";
-      pkce = true;
+      # NetBox's social-core sends no PKCE challenge.
+      pkce = false;
       groupScope = "groups_name";
       icon = {
         url = "https://raw.githubusercontent.com/netbox-community/netbox/v4.4.0/netbox/project-static/img/netbox_icon.svg";
