@@ -372,9 +372,18 @@ in
     provision = {
       enable = true;
       extraJsonFile = config.sops.templates.${provisionedPeople}.path;
-      persons.${config.mainUser.username} = {
-        displayName = config.mainUser.fullName;
-        mailAddresses = [ config.mainUser.email.personal ];
+      persons = {
+        ${config.mainUser.username} = {
+          displayName = config.mainUser.fullName;
+          mailAddresses = [ config.mainUser.email.personal ];
+        };
+        # Test account for AI agents: its only credential is a passkey in
+        # rbw (entry "kanidm agent"), used to check OIDC sign-ins end to end.
+        # Kept out of admins; add it to an app's access group only to test it.
+        agent = {
+          displayName = "AI Agent";
+          mailAddresses = [ "agent@${config.domains.main}" ];
+        };
       };
       # Access is granted by group: a client without accessGroup and a gated
       # site without sso.kanidmGroup are for admins only. Further members
@@ -399,7 +408,14 @@ in
           ]
           (_: {
             members = [ config.mainUser.username ];
-          });
+          })
+        // {
+          # The agent test account (above) may sign in to the media apps.
+          media.members = [
+            config.mainUser.username
+            "agent"
+          ];
+        };
       systems.oauth2 = lib.mapAttrs (
         name: client:
         {
