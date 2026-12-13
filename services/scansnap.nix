@@ -38,9 +38,19 @@ in
       scan-copy
     ];
 
+    # The scanner reports Scan-button presses (and its power-on notice) as UDP
+    # datagrams to the registered host: new flows, which the firewall drops.
+    # 55265 is scansnack's default host port (ix500.json), 53220 the startup one.
+    networking.firewall.allowedUDPPorts = lib.mkIf config.services.scansnap.listener.enable [
+      53220
+      55265
+    ];
+
     systemd.user.services.scan-listen = lib.mkIf config.services.scansnap.listener.enable {
       description = "ScanSnap iX500: Scan button to PDF";
       wantedBy = [ "default.target" ];
+      # Only the main user can read the password (and owns the inbox).
+      unitConfig.ConditionUser = config.mainUser.username;
       serviceConfig = {
         ExecStart = lib.getExe' scan-copy "scan-listen";
         # The scanner is often off (the power socket times out): keep trying.
