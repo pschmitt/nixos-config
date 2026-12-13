@@ -89,7 +89,7 @@ let
       };
     };
     linkding = {
-      displayName = "linkding";
+      displayName = "LINKDING";
       landing = "https://linkding.${config.domains.main}";
       callback = "/oidc/callback/";
       extraRedirects = [ "https://ld.${config.domains.main}/oidc/callback/" ];
