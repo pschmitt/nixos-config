@@ -836,11 +836,9 @@
               inherit name;
               modules = [
                 ./android/${name}.nix
-                {
-                  lockFile = ./android/${name}.lock.json;
-                  # `declaroid lock` writes the lock file into the checkout.
-                  lockPath = "~/devel/private/pschmitt/nixos-config.git/android/${name}.lock.json";
-                }
+                # `declaroid lock` writes it back to the checkout
+                # (programs.declaroid.source).
+                { lockFile = ./android/${name}.lock.json; }
               ];
             }
           );

@@ -116,6 +116,8 @@ in
     {
       enable = true;
       configurations = inputs.self.declaroidConfigurations;
+      # `declaroid lock` writes android/<device>.lock.json here.
+      source = checkout;
       bundle = "git+file://${checkout}#android-apks";
     };
 }
