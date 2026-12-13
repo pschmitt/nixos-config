@@ -31,6 +31,8 @@ ${bold}Usage:${reset}
   scan-copy [${cyan}OPTIONS${reset}]   scan the sheets in the feeder and print them
   scan-pdf  [${cyan}OPTIONS${reset}]   scan them into one PDF in the current directory
                       (scan-YYYY-MM-DD_HH.MM.SS.pdf unless ${cyan}-o${reset} names it)
+  scan-listen [${cyan}OPTIONS${reset}] wait for the Scan button on the scanner: every press
+                      becomes one PDF in the inbox (~/Documents/Incoming/local)
 
 Blank pages are dropped, and PDFs get a text layer (OCR, deskewed and rotated
 upright).
@@ -47,6 +49,9 @@ ${bold}Options:${reset}
   ${cyan}-O${reset}, ${cyan}--no-ocr${reset}           no OCR: a plain PDF, much faster
   ${cyan}-s${reset}, ${cyan}--scan-only${reset}        scan only, do not print (implies ${cyan}--keep${reset})
   ${cyan}-k${reset}, ${cyan}--keep${reset}             keep the scanned pages and say where they are
+  ${cyan}-l${reset}, ${cyan}--listen${reset}           wait for the scanner's Scan button (same as scan-listen)
+  ${cyan}-i${reset}, ${cyan}--inbox${reset} DIR        where --listen writes the PDFs
+                            (default: \$SCAN_COPY_INBOX or ~/Documents/Incoming/local)
   ${cyan}-h${reset}, ${cyan}--help${reset}             this help
 
 ${dim}Set NO_COLOR to turn the colors off.${reset}
@@ -65,12 +70,18 @@ pdf_out=""
 mail_to=""
 drop_blank=1
 ocr=1
+listen=0
+inbox="${SCAN_COPY_INBOX:-$HOME/Documents/Incoming/local}"
 
 # Invoked as scan-pdf (a symlink to this script): write a PDF, do not print.
 if [[ "${0##*/}" == "scan-pdf" ]]
 then
   print=0
   pdf_out="scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
+elif [[ "${0##*/}" == "scan-listen" ]]
+then
+  print=0
+  listen=1
 fi
 
 # Long options become their short twins, so getopts handles both (and bundles
@@ -88,6 +99,8 @@ do
     --output | --output=*) short=o; takes_value=1 ;;
     --mail | --mail=*) short=m; takes_value=1 ;;
     --dpi | --dpi=*) short=r; takes_value=1 ;;
+    --inbox | --inbox=*) short=i; takes_value=1 ;;
+    --listen) short=l; takes_value=0 ;;
     --duplex) short=""; takes_value=0 ;;
     --no-duplex) short=D; takes_value=0 ;;
     --color) short=c; takes_value=0 ;;
@@ -131,12 +144,14 @@ do
 done
 set -- "${args[@]}"
 
-while getopts ":n:o:m:Dcr:BOskh" opt
+while getopts ":n:o:m:i:lDcr:BOskh" opt
 do
   case "$opt" in
     n) copies="$OPTARG" ;;
     o) pdf_out="$OPTARG"; print=0 ;;
     m) mail_to="$OPTARG"; print=0 ;;
+    i) inbox="$OPTARG" ;;
+    l) listen=1; print=0 ;;
     D) duplex=0 ;;
     c) mode=color ;;
     r) dpi="$OPTARG" ;;
@@ -158,6 +173,12 @@ do
   esac
 done
 
+if [[ "$listen" -eq 1 && -n "$mail_to" ]]
+then
+  err "--listen cannot be combined with --mail"
+  exit 2
+fi
+
 if [[ ! "$copies" =~ ^[1-9][0-9]*$ ]]
 then
   err "invalid number of copies: ${copies}"
@@ -171,38 +192,64 @@ then
 fi
 
 # The scanner is addressed by IP: broadcast discovery is unreliable.
-ip="$(getent ahostsv4 "$SCAN_COPY_SCANNER" | awk 'NR == 1 { print $1 }')"
-if [[ -z "$ip" ]]
-then
-  err "cannot resolve the scanner: ${SCAN_COPY_SCANNER}"
-  exit 1
-fi
+resolve_scanner() {
+  ip="$(getent ahostsv4 "$SCAN_COPY_SCANNER" | awk 'NR == 1 { print $1 }')"
+  [[ -n "$ip" ]]
+}
 
-# The scanner sleeps and joins the Wi-Fi a little after it is switched on.
-if ! ping -c 1 -W 2 "$ip" > /dev/null 2>&1
+scanner_up() {
+  resolve_scanner && ping -c 1 -W 2 "$ip" > /dev/null 2>&1
+}
+
+# The listener waits for the scanner as long as it takes (it is often off).
+if [[ "$listen" -eq 0 ]]
 then
-  warn "Waiting for the scanner (switch it on, open the lid) ..."
-  deadline=$((SECONDS + SCAN_COPY_WAIT))
-  until ping -c 1 -W 2 "$ip" > /dev/null 2>&1
-  do
-    if [[ "$SECONDS" -ge "$deadline" ]]
-    then
-      # ping may be unavailable here: let the scan itself say if it is down.
-      warn "No answer from ${ip}, trying anyway"
-      break
-    fi
-    sleep 2
-  done
+  if ! resolve_scanner
+  then
+    err "cannot resolve the scanner: ${SCAN_COPY_SCANNER}"
+    exit 1
+  fi
+
+  # The scanner sleeps and joins the Wi-Fi a little after it is switched on.
+  if ! scanner_up
+  then
+    warn "Waiting for the scanner (switch it on, open the lid) ..."
+    deadline=$((SECONDS + SCAN_COPY_WAIT))
+    until scanner_up
+    do
+      if [[ "$SECONDS" -ge "$deadline" ]]
+      then
+        # ping may be unavailable here: let the scan itself say if it is down.
+        warn "No answer from ${ip}, trying anyway"
+        break
+      fi
+      sleep 2
+    done
+  fi
 fi
 
 out="$(mktemp -d)"
+listener_stopped=0
 cleanup() {
   if [[ "$keep" -eq 0 ]]
   then
     rm -rf "$out"
   fi
+  if [[ "$listener_stopped" -eq 1 ]]
+  then
+    systemctl --user start scan-listen.service || true
+  fi
 }
 trap cleanup EXIT
+
+# The scanner serves one connection at a time: a background listener (the
+# scan-listen user service) steps aside for a normal scan.
+if [[ "$listen" -eq 0 ]] && systemctl --user is-active --quiet scan-listen.service 2> /dev/null
+then
+  info "Pausing scan-listen.service for this scan"
+  systemctl --user stop scan-listen.service
+  listener_stopped=1
+fi
 
 # Mailing needs a PDF; keep it in the temporary directory unless -o names one.
 if [[ -n "$mail_to" && -z "$pdf_out" ]]
@@ -210,7 +257,7 @@ then
   pdf_out="${out}/scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
 fi
 
-scan_args=(scan --mode "$mode" --dpi "$dpi" --page a4 --out "$out")
+scan_args=(--mode "$mode" --dpi "$dpi" --page a4 --out "$out")
 if [[ "$duplex" -eq 0 ]]
 then
   scan_args+=(--simplex)
@@ -220,44 +267,121 @@ fi
 SCANSNAP_PASSWORD="$(< "$SCAN_COPY_PASSWORD_FILE")"
 export SCANSNAP_PASSWORD
 
-info "Scanning on ${bold}${SCAN_COPY_SCANNER}${reset} ($([[ "$duplex" -eq 1 ]] && echo duplex || echo front only), ${mode}, ${dpi} dpi) ..."
-scansnap ix500 --ip "$ip" "${scan_args[@]}"
-
+# load_pages DIR: pages = the scanned JPEGs of DIR, minus the blank ones.
 # Every scan lands in a timestamped directory: one JPEG per page side.
-mapfile -t pages < <(find "$out" -type f -name '*.jpg' | sort)
-if [[ "${#pages[@]}" -eq 0 ]]
-then
-  err "nothing was scanned"
-  exit 1
-fi
-
-if [[ "$drop_blank" -eq 1 ]]
-then
-  scanned="${#pages[@]}"
-  mapfile -t pages < <(scan-drop-blank "${pages[@]}")
-  if [[ "${#pages[@]}" -ne "$scanned" ]]
-  then
-    info "Dropped $((scanned - ${#pages[@]})) blank page(s)"
-  fi
+load_pages() {
+  mapfile -t pages < <(find "$1" -type f -name '*.jpg' | sort)
   if [[ "${#pages[@]}" -eq 0 ]]
   then
-    err "every page was blank (use --keep-blank to keep them)"
-    exit 1
+    err "nothing was scanned"
+    return 1
   fi
-fi
 
-if [[ -n "$pdf_out" ]]
-then
+  if [[ "$drop_blank" -eq 1 ]]
+  then
+    local scanned="${#pages[@]}"
+    mapfile -t pages < <(scan-drop-blank "${pages[@]}")
+    if [[ "${#pages[@]}" -ne "$scanned" ]]
+    then
+      info "Dropped $((scanned - ${#pages[@]})) blank page(s)"
+    fi
+    if [[ "${#pages[@]}" -eq 0 ]]
+    then
+      err "every page was blank (use --keep-blank to keep them)"
+      return 1
+    fi
+  fi
+}
+
+# write_pdf FILE: the pages as one PDF, with a text layer unless --no-ocr. The
+# file appears whole (a sync client must not pick up a half-written one).
+write_pdf() {
+  local result plain
+  result="$(mktemp "${out}/result-XXXXXX.pdf")"
   # Lossless: the scanner's JPEGs go into the PDF as they are.
   if [[ "$ocr" -eq 1 ]]
   then
-    img2pdf --pagesize A4 --output "${out}/plain.pdf" "${pages[@]}"
+    plain="$(mktemp "${out}/plain-XXXXXX.pdf")"
+    img2pdf --pagesize A4 --output "$plain" "${pages[@]}" || return 1
     info "Running OCR (${SCAN_COPY_OCR_LANGUAGES}) ..."
     ocrmypdf --quiet --rotate-pages --deskew --output-type pdf \
-      -l "$SCAN_COPY_OCR_LANGUAGES" "${out}/plain.pdf" "$pdf_out"
+      -l "$SCAN_COPY_OCR_LANGUAGES" "$plain" "$result" || return 1
+    rm -f "$plain"
   else
-    img2pdf --pagesize A4 --output "$pdf_out" "${pages[@]}"
+    img2pdf --pagesize A4 --output "$result" "${pages[@]}" || return 1
   fi
+  mv -f "$result" "$1"
+}
+
+# listen_session: scan on every press of the Scan button until the scanner
+# goes away (switched off, out of Wi-Fi) or the connection fails.
+listen_session() {
+  local line dir pdf
+  # A coprocess, to be able to stop scansnap: it never gives up on its own
+  # and reports every failed reconnect, forever.
+  coproc LISTEN { exec scansnap ix500 --ip "$ip" listen "${scan_args[@]}" 2>&1; }
+  while IFS= read -r line <&"${LISTEN[0]}"
+  do
+    printf '%s\n' "$line" >&2
+    if [[ "$line" == *" sheet(s) → "* ]]
+    then
+      dir="${line#*→ }"
+      pdf="${inbox}/scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
+      if load_pages "$dir" && write_pdf "$pdf"
+      then
+        ok "Wrote ${bold}${pdf}${reset} (${#pages[@]} page(s))"
+      else
+        warn "Scan skipped, waiting for the next press"
+      fi
+      if [[ "$keep" -eq 0 ]]
+      then
+        rm -rf "$dir"
+      fi
+    elif [[ "$line" == "Reconnecting failed:"* ]]
+    then
+      kill "$LISTEN_PID" 2> /dev/null || true
+      break
+    fi
+  done
+  wait "$LISTEN_PID" 2> /dev/null || true
+}
+
+if [[ "$listen" -eq 1 ]]
+then
+  mkdir -p "$inbox"
+  info "Listening for the Scan button: PDFs go to ${bold}${inbox}${reset} (Ctrl+C quits)"
+  while true
+  do
+    if ! scanner_up
+    then
+      warn "Scanner ${SCAN_COPY_SCANNER} is off or out of reach, waiting for it ..."
+      until scanner_up
+      do
+        sleep 10
+      done
+    fi
+    info "Scanner ${bold}${SCAN_COPY_SCANNER}${reset} is up, press ${bold}Scan${reset} on it"
+    started=$SECONDS
+    listen_session || true
+    warn "Lost the scanner, waiting for it again"
+    # A session that fails right away (still booting, wrong password) must not spin.
+    if [[ $((SECONDS - started)) -lt 30 ]]
+    then
+      sleep 30
+    else
+      sleep 5
+    fi
+  done
+fi
+
+info "Scanning on ${bold}${SCAN_COPY_SCANNER}${reset} ($([[ "$duplex" -eq 1 ]] && echo duplex || echo front only), ${mode}, ${dpi} dpi) ..."
+scansnap ix500 --ip "$ip" scan "${scan_args[@]}"
+
+load_pages "$out" || exit 1
+
+if [[ -n "$pdf_out" ]]
+then
+  write_pdf "$pdf_out" || exit 1
   ok "Wrote ${bold}${pdf_out}${reset} (${#pages[@]} page(s))"
 fi
 

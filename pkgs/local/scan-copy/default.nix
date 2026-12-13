@@ -15,6 +15,7 @@
   ocrmypdf,
   python3Packages,
   scansnack,
+  systemd,
   tesseract,
   writers,
   # Defaults, overridable through SCAN_COPY_{SCANNER,PRINTER,PASSWORD_FILE}.
@@ -98,6 +99,7 @@ let
       scan-drop-blank
       scan-send-mail
       scansnack
+      systemd
       (tesseract.override { enableLanguages = ocrLanguages; })
     ];
     text = ''
@@ -122,8 +124,10 @@ in
 symlinkJoin {
   inherit (scan-copy) name meta;
   paths = [ scan-copy ];
-  # The script writes a PDF when it is started under this name.
+  # The script writes a PDF (scan-pdf) or waits for the Scan button
+  # (scan-listen) when it is started under these names.
   postBuild = ''
     ln -s scan-copy "$out/bin/scan-pdf"
+    ln -s scan-copy "$out/bin/scan-listen"
   '';
 }

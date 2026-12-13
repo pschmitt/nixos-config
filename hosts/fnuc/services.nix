@@ -8,6 +8,9 @@
   };
 
   services = {
+    # The ScanSnap's Scan button writes a PDF to ~/Documents/Incoming/local.
+    scansnap.listener.enable = true;
+
     harmonia = {
       exposeMainDomain = false;
       extraVirtualHosts =
