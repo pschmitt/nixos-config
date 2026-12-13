@@ -61,6 +61,7 @@ let
           ++ lib.concatMap (mesh: map (node: "browser.${node}.${mesh}") nodes) config.domains.mesh
         );
       secret = "browser-daemon/oidc-client-secret";
+      accessGroup = "browser-daemon-users";
       pkce = true;
       groupScope = "groups_name";
       icon = {
@@ -283,6 +284,7 @@ let
       landing = "https://rworker.${config.domains.main}";
       callback = "/auth/callback";
       secret = "rworker/oidc-client-secret";
+      accessGroup = "rworker-users";
       pkce = true;
       groupScope = "groups_name";
       icon = {
@@ -438,6 +440,7 @@ in
             # Owner only: the default for clients and gated sites, and the admin
             # role for apps that map one from a group claim (Mealie).
             "admins"
+            "browser-daemon-users"
             "circus-admin"
             "dawarich-users"
             "hermes-access"
@@ -447,19 +450,28 @@ in
             "monarch-admin"
             "netbox-users"
             "nextcloud-users"
+            "rworker-users"
             "stricknani-users"
             "trek-users"
           ]
           (_: {
             members = [ config.mainUser.username ];
           })
-        // {
-          # The agent test account (above) may sign in to the media apps.
-          media.members = [
-            config.mainUser.username
-            "agent"
-          ];
-        };
+        # The agent test account (above) may sign in to these, so agents can
+        # test the sign-in end to end.
+        //
+          lib.genAttrs
+            [
+              "browser-daemon-users"
+              "media"
+              "rworker-users"
+            ]
+            (_: {
+              members = [
+                config.mainUser.username
+                "agent"
+              ];
+            });
       systems.oauth2 = lib.mapAttrs (
         name: client:
         {

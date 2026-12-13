@@ -110,7 +110,7 @@ in
         issuerUrl = "https://id.${config.domains.main}/oauth2/openid/browser-daemon";
         clientId = "browser-daemon";
         clientSecretFile = config.sops.secrets."browser-daemon/oidc-client-secret".path;
-        allowedGroups = [ "admins" ];
+        allowedGroups = [ "browser-daemon-users" ];
       };
       # An X display per session, streamed to the handoff view as H.264 (x264
       # unless a host has a GPU encoder): under motion ~67% of a core instead of
