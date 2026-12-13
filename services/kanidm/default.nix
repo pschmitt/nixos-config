@@ -309,8 +309,7 @@ let
       displayName = "Stricknani";
       landing = "https://wolle.anika.blue";
       accessGroup = "stricknani-users";
-      # The provider id in the callback path is fixed to "authelia" in Stricknani.
-      callback = "/api/v2/auth/oidc/callback/authelia";
+      callback = "/api/v2/auth/oidc/callback/kanidm";
       secret = "stricknani/oidc/clientSecret";
       pkce = true;
       icon = {

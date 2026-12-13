@@ -108,8 +108,10 @@ in
       issuer = "${config.services.kanidm.server.settings.origin}/oauth2/openid/stricknani";
       clientId = "stricknani";
       clientSecretFile = config.sops.secrets."stricknani/oidc/clientSecret".path;
-      # "authelia" is only the fixed provider id in Stricknani's route and DB.
-      callbackUri = "https://${oidcHost}/api/v2/auth/oidc/callback/authelia";
+      providerId = "kanidm";
+      # Renames the links and tokens of the old id at startup; drop once it ran.
+      previousProviderIds = [ "authelia" ];
+      callbackUri = "https://${oidcHost}/api/v2/auth/oidc/callback/kanidm";
       nativeRedirectUris = [ "stricknani://oidc-callback" ];
     };
 
