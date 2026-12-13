@@ -7,6 +7,7 @@
     ../../services/codex-ha-bridge.nix
     ../../services/go-hass-agent.nix
     ../../services/harmonia.nix
+    ../../services/scansnap.nix
 
     ./adb-proxy.nix
     ./authorized-keys.nix

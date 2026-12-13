@@ -20,7 +20,6 @@
     (inputs.nixos-config-private.outPath + "/services/luks-ssh-unlock-push-home.nix")
     ../../../services/smokeping.nix
     ../../../services/reolink-ftp.nix
-    ../../../services/scansnap.nix
     ../../../services/web-vnc-console.nix
     ../../../services/kmscon.nix
     ../../../services/kvm-usb.nix
