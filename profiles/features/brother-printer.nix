@@ -106,7 +106,8 @@ in
                 PageSize = "A4";
                 MediaType = "PLAIN";
                 InputSlot = "TRAY1";
-                Duplex = "None";
+                # Both sides by default (long edge); one side is a choice per job.
+                Duplex = "DuplexNoTumble";
                 Resolution = "600dpi";
                 TonerSaveMode = "OFF";
               }
