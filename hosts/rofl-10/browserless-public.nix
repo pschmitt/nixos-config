@@ -21,9 +21,13 @@ let
   # header (nginx on the browser host answers 400 to duplicates) and forward
   # the visitor's address, which would make the mesh host's own SSO gate
   # check treat this already-authenticated request as an outside one.
-  proxy = host: ''
+  # X-Forwarded-Host carries the name the browser used (browser-daemon builds
+  # its OIDC redirect URI from it): the vhosts send their own name, the
+  # loopback hops pass on what browser.${domain} sent them.
+  proxy = forwardedHost: host: ''
     proxy_ssl_server_name on;
     proxy_set_header Host ${backendHost host};
+    proxy_set_header X-Forwarded-Host ${forwardedHost};
     proxy_set_header X-Forwarded-For "";
     proxy_set_header X-Real-IP "";
     proxy_read_timeout 3600s;
@@ -33,39 +37,20 @@ let
     proxyPass = "https://${backendHost host}";
     proxyWebsockets = true;
     recommendedProxySettings = false;
-    extraConfig = proxy host;
+    extraConfig = proxy "$host" host;
   };
 
   # Public entry to browser-daemon's dashboard and mobile handoff view,
   # for when the user is away from the mesh. The browser hosts (fnuc has no static
   # IP) are not exposed themselves: browser.<host>.${domain} (DNS records in
   # nixos-config-private's tofu) points at this host, which reaches them over the
-  # mesh. Protected end-to-end by the Kanidm gate, owner only (sso-admins).
+  # mesh. No SSO gate: the daemon signs people in through Kanidm itself (OIDC)
+  # and checks its cluster secret or tokens on every other route.
   vhost = host: {
     # Two labels deep: not covered by the *.${domain} wildcard cert.
     enableACME = true;
     forceSSL = true;
-    sso = {
-      enable = true;
-      displayName = "browser-daemon";
-    };
-    locations = {
-      "/" = proxyLocation host;
-      "= /api/extension/config" = proxyLocation host // {
-        sso = false;
-      };
-      # The live view's extensions (its vault): static files of the daemon. Their
-      # sandboxed frames load them as an opaque origin, without the SSO
-      # cookie, so they cannot be behind it.
-      "^~ /handoff/ext/" = proxyLocation host // {
-        sso = false;
-      };
-      "= /api/extension/connect" = proxyLocation host // {
-        # Only this socket authenticates its first frame with an origin-bound
-        # browser credential. All dashboard/API routes retain the SSO gate.
-        sso = false;
-      };
-    };
+    locations."/" = proxyLocation host;
   };
 
   # browser.${domain} goes through an upstream so nginx can fail over, but an
@@ -90,68 +75,39 @@ let
       }
     ];
     locations."/" = proxyLocation host // {
-      extraConfig = proxy host + ''
+      extraConfig = proxy "$http_x_forwarded_host" host + ''
         proxy_connect_timeout 3s;
       '';
     };
   };
   anyVhost = {
     forceSSL = true;
-    sso = {
-      enable = true;
-      displayName = "browser-daemon";
-    };
-    locations = {
-      "= /api/extension/config" = {
-        proxyPass = "http://browser_daemon";
-        recommendedProxySettings = false;
-        sso = false;
-      };
-      # The live view's extensions (see the vhosts above).
-      "^~ /handoff/ext/" = {
-        proxyPass = "http://browser_daemon";
-        recommendedProxySettings = false;
-        sso = false;
-        extraConfig = "proxy_next_upstream error timeout http_502 http_503 http_504;";
-      };
-      "= /api/extension/connect" = {
-        proxyPass = "http://browser_daemon";
-        proxyWebsockets = true;
-        recommendedProxySettings = false;
-        sso = false;
-        extraConfig = ''
-          proxy_next_upstream error timeout http_502 http_503 http_504;
+    locations =
+      let
+        upstream = extraConfig: {
+          proxyPass = "http://browser_daemon";
+          proxyWebsockets = true;
+          recommendedProxySettings = false;
+          extraConfig = ''
+            proxy_set_header X-Forwarded-Host $host;
+            proxy_next_upstream error timeout http_502 http_503 http_504;
+          ''
+          + extraConfig;
+        };
+      in
+      {
+        "= /api/extension/connect" = upstream ''
           proxy_read_timeout 60s;
           proxy_send_timeout 60s;
         '';
-      };
-      "/" = {
-        proxyPass = "http://browser_daemon";
-        proxyWebsockets = true;
-        recommendedProxySettings = false;
-        # A request (or a new CDP connection) that reaches a host just going down
-        # is retried on the next one rather than failing.
-        extraConfig = ''
-          proxy_next_upstream error timeout http_502 http_503 http_504;
+        # A request (or a new CDP connection) that reaches a host just going
+        # down is retried on the next one rather than failing.
+        "/" = upstream ''
           proxy_next_upstream_tries 3;
           proxy_read_timeout 3600s;
           proxy_send_timeout 3600s;
         '';
       };
-      # Public share links of browser-daemon (/share/<node>/<token>[/<what>]):
-      # no login, the daemon checks the token, and any node forwards to the one
-      # in the link. Only these paths: the daemon's other pages hand out a
-      # sign-in cookie and rely on the SSO gate here.
-      "~ ^/share/[A-Za-z0-9_.-]+/[A-Za-z0-9_-]+(/[a-z]+)?$" = {
-        proxyPass = "http://browser_daemon";
-        recommendedProxySettings = false;
-        sso = false;
-        extraConfig = ''
-          proxy_next_upstream error timeout http_502 http_503 http_504;
-          proxy_read_timeout 3600s;
-        '';
-      };
-    };
   };
 in
 {
@@ -195,7 +151,7 @@ in
           useACMEHost = "wildcard.${domain}";
         };
         # The mesh names are not covered by the wildcard cert (one label deep),
-        # so they get their own DNS-01 cert. The Kanidm gate lets mesh clients through.
+        # so they get their own DNS-01 cert.
         ${builtins.head anyMeshHosts} = anyVhost // {
           serverAliases = builtins.tail anyMeshHosts;
           enableACME = true;
