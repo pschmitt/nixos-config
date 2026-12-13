@@ -51,6 +51,16 @@ root:
   enabled: true
   framework: apatch
 
+# APatch 11 only mounts a module's system/ files through a metamodule. This
+# one mounts like Magisk does on mp4 (magic mount: bind mounts, no overlayfs),
+# so modules such as declaroid's privileged F-Droid take effect after a reboot.
+modules:
+  - id: magic_mount_rs
+    name: "Magic Mount-rs"
+    source: github
+    repo: Tools-cx-app/meta-magic_mount-rs
+    asset: 'arm64\.zip$'
+
 apps:
   # Finance: no banking apps on px5 (no imports/banking.yaml), only Trade
   # Republic, like mp4.
