@@ -109,7 +109,7 @@ let
 
     width = max(len(k) for k, _ in facts)
     lines = "".join(f"  {k.ljust(width)}  {v}\n" for k, v in facts)
-    msg.set_content(f"📠 Here is your scan, attached as a PDF.\n\n{lines}\n-- \nscan-copy\n")
+    msg.set_content(f"📠 Here is your scan.\n\n{lines}\n⬇️ The PDF is attached to this mail.\n\n-- \nscan-copy\n")
 
     # A preview of the first page; the mail goes out without one if that fails.
     preview = None
@@ -137,17 +137,31 @@ let
             f'<img src="cid:{cid[1:-1]}" alt="First page" width="240" '
             'style="max-width:100%;border:1px solid #e5e7eb;border-radius:6px;'
             'box-shadow:0 2px 8px rgba(0,0,0,.08)"></div>'
-            '<div style="text-align:center;color:#9ca3af;font-size:12px">First page</div>'
+            '<div style="text-align:center;color:#9ca3af;font-size:12px">'
+            "Preview of the first page (only a picture)</div>"
         )
+    # The preview cannot open the PDF (mail clients do not link to
+    # attachments): point at the attachment instead.
+    arrow = (
+        '<div style="margin:22px 0 0;padding:16px 18px;background:#fef3c7;'
+        'border:2px solid #f59e0b;border-radius:10px;text-align:center">'
+        '<div style="font-size:17px;font-weight:700;color:#92400e">'
+        "The full PDF is attached to this mail</div>"
+        '<div style="margin-top:4px;color:#92400e">'
+        "Open it from the attachment below</div>"
+        '<div style="font-size:44px;line-height:1.1;margin-top:8px;color:#d97706">'
+        "&#11015;&#xFE0E;</div>"
+        "</div>"
+    )
     body = (
         '<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f3f4f6;'
         'font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px">'
         '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;'
         'padding:24px 28px;box-shadow:0 1px 3px rgba(0,0,0,.08)">'
         '<div style="font-size:22px;font-weight:600;color:#111827">📠 Your scan is here</div>'
-        '<div style="margin:6px 0 18px;color:#6b7280">The PDF is attached to this mail.</div>'
+        '<div style="margin:6px 0 18px;color:#6b7280">&#11015;&#xFE0F; The PDF is attached at the bottom of this mail.</div>'
         f'<table style="border-collapse:collapse">{rows}</table>'
-        f"{img}"
+        f"{img}{arrow}"
         "</div>"
         '<div style="text-align:center;color:#9ca3af;font-size:12px;margin-top:14px">'
         "sent by scan-copy</div>"
