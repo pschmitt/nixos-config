@@ -520,8 +520,13 @@ fi
 
 if [[ -n "$mail_to" ]]
 then
-  scan-send-mail --to "$mail_to" --from "$SCAN_COPY_MAIL_FROM" \
-    --account "$SCAN_COPY_MAIL_ACCOUNT" --pages "${#pages[@]}" "$pdf_out"
+  mail_args=(--to "$mail_to" --from "$SCAN_COPY_MAIL_FROM"
+    --account "$SCAN_COPY_MAIL_ACCOUNT" --pages "${#pages[@]}")
+  if [[ "$ocr" -eq 1 ]]
+  then
+    mail_args+=(--ocr)
+  fi
+  scan-send-mail "${mail_args[@]}" "$pdf_out"
   ok "Mailed ${pdf_out##*/} to ${bold}${mail_to}${reset}"
 fi
 
