@@ -4,8 +4,8 @@
 
 usage() {
   cat <<EOF
-Usage: scan-copy [-n COPIES] [-o FILE.pdf] [-m ADDRESS] [-S] [-c] [-r DPI] [-B] [-O] [-s] [-k]
-       scan-pdf  [-o FILE.pdf] [-m ADDRESS] [-S] [-c] [-r DPI] [-B] [-O]
+Usage: scan-copy [-n COPIES] [-o FILE.pdf] [-m ADDRESS] [-D] [-c] [-r DPI] [-B] [-O] [-s] [-k]
+       scan-pdf  [-o FILE.pdf] [-m ADDRESS] [-D] [-c] [-r DPI] [-B] [-O]
 
 scan-copy prints what it scans; scan-pdf (same tool) writes one PDF into the
 current directory instead: scan-YYYY-MM-DD_HH.MM.SS.pdf unless -o names it.
@@ -15,8 +15,8 @@ upright).
   -n COPIES  copies of every page (default: 1)
   -o FILE    write a PDF instead of printing
   -m ADDRESS mail the PDF to ADDRESS instead of printing
-  -S         scan the front of every sheet only (default: both sides; blank backs are dropped)
-  -d         accepted and ignored, both sides are the default
+  -D         no duplex: scan the front of every sheet only (default: both sides,
+             blank backs are dropped)
   -c         color scan (default: grayscale)
   -r DPI     scan resolution: 150, 200, 300 or 600 (default: 300)
   -B         keep blank pages
@@ -45,14 +45,13 @@ then
   pdf_out="scan-$(date +%Y-%m-%d_%H.%M.%S).pdf"
 fi
 
-while getopts "n:o:m:dScr:BOskh" opt
+while getopts "n:o:m:Dcr:BOskh" opt
 do
   case "$opt" in
     n) copies="$OPTARG" ;;
     o) pdf_out="$OPTARG"; print=0 ;;
     m) mail_to="$OPTARG"; print=0 ;;
-    d) duplex=1 ;;
-    S) duplex=0 ;;
+    D) duplex=0 ;;
     c) mode=color ;;
     r) dpi="$OPTARG" ;;
     B) drop_blank=0 ;;
