@@ -44,7 +44,7 @@ let
   # to install: "requires hermes >=0.21.5, running 0.0.0". Stamp the latest
   # release tag reachable from the locked hermes-agent rev; bump it alongside
   # the flake input.
-  hermesVersion = "0.23.2";
+  hermesVersion = "1.0.0";
   # Hermes applies a patch for patchelf 0.19.2 to its pinned binaries. Nixpkgs
   # currently supplies 0.15.2, where that patch does not apply. Remove when
   # Hermes handles the selected patchelf version itself. Reviewed 2026-11-10
