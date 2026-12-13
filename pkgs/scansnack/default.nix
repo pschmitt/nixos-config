@@ -21,17 +21,7 @@ buildPythonApplication rec {
 
   pyproject = true;
 
-  postPatch = ''
-    # Read the iX500 Wi-Fi password from the environment as well, so wrappers
-    # do not have to put it on the command line (visible in the process list).
-    substituteInPlace src/scansnap/app/ix500_cli.py \
-      --replace-fail \
-        'import datetime as dt' \
-        $'import datetime as dt\nimport os' \
-      --replace-fail \
-        'p.add_argument("--password", help=' \
-        'p.add_argument("--password", default=os.environ.get("SCANSNAP_PASSWORD"), help='
-  '';
+  patches = [ ./password-from-env.patch ];
 
   build-system = [ hatchling ];
 
