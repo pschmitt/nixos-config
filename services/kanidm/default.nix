@@ -76,6 +76,18 @@ let
         hash = "sha256-tNxm18ORWju8eGA3+kuqwp+mX1AkVmDzr1ySleIdCbM=";
       };
     };
+    forgejo = {
+      displayName = "Forgejo";
+      landing = "https://git.${config.domains.main}";
+      callback = "/user/oauth2/kanidm/callback";
+      secret = "forgejo/oidc-client-secret";
+      pkce = false;
+      legacyCrypto = true;
+      icon = {
+        url = "https://codeberg.org/forgejo/forgejo/raw/tag/v15.0.12/public/assets/img/logo.svg";
+        hash = "sha256-mXvqG5TJtApPWdRbEnEZpRs2Ttt9nWiQRdSpeHZznok=";
+      };
+    };
     linkding = {
       displayName = "linkding";
       landing = "https://linkding.${config.domains.main}";
@@ -270,6 +282,7 @@ in
     # Secrets of apps on other hosts: copies of what the app reads (monarch,
     # audiobookshelf) or the app's own value (silo). Circus' is the shared one.
     "circus/oidc-client-secret" = { };
+    "forgejo/oidc-client-secret" = config.sops.mkHostSecret { };
     "kanidm/audiobookshelf-client-secret" = config.sops.mkHostSecret { };
     "kanidm/endurain-client-secret" = config.sops.mkHostSecret { };
     "kanidm/jellyfin-client-secret" = config.sops.mkHostSecret { };
