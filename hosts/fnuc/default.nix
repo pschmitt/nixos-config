@@ -22,6 +22,7 @@
     ./monit.nix
     ./networking.nix
     ./nix-cache-mirror.nix
+    ./printing.nix
     ./prompt.nix
     ./resource-control.nix
     ./services.nix

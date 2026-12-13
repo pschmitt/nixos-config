@@ -62,6 +62,10 @@ in
   # scan-copy and scan-pdf run there and the PDF comes back.
   services.scansnap.remoteHost = lib.mkDefault "fnuc";
 
+  # fnuc switches the printer on for every job: print through its queue (over
+  # NetBird, so it also works away from home; jobs wait until fnuc is reached).
+  services.printing.homePrinter.server = lib.mkDefault "fnuc.${config.domains.netbird}";
+
   # Install the nixos-upgrade service on laptops, but don't schedule it —
   # unlike servers, laptops upgrade on demand (systemctl start
   # nixos-upgrade.service), not on a timer.
