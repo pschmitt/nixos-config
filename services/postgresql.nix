@@ -21,6 +21,8 @@ in
     postgresql = {
       package = pkgs.postgresql_17;
       dataDir = "${psqlDir}/${config.services.postgresql.package.psqlSchema}";
+      # 32GB machine; 128MB leaves the buffer cache hit ratio below 99%.
+      settings.shared_buffers = "512MB";
     };
 
     postgresqlBackup = {

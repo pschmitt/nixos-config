@@ -93,6 +93,8 @@ in
       phpOptions = {
         # Keep PHP session upload progress disabled as defense in depth.
         "session.upload_progress.enabled" = lib.mkForce "Off";
+        # The default of 8 runs nearly full with Nextcloud's codebase.
+        "opcache.interned_strings_buffer" = "16";
       };
       fastcgiTimeout = 3600;
       database.createLocally = true;
