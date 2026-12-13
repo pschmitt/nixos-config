@@ -17,7 +17,7 @@ import ssl
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 ADDRESS = os.environ["MAIL_ADDRESS"]
 FROM_NAME = os.environ.get("MAIL_FROM_NAME", "")
@@ -25,7 +25,7 @@ SMTP_HOST = os.environ["MAIL_SMTP_HOST"]
 SMTP_PORT = int(os.environ.get("MAIL_SMTP_PORT", "465"))
 PASSWORD_FILE = os.environ["MAIL_PASSWORD_FILE"]
 
-mcp = FastMCP("mail")
+mcp = MCPServer("mail")
 
 
 def _addresses(value: list[str] | None) -> list[str]:
