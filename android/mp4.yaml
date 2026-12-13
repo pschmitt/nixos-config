@@ -48,6 +48,11 @@ root:
   enabled: true
   framework: magisk
 
+# Stop charging at 70 % (LineageOS charging control); merges with the
+# settings of imports/base.yaml.
+settings:
+  charging_limit: 70
+
 apps:
   # Banking & Finance
   - name: "SumUp Business"
