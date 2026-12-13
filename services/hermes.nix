@@ -153,34 +153,48 @@ let
     browser-daemon-import = browserDaemonMcp { outputDir = "browser-import"; };
   };
 
-  # send_email from a profile's own mailbox (hermes-<profile>@): Hermes'
-  # email platform only answers incoming mail and has no send tool.
+  # Send and read mail in a profile's own mailbox: Hermes' email platform
+  # only answers incoming mail and has no send or read tools.
   hermesMailMcp = pkgs.writers.writePython3Bin "hermes-mail-mcp" {
     libraries = [ pkgs.python3Packages.mcp ];
     flakeIgnore = [ "E501" ];
   } (builtins.readFile ./scripts/hermes-mail-mcp.py);
-  mailMcp = profile: displayName: {
-    command = lib.getExe hermesMailMcp;
-    env = {
-      MAIL_ADDRESS = "hermes-${profile}@${config.domains.main}";
-      MAIL_FROM_NAME = displayName;
-      MAIL_PASSWORD_FILE = config.sops.secrets."hermes/mail/${profile}-password".path;
-      MAIL_SMTP_HOST = "mail.${config.domains.main}";
-      MAIL_SMTP_PORT = "465";
-      # Only files shared in the profile's chats, never the rest of the state
-      # dir (keys, configs). The model sees them as @file:<path below HOME>.
-      MAIL_ATTACH_BASE = config.services.hermes-agent.stateDir;
-      MAIL_ATTACH_DIRS =
-        lib.concatMapStringsSep ":"
-          (d: "${config.services.hermes-agent.stateDir}/.hermes/profiles/${profile}/${d}")
-          [
-            "attachments"
-            "uploads"
-          ];
+  mailMcp =
+    {
+      # Key of the password secret, hermes/mail/<key>-password.
+      key,
+      localPart,
+      displayName,
+      # The profile's Hermes home, relative to the state dir.
+      home,
+      # Where the profile's chats put shared files, relative to home.
+      uploadDirs,
+    }:
+    let
+      inherit (config.services.hermes-agent) stateDir;
+      homeDir = "${stateDir}/${home}";
+    in
+    {
+      command = lib.getExe hermesMailMcp;
+      env = {
+        MAIL_ADDRESS = "${localPart}@${config.domains.main}";
+        MAIL_FROM_NAME = displayName;
+        MAIL_PASSWORD_FILE = config.sops.secrets."hermes/mail/${key}-password".path;
+        MAIL_SMTP_HOST = "mail.${config.domains.main}";
+        MAIL_SMTP_PORT = "465";
+        MAIL_IMAP_PORT = "993";
+        # Only files shared in the profile's chats or saved from its mail,
+        # never the rest of the state dir (keys, configs). The model sees
+        # them as @file:<path below the state dir>.
+        MAIL_ATTACH_BASE = stateDir;
+        MAIL_ATTACH_DIRS = lib.concatMapStringsSep ":" (d: "${homeDir}/${d}") (
+          uploadDirs ++ [ "mail-attachments" ]
+        );
+        MAIL_SAVE_DIR = "${homeDir}/mail-attachments";
+      };
+      connect_timeout = 30;
+      timeout = 90;
     };
-    connect_timeout = 30;
-    timeout = 90;
-  };
 
   # The hermes-agent module deep-merges `settings` into the mutable
   # config.yaml and never deletes a key, so MCP servers dropped from Nix stay on
@@ -244,7 +258,16 @@ let
       plugins.enabled = [ "homeassistant" ];
       # Tools only: the main profile owns the Home Assistant event connection.
       platforms.homeassistant.enabled = false;
-      mcp_servers.mail = mailMcp "anika" "Hermes (Anika)";
+      mcp_servers.mail = mailMcp {
+        key = "anika";
+        localPart = "hermes-anika";
+        displayName = "Hermes (Anika)";
+        home = ".hermes/profiles/anika";
+        uploadDirs = [
+          "attachments"
+          "uploads"
+        ];
+      };
       platform_toolsets = {
         api_server = [
           "web"
@@ -450,7 +473,14 @@ in
       # only opens its own /p/<name>/ route, never the full main Hermes.
       "hermes/apiServer/stricknaniKey" = config.sops.mkHostSecret { mode = "0400"; };
       "hermes/apiServer/anikaKey" = config.sops.mkHostSecret { mode = "0400"; };
-      # SMTP password of hermes-anika@ (Stalwart; listed in mail-sources.json).
+      # Mailbox passwords of hermes@ (main) and hermes-anika@ (Stalwart;
+      # listed in mail-sources.json), read by the mail MCP server.
+      "hermes/mail/main-password" = config.sops.mkHostSecret {
+        owner = config.services.hermes-agent.user;
+        group = config.services.hermes-agent.group;
+        mode = "0400";
+        restartUnits = [ "hermes-agent.service" ];
+      };
       "hermes/mail/anika-password" = config.sops.mkHostSecret {
         owner = config.services.hermes-agent.user;
         group = config.services.hermes-agent.group;
@@ -653,6 +683,18 @@ in
             };
             connect_timeout = 30;
             timeout = 90;
+          };
+          mail = mailMcp {
+            key = "main";
+            localPart = "hermes";
+            displayName = "Hermes";
+            home = ".hermes";
+            uploadDirs = [
+              "attachments"
+              "uploads"
+              "cache/documents"
+              "cache/images"
+            ];
           };
           github-pschmitt = {
             command = "${pkgs.github-mcp-server}/bin/github-mcp-server";
