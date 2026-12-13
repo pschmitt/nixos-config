@@ -18,7 +18,7 @@ import os
 import re
 import shutil
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 SOURCE_DIR = os.environ["SCAN_SOURCE_DIR"]
 COPY_DIR = os.environ["SCAN_COPY_DIR"]
@@ -27,7 +27,7 @@ MAX_AGE = datetime.timedelta(hours=float(os.environ.get("SCAN_MAX_AGE_HOURS", "4
 NAME_RE = re.compile(r"^scan-[0-9][0-9._-]*\.pdf$")
 PAGE_RE = re.compile(rb"/Type\s*/Page(?![a-zA-Z])")
 
-mcp = FastMCP("scans")
+mcp = MCPServer("scans")
 
 
 def _newest():
