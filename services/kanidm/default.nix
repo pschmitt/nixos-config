@@ -76,6 +76,19 @@ let
         hash = "sha256-tNxm18ORWju8eGA3+kuqwp+mX1AkVmDzr1ySleIdCbM=";
       };
     };
+    linkding = {
+      displayName = "linkding";
+      landing = "https://linkding.${config.domains.main}";
+      callback = "/oidc/callback/";
+      extraRedirects = [ "https://ld.${config.domains.main}/oidc/callback/" ];
+      secret = "linkding/oidc-client-secret";
+      pkce = true;
+      legacyCrypto = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/sissbruecker/linkding/24b5ad6cc9bde497b5d1b1e86aed5a2fb7d25c2f/bookmarks/static/logo-192.png";
+        hash = "sha256-pKFibhco6q60BYYVOnS+4nEQ7g5y5v98nXuCmbhkVHU=";
+      };
+    };
     paperless = {
       displayName = "Paperless-ngx";
       landing = "https://paperless.${config.domains.main}";

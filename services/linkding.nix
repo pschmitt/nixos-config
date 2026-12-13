@@ -51,19 +51,36 @@ let
   };
 in
 {
-  sops.secrets."compose/linkding/media-archiver-token" = config.sops.mkHostSecret {
-    restartUnits = [ "${backend}-linkding-media-archiver.service" ];
+  sops = {
+    secrets = {
+      "compose/linkding/media-archiver-token" = config.sops.mkHostSecret {
+        restartUnits = [ "${backend}-linkding-media-archiver.service" ];
+      };
+      "linkding/oidc-client-secret" = config.sops.mkHostSecret { };
+    };
+    templates = {
+      "compose/linkding-media-archiver.env".content = ''
+        LDMA_TOKEN=${config.sops.placeholder."compose/linkding/media-archiver-token"}
+      '';
+      "linkding-oidc.env".content = ''
+        OIDC_RP_CLIENT_SECRET=${config.sops.placeholder."linkding/oidc-client-secret"}
+      '';
+    };
   };
-
-  sops.templates."compose/linkding-media-archiver.env".content = ''
-    LDMA_TOKEN=${config.sops.placeholder."compose/linkding/media-archiver-token"}
-  '';
 
   services.linkding = {
     enable = true;
     inherit dataDir;
     port = linkdingPort;
+    environmentFile = config.sops.templates."linkding-oidc.env".path;
     settings = {
+      LD_ENABLE_OIDC = "True";
+      OIDC_OP_AUTHORIZATION_ENDPOINT = "${config.services.kanidm.server.settings.origin}/ui/oauth2";
+      OIDC_OP_TOKEN_ENDPOINT = "${config.services.kanidm.server.settings.origin}/oauth2/token";
+      OIDC_OP_USER_ENDPOINT = "${config.services.kanidm.server.settings.origin}/oauth2/openid/linkding/userinfo";
+      OIDC_OP_JWKS_ENDPOINT = "${config.services.kanidm.server.settings.origin}/oauth2/openid/linkding/public_key.jwk";
+      OIDC_RP_CLIENT_ID = "linkding";
+      OIDC_RP_SCOPES = "openid email profile";
       LD_ENABLE_SNAPSHOTS = "True";
       LD_SINGLEFILE_PATH = lib.getExe singleFile;
       LD_SINGLEFILE_UBLOCK_OPTIONS = "";
