@@ -153,6 +153,25 @@ let
     browser-daemon-import = browserDaemonMcp { outputDir = "browser-import"; };
   };
 
+  # send_email from a profile's own mailbox (hermes-<profile>@): Hermes'
+  # email platform only answers incoming mail and has no send tool.
+  hermesMailMcp = pkgs.writers.writePython3Bin "hermes-mail-mcp" {
+    libraries = [ pkgs.python3Packages.mcp ];
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ./scripts/hermes-mail-mcp.py);
+  mailMcp = profile: displayName: {
+    command = lib.getExe hermesMailMcp;
+    env = {
+      MAIL_ADDRESS = "hermes-${profile}@${config.domains.main}";
+      MAIL_FROM_NAME = displayName;
+      MAIL_PASSWORD_FILE = config.sops.secrets."hermes/mail/${profile}-password".path;
+      MAIL_SMTP_HOST = "mail.${config.domains.main}";
+      MAIL_SMTP_PORT = "465";
+    };
+    connect_timeout = 30;
+    timeout = 90;
+  };
+
   # The hermes-agent module deep-merges `settings` into the mutable
   # config.yaml and never deletes a key, so MCP servers dropped from Nix stay on
   # disk. List them here and they are removed before every start. Only these
@@ -215,6 +234,7 @@ let
       plugins.enabled = [ "homeassistant" ];
       # Tools only: the main profile owns the Home Assistant event connection.
       platforms.homeassistant.enabled = false;
+      mcp_servers.mail = mailMcp "anika" "Hermes (Anika)";
       platform_toolsets = {
         api_server = [
           "web"
@@ -226,6 +246,7 @@ let
           "clarify"
           "session_search"
           "homeassistant"
+          "mail"
         ];
         signal = hermesProfiles.anika.platform_toolsets.api_server;
         cron = hermesProfiles.anika.platform_toolsets.api_server;
@@ -419,6 +440,13 @@ in
       # only opens its own /p/<name>/ route, never the full main Hermes.
       "hermes/apiServer/stricknaniKey" = config.sops.mkHostSecret { mode = "0400"; };
       "hermes/apiServer/anikaKey" = config.sops.mkHostSecret { mode = "0400"; };
+      # SMTP password of hermes-anika@ (Stalwart; listed in mail-sources.json).
+      "hermes/mail/anika-password" = config.sops.mkHostSecret {
+        owner = config.services.hermes-agent.user;
+        group = config.services.hermes-agent.group;
+        mode = "0400";
+        restartUnits = [ "hermes-agent.service" ];
+      };
       "age/hermes-sops/keys.txt" = {
         sopsFile = rofl10SecretsFile;
         owner = config.services.hermes-agent.user;
