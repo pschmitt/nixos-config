@@ -196,6 +196,30 @@ let
       timeout = 90;
     };
 
+  # The latest Scan-button scan (Syncthing copies them here from fnuc), for
+  # Anika's profile to send on. Only scans newer than 4 hours, copied into
+  # the profile's scans/ folder; the rest of Documents stays out of reach.
+  hermesScansMcp = pkgs.writers.writePython3Bin "hermes-scans-mcp" {
+    libraries = [ pkgs.python3Packages.mcp ];
+    flakeIgnore = [ "E501" ];
+  } (builtins.readFile ./scripts/hermes-scans-mcp.py);
+  scansMcp =
+    { home }:
+    let
+      inherit (config.services.hermes-agent) stateDir;
+    in
+    {
+      command = lib.getExe hermesScansMcp;
+      env = {
+        SCAN_SOURCE_DIR = "${config.services.syncthing.managed.folders.documents.dir}/Incoming/local";
+        SCAN_COPY_DIR = "${stateDir}/${home}/scans";
+        SCAN_ATTACH_BASE = stateDir;
+        SCAN_MAX_AGE_HOURS = "4";
+      };
+      connect_timeout = 30;
+      timeout = 60;
+    };
+
   # The hermes-agent module deep-merges `settings` into the mutable
   # config.yaml and never deletes a key, so MCP servers dropped from Nix stay on
   # disk. List them here and they are removed before every start. Only these
@@ -266,8 +290,11 @@ let
         uploadDirs = [
           "attachments"
           "uploads"
+          # Copies of the latest scan (mcp_servers.scans).
+          "scans"
         ];
       };
+      mcp_servers.scans = scansMcp { home = ".hermes/profiles/anika"; };
       platform_toolsets = {
         api_server = [
           "web"
@@ -280,6 +307,7 @@ let
           "session_search"
           "homeassistant"
           "mail"
+          "scans"
         ];
         signal = hermesProfiles.anika.platform_toolsets.api_server;
         cron = hermesProfiles.anika.platform_toolsets.api_server;
