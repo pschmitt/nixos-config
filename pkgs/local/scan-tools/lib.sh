@@ -1,5 +1,10 @@
 # Shared by scan-pdf, scan-copy, scan-mail and scan-listen: default.nix puts
 # it in front of each command. Settings come from SCAN_* (see default.nix).
+#
+# default.nix joins lib.sh and this file into one script, which
+# writeShellApplication checks in full; alone, variables shared across the
+# two look unassigned or unused.
+# shellcheck disable=SC2034,SC2154
 
 prog="${0##*/}"
 

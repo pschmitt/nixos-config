@@ -2,6 +2,11 @@
 # command that talks to the scanner: scan-copy and scan-mail use it. With
 # SCAN_REMOTE set, the scan runs on that SSH host (the one next to the
 # scanner) and the PDF comes back.
+#
+# default.nix joins lib.sh and this file into one script, which
+# writeShellApplication checks in full; alone, variables shared across the
+# two look unassigned or unused.
+# shellcheck disable=SC2034,SC2154
 
 usage() {
   local fd="$1"

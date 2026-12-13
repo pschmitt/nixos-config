@@ -1,6 +1,11 @@
 # scan-mail: scan the sheets in the ScanSnap feeder (with scan-pdf) and mail
 # the PDF from SCAN_MAIL_FROM. With SCAN_REMOTE set, the whole job runs on
 # that SSH host: it has the mail account.
+#
+# default.nix joins lib.sh and this file into one script, which
+# writeShellApplication checks in full; alone, variables shared across the
+# two look unassigned or unused.
+# shellcheck disable=SC2034,SC2154
 
 usage() {
   local fd="$1"

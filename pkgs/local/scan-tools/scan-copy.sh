@@ -1,6 +1,11 @@
 # scan-copy: the photocopier. Scan the sheets in the ScanSnap feeder (with
 # scan-pdf, here or on SCAN_REMOTE) and print them on SCAN_PRINTER. Nothing
 # else: scan-pdf writes PDFs, scan-mail mails them.
+#
+# default.nix joins lib.sh and this file into one script, which
+# writeShellApplication checks in full; alone, variables shared across the
+# two look unassigned or unused.
+# shellcheck disable=SC2034,SC2154
 
 usage() {
   local fd="$1"

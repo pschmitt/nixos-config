@@ -1,6 +1,11 @@
 # scan-listen: wait for the Scan button on the ScanSnap; every press becomes
 # one PDF in the inbox. For the one host that runs it (the scanner serves a
 # single connection): the scan-listen user service, see services/scansnap.nix.
+#
+# default.nix joins lib.sh and this file into one script, which
+# writeShellApplication checks in full; alone, variables shared across the
+# two look unassigned or unused.
+# shellcheck disable=SC2034,SC2154
 
 usage() {
   local fd="$1"
