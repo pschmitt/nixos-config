@@ -38,6 +38,8 @@ in
 
     ../laptop
 
+    ../../../services/scansnap.nix
+
     # Extra features currently run by all three laptops.
     ../../features/network/snek
     ../../features/network/tor.nix
