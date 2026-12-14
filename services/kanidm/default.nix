@@ -391,6 +391,7 @@ in
                 "media"
                 "mealie-users"
                 "nextcloud-users"
+                "office-users"
                 "stricknani-users"
                 "trek-users"
               ]
@@ -449,6 +450,8 @@ in
             "monarch-admin"
             "netbox-users"
             "nextcloud-users"
+            # print-scan-web from outside: the household.
+            "office-users"
             "rworker-users"
             "stricknani-users"
             "trek-users"
