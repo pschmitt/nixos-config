@@ -10,200 +10,166 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%96%A8%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <style>
 :root {
-  --bg: #f4f2ff; --bg2: #ebe7ff; --card: rgba(255,255,255,.78); --line: rgba(40,30,90,.10);
-  --text: #17132e; --muted: #6b6690; --accent: #6d4aff; --accent2: #ff5c93;
-  --ok: #12b886; --warn: #f59f00; --bad: #f03e3e;
-  --shadow: 0 1px 2px rgba(30,20,80,.06), 0 8px 30px rgba(60,40,160,.10);
-  --radius: 22px;
+  --bg: #f4f5f7; --card: #ffffff; --line: #dfe2e6; --field: #f8f9fa;
+  --text: #1f2328; --muted: #667085; --accent: #2f5bd3; --accent-ink: #fff;
+  --ok: #1f9d55; --warn: #c27c0e; --bad: #d13b3b;
+  --shadow: 0 1px 2px rgba(16,24,40,.05);
+  --radius: 12px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d0b1a; --bg2: #17122e; --card: rgba(30,25,58,.72); --line: rgba(255,255,255,.08);
-    --text: #f1eeff; --muted: #a29cc6; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 40px rgba(0,0,0,.35);
+    --bg: #131518; --card: #1b1e22; --line: #2c3137; --field: #16191c;
+    --text: #e6e8eb; --muted: #98a1ab; --accent: #6f96f2; --accent-ink: #0d1424;
+    --shadow: none;
   }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html { background: var(--bg); }
 body {
-  margin: 0; min-height: 100dvh; color: var(--text);
+  margin: 0; min-height: 100dvh; color: var(--text); background: var(--bg);
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  background:
-    radial-gradient(60rem 30rem at 110% -10%, color-mix(in srgb, var(--accent2) 22%, transparent), transparent 60%),
-    radial-gradient(50rem 30rem at -20% 0%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 60%),
-    linear-gradient(var(--bg), var(--bg2));
-  background-attachment: fixed;
-  padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 120px);
+  padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 110px);
 }
-main { max-width: 560px; margin: 0 auto; padding: 18px 16px 0; }
-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin: 6px 4px 18px; }
-header h1, header h1 small { white-space: nowrap; }
-h1 { font-size: 26px; letter-spacing: -.02em; margin: 0; line-height: 1.1; }
-h1 small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-top: 4px; }
-.pill {
-  display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px; border-radius: 99px; flex: none;
-  background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 600; white-space: nowrap;
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-}
-.pill .st { display: inline-flex; align-items: center; gap: 5px; }
-.pill .st svg.i { width: 15px; height: 15px; color: var(--muted); }
-.pill .sep { width: 1px; height: 14px; background: var(--line); }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); position: relative; }
+main { max-width: 560px; margin: 0 auto; padding: 16px 16px 0; }
+header { margin: 4px 2px 14px; }
+h1 { font-size: 21px; letter-spacing: -.01em; margin: 0; line-height: 1.2; font-weight: 700; }
+h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.status svg.i { width: 16px; height: 16px; }
+.status b { color: var(--text); font-weight: 600; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
 .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
-.dot.ok::after, .dot.warn::after {
-  content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid currentColor;
-  color: inherit; opacity: 0; animation: ping 2s infinite;
-}
-.dot.ok::after { border-color: var(--ok); } .dot.warn::after { border-color: var(--warn); }
-@keyframes ping { 0% { transform: scale(.6); opacity: .8 } 100% { transform: scale(1.6); opacity: 0 } }
+.dot.warn { animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .35 } }
 
 .tabs {
   position: sticky; top: calc(env(safe-area-inset-top) + 8px); z-index: 5;
-  display: grid; grid-template-columns: 1fr 1fr; padding: 5px; border-radius: 18px; margin-bottom: 16px;
+  display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 10px; margin-bottom: 14px;
   background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
 }
 .tabs button {
-  position: relative; z-index: 1; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700;
-  padding: 11px 8px; border-radius: 13px; cursor: pointer; display: flex; gap: 8px; align-items: center; justify-content: center;
-  transition: color .25s;
+  position: relative; z-index: 1; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 15px;
+  padding: 9px 8px; border-radius: 7px; cursor: pointer; display: flex; gap: 8px; align-items: center; justify-content: center;
+  transition: color .2s;
 }
-.tabs button[aria-selected=true] { color: #fff; }
+.tabs button[aria-selected=true] { color: var(--accent-ink); }
 .tabs .glider {
-  position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc(50% - 5px); border-radius: 13px;
-  background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 45%, transparent);
-  transition: transform .35s cubic-bezier(.3,1.4,.5,1);
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 7px;
+  background: var(--accent); transition: transform .25s ease;
 }
 .tabs[data-tab=print] .glider { transform: translateX(100%); }
-svg.i { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.panel { display: none; animation: rise .35s ease both; }
+.panel { display: none; animation: rise .2s ease both; }
 .panel.on { display: block; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes rise { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
 
-.card {
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
-  padding: 18px; margin-bottom: 14px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-}
-.card h2 { font-size: 17px; margin: 0 0 4px; display: flex; align-items: center; gap: 9px; letter-spacing: -.01em; }
-.card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
-.badge {
-  width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: #fff; flex: none;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-}
-.badge.b2 { background: linear-gradient(135deg, #12b886, #3bc9db); }
-.badge.b3 { background: linear-gradient(135deg, #f59f00, #ff6b6b); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 12px; }
+.card h2 { font-size: 16px; font-weight: 600; margin: 0 0 2px; display: flex; align-items: center; gap: 10px; }
+.card h2 .status { margin-left: auto; }
+.card p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.badge { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none; color: var(--text); background: var(--field); border: 1px solid var(--line); }
+.badge svg.i { width: 16px; height: 16px; }
 
+.scanhead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.step { text-align: center; font-size: 12.5px; color: var(--muted); padding: 10px 4px 4px; }
+.step { text-align: center; font-size: 12.5px; color: var(--muted); padding: 4px 2px 0; }
 .step b {
-  display: grid; place-items: center; width: 30px; height: 30px; margin: 0 auto 6px; border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 14px;
+  display: grid; place-items: center; width: 24px; height: 24px; margin: 0 auto 5px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--field); color: var(--text); font-size: 12px; font-weight: 600;
 }
 
-.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { position: relative; }
 .chip input { position: absolute; opacity: 0; pointer-events: none; }
 .chip span {
-  display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 99px; cursor: pointer;
-  border: 1.5px solid var(--line); font-size: 14px; font-weight: 600; color: var(--muted); user-select: none;
-  transition: all .2s;
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--line); background: var(--field); font-size: 13.5px; font-weight: 500; color: var(--text); user-select: none;
+  transition: border-color .15s, background .15s;
 }
-.chip input:checked + span {
-  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
+.chip span::before { content: "⇄"; color: var(--muted); font-size: 12px; }
+.chip span:active { background: var(--line); }
 .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-label.field { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+label.field { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 5px; }
 input[type=email] {
-  width: 100%; font: inherit; font-size: 17px; color: var(--text); padding: 13px 15px; border-radius: 14px;
-  border: 1.5px solid var(--line); background: color-mix(in srgb, var(--card) 60%, transparent); outline: none;
-  transition: border-color .2s, box-shadow .2s;
+  width: 100%; font: inherit; font-size: 16px; color: var(--text); padding: 11px 12px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--field); outline: none; transition: border-color .15s, box-shadow .15s;
 }
-input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
 
-.row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.row { display: flex; gap: 10px; align-items: flex-end; margin-top: 12px; }
 .row > .grow { flex: 1; }
-.stepper { display: inline-flex; align-items: center; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; }
-.stepper button { width: 46px; height: 48px; border: 0; background: none; color: var(--text); font-size: 22px; cursor: pointer; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--field); }
+.stepper button { width: 42px; height: 40px; border: 0; background: none; color: var(--text); font-size: 20px; cursor: pointer; }
 .stepper button:active { background: var(--line); }
-.stepper output { min-width: 44px; text-align: center; font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; }
-.stepper-label { font-size: 12px; color: var(--muted); display: block; margin: 0 0 4px 2px; font-weight: 600; }
+.stepper output { min-width: 36px; text-align: center; font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; }
+.stepper-label { font-size: 12px; color: var(--muted); display: block; margin: 0 0 4px 1px; font-weight: 500; }
 
 .btn {
-  width: 100%; border: 0; cursor: pointer; font: inherit; font-weight: 800; font-size: 17px; color: #fff;
-  padding: 15px 18px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 10px;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 40%, transparent);
-  transition: transform .12s, filter .2s, opacity .2s;
+  width: 100%; border: 0; cursor: pointer; font: inherit; font-weight: 600; font-size: 16px; color: var(--accent-ink);
+  padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--accent); transition: filter .15s, opacity .15s;
 }
-.btn.b2 { background: linear-gradient(135deg, #0ca678, #22b8cf); box-shadow: 0 8px 24px rgba(18,184,134,.35); }
-.btn.b3 { background: linear-gradient(135deg, #f08c00, #fa5252); box-shadow: 0 8px 24px rgba(250,82,82,.3); }
-.btn:active { transform: scale(.98); }
-.btn:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.4); }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { filter: brightness(.94); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
 
 .drop {
-  display: grid; place-items: center; text-align: center; gap: 6px; padding: 26px 14px; border-radius: 18px; cursor: pointer;
-  border: 2px dashed color-mix(in srgb, #f08c00 45%, var(--line)); background: color-mix(in srgb, #f08c00 6%, transparent);
-  transition: all .2s;
+  display: grid; place-items: center; text-align: center; gap: 4px; padding: 22px 14px; border-radius: 10px; cursor: pointer;
+  border: 1.5px dashed var(--line); background: var(--field); transition: border-color .15s, background .15s;
 }
-.drop.over { background: color-mix(in srgb, #f08c00 16%, transparent); transform: scale(1.01); }
-.drop strong { font-size: 16px; }
+.drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--field)); }
+.drop strong { font-size: 15px; font-weight: 600; }
 .drop small { color: var(--muted); font-size: 13px; }
-.drop svg.i { width: 34px; height: 34px; color: #f08c00; }
-#files { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
-#files li {
-  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 13px; border: 1px solid var(--line);
-  font-size: 14px; animation: rise .25s ease both;
-}
-#files li .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.drop svg.i { width: 28px; height: 28px; color: var(--muted); }
+#files { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+#files li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 14px; }
+#files li .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 #files li .s { color: var(--muted); font-size: 12px; white-space: nowrap; }
-#files li button { border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 0 4px; }
-.hint { font-size: 13.5px; color: var(--muted); text-align: center; margin: 4px 0 14px; }
-.hint a { color: var(--accent); font-weight: 700; text-decoration: none; }
+#files li button { border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 4px; }
+.hint { font-size: 13.5px; color: var(--muted); text-align: center; margin: 2px 0 12px; }
+.hint a { color: var(--accent); font-weight: 600; text-decoration: none; }
 
 .queue { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .queue li { display: flex; gap: 10px; font-size: 14px; align-items: center; }
 .queue li .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.queue li .r { font-size: 12px; color: var(--muted); }
+.queue li .r { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .empty { color: var(--muted); font-size: 14px; }
 
-/* The job sheet */
 #sheet {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 20; width: min(528px, calc(100% - 24px));
-  transform: translate(-50%, 140%); transition: transform .45s cubic-bezier(.2,1.3,.4,1);
-  background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px 16px 16px 14px;
-  box-shadow: 0 20px 60px rgba(20,10,60,.35); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
-  display: flex; gap: 14px; align-items: center;
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 20; width: min(528px, calc(100% - 24px));
+  transform: translate(-50%, 140%); transition: transform .3s ease;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+  box-shadow: 0 10px 30px rgba(16,24,40,.18); display: flex; gap: 12px; align-items: center;
 }
 #sheet.show { transform: translate(-50%, 0); }
-#sheet .ico { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 14px; color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent2)); }
-#sheet.done .ico { background: var(--ok); } #sheet.failed .ico { background: var(--bad); }
+#sheet .ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 9px; color: var(--accent-ink); background: var(--accent); }
+#sheet.done .ico { background: var(--ok); color: #fff; } #sheet.failed .ico { background: var(--bad); color: #fff; }
 #sheet .txt { flex: 1; min-width: 0; }
-#sheet .ttl { font-weight: 800; }
+#sheet .ttl { font-weight: 600; }
 #sheet .stg { font-size: 14px; color: var(--muted); }
-#sheet .bar { height: 4px; border-radius: 4px; margin-top: 8px; background: var(--line); overflow: hidden; }
-#sheet .bar i { display: block; height: 100%; width: 35%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--accent2));
-  animation: slide 1.3s ease-in-out infinite; }
+#sheet .bar { height: 3px; border-radius: 3px; margin-top: 8px; background: var(--line); overflow: hidden; }
+#sheet .bar i { display: block; height: 100%; width: 35%; border-radius: 3px; background: var(--accent); animation: slide 1.3s ease-in-out infinite; }
 #sheet.determinate .bar i { animation: none; transition: width .2s; }
 #sheet.done .bar, #sheet.failed .bar { display: none; }
-#sheet .btn.small { margin-top: 10px; padding: 10px 14px; font-size: 15px; text-decoration: none; }
-#sheet .x { border: 0; background: none; color: var(--muted); font-size: 24px; cursor: pointer; align-self: flex-start; }
+#sheet .btn.small { margin-top: 10px; padding: 9px 12px; font-size: 15px; text-decoration: none; }
+#sheet .x { border: 0; background: none; color: var(--muted); font-size: 22px; cursor: pointer; align-self: flex-start; }
 @keyframes slide { 0% { transform: translateX(-100%) } 100% { transform: translateX(300%) } }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg) } }
-.pop { animation: pop .5s cubic-bezier(.2,1.6,.4,1) both; } @keyframes pop { from { transform: scale(.3) } to { transform: none } }
-.card h2 .clear { margin-left: auto; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.hist li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 13px; border: 1px solid var(--line); animation: rise .25s ease both; }
-.hist .k { font-size: 20px; flex: none; }
+
+.card h2 .clear { margin-left: auto; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hist li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
+.hist .k { width: 18px; height: 18px; flex: none; color: var(--muted); }
 .hist .m { flex: 1; min-width: 0; }
-.hist .t { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist .t { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist .d { font-size: 12px; color: var(--muted); }
-.hist button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 700; padding: 6px; }
+.hist button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; padding: 6px; }
 .hist button.open { color: var(--accent); }
-footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 22px; opacity: .8; }
+footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -223,11 +189,6 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
 <main>
   <header>
     <h1>Drucken &amp; Scannen<small>Brother-Drucker · ScanSnap</small></h1>
-    <div class="pill" role="status">
-      <span class="st" id="st-scan" title="Scanner"><svg class="i"><use href="#scan"/></svg><i class="dot" id="d-scan"></i><span id="s-scan">…</span></span>
-      <span class="sep"></span>
-      <span class="st" id="st-print" title="Drucker"><svg class="i"><use href="#print"/></svg><i class="dot" id="d-print"></i><span id="s-print">…</span></span>
-    </div>
   </header>
 
   <nav class="tabs" role="tablist" data-tab="scan">
@@ -238,14 +199,17 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
 
   <section class="panel on" id="p-scan" role="tabpanel">
     <div class="card">
+      <div class="scanhead">
+        <span class="status" id="st-scan" title="Scanner"><svg class="i"><use href="#scan"/></svg><i class="dot" id="d-scan"></i><span id="s-scan">…</span></span>
+        <div class="chips">
+          <label class="chip"><input type="checkbox" id="o-color"><span data-on="Farbe" data-off="Schwarz-weiß">Farbe</span></label>
+          <label class="chip"><input type="checkbox" id="o-simplex"><span data-on="Nur Vorderseite" data-off="Beidseitig">Beidseitig</span></label>
+        </div>
+      </div>
       <div class="steps">
         <div class="step"><b>1</b>Papier in den Einzug legen</div>
         <div class="step"><b>2</b>Seite &amp; Richtung egal</div>
         <div class="step"><b>3</b>Unten Ziel wählen</div>
-      </div>
-      <div class="chips" style="justify-content:center;margin-top:12px">
-        <label class="chip"><input type="checkbox" id="o-color"><span>🎨 Farbe</span></label>
-        <label class="chip"><input type="checkbox" id="o-simplex"><span>📄 Nur Vorderseite</span></label>
       </div>
     </div>
 
@@ -258,23 +222,23 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
     </form>
 
     <form class="card" id="f-pdf">
-      <h2><span class="badge b3"><svg class="i"><use href="#down"/></svg></span>Aufs Handy</h2>
+      <h2><span class="badge"><svg class="i"><use href="#down"/></svg></span>Aufs Handy</h2>
       <p>Als PDF herunterladen oder direkt teilen.</p>
-      <div class="row"><button class="btn b3" type="submit"><svg class="i"><use href="#down"/></svg>Scannen &amp; laden</button></div>
+      <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#down"/></svg>Scannen &amp; laden</button></div>
     </form>
 
     <form class="card" id="f-copy">
-      <h2><span class="badge b2"><svg class="i"><use href="#copy"/></svg></span>Kopieren</h2>
+      <h2><span class="badge"><svg class="i"><use href="#copy"/></svg></span>Kopieren</h2>
       <p>Scannt und druckt direkt auf dem Drucker.</p>
       <div class="row">
         <div><span class="stepper-label">Kopien</span>
           <div class="stepper" data-for="c-copies"><button type="button" data-d="-1" aria-label="weniger">−</button><output id="c-copies">1</output><button type="button" data-d="1" aria-label="mehr">+</button></div>
         </div>
         <div class="grow"><span class="stepper-label">&nbsp;</span>
-          <label class="chip"><input type="checkbox" id="c-onesided"><span>Einseitig drucken</span></label>
+          <label class="chip"><input type="checkbox" id="c-onesided"><span data-on="Einseitig drucken" data-off="Beidseitig drucken">Beidseitig drucken</span></label>
         </div>
       </div>
-      <div class="row"><button class="btn b2" type="submit"><svg class="i"><use href="#copy"/></svg>Kopieren</button></div>
+      <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#copy"/></svg>Kopieren</button></div>
     </form>
 
     <div class="card" id="history" hidden>
@@ -286,7 +250,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
 
   <section class="panel" id="p-print" role="tabpanel">
     <form class="card" id="f-print">
-      <h2><span class="badge b3"><svg class="i"><use href="#print"/></svg></span>Datei drucken</h2>
+      <h2><span class="badge"><svg class="i"><use href="#print"/></svg></span>Datei drucken<span class="status" id="st-print" title="Drucker"><i class="dot" id="d-print"></i><span id="s-print">…</span></span></h2>
       <p id="kinds">Am besten als PDF – Fotos gehen auch.</p>
       <label class="drop" id="drop">
         <svg class="i"><use href="#up"/></svg>
@@ -301,15 +265,15 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
           <div class="stepper" data-for="p-copies"><button type="button" data-d="-1" aria-label="weniger">−</button><output id="p-copies">1</output><button type="button" data-d="1" aria-label="mehr">+</button></div>
         </div>
         <div class="grow"><span class="stepper-label">&nbsp;</span>
-          <label class="chip"><input type="checkbox" id="p-onesided"><span>Einseitig drucken</span></label>
+          <label class="chip"><input type="checkbox" id="p-onesided"><span data-on="Einseitig drucken" data-off="Beidseitig drucken">Beidseitig drucken</span></label>
         </div>
       </div>
-      <div class="row"><button class="btn b3" type="submit" id="b-print" disabled><svg class="i"><use href="#print"/></svg>Drucken</button></div>
+      <div class="row"><button class="btn" type="submit" id="b-print" disabled><svg class="i"><use href="#print"/></svg>Drucken</button></div>
     </form>
     <p class="hint" id="mailhint" hidden>Oder als Anhang mailen an <a id="mailto" href="#"></a></p>
 
     <div class="card">
-      <h2><span class="badge b3"><svg class="i"><use href="#list"/></svg></span>Warteschlange</h2>
+      <h2><span class="badge"><svg class="i"><use href="#list"/></svg></span>Warteschlange</h2>
       <ul class="queue" id="queue"><li class="empty">Leer – alles gedruckt.</li></ul>
     </div>
   </section>
@@ -319,7 +283,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
 <div id="sheet" role="status" aria-live="polite">
   <div class="ico"><svg class="i spin" id="sh-i"><use href="#load"/></svg></div>
   <div class="txt"><div class="ttl" id="sh-t"></div><div class="stg" id="sh-s"></div><div class="bar"><i id="sh-b"></i></div>
-    <a class="btn b3 small" id="sh-a" hidden>PDF öffnen</a></div>
+    <a class="btn small" id="sh-a" hidden>PDF öffnen</a></div>
   <button class="x" id="sh-x" aria-label="Schließen">×</button>
 </div>
 
@@ -356,7 +320,10 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
   const defaults = { "o-color": "1" };
   for (const id of ["o-color", "o-simplex", "c-onesided", "p-onesided"]) {
     const el = $("#" + id); el.checked = (store.get(id) ?? defaults[id] ?? "0") === "1";
-    el.addEventListener("change", () => store.set(id, el.checked ? "1" : "0"));
+    const label = el.nextElementSibling;
+    const sync = () => { if (label.dataset.on) label.textContent = el.checked ? label.dataset.on : label.dataset.off; };
+    sync();
+    el.addEventListener("change", () => { store.set(id, el.checked ? "1" : "0"); sync(); });
   }
   $("#to").value = store.get("to") || "";
 
@@ -393,8 +360,8 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
       const secs = Math.round((Date.now() - t0) / 1000);
       const pdf = done && job.download;
       sheetShow(job.state, job.title,
-        failed ? job.error : pdf ? `Fertig${job.pages ? ` – ${job.pages} Seite(n)` : ""} ✨`
-          : done ? (job.kind === "mail" ? "Verschickt – schau gleich ins Postfach ✨" : "Fertig – liegt im Drucker 🖨️")
+        failed ? job.error : pdf ? `Fertig${job.pages ? ` – ${job.pages} Seite(n)` : ""}`
+          : done ? (job.kind === "mail" ? "Verschickt – schau gleich ins Postfach" : "Fertig – liegt im Drucker")
           : `${job.stage} · ${secs}s`, null, !!pdf);
       if (pdf) offerPdf(job);
       if (done) histAdd(job);
@@ -435,13 +402,13 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
     for (const old of all.slice(HIST_MAX)) await idb("readwrite", (s) => s.delete(old.id));
     renderHist();
   }
-  const KIND = { pdf: "📄", mail: "✉️", copy: "🖨️" };
+  const KIND = { pdf: "down", mail: "mail", copy: "copy" };
   const when = (t) => new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const fileName = (e) => "scan-" + new Date(e.at).toISOString().slice(0, 16).replace("T", "_").replace(":", "-") + ".pdf";
   async function renderHist() {
     const all = await histAll();
     $("#history").hidden = !all.length;
-    $("#h-list").innerHTML = all.map((e) => `<li data-id="${e.id}"><span class="k">${KIND[e.kind] || "📄"}</span>
+    $("#h-list").innerHTML = all.map((e) => `<li data-id="${e.id}"><svg class="i k"><use href="#${KIND[e.kind] || "down"}"/></svg>
       <div class="m"><div class="t">${esc(e.title)}</div><div class="d">${when(e.at)}${e.pages ? ` · ${e.pages} Seite(n)` : ""}${e.blob ? ` · ${fmt(e.blob.size)}` : ""}</div></div>
       ${e.blob ? `<button type="button" class="open" data-a="open">${navigator.canShare ? "Teilen" : "Öffnen"}</button>` : ""}
       <button type="button" data-a="del" aria-label="Löschen">✕</button></li>`).join("");
@@ -546,7 +513,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
     xhr.onload = () => {
       let j = {}; try { j = JSON.parse(xhr.responseText); } catch {}
       if (xhr.status === 200) {
-        sheetShow("done", title, "Wird gedruckt – gleich im Ausgabefach 🖨️");
+        sheetShow("done", title, "Wird gedruckt – gleich im Ausgabefach");
         files = []; renderFiles();
       } else {
         const bad = (j.results || []).filter((r) => !r.ok).map((r) => `${r.name}: ${r.error}`).join(" · ");
@@ -568,10 +535,10 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
     let s;
     try { s = await (await fetch("/api/status", { headers: H, cache: "no-store" })).json(); } catch { return; }
     const [sc, st] = SCANNER[s.scanner] || SCANNER.offline;
-    $("#d-scan").className = "dot " + sc; $("#s-scan").textContent = st; $("#st-scan").title = "Scanner " + st;
+    $("#d-scan").className = "dot " + sc; $("#s-scan").textContent = st;
     const q = s.printer.queue || [];
     const [pc, pt] = PRINTER[s.printer.state] || PRINTER.unknown;
-    $("#d-print").className = "dot " + pc; $("#s-print").textContent = pt + (q.length ? ` · ${q.length}` : ""); $("#st-print").title = "Drucker " + pt;
+    $("#d-print").className = "dot " + pc; $("#s-print").textContent = pt + (q.length ? ` · ${q.length} in Arbeit` : "");
     $("#queue").innerHTML = q.length
       ? q.map((j) => `<li><span class="r">${j.rank === "active" ? "▶" : "#" + j.id}</span><span class="t">${esc(j.title)}</span></li>`).join("")
       : `<li class="empty">Leer – alles gedruckt.</li>`;
