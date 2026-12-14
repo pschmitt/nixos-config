@@ -77,6 +77,7 @@ the PDF itself for scan/pdf).
 Printing: multipart/form-data, fields file (repeat, up to 10: PDF, JPEG, PNG,
 Office and LibreOffice documents, text), copies (1-20), onesided (1).
   POST /api/print
+  POST /api/thumb                  a PDF (raw body) -> {"thumb": data URL of page 1}
   POST /api/print/cancel {"id": N} cancel a job in the printer queue
 
 Power (printer and scanner share one socket; scans switch it on themselves):
@@ -375,9 +376,14 @@ def pdf_name(pdf, started):
     snippet = ""
     try:
         text = subprocess.run(["pdftotext", "-l", "1", "-layout", pdf, "-"], capture_output=True, text=True, timeout=20).stdout
-        for line in text.splitlines():
+        for line in text.splitlines()[:40]:
             words = re.findall(r"[^\W\d_][\w.&-]*", line)
-            if len(words) >= 2 and sum(len(w) for w in words) >= 6:
+            # OCR reads logos and icons as short junk ("rå"): trim it.
+            while words and len(words[0]) < 3:
+                words.pop(0)
+            while words and len(words[-1]) < 2:
+                words.pop()
+            if sum(len(w) for w in words) >= 6:
                 snippet = " ".join(words)[:48].rstrip(" .-")
                 break
     except (OSError, subprocess.TimeoutExpired):
@@ -413,6 +419,22 @@ def cancel_print(printer, job_id):
 
 
 INBOX = ""
+
+# Files next to index.html: what makes the page installable as an app.
+ASSETS = {
+    "/manifest.webmanifest": "application/manifest+json",
+    "/icon.svg": "image/svg+xml",
+    "/icon-192.png": "image/png",
+    "/icon-512.png": "image/png",
+}
+
+SERVICE_WORKER = b"""self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then((ws) => ws.length ? ws[0].focus() : self.clients.openWindow("/")));
+});
+"""
 
 
 def keep_pdf(pdf, inbox, name):
@@ -570,7 +592,8 @@ def print_files(printer, soffice, files, copies, sides):
             thumb = thumbnail(path) if kind == "pdf" and result.returncode == 0 else None
         if result.returncode == 0:
             log(f"printed {name!r} x{copies}: {result.stdout.strip()}")
-            results.append({"name": name, "ok": True, "thumb": thumb})
+            m = re.search(r"request id is \S+-(\d+)", result.stdout)
+            results.append({"name": name, "ok": True, "thumb": thumb, "job": m.group(1) if m else None})
         else:
             log(f"printing {name!r} failed: {result.stderr.strip()}")
             results.append({"name": name, "ok": False, "error": result.stderr.strip() or "lp failed"})
@@ -607,7 +630,17 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/":
             self.send(HTTPStatus.OK, self.server.page, "text/html; charset=utf-8",
-                      {"Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:"})
+                      {"Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'self' blob:; object-src 'self' blob:; worker-src 'self'"})
+        elif path in ASSETS:
+            try:
+                with open(os.path.join(self.server.assets, path.lstrip("/")), "rb") as f:
+                    data = f.read()
+            except OSError:
+                return self.fail(HTTPStatus.NOT_FOUND, "Nicht gefunden")
+            self.send(HTTPStatus.OK, data, ASSETS[path], {"Cache-Control": "max-age=86400"})
+        elif path == "/sw.js":
+            # Only so phones can show notifications (they need a service worker).
+            self.send(HTTPStatus.OK, SERVICE_WORKER, "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"})
         elif path == "/api/status":
             self.send(HTTPStatus.OK, dict(
                 self.server.status.get(), jobs=JOBS.recent(),
@@ -668,6 +701,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Zu groß (max. 25 MB pro Datei)")
         if path == "/api/print":
             return self.post_print(raw)
+        if path == "/api/thumb":
+            # A PDF's first page, for the file list before printing.
+            if not raw.startswith(b"%PDF"):
+                return self.fail(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Nur PDFs")
+            with tempfile.NamedTemporaryFile(prefix="thumb-", suffix=".pdf") as f:
+                f.write(raw)
+                f.flush()
+                return self.send(HTTPStatus.OK, {"thumb": thumbnail(f.name)})
         try:
             body = json.loads(raw or b"{}")
             if not isinstance(body, dict):
@@ -797,6 +838,7 @@ def main():
     STATUS = server.status = Status(args.scanner, args.printer)
     with open(args.page, "rb") as f:
         server.page = f.read()
+    server.assets = os.path.dirname(os.path.abspath(args.page))
 
     def expire():
         while True:

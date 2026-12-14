@@ -3,6 +3,7 @@
 # services/print-scan-web.nix runs it.
 {
   lib,
+  librsvg,
   runCommand,
   writers,
 }:
@@ -13,6 +14,7 @@ let
 in
 runCommand "print-scan-web"
   {
+    nativeBuildInputs = [ librsvg ];
     meta = {
       description = "Web page for printing, scanning to mail and copying";
       mainProgram = "print-scan-web";
@@ -23,5 +25,11 @@ runCommand "print-scan-web"
   }
   ''
     install -Dm755 ${lib.getExe server} $out/bin/print-scan-web
-    install -Dm644 ${./index.html} $out/share/print-scan-web/index.html
+    share=$out/share/print-scan-web
+    install -Dm644 ${./index.html} $share/index.html
+    # Installable as an app (PWA): manifest and icons.
+    install -Dm644 ${./manifest.webmanifest} $share/manifest.webmanifest
+    install -Dm644 ${./icon.svg} $share/icon.svg
+    rsvg-convert -w 192 -h 192 ${./icon.svg} -o $share/icon-192.png
+    rsvg-convert -w 512 -h 512 ${./icon.svg} -o $share/icon-512.png
   ''

@@ -4,10 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f4f2ff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0b1a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131518" media="(prefers-color-scheme: dark)">
 <title>Drucken &amp; Scannen</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%96%A8%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="icon" id="fav" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drucken">
 <style>
 :root {
   --bg: #f4f5f7; --card: #ffffff; --line: #dfe2e6; --field: #f8f9fa;
@@ -84,6 +88,10 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .more summary::after { content: "▸"; color: var(--muted); transition: transform .15s; } .more[open] summary::after { transform: rotate(90deg); }
 .more[open] { padding-bottom: 14px; }
 .opt.dpi { cursor: default; padding-bottom: 6px; }
+div.opt { cursor: default; }
+.opt .stepper { flex: none; }
+.opts { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 4px 0 14px; }
+#printopts { border-top: 1px solid var(--line); margin-top: 14px; }
 .seg.seg4 { grid-template-columns: repeat(4, 1fr); margin: 0 0 0 34px; }
 .seg.seg4 span { padding: 7px 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .opt.last { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 12px; }
@@ -161,8 +169,23 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .drop strong { font-size: 15px; font-weight: 600; }
 .drop small { color: var(--muted); font-size: 13px; }
 .drop svg.i { width: 28px; height: 28px; color: var(--muted); }
+.callout { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 14px; padding: 14px 16px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.callout .ci { width: 34px; height: 34px; flex: none; border-radius: 9px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.callout .ci svg.i { width: 18px; height: 18px; }
+.callout b { font-size: 15px; font-weight: 600; }
+.callout p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.callout a { color: var(--accent); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 #files { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 #files li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 14px; }
+#files li .th { width: 34px; height: 46px; flex: none; border-radius: 4px; border: 1px solid var(--line); background: #fff;
+  display: grid; place-items: center; overflow: hidden; }
+#files li .th img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+#files li .th:not(:has(img)) { background: var(--field); color: var(--muted); }
+#files li .th svg.i { width: 16px; height: 16px; }
+#files li.opens { cursor: pointer; } #files li.opens:hover { background: var(--field); }
+#files li.opens:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #files li .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 #files li .s { color: var(--muted); font-size: 12px; white-space: nowrap; }
 #files li button { border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 4px; }
@@ -176,7 +199,7 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .empty { color: var(--muted); font-size: 14px; }
 
 #sheet {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 20; width: min(528px, calc(100% - 24px));
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 62px); z-index: 20; width: min(528px, calc(100% - 24px));
   transform: translate(-50%, 140%); transition: transform .3s ease;
   background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
   box-shadow: 0 10px 30px rgba(16,24,40,.18); display: flex; gap: 12px; align-items: center;
@@ -214,21 +237,48 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .pw { border: 1px solid var(--line); background: var(--field); color: var(--muted); border-radius: 8px; height: 34px; padding: 0 12px;
   display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; flex: none; margin-top: 4px; }
 .pw svg.i { width: 16px; height: 16px; }
+.hbtns { display: flex; gap: 8px; flex: none; }
+.hb { border: 1px solid var(--line); background: var(--field); color: var(--muted); border-radius: 8px; width: 36px; height: 34px; margin-top: 4px;
+  display: grid; place-items: center; cursor: pointer; padding: 0; position: relative; }
+.hb svg.i { width: 17px; height: 17px; }
+.hb[aria-pressed=true] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.hb[aria-pressed=false]::after { content: ""; position: absolute; width: 20px; height: 1.6px; background: currentColor; transform: rotate(-45deg); border-radius: 1px; }
 .pw.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
 .pw:disabled { opacity: .5; }
 .btn.ghost { background: none; color: var(--text); border: 1px solid var(--line); }
 .queue li button { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 4px; }
-#console { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+#console { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 8px);
+  width: min(528px, calc(100% - 24px)); border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden;
+  box-shadow: 0 6px 24px rgba(16,24,40,.16); }
+@media (min-width: 1000px) { #console { width: min(1124px, calc(100% - 56px)); } }
 #console summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--muted); user-select: none; }
 #console summary span { margin-left: 6px; font-size: 11px; color: var(--accent-ink); background: var(--accent); border-radius: 9px; padding: 1px 7px; }
-#log { margin: 0; padding: 10px 14px; max-height: 45vh; overflow: auto; background: #111418; color: #c9d1d9;
+#log { margin: 0; padding: 10px 14px; max-height: 40vh; overflow: auto; background: #111418; color: #c9d1d9;
   font: 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 #log .t { color: #6e7681; } #log .warn { color: #e3b341; } #log .error { color: #ff7b72; }
 .status.right { margin-left: auto; }
-.hist button.th { padding: 0; cursor: zoom-in; }
-#viewer { position: fixed; top: 0; right: 0; bottom: 0; width: min(46vw, 820px); z-index: 30; display: flex; flex-direction: column;
-  background: var(--card); border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(0,0,0,.18); animation: slidein .2s ease both; }
-@keyframes slidein { from { transform: translateX(30px); opacity: 0 } }
+.hist li.opens { cursor: pointer; transition: background .12s, border-color .12s; }
+.hist li.opens:hover { background: var(--field); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.hist li.opens:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#viewer { width: min(1000px, 92vw); height: 92vh; max-height: 92vh; padding: 0; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.35); overflow: hidden; }
+#viewer[open] { display: flex; flex-direction: column; animation: pop .15s ease both; }
+#ask { width: min(380px, calc(100% - 32px)); padding: 22px 22px 18px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+#ask[open] { animation: pop .15s ease both; }
+#ask::backdrop { background: rgba(10,12,16,.55); }
+#ask .ask-ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 12px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+#ask.danger .ask-ico { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+#ask .ask-ico svg.i { width: 20px; height: 20px; }
+#ask b { display: block; font-size: 17px; font-weight: 650; }
+#ask p { margin: 6px 0 18px; font-size: 14px; color: var(--muted); }
+#ask p:empty { display: none; } #ask p:empty + .ask-b { margin-top: 18px; }
+#ask .ask-b { display: flex; justify-content: flex-end; gap: 8px; }
+#ask .ask-b .btn { width: auto; margin: 0; padding: 9px 16px; font-size: 15px; }
+#ask.danger #ask-ok { background: var(--bad); color: #fff; }
+#viewer::backdrop { background: rgba(10,12,16,.55); }
+@keyframes pop { from { transform: scale(.97); opacity: 0 } }
 #viewer .vh { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--line); }
 #viewer .vh b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 #viewer .vh .btn.small { padding: 7px 12px; font-size: 14px; text-decoration: none; width: auto; margin: 0; }
@@ -237,19 +287,15 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 #v-imgbox { flex: 1; overflow: auto; display: grid; place-items: center; background: #525659; padding: 20px; }
 #v-imgbox img { max-width: 100%; box-shadow: 0 2px 12px rgba(0,0,0,.4); }
 
-/* Desktop: both halves side by side, no tabs; PDFs open on the side. */
+/* Desktop: the tab's controls on the left, its history (and queue) on the
+   right; PDFs open in a dialog. */
 @media (min-width: 1000px) {
-  main { max-width: 1180px; padding: 32px 28px 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-items: start; }
-  main > header, main > details, main > footer { grid-column: 1 / -1; }
+  main { max-width: 1180px; padding: 32px 28px 0; }
   header { margin-bottom: 22px; }
   h1 { font-size: 28px; } h1 small { font-size: 14px; }
-  .tabs { display: none; }
-  .panel, .panel.on { display: block; animation: none; }
-  .panel::before { display: block; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 2px 10px; }
-  #p-scan::before { content: "Scannen"; } #p-print::before { content: "Drucken"; }
-  body.viewing main { margin-left: max(0px, calc((100vw - min(46vw, 820px) - 1180px) / 2)); max-width: calc(100vw - min(46vw, 820px)); grid-template-columns: 1fr; }
-  body.viewing main > .panel { grid-column: 1; }
-  body.viewing #sheet { left: calc((100vw - min(46vw, 820px)) / 2); width: min(528px, calc(100vw - min(46vw, 820px) - 32px)); }
+  .tabs { max-width: 420px; }
+  .panel.on { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 24px; align-items: start; }
+  .col.side { position: sticky; top: 16px; }
 }
 footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
@@ -266,6 +312,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
   <symbol id="server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
   <symbol id="gear" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
   <symbol id="dpi" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></symbol>
@@ -277,7 +324,10 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 <main>
   <header>
     <h1>Drucken &amp; Scannen<small>Brother-Drucker · ScanSnap</small></h1>
+    <div class="hbtns">
+    <button type="button" class="hb" id="notify" title="Benachrichtigen, wenn ein Scan oder Druck fertig ist" aria-pressed="false"><svg class="i"><use href="#bell"/></svg></button>
     <button type="button" class="pw" hidden title="Steckdose von Drucker &amp; Scanner"><svg class="i"><use href="#power"/></svg><span class="pwl">Strom</span></button>
+    </div>
   </header>
 
   <nav class="tabs" role="tablist" data-tab="scan">
@@ -287,6 +337,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   </nav>
 
   <section class="panel on" id="p-scan" role="tabpanel">
+    <div class="col">
     <div class="card">
       <div class="scanrow">
         <span class="status"><svg class="i"><use href="#scan"/></svg><b>Scanner</b></span>
@@ -348,26 +399,34 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 
       <form class="target" id="f-copy" data-target="copy">
         <p>Scannt und druckt direkt auf dem Drucker.</p>
-        <div class="row" style="margin-top:0">
-          <div><span class="stepper-label">Kopien</span>
-            <div class="stepper" data-for="c-copies"><button type="button" data-d="-1" aria-label="weniger">−</button><output id="c-copies">1</output><button type="button" data-d="1" aria-label="mehr">+</button></div>
-          </div>
-          <div class="grow"><span class="stepper-label">&nbsp;</span>
-            <label class="chip"><input type="checkbox" id="c-onesided"><span data-on="Einseitig drucken" data-off="Beidseitig drucken">Beidseitig drucken</span></label>
-          </div>
+        <div class="opts">
+        <div class="opt">
+          <svg class="i oi"><use href="#copy"/></svg>
+          <span class="ot"><b>Kopien</b><small>Jede Seite so oft, als Satz sortiert</small></span>
+          <div class="stepper" data-for="c-copies"><button type="button" data-d="-1" aria-label="weniger">−</button><output id="c-copies">1</output><button type="button" data-d="1" aria-label="mehr">+</button></div>
+        </div>
+        <label class="opt">
+          <svg class="i oi"><use href="#sides"/></svg>
+          <span class="ot"><b>Beidseitig</b><small data-on="Auf Vorder- und Rückseite" data-off="Nur auf die Vorderseite">Auf Vorder- und Rückseite</small></span>
+          <input type="checkbox" class="sw" id="c-duplex" role="switch">
+        </label>
         </div>
         <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#copy"/></svg>Kopieren</button></div>
       </form>
     </div>
 
+    </div>
+    <div class="col side">
     <div class="card" id="history" hidden>
       <h2><span class="badge"><svg class="i"><use href="#list"/></svg></span>Verlauf<button type="button" class="clear" data-clear="scan">Leeren</button></h2>
       <p>Nur auf diesem Gerät gespeichert.</p>
       <ul class="hist" id="h-list"></ul>
     </div>
+    </div>
   </section>
 
   <section class="panel" id="p-print" role="tabpanel">
+    <div class="col">
     <form class="card" id="f-print">
       <h2><span class="badge"><svg class="i"><use href="#print"/></svg></span>Datei drucken<span class="status right" id="st-print" title="Drucker"><i class="dot" id="d-print"></i><span id="s-print">…</span></span></h2>
       <p id="kinds">Am besten als PDF – Fotos gehen auch.</p>
@@ -379,17 +438,28 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
           accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.odt,.rtf,.txt,.md,.xls,.xlsx,.ods,.csv,.ppt,.pptx,.odp,application/pdf,image/jpeg,image/png">
       </label>
       <ul id="files"></ul>
-      <div class="row">
-        <div><span class="stepper-label">Kopien</span>
+      <details class="more" id="printopts">
+        <summary><svg class="i"><use href="#gear"/></svg>Einstellungen <span id="p-sum"></span></summary>
+        <div class="opt">
+          <svg class="i oi"><use href="#copy"/></svg>
+          <span class="ot"><b>Kopien</b><small>Jede Datei so oft</small></span>
           <div class="stepper" data-for="p-copies"><button type="button" data-d="-1" aria-label="weniger">−</button><output id="p-copies">1</output><button type="button" data-d="1" aria-label="mehr">+</button></div>
         </div>
-        <div class="grow"><span class="stepper-label">&nbsp;</span>
-          <label class="chip"><input type="checkbox" id="p-onesided"><span data-on="Einseitig drucken" data-off="Beidseitig drucken">Beidseitig drucken</span></label>
-        </div>
-      </div>
+        <label class="opt">
+          <svg class="i oi"><use href="#sides"/></svg>
+          <span class="ot"><b>Beidseitig</b><small data-on="Auf Vorder- und Rückseite" data-off="Nur auf die Vorderseite">Auf Vorder- und Rückseite</small></span>
+          <input type="checkbox" class="sw" id="p-duplex" role="switch">
+        </label>
+      </details>
       <div class="row"><button class="btn" type="submit" id="b-print" disabled><svg class="i"><use href="#print"/></svg>Drucken</button></div>
     </form>
-    <p class="hint" id="mailhint" hidden>Oder als Anhang mailen an <a id="mailto" href="#"></a></p>
+    <div class="callout" id="mailhint" hidden>
+      <span class="ci"><svg class="i"><use href="#mail"/></svg></span>
+      <div><b>Per Mail drucken</b>
+        <p>PDF oder Foto als Anhang an <a id="mailto" href="#"></a> schicken – wird sofort gedruckt.</p></div>
+    </div>
+    </div>
+    <div class="col side">
 
     <div class="card">
       <h2><span class="badge"><svg class="i"><use href="#list"/></svg></span>Warteschlange</h2>
@@ -401,6 +471,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       <p>Nur auf diesem Gerät gespeichert – „Nochmal“ legt die Dateien wieder bereit.</p>
       <ul class="hist" id="hp-list"></ul>
     </div>
+    </div>
   </section>
   <details id="console">
     <summary>Protokoll <span id="log-new" hidden></span></summary>
@@ -409,7 +480,19 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <footer>Drucker und Scanner schalten sich bei Bedarf selbst ein.</footer>
 </main>
 
-<aside id="viewer" hidden aria-label="Vorschau">
+<dialog id="ask" aria-labelledby="ask-t">
+  <form method="dialog">
+    <div class="ask-ico"><svg class="i"><use href="#power"/></svg></div>
+    <b id="ask-t"></b>
+    <p id="ask-d"></p>
+    <div class="ask-b">
+      <button value="no" class="btn small ghost" id="ask-no">Abbrechen</button>
+      <button value="yes" class="btn small" id="ask-ok">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="viewer" aria-label="Vorschau">
   <div class="vh">
     <b id="v-title"></b>
     <a class="btn small ghost" id="v-dl">Herunterladen</a>
@@ -417,7 +500,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   </div>
   <iframe id="v-frame" title="Vorschau"></iframe>
   <div id="v-imgbox" hidden><img id="v-img" alt=""></div>
-</aside>
+</dialog>
 
 <div id="sheet" role="status" aria-live="polite">
   <div class="ico"><svg class="i spin" id="sh-i"><use href="#load"/></svg></div>
@@ -455,11 +538,12 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       navigator.vibrate?.(8);
     });
   }
-  const setStepper = (id, n) => { const out = $("#" + id); out.value = out.textContent = Math.min(20, Math.max(1, n)); };
+  const setStepper = (id, n) => { const out = $("#" + id); out.value = out.textContent = Math.min(20, Math.max(1, n)); out.closest(".stepper").dispatchEvent(new Event("click")); };
 
   // Options persist
-  const defaults = { "o-color": "1", "o-keep": "1", "o-duplex": store.get("o-simplex") === "1" ? "0" : "1" };
-  for (const id of ["o-color", "o-duplex", "o-keep", "c-onesided", "p-onesided"]) {
+  const defaults = { "o-color": "1", "o-keep": "1", "o-duplex": store.get("o-simplex") === "1" ? "0" : "1",
+    "c-duplex": store.get("c-onesided") === "1" ? "0" : "1", "p-duplex": store.get("p-onesided") === "1" ? "0" : "1" };
+  for (const id of ["o-color", "o-duplex", "o-keep", "c-duplex", "p-duplex"]) {
     const el = $("#" + id); el.checked = (store.get(id) ?? defaults[id] ?? "0") === "1";
     // The text that names the current choice: the chip's label, or the
     // switch row's description.
@@ -525,6 +609,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       $("#sh-c").hidden = job.state !== "running";
       if (pdf) offerPdf(job);
       if (done) histAdd(job);
+      if (done || failed) signal(job.title, failed ? (job.error || "Fehlgeschlagen") : pdf ? "Scan fertig – PDF bereit" : job.kind === "mail" ? "Verschickt" : "Fertig", !failed);
       if (done || failed) { $("#sh-c").hidden = true; setScanBusy(false); refresh(); pollLog(); return; }
       pollLog();
       await new Promise((r) => setTimeout(r, 900));
@@ -601,7 +686,65 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
-  // Desktop: show a PDF or photo in a side panel instead of downloading it.
+  // A finished scan or print while the page is in the background: a badge on
+  // the favicon and a count in the title until the user is back, and
+  // optionally a notification.
+  const FAV = (badge) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="8" fill="#2f5bd3"/>
+    <path d="M10 12V6h12v6M10 21H8a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M10 17h12v8H10z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+    ${badge ? `<circle cx="25.5" cy="6.5" r="6" fill="${badge}" stroke="#fff" stroke-width="1.6"/>` : ""}</svg>`);
+  const TITLE = document.title;
+  const myPrints = new Map();
+  let unseen = 0, unseenFailed = false;
+  $("#fav").href = FAV(null);
+  const away = () => document.hidden || !document.hasFocus();
+  function signal(title, body, ok) {
+    if (!away()) return;
+    unseen++; unseenFailed ||= !ok;
+    $("#fav").href = FAV(unseenFailed ? "#d63c3c" : "#1f9d55");
+    document.title = `(${unseen}) ${TITLE}`;
+    if (store.get("notify") === "1" && "Notification" in window && Notification.permission === "granted") {
+      const opts = { body, icon: FAV(ok ? "#1f9d55" : "#d63c3c"), tag: "print-scan" };
+      navigator.serviceWorker?.ready.then((r) => r.showNotification(title, opts))
+        .catch(() => { try { new Notification(title, opts); } catch {} });
+    }
+  }
+  function seen() {
+    if (!unseen || away()) return;
+    unseen = 0; unseenFailed = false;
+    $("#fav").href = FAV(null); document.title = TITLE;
+  }
+  addEventListener("focus", seen);
+  document.addEventListener("visibilitychange", seen);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  function bellSync() {
+    const on = store.get("notify") === "1" && "Notification" in window && Notification.permission === "granted";
+    $("#notify").setAttribute("aria-pressed", String(on));
+    $("#notify").title = on ? "Benachrichtigungen an – tippen zum Ausschalten" : "Benachrichtigen, wenn ein Scan oder Druck fertig ist";
+  }
+  $("#notify").addEventListener("click", async () => {
+    if (!("Notification" in window)) return sheetShow("failed", "Benachrichtigungen", "Dieser Browser kann das nicht.");
+    if ($("#notify").getAttribute("aria-pressed") === "true") { store.set("notify", "0"); return bellSync(); }
+    const perm = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+    if (perm !== "granted") { sheetShow("failed", "Benachrichtigungen", "Im Browser blockiert – in den Seiteneinstellungen erlauben."); return bellSync(); }
+    store.set("notify", "1"); bellSync();
+    sheetShow("done", "Benachrichtigungen an", "Ich melde mich, wenn ein Scan oder Druck fertig ist.");
+  });
+  bellSync();
+
+  // Confirmations in the page's own style instead of the browser's.
+  function ask(title, { detail = "", ok = "OK", no = "Abbrechen", icon = "power", danger = false } = {}) {
+    const d = $("#ask");
+    $("#ask-t").textContent = title; $("#ask-d").textContent = detail; $("#ask-ok").textContent = ok; $("#ask-no").textContent = no;
+    d.querySelector(".ask-ico use").setAttribute("href", "#" + icon);
+    d.classList.toggle("danger", danger);
+    d.returnValue = "";
+    d.showModal(); $("#ask-ok").focus();
+    return new Promise((resolve) => d.addEventListener("close", () => resolve(d.returnValue === "yes"), { once: true }));
+  }
+  $("#ask").addEventListener("click", (e) => { if (e.target === $("#ask")) $("#ask").close("no"); });
+
+  // Desktop: show a PDF or photo in a dialog instead of downloading it.
   const wide = matchMedia("(min-width: 1000px)");
   let viewUrl = null;
   function view(file) {
@@ -612,15 +755,16 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     if (img) $("#v-img").src = viewUrl; else $("#v-frame").src = viewUrl;
     $("#v-title").textContent = file.name;
     $("#v-dl").href = viewUrl; $("#v-dl").download = file.name;
-    $("#viewer").hidden = false; document.body.classList.add("viewing");
+    if (!$("#viewer").open) $("#viewer").showModal();
   }
   function unview() {
-    $("#viewer").hidden = true; document.body.classList.remove("viewing");
+    if ($("#viewer").open) $("#viewer").close();
     $("#v-frame").src = "about:blank";
     if (viewUrl) { URL.revokeObjectURL(viewUrl); viewUrl = null; }
   }
   $("#v-x").addEventListener("click", unview);
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#viewer").hidden) unview(); });
+  $("#viewer").addEventListener("close", unview);
+  $("#viewer").addEventListener("click", (e) => { if (e.target === $("#viewer")) unview(); });  // backdrop
   wide.addEventListener("change", () => { if (!wide.matches) unview(); renderHist(); });
   const showFile = (file) => (wide.matches ? view(file) : handOut(file));
   const entryFile = (e) => e.blob ? new File([e.blob], fileName(e), { type: "application/pdf" })
@@ -632,11 +776,10 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     const detail = isPrint(e)
       ? `${e.copies}× · ${e.onesided ? "einseitig" : "beidseitig"} · ${fmt(e.size || 0)}`
       : `${e.pages ? `${e.pages} Seite(n)` : ""}${e.blob ? ` · ${fmt(e.blob.size)}` : ""}`;
-    const action = isPrint(e) ? (e.files ? `<button type="button" class="open" data-a="again">Nochmal</button>` : "")
-      : (e.blob ? `<button type="button" class="open" data-a="open">${wide.matches ? "Ansehen" : navigator.canShare ? "Teilen" : "Laden"}</button>` : "");
+    const action = isPrint(e) && e.files ? `<button type="button" class="open" data-a="again">Nochmal</button>` : "";
+    const opens = !!(e.blob || e.files);
     const th = e.thumb ? `<img src="${e.thumb}" alt="" loading="lazy">` : `<svg class="i k"><use href="#${KIND[e.kind] || "down"}"/></svg>`;
-    const thumb = (e.blob || e.files) ? `<button type="button" class="th" data-a="open" aria-label="Ansehen">${th}</button>` : `<span class="th">${th}</span>`;
-    return `<li data-id="${e.id}">${thumb}
+    return `<li data-id="${e.id}"${opens ? ` class="opens" tabindex="0" role="button" title="${wide.matches ? "Ansehen" : navigator.canShare ? "Teilen" : "Öffnen"}"` : ""}><span class="th">${th}</span>
       <div class="m"><div class="t">${esc(shortTitle(e))}</div><div class="d">${when(e.at)}${detail ? " · " + detail.replace(/^ · /, "") : ""}</div></div>
       ${action}<button type="button" data-a="del" aria-label="Löschen">✕</button></li>`;
   }
@@ -646,15 +789,21 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     $("#history").hidden = !scans.length; $("#h-list").innerHTML = scans.map(histItem).join("");
     $("#phistory").hidden = !prints.length; $("#hp-list").innerHTML = prints.map(histItem).join("");
   }
+  // A row opens its file; its buttons do the rest.
+  for (const list of ["#h-list", "#hp-list"]) $(list).addEventListener("keydown", (ev) => {
+    if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches("li.opens")) { ev.preventDefault(); ev.target.click(); }
+  });
   for (const list of ["#h-list", "#hp-list"]) $(list).addEventListener("click", async (ev) => {
-    const b = ev.target.closest("button"); if (!b) return;
-    const id = b.closest("li").dataset.id;
+    const li = ev.target.closest("li"); if (!li) return;
+    const b = ev.target.closest("button") || (li.classList.contains("opens") ? { dataset: { a: "open" } } : null);
+    if (!b) return;
+    const id = li.dataset.id;
     if (b.dataset.a === "del") { await idb("readwrite", (s) => s.delete(id)); return renderHist(); }
     const e = await idb("readonly", (s) => s.get(id)); if (!e) return;
     if (b.dataset.a === "again" && e.files) {
       files = e.files.map((f) => new File([f.blob], f.name, { type: f.type }));
       setStepper("p-copies", e.copies || 1);
-      $("#p-onesided").checked = !!e.onesided; $("#p-onesided").dispatchEvent(new Event("change"));
+      $("#p-duplex").checked = !e.onesided; $("#p-duplex").dispatchEvent(new Event("change"));
       renderFiles();
       $("#f-print").scrollIntoView({ behavior: "smooth", block: "start" });
       return;
@@ -663,7 +812,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   });
   for (const b of document.querySelectorAll("[data-clear]")) b.addEventListener("click", async () => {
     const prints = b.dataset.clear === "print";
-    if (!confirm(`${prints ? "Druck" : "Scan"}-Verlauf auf diesem Gerät löschen?`)) return;
+    if (!await ask(`${prints ? "Druck" : "Scan"}-Verlauf löschen?`, { detail: "Nur auf diesem Gerät – Dateien auf dem Server bleiben.", ok: "Löschen", icon: "list", danger: true })) return;
     for (const e of await histAll()) if (isPrint(e) === prints) await idb("readwrite", (s) => s.delete(e.id));
     renderHist();
   });
@@ -699,6 +848,13 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       $("#o-duplex").checked ? "beidseitig" : "nur vorne", dpi + " dpi", ...($("#o-keep").checked ? ["speichern"] : [])].join(" · ");
   }
   for (const id of ["#o-color", "#o-duplex", "#o-keep"]) $(id).addEventListener("change", optSummary);
+  function printSummary() {
+    const n = +$("#p-copies").textContent;
+    $("#p-sum").textContent = `${n} ${n === 1 ? "Kopie" : "Kopien"} · ${$("#p-duplex").checked ? "beidseitig" : "einseitig"}`;
+  }
+  $("#p-duplex").addEventListener("change", printSummary);
+  $("#printopts .stepper").addEventListener("click", printSummary);
+  printSummary();
   // Resolution
   const DPI_HINT = { 150: "Klein & schnell – reicht für Belege", 200: "Etwas schärfer, noch klein",
                      300: "Standard – gut für Texte und OCR", 600: "Sehr fein für Fotos – große Dateien, langsam" };
@@ -735,7 +891,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     const copies = +$("#c-copies").textContent;
     setScanBusy(true);
     sheetShow("running", copies + "× kopieren", "Startet …");
-    try { follow(await api("/api/scan/copy", { copies, onesided: $("#c-onesided").checked, ...opts() })); }
+    try { follow(await api("/api/scan/copy", { copies, onesided: !$("#c-duplex").checked, ...opts() })); }
     catch (err) { setScanBusy(false); sheetShow("failed", "Kopieren", err.message); }
   });
 
@@ -743,14 +899,45 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   let files = [];
   const fmt = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  // Thumbnails of the chosen files: photos drawn here, PDFs by the server.
+  const fileThumbs = new WeakMap();
+  const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+  const isImg = (f) => f.type.startsWith("image/");
+  function thumbOf(f) {
+    if (!fileThumbs.has(f)) {
+      fileThumbs.set(f, null);
+      (isImg(f) ? imageThumb(f)
+        : isPdf(f) ? fetch("/api/thumb", { method: "POST", headers: { ...H, "Content-Type": "application/pdf" }, body: f })
+            .then((r) => r.ok ? r.json() : {}).then((j) => j.thumb || null).catch(() => null)
+        : Promise.resolve(null)).then((t) => { if (t) { fileThumbs.set(f, t); renderFiles(); } });
+    }
+    return fileThumbs.get(f);
+  }
+  // Preview: the dialog for photos, and for PDFs where the browser shows
+  // them inline (desktop); phones open PDFs in their own viewer.
+  function preview(f) {
+    if (isImg(f) || wide.matches) return view(f);
+    const url = URL.createObjectURL(f); window.open(url, "_blank"); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
   function renderFiles() {
-    $("#files").innerHTML = files.map((f, i) =>
-      `<li><span class="n">${esc(f.name)}</span><span class="s">${fmt(f.size)}</span><button type="button" data-i="${i}" aria-label="Entfernen">×</button></li>`).join("");
+    $("#files").innerHTML = files.map((f, i) => {
+      const t = thumbOf(f), can = isImg(f) || isPdf(f);
+      return `<li data-i="${i}"${can ? ` class="opens" tabindex="0" role="button" title="Vorschau"` : ""}>
+        <span class="th">${t ? `<img src="${t}" alt="">` : `<svg class="i k"><use href="#${isImg(f) ? "print" : "down"}"/></svg>`}</span>
+        <span class="n">${esc(f.name)}</span><span class="s">${fmt(f.size)}</span><button type="button" data-i="${i}" aria-label="Entfernen">×</button></li>`;
+    }).join("");
     $("#b-print").disabled = !files.length;
   }
   function addFiles(list) { files = files.concat([...list]).slice(0, 10); renderFiles(); }
   $("#file").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
-  $("#files").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { files.splice(+b.dataset.i, 1); renderFiles(); } });
+  $("#files").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) { files.splice(+b.dataset.i, 1); return renderFiles(); }
+    const li = e.target.closest("li.opens"); if (li) preview(files[+li.dataset.i]);
+  });
+  $("#files").addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches("li.opens")) { e.preventDefault(); e.target.click(); }
+  });
   const drop = $("#drop");
   for (const ev of ["dragenter", "dragover"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); });
   for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); });
@@ -761,7 +948,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     if (!files.length) return;
     const fd = new FormData();
     fd.append("copies", $("#p-copies").textContent);
-    fd.append("onesided", $("#p-onesided").checked ? "1" : "0");
+    fd.append("onesided", $("#p-duplex").checked ? "0" : "1");
     for (const f of files) fd.append("file", f, f.name);
     const title = files.length === 1 ? files[0].name : files.length + " Dateien";
     $("#b-print").disabled = true;
@@ -777,7 +964,8 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       let j = {}; try { j = JSON.parse(xhr.responseText); } catch {}
       if (xhr.status === 200) {
         sheetShow("done", title, "Wird gedruckt – gleich im Ausgabefach");
-        histAddPrint(files, +$("#p-copies").textContent, $("#p-onesided").checked, title, j.results);
+        histAddPrint(files, +$("#p-copies").textContent, !$("#p-duplex").checked, title, j.results);
+        for (const r of j.results || []) if (r.job) myPrints.set(String(r.job), r.name);
         files = []; renderFiles();
       } else {
         const bad = (j.results || []).filter((r) => !r.ok).map((r) => `${r.name}: ${r.error}`).join(" · ");
@@ -801,6 +989,9 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     const [sc, st] = SCANNER[s.scanner] || SCANNER.offline;
     $("#d-scan").className = "dot " + sc; $("#s-scan").textContent = st;
     const q = s.printer.queue || [];
+    // Our own print jobs that left the queue are printed.
+    const queued = new Set(q.map((j) => String(j.id)));
+    for (const [id, name] of myPrints) if (!queued.has(id)) { myPrints.delete(id); signal(name, "Gedruckt – liegt im Ausgabefach", true); }
     let [pc, pt] = PRINTER[s.printer.state] || PRINTER.unknown;
     if (s.power === "off" && !q.length) [pc, pt] = ["", "aus"];
     for (const b of document.querySelectorAll(".pw")) {
@@ -825,7 +1016,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   // Power: one socket for the printer and the scanner.
   for (const b of document.querySelectorAll(".pw")) b.addEventListener("click", async () => {
     const on = b.dataset.state !== "on";
-    if (!on && !confirm("Drucker und Scanner ausschalten?")) return;
+    if (!on && !await ask("Drucker und Scanner ausschalten?", { detail: "Beide hängen an derselben Steckdose. Ein Scan schaltet sie wieder ein.", ok: "Ausschalten", danger: true })) return;
     for (const x of document.querySelectorAll(".pw")) x.disabled = true;
     try { await api("/api/power", { on }); } catch (e) { sheetShow("failed", "Strom", e.message); }
     for (const x of document.querySelectorAll(".pw")) x.disabled = false;
@@ -835,7 +1026,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   // Cancel a queued print job.
   $("#queue").addEventListener("click", async (ev) => {
     const b = ev.target.closest("button[data-cancel]"); if (!b) return;
-    if (!confirm(`Druckauftrag ${b.dataset.cancel} abbrechen?`)) return;
+    if (!await ask(`Druckauftrag ${b.dataset.cancel} abbrechen?`, { ok: "Auftrag abbrechen", no: "Zurück", icon: "print", danger: true })) return;
     try { await api("/api/print/cancel", { id: Number(b.dataset.cancel) }); sheetShow("done", `Druckauftrag ${b.dataset.cancel}`, "Abgebrochen"); }
     catch (e) { sheetShow("failed", `Druckauftrag ${b.dataset.cancel}`, e.message); }
     refresh(); pollLog();
