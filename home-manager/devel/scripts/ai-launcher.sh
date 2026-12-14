@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Start the agent harness with the most quota left. Usage comes from Home
-# Assistant sensors; the config file (AI_LAUNCHER_CONFIG) lists the harnesses
-# in tie-break order, see home-manager/devel/ai-launcher.nix.
+# Assistant sensors; the config file (AI_LAUNCHER_CONFIG) lists the harnesses,
+# see home-manager/devel/ai-launcher.nix.
+#
+# This runs every time "ai" is typed, so it stays at one curl and two jq
+# processes: every fork costs noticeable time on a busy host.
 
 usage() {
   cat <<EOF
 Usage: $(basename "$0") [--status] [--dry-run] [--use NAME] [--] [ARGS...]
 
 Start the agent harness with the lowest current usage (from Home Assistant)
-and pass ARGS to it.
+and pass ARGS to it. Without usage data it starts the default harness.
 
 Options:
   -s, --status    show every harness's usage and exit
@@ -19,180 +22,141 @@ Options:
 EOF
 }
 
-ha_states() {
-  local server_file token_file
-  server_file="$(jq -r '.homeAssistant.serverFile' "$AI_LAUNCHER_CONFIG")"
-  token_file="$(jq -r '.homeAssistant.tokenFile' "$AI_LAUNCHER_CONFIG")"
+# Read everything static from the config in one jq call: the HA credential
+# files, the template request, and the harnesses installed on this host.
+load_config() {
+  local name cmd
+  INSTALLED=""
 
-  if [[ ! -r "$server_file" || ! -r "$token_file" ]]
-  then
-    printf 'ai: Home Assistant credentials not readable, usage unknown\n' >&2
-    printf '{}\n'
-    return 0
-  fi
-
-  local server payload result
-  server="$(< "$server_file")"
-  payload="$(jq -c '{
-    template: "{%- set ns = namespace(d={}) -%}{%- for e in ids -%}{%- set ns.d = dict(ns.d, **{e: states(e)}) -%}{%- endfor -%}{{ ns.d | to_json }}",
-    variables: { ids: [.harnesses[].sensors[]] | unique }
-  }' "$AI_LAUNCHER_CONFIG")"
-
-  # The token goes in through a header file, never the command line.
-  if ! result="$(
-    curl --silent --fail --max-time "${AI_LAUNCHER_TIMEOUT:-3}" \
-      --header @<(printf 'Authorization: Bearer %s\n' "$(< "$token_file")") \
-      --header 'Content-Type: application/json' \
-      --data "$payload" \
-      "${server%/}/api/template"
-  )" || ! jq -e 'type == "object"' <<< "$result" >/dev/null 2>&1
-  then
-    printf 'ai: Home Assistant unreachable, usage unknown\n' >&2
-    printf '{}\n'
-    return 0
-  fi
-
-  printf '%s\n' "$result"
+  {
+    IFS= read -r HA_SERVER_FILE
+    IFS= read -r HA_TOKEN_FILE
+    IFS= read -r HA_PAYLOAD
+    while IFS=$'\t' read -r name cmd
+    do
+      if command -v "$cmd" >/dev/null 2>&1
+      then
+        INSTALLED+="$name"$'\n'
+      fi
+    done
+  } < <(
+    jq -r '
+      .homeAssistant.serverFile,
+      .homeAssistant.tokenFile,
+      ({
+        template: "{%- set ns = namespace(d={}) -%}{%- for e in ids -%}{%- set ns.d = dict(ns.d, **{e: states(e)}) -%}{%- endfor -%}{{ ns.d | to_json }}",
+        variables: { ids: [.harnesses[].sensors[]] | unique }
+      } | tojson),
+      (.harnesses[] | [.name, .command[0]] | @tsv)
+    ' "$AI_LAUNCHER_CONFIG"
+  )
 }
 
-# One row per installed harness: name, score (0-100, lower is better; null if
-# unknown), how the score was derived and the command. Sorted best first.
-ranking() {
-  local states="$1"
-  local name cmd
-  local -a installed=()
+# Print the raw sensor states as JSON, or nothing when HA cannot be asked.
+fetch_states() {
+  if [[ ! -r "$HA_SERVER_FILE" || ! -r "$HA_TOKEN_FILE" ]]
+  then
+    return 0
+  fi
 
-  while IFS=$'\t' read -r name cmd
-  do
-    if command -v "$cmd" >/dev/null 2>&1
-    then
-      installed+=("$name")
-    fi
-  done < <(jq -r '.harnesses[] | [.name, .command[0]] | @tsv' "$AI_LAUNCHER_CONFIG")
+  local server
+  server="$(< "$HA_SERVER_FILE")"
 
-  local installed_json
-  installed_json="$(jq -cn '$ARGS.positional' --args "${installed[@]}")" || return 1
+  # The token goes in through a header file, never the command line.
+  curl --silent --fail --max-time "${AI_LAUNCHER_TIMEOUT:-3}" \
+    --header @<(printf 'Authorization: Bearer %s\n' "$(< "$HA_TOKEN_FILE")") \
+    --header 'Content-Type: application/json' \
+    --data "$HA_PAYLOAD" \
+    "${server%/}/api/template" || true
+}
 
-  jq -c --argjson states "$states" --argjson installed "$installed_json" '
-    [ .harnesses
+# Rank the installed harnesses and render the result, all in one jq call.
+# mode=status prints a table. mode=pick prints a warning line (may be
+# empty), the message line (empty: nothing usable), then the command, one
+# argument per line.
+decide() {
+  local mode="$1"
+  local states_raw="$2"
+  local use="$3"
+  local colors='{}'
+  local fd=2
+
+  if [[ "$mode" == status ]]
+  then
+    fd=1
+  fi
+
+  if [[ -t "$fd" && -z "${NO_COLOR:-}" ]]
+  then
+    colors='{"reset":"\u001b[0m","bold":"\u001b[1m","dim":"\u001b[2m","green":"\u001b[32m","yellow":"\u001b[33m","red":"\u001b[31m"}'
+  fi
+
+  jq -r \
+    --arg mode "$mode" \
+    --arg raw "$states_raw" \
+    --arg use "$use" \
+    --arg installed "$INSTALLED" \
+    --argjson colors "$colors" '
+    def c($k): $colors[$k] // "";
+    def rep($n; $s): [range([$n, 0] | max)] | map($s) | join("");
+    def rpad($n): . + rep($n - length; " ");
+    def bar($v):
+      if $v == null then
+        c("dim") + rep(10; "-") + "    ?" + c("reset")
+      else
+        ($v | round) as $p
+        | ([(($p * 10 + 50) / 100 | floor), 10] | min) as $f
+        | (if $p >= 80 then c("red") elif $p >= 50 then c("yellow") else c("green") end)
+          + rep($f; "█") + rep(10 - $f; "░") + c("reset")
+          + " " + ("   " + ($p | tostring))[-3:] + "%"
+      end;
+    def usage:
+      if .source == "fixed" then c("dim") + "fallback" + c("reset")
+      elif .source == "unknown" then c("dim") + "usage unknown" + c("reset")
+      else [.quotas[] | "\(.label) \(bar(.value))"] | join("   ")
+      end;
+
+    (try ($raw | fromjson) catch null) as $parsed
+    | (if ($parsed | type) == "object" then $parsed else null end) as $states
+    | ($installed | split("\n") | map(select(. != ""))) as $inst
+    | .default as $default
+    | [ .harnesses
         | to_entries[]
         | .key as $order
         | .value
-        | select(.name as $n | $installed | index($n))
+        | select(.name as $n | $inst | index($n))
         | . as $h
-        | [ .sensors | to_entries[] | { label: .key, value: ($states[.value] | tonumber?) } ] as $quotas
+        | [ .sensors | to_entries[] | { label: .key, value: (($states // {})[.value] | tonumber?) } ] as $quotas
         | [ $quotas[].value | numbers ] as $values
-        | if (.sensors | length) == 0 then
-            { score: $h.fixedScore, source: "fixed" }
-          elif ($values | length) == 0 then
-            { score: null, source: "unknown" }
-          else
-            { score: ($values | max), source: "ha" }
+        | if (.sensors | length) == 0 then { score: $h.fixedScore, source: "fixed" }
+          elif ($values | length) == 0 then { score: null, source: "unknown" }
+          else { score: ($values | max), source: "ha" }
           end
         | . + { name: $h.name, command: $h.command, order: $order, quotas: $quotas }
       ]
     # Unknown usage ranks behind everything with a score.
-    | sort_by([(.score == null), (.score // 0), .order])
+    | sort_by([(.score == null), (.score // 0), .order]) as $rows
+    | if $mode == "status" then
+        $rows[]
+        | c("bold") + (.name | rpad(12)) + c("reset") + " "
+          + c("dim") + (.command | join(" ") | rpad(32)) + c("reset") + " "
+          + usage
+      else
+        # Without usage data the ranking means nothing: take the default.
+        (if $use != "" then $use elif $states == null then $default else null end) as $want
+        | (if $want != null then ($rows | map(select(.name == $want)) | first)
+           else ($rows | first) end) as $pick
+        | (if $states == null and $use == "" then "ai: Home Assistant unreachable, usage unknown" else "" end),
+          (if $pick == null then ""
+           else "ai: " + c("bold") + $pick.name + c("reset") + "  " + ($pick | usage)
+           end),
+          ($pick.command // [] | .[])
+      end
   ' "$AI_LAUNCHER_CONFIG"
 }
 
-# Set the color variables when FD $1 is a terminal and NO_COLOR is unset.
-setup_colors() {
-  local fd="$1"
-  if [[ -t "$fd" && -z "${NO_COLOR:-}" ]]
-  then
-    C_RESET=$'\e[0m'
-    C_BOLD=$'\e[1m'
-    C_DIM=$'\e[2m'
-    C_GREEN=$'\e[32m'
-    C_YELLOW=$'\e[33m'
-    C_RED=$'\e[31m'
-  fi
-}
-
-# A 10-cell bar for a usage percentage, green/yellow/red; "?" when unknown.
-render_bar() {
-  local value="$1"
-  local width=10
-  local pct filled color bar=""
-
-  if [[ -z "$value" || "$value" == null ]]
-  then
-    printf '%s%s    ?%s' "${C_DIM:-}" "$(printf '%*s' "$width" '' | tr ' ' '-')" "${C_RESET:-}"
-    return 0
-  fi
-
-  pct="$(printf '%.0f' "$value")"
-  filled=$(( (pct * width + 50) / 100 ))
-  if (( filled > width ))
-  then
-    filled=$width
-  fi
-
-  if (( pct >= 80 ))
-  then
-    color="${C_RED:-}"
-  elif (( pct >= 50 ))
-  then
-    color="${C_YELLOW:-}"
-  else
-    color="${C_GREEN:-}"
-  fi
-
-  local i
-  for (( i = 0; i < width; i++ ))
-  do
-    if (( i < filled ))
-    then
-      bar+="█"
-    else
-      bar+="░"
-    fi
-  done
-  printf '%s%s%s %3d%%' "$color" "$bar" "${C_RESET:-}" "$pct"
-}
-
-# Usage details of one ranking row: a bar per quota, or why there is none.
-render_usage() {
-  local row="$1"
-  local source label value
-  source="$(jq -r '.source' <<< "$row")"
-  case "$source" in
-    fixed)
-      printf '%sfallback%s' "${C_DIM:-}" "${C_RESET:-}"
-      return 0
-      ;;
-    unknown)
-      printf '%susage unknown%s' "${C_DIM:-}" "${C_RESET:-}"
-      return 0
-      ;;
-  esac
-
-  local sep=""
-  while IFS=$'\t' read -r label value
-  do
-    printf '%s%s %s' "$sep" "$label" "$(render_bar "$value")"
-    sep="   "
-  done < <(jq -r '.quotas[] | [.label, (.value // "null" | tostring)] | @tsv' <<< "$row")
-}
-
-print_status() {
-  local rows="$1"
-  local row name
-
-  setup_colors 1
-  while IFS= read -r row
-  do
-    name="$(jq -r '.name' <<< "$row")"
-    printf '%s%-12s%s %s%-32s%s %s\n' \
-      "${C_BOLD:-}" "$name" "${C_RESET:-}" \
-      "${C_DIM:-}" "$(jq -r '.command | join(" ")' <<< "$row")" "${C_RESET:-}" \
-      "$(render_usage "$row")"
-  done < <(jq -c '.[]' <<< "$rows")
-}
-
 main() {
-  local status dry_run use
+  local status dry_run use=""
 
   while [[ -n "${1:-}" ]]
   do
@@ -228,46 +192,40 @@ main() {
     esac
   done
 
-  local states rows
-  if [[ -n "${use:-}" ]]
+  load_config || return 1
+
+  local states_raw=""
+  if [[ -z "$use" ]]
   then
-    states='{}'
-  else
-    states="$(ha_states)" || return 1
-    # Without usage data the ranking means nothing: take the default harness.
-    if [[ "$states" == "{}" && -z "${status:-}" ]]
-    then
-      use="$(jq -r '.default // empty' "$AI_LAUNCHER_CONFIG")"
-    fi
+    states_raw="$(fetch_states)"
   fi
-  rows="$(ranking "$states")" || return 1
 
   if [[ -n "${status:-}" ]]
   then
-    print_status "$rows"
+    decide status "$states_raw" "" || return 1
     return 0
   fi
 
-  local pick
-  if [[ -n "${use:-}" ]]
+  local warning message
+  local -a cmd=()
+  {
+    IFS= read -r warning
+    IFS= read -r message
+    mapfile -t cmd
+  } < <(decide pick "$states_raw" "$use")
+
+  if [[ -n "$warning" ]]
   then
-    pick="$(jq -c --arg n "$use" 'map(select(.name == $n)) | first // empty' <<< "$rows")"
-  else
-    pick="$(jq -c 'first // empty' <<< "$rows")"
+    printf '%s\n' "$warning" >&2
   fi
 
-  if [[ -z "$pick" ]]
+  if [[ -z "$message" || "${#cmd[@]}" -eq 0 ]]
   then
     printf 'ai: no usable harness%s\n' "${use:+ named $use}" >&2
     return 1
   fi
 
-  local -a cmd
-  mapfile -t cmd < <(jq -r '.command[]' <<< "$pick")
-  setup_colors 2
-  printf 'ai: %s%s%s  %s\n' \
-    "${C_BOLD:-}" "$(jq -r '.name' <<< "$pick")" "${C_RESET:-}" \
-    "$(render_usage "$pick")" >&2
+  printf '%s\n' "$message" >&2
 
   if [[ -n "${dry_run:-}" ]]
   then
