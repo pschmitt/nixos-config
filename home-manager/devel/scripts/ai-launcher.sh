@@ -102,12 +102,13 @@ decide() {
     def rpad($n): . + rep($n - length; " ");
     def bar($v):
       if $v == null then
-        c("dim") + rep(10; "-") + "    ?" + c("reset")
+        c("dim") + rep(10; "─") + "    ?" + c("reset")
       else
         ($v | round) as $p
         | ([(($p * 10 + 50) / 100 | floor), 10] | min) as $f
         | (if $p >= 80 then c("red") elif $p >= 50 then c("yellow") else c("green") end)
-          + rep($f; "█") + rep(10 - $f; "░") + c("reset")
+          # Line glyphs, not blocks: full-height blocks merge across rows.
+          + rep($f; "━") + c("reset") + c("dim") + rep(10 - $f; "─") + c("reset")
           + " " + ("   " + ($p | tostring))[-3:] + "%"
       end;
     def usage:
