@@ -855,56 +855,18 @@ in
         skills = allSkills;
         enableMcpIntegration = true;
         settings = {
-          model = "Gemini 3.8 Flash (Medium)";
+          model = "Gemini 4 Hydrogen (Medium)";
+          agentMode = "auto";
+          toolPermission = "always-proceed";
+          allowNonWorkspaceAccess = true;
+          artifactReviewPolicy = "always-proceed";
+          editor = "nvim";
 
           trustedWorkspaces = [
             "/etc/nixos"
             "/mnt/ha"
             "/home/pschmitt/devel/private/pschmitt/nixos-config.git"
           ];
-
-          general = {
-            preferredEditor = "nvim";
-            previewFeatures = true;
-            vimMode = false;
-
-            sessionRetention = {
-              enabled = true;
-              maxAge = "30d";
-              maxCount = 50;
-            };
-          };
-
-          security = {
-            auth = {
-              selectedType = "oauth-personal";
-            };
-          };
-
-          hooks.BeforeAgent = [
-            {
-              hooks = [
-                {
-                  name = "tmux-context";
-                  type = "command";
-                  command = lib.getExe agentTmuxContextHook;
-                  timeout = 5000;
-                }
-              ];
-            }
-          ];
-
-          context = {
-            loadMemoryFromIncludeDirectories = true;
-            fileName = [
-              "AGENTS.md"
-              "CLAUDE.md"
-              "CONTEXT.md"
-              "GEMINI.md"
-            ];
-          };
-
-          tools.shell.showColor = true;
         };
       };
 
