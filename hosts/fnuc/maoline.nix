@@ -63,6 +63,13 @@ in
               client_id = "maoline";
               client_secret_file = config.sops.secrets."maoline/oidc-client-secret".path;
               redirect_url = "https://${host}/auth/callback";
+              # The Kanidm client maps groups_name (short group names).
+              scopes = [
+                "openid"
+                "profile"
+                "email"
+                "groups_name"
+              ];
               allowed_groups = [ "maoline-users" ];
             };
           };
