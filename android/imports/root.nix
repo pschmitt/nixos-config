@@ -1,9 +1,9 @@
 # Apps that only make sense on a rooted device, imported by px5/mp4
 # only -- zf10 isn't rooted and doesn't import this.
 _: {
-  # Apps that get su (declaroid's root.superuser): Magisk grants it at once,
+  # Apps that get su (declaroid's root.grants): Magisk grants it at once,
   # APatch after the next reboot. Other grants are left alone.
-  root.superuser = [
+  root.grants = [
     # TermuxPP (imports/termuxpp.nix) runs su for the nixpp guest system.
     "dev.pschmitt.termux"
   ];
