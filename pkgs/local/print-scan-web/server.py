@@ -7,20 +7,28 @@
 #   lp                  print an uploaded PDF or image
 #   soffice             turn an uploaded document (Word, LibreOffice, text)
 #                       into a PDF first
+#   cancel              cancel a print job
+#
+# Printer and scanner share one Home Assistant power socket: a scan switches
+# it on first, and the page has a switch for it. What happens is logged for
+# the page's console (GET /api/log).
 #
 # GET /api describes the REST API (the page uses the same).
 #
 # It binds to localhost behind nginx, which lets in the LAN and the VPNs
 # only. One scan runs at a time: the scanner serves a single connection.
 import argparse
+import collections
 import shutil
 import json
 import os
+import signal
 import re
 import subprocess
 import tempfile
 import threading
 import time
+import urllib.request
 import uuid
 from email import policy
 from email.parser import BytesParser
@@ -44,6 +52,8 @@ CONVERT_TIMEOUT = 180
 JOB_TIMEOUT = 15 * 60
 KEEP_JOBS = 20
 KEEP_PDF = 60 * 60
+KEEP_LOG = 300
+POWER_ON_WAIT = 90
 
 API_HELP = """print-scan-web REST API
 
@@ -59,12 +69,18 @@ the PDF itself for scan/pdf).
   POST /api/scan/copy {"copies": 1-20, "onesided": false}
   GET  /api/jobs/ID                state: running, done or failed (+ stage, error)
   GET  /api/jobs/ID/pdf            the PDF of a finished scan/pdf job (kept 1 h)
+  POST /api/jobs/ID/cancel         stop a running scan
 
 Printing: multipart/form-data, fields file (repeat, up to 10: PDF, JPEG, PNG,
 Office and LibreOffice documents, text), copies (1-20), onesided (1).
   POST /api/print
+  POST /api/print/cancel {"id": N} cancel a job in the printer queue
 
-  GET  /api/status                 scanner, printer, queue, recent jobs
+Power (printer and scanner share one socket; scans switch it on themselves):
+  POST /api/power {"on": true}     switch it on or off (off: 409 while busy)
+
+  GET  /api/status                 scanner, printer, queue, power, recent jobs
+  GET  /api/log?after=N            what happened, entries after number N
 
 Examples:
   curl -X POST 'https://HOST/api/scan/pdf?wait=1' -o scan.pdf
@@ -93,8 +109,81 @@ ERRORS = [
 ]
 
 
-def log(text):
-    print(text, flush=True)
+class Log:
+    """What happened, for the journal and the page's console."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.entries = collections.deque(maxlen=KEEP_LOG)
+        self.seq = 0
+
+    def add(self, text, level="info"):
+        print(text, flush=True)
+        with self.lock:
+            self.seq += 1
+            self.entries.append({"n": self.seq, "t": time.time(), "level": level, "msg": text})
+
+    def after(self, n):
+        with self.lock:
+            return [e for e in self.entries if e["n"] > n], self.seq
+
+
+LOG = Log()
+
+
+def log(text, level="info"):
+    LOG.add(text, level)
+
+
+class Power:
+    """The printer/scanner socket in Home Assistant (None: not configured)."""
+
+    def __init__(self, url, token_file, switch):
+        self.url, self.token_file, self.switch = url.rstrip("/"), token_file, switch
+        self.lock = threading.Lock()
+        self.value, self.at = "unknown", 0.0
+
+    def enabled(self):
+        return bool(self.url and self.token_file and self.switch)
+
+    def call(self, method, path, payload=None):
+        with open(self.token_file) as f:
+            token = f.read().strip()
+        req = urllib.request.Request(
+            f"{self.url}/api/{path}", method=method,
+            data=None if payload is None else json.dumps(payload).encode(),
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return json.loads(resp.read() or b"null")
+
+    def state(self):
+        if not self.enabled():
+            return None
+        with self.lock:
+            if time.time() - self.at > 5:
+                try:
+                    self.value = self.call("GET", f"states/{self.switch}").get("state", "unknown")
+                except (OSError, ValueError) as e:
+                    log(f"Home Assistant: Steckdose nicht abfragbar: {e}", "warn")
+                    self.value = "unknown"
+                self.at = time.time()
+            return self.value
+
+    def set(self, on):
+        self.call("POST", f"services/switch/turn_{'on' if on else 'off'}", {"entity_id": self.switch})
+        with self.lock:
+            self.value, self.at = ("on" if on else "off"), time.time()
+
+    def touch(self, state):
+        """Restart Home Assistant's hour until it switches the socket off."""
+        try:
+            self.call("POST", "events/cups_printer_job", {"state": state, "printer": "scanner"})
+        except (OSError, ValueError) as e:
+            log(f"Home Assistant: Ereignis nicht gesendet: {e}", "warn")
+
+
+POWER = Power("", "", "")
 
 
 class Jobs:
@@ -161,17 +250,50 @@ def public(job):
 
 
 JOBS = Jobs()
+STATUS = None
+
+
+def power_up(job):
+    """Switch the socket on if the scanner is off, and wait for it."""
+    if not POWER.enabled():
+        return
+    POWER.touch("scan")
+    if STATUS.reachable():
+        return
+    JOBS.update(job, stage="Scanner wird eingeschaltet …")
+    try:
+        if POWER.state() != "on":
+            log(f"[{job['id']}] Steckdose wird eingeschaltet")
+            POWER.set(True)
+    except (OSError, ValueError) as e:
+        log(f"[{job['id']}] Home Assistant: einschalten fehlgeschlagen: {e}", "error")
+        return
+    deadline = time.time() + POWER_ON_WAIT
+    while time.time() < deadline and not job.get("_cancel"):
+        if STATUS.reachable():
+            log(f"[{job['id']}] Scanner ist da")
+            # It answers pings before its scan service is up.
+            time.sleep(5)
+            return
+        time.sleep(2)
+    if not job.get("_cancel"):
+        log(f"[{job['id']}] Scanner nach {POWER_ON_WAIT} s noch nicht erreichbar – Deckel offen?", "warn")
 
 
 def run_scan(job, cmd):
     """Run a scan tool, following its progress; the scanner lock is held."""
     last = ""
     env = dict(os.environ, NO_COLOR="1")
+    log(f"[{job['id']}] {job['title']}: {' '.join(cmd)}")
     try:
+        power_up(job)
+        if job.get("_cancel"):
+            raise InterruptedError
         proc = subprocess.Popen(
             cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE, text=True, env=env,
+            stderr=subprocess.PIPE, text=True, env=env, start_new_session=True,
         )
+        JOBS.update(job, _proc=proc)
         timer = threading.Timer(JOB_TIMEOUT, proc.kill)
         timer.start()
         try:
@@ -192,16 +314,27 @@ def run_scan(job, cmd):
             code = proc.wait()
         finally:
             timer.cancel()
+    except InterruptedError:
+        code = -1
     except OSError as e:
         code, last = 127, str(e)
     finally:
         JOBS.scanner.release()
+        if POWER.enabled():
+            POWER.touch("scan")
 
+    if job.get("_cancel"):
+        if job.get("_dir"):
+            drop_pdf(job)
+        JOBS.update(job, state="canceled", finished=time.time(), error="Abgebrochen")
+        log(f"[{job['id']}] abgebrochen", "warn")
+        return
     if code == 0:
         fields = {"state": "done", "finished": time.time()}
         if job.get("_pdf"):
             fields["download"] = f"/api/jobs/{job['id']}/pdf"
         JOBS.update(job, **fields)
+        log(f"[{job['id']}] fertig" + (f", {job['pages']} Seite(n)" if job.get("pages") else ""))
         return
     if job.get("_dir"):
         drop_pdf(job)
@@ -210,6 +343,34 @@ def run_scan(job, cmd):
         job, state="failed", finished=time.time(),
         error=message or f"Fehlgeschlagen: {last or f'exit {code}'}",
     )
+    log(f"[{job['id']}] fehlgeschlagen: {message or last or code}", "error")
+
+
+def cancel_scan(job_id):
+    """Stop a running scan: its tool gets SIGTERM (its traps resume scan-listen)."""
+    with JOBS.lock:
+        job = JOBS.jobs.get(job_id)
+        if not job or job["state"] != "running":
+            return False
+        job["_cancel"] = True
+        job["stage"] = "Wird abgebrochen …"
+        proc = job.get("_proc")
+    if proc and proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    return True
+
+
+def cancel_print(printer, job_id):
+    result = subprocess.run(["cancel", f"{printer}-{job_id}"], capture_output=True, text=True, timeout=10)
+    if result.returncode == 0:
+        log(f"Druckauftrag {job_id} abgebrochen")
+        return None
+    err = result.stderr.strip() or "cancel failed"
+    log(f"Druckauftrag {job_id} nicht abgebrochen: {err}", "error")
+    return "Darf ich nicht abbrechen (anderer Absender)" if "authorized" in err.lower() or "forbidden" in err.lower() else err
 
 
 def start_scan(kind, title, cmd):
@@ -257,19 +418,20 @@ class Status:
             return self.value
 
     def probe(self):
-        return {"scanner": self.scanner_state(), "printer": self.printer_state()}
+        return {"scanner": self.scanner_state(), "printer": self.printer_state(), "power": POWER.state()}
+
+    def reachable(self):
+        try:
+            out = subprocess.run(["getent", "ahostsv4", self.scanner], capture_output=True, text=True, timeout=3).stdout
+            ip = out.split()[0] if out.split() else None
+            return bool(ip) and subprocess.run(["ping", "-c", "1", "-W", "1", ip], capture_output=True, timeout=3).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
 
     def scanner_state(self):
         if JOBS.scanner.locked():
             return "busy"
-        try:
-            out = subprocess.run(["getent", "ahostsv4", self.scanner], capture_output=True, text=True, timeout=3).stdout
-            ip = out.split()[0] if out.split() else None
-            if ip and subprocess.run(["ping", "-c", "1", "-W", "1", ip], capture_output=True, timeout=3).returncode == 0:
-                return "online"
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-        return "offline"
+        return "online" if self.reachable() else "offline"
 
     def printer_state(self):
         state, queue = "unknown", []
@@ -383,6 +545,13 @@ class Handler(BaseHTTPRequestHandler):
             ))
         elif path in ("/api", "/api/"):
             self.send(HTTPStatus.OK, API_HELP.encode(), "text/plain; charset=utf-8")
+        elif path == "/api/log":
+            try:
+                after = int(parse_qs(urlsplit(self.path).query).get("after", ["0"])[0])
+            except ValueError:
+                after = 0
+            entries, last = LOG.after(after)
+            self.send(HTTPStatus.OK, {"entries": entries, "last": last})
         elif path.startswith("/api/jobs/") and path.endswith("/pdf"):
             self.send_pdf(JOBS.get(path.split("/")[3]))
         elif path.startswith("/api/jobs/"):
@@ -433,6 +602,34 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
         except ValueError:
             return self.fail(HTTPStatus.BAD_REQUEST, "Ungültige Anfrage")
+        if path.startswith("/api/jobs/") and path.endswith("/cancel"):
+            if not cancel_scan(path.split("/")[3]):
+                return self.fail(HTTPStatus.CONFLICT, "Läuft nicht (mehr)")
+            return self.send(HTTPStatus.OK, {"ok": True})
+        if path == "/api/print/cancel":
+            try:
+                job_id = int(body.get("id"))
+            except (TypeError, ValueError):
+                return self.fail(HTTPStatus.BAD_REQUEST, "Welcher Auftrag?")
+            err = cancel_print(self.server.printer, job_id)
+            self.server.status.value = None
+            return self.fail(HTTPStatus.FORBIDDEN, err) if err else self.send(HTTPStatus.OK, {"ok": True})
+        if path == "/api/power":
+            if not POWER.enabled():
+                return self.fail(HTTPStatus.NOT_FOUND, "Keine Steckdose eingerichtet")
+            on = bool(body.get("on"))
+            if not on:
+                st = self.server.status.get()
+                if JOBS.scanner.locked() or st["printer"]["queue"] or st["printer"]["state"] == "printing":
+                    return self.fail(HTTPStatus.CONFLICT, "Gerade wird gescannt oder gedruckt")
+            try:
+                POWER.set(on)
+            except (OSError, ValueError) as e:
+                log(f"Home Assistant: schalten fehlgeschlagen: {e}", "error")
+                return self.fail(HTTPStatus.BAD_GATEWAY, "Home Assistant antwortet nicht")
+            log(f"Steckdose {'eingeschaltet' if on else 'ausgeschaltet'} (Drucker & Scanner)")
+            self.server.status.value = None
+            return self.send(HTTPStatus.OK, {"power": "on" if on else "off"})
         if path == "/api/scan/pdf":
             job = start_scan("pdf", "Scan als PDF", ["scan-pdf", *scan_flags(body)])
         elif path == "/api/scan/mail":
@@ -493,6 +690,7 @@ class Handler(BaseHTTPRequestHandler):
         if copies is None:
             return self.fail(HTTPStatus.BAD_REQUEST, f"1 bis {MAX_COPIES} Kopien")
         sides = "one-sided" if fields.get("onesided") == "1" else "two-sided-long-edge"
+        log(f"Drucken: {', '.join(f[0] for f in files)} ({copies}×, {'einseitig' if sides == 'one-sided' else 'beidseitig'})")
         results = print_files(self.server.printer, self.server.soffice, files, copies, sides)
         self.server.status.value = None
         ok = all(r["ok"] for r in results)
@@ -507,6 +705,9 @@ def main():
     parser.add_argument("--mail-address", default="", help="print-by-mail address, shown on the page")
     parser.add_argument("--soffice", default="", help="LibreOffice's soffice, to print documents (empty: PDFs and images only)")
     parser.add_argument("--page", required=True, help="index.html")
+    parser.add_argument("--ha-url", default="", help="Home Assistant URL, for the power socket")
+    parser.add_argument("--ha-token-file", default="", help="file with a Home Assistant token")
+    parser.add_argument("--power-switch", default="", help="the printer/scanner socket's switch entity")
     args = parser.parse_args()
 
     host, port = args.listen.rsplit(":", 1)
@@ -515,7 +716,9 @@ def main():
     server.printer = args.printer
     server.mail_address = args.mail_address
     server.soffice = args.soffice
-    server.status = Status(args.scanner, args.printer)
+    global POWER, STATUS
+    POWER = Power(args.ha_url, args.ha_token_file, args.power_switch)
+    STATUS = server.status = Status(args.scanner, args.printer)
     with open(args.page, "rb") as f:
         server.page = f.read()
 

@@ -1,13 +1,15 @@
 # print-scan-web: the printer and the scanner from a phone, at
 # print.<main domain> (opens on printing), scan.<main domain> (opens on
 # scanning), office.<main domain> and the host's mesh names. Scan to mail,
-# copy, print uploaded PDFs, photos and documents, see the queue.
+# copy, print uploaded PDFs, photos and documents, see and cancel jobs, and
+# switch the printer/scanner socket (a scan switches it on by itself).
 #
 # It runs as the main user, next to scan-listen: it uses that user's scanner
 # password and mail account, and pauses the listener while it scans. No
 # login: nginx lets in the home LAN and the VPNs only, like the CUPS queue.
-# The public names must resolve to the host's LAN address (DNS in the
-# private tofu config).
+# At home the public names resolve to the host (the router's DNS); elsewhere
+# they reach the load balancer, whose backends add the Kanidm gate
+# (services/http/print-scan.nix).
 {
   config,
   lib,
@@ -50,6 +52,17 @@ in
       description = "Print documents (Word, LibreOffice, text) by turning them into PDFs with LibreOffice.";
     };
 
+    powerSwitch = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default =
+        if config.services.printing.homePrinter.autoPower.enable then
+          config.services.printing.homePrinter.autoPower.switch
+        else
+          null;
+      defaultText = lib.literalExpression "the printer's autoPower switch, if enabled";
+      description = "Home Assistant switch of the socket the printer and the scanner hang on; null: no power control.";
+    };
+
     allowFrom = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = lib.optional (config.networking.homeLan.cidr != null) config.networking.homeLan.cidr ++ [
@@ -68,7 +81,17 @@ in
         assertion = config.services.scansnap.remoteHost == null;
         message = "services.printScanWeb runs on the host that talks to the scanner.";
       }
+      {
+        assertion = cfg.powerSwitch == null || config.networking.homeLan.homeAssistant != null;
+        message = "services.printScanWeb.powerSwitch needs networking.homeLan.homeAssistant.";
+      }
     ];
+
+    # The same token the printer's autoPower uses, readable by the main user.
+    sops.secrets."print-scan-web/ha-token" = lib.mkIf (cfg.powerSwitch != null) {
+      key = "home-assistant/token";
+      owner = config.mainUser.username;
+    };
 
     systemd.user.services.print-scan-web = {
       description = "Print and scan web page";
@@ -98,6 +121,14 @@ in
             "--mail-address"
             config.services.printByMail.address
           ]
+          ++ lib.optionals (cfg.powerSwitch != null) [
+            "--ha-url"
+            "http://${toString config.networking.homeLan.homeAssistant}:8123"
+            "--ha-token-file"
+            config.sops.secrets."print-scan-web/ha-token".path
+            "--power-switch"
+            cfg.powerSwitch
+          ]
           ++ lib.optionals cfg.documents [
             "--soffice"
             "${pkgs.libreoffice}/bin/soffice"
@@ -123,7 +154,8 @@ in
         extraConfig = ''
           client_max_body_size 60m;
           proxy_request_buffering on;
-          proxy_read_timeout 300s;
+          # ?wait=1 scans wait for the socket, the scanner and OCR.
+          proxy_read_timeout 900s;
           gzip on;
           gzip_types text/html application/json;
         '';
