@@ -81,6 +81,15 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
   border: 1px solid var(--line); background: var(--field); color: var(--text); font-size: 12px; font-weight: 600;
 }
 
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--field); }
+.seg label { position: relative; }
+.seg label + label { border-left: 1px solid var(--line); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 6px; font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; transition: background .15s, color .15s; }
+.seg input:checked + span { background: var(--card); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+form.target { display: none; }
+form.target.on { display: block; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { position: relative; }
 .chip input { position: absolute; opacity: 0; pointer-events: none; }
@@ -209,37 +218,42 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       <div class="steps">
         <div class="step"><b>1</b>Papier in den Einzug legen</div>
         <div class="step"><b>2</b>Seite &amp; Richtung egal</div>
-        <div class="step"><b>3</b>Unten Ziel wählen</div>
+        <div class="step"><b>3</b>Ziel wählen &amp; los</div>
       </div>
     </div>
 
-    <form class="card" id="f-mail" novalidate>
-      <h2><span class="badge"><svg class="i"><use href="#mail"/></svg></span>Per Mail schicken</h2>
-      <p>Als durchsuchbares PDF, leere Seiten fliegen raus.</p>
-      <label class="field" for="to">An</label>
-      <input type="email" id="to" name="to" inputmode="email" autocomplete="email" placeholder="name@beispiel.de" required>
-      <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#mail"/></svg>Scannen &amp; senden</button></div>
-    </form>
-
-    <form class="card" id="f-pdf">
-      <h2><span class="badge"><svg class="i"><use href="#down"/></svg></span>Aufs Handy</h2>
-      <p>Als PDF herunterladen oder direkt teilen.</p>
-      <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#down"/></svg>Scannen &amp; laden</button></div>
-    </form>
-
-    <form class="card" id="f-copy">
-      <h2><span class="badge"><svg class="i"><use href="#copy"/></svg></span>Kopieren</h2>
-      <p>Scannt und druckt direkt auf dem Drucker.</p>
-      <div class="row">
-        <div><span class="stepper-label">Kopien</span>
-          <div class="stepper" data-for="c-copies"><button type="button" data-d="-1" aria-label="weniger">−</button><output id="c-copies">1</output><button type="button" data-d="1" aria-label="mehr">+</button></div>
-        </div>
-        <div class="grow"><span class="stepper-label">&nbsp;</span>
-          <label class="chip"><input type="checkbox" id="c-onesided"><span data-on="Einseitig drucken" data-off="Beidseitig drucken">Beidseitig drucken</span></label>
-        </div>
+    <div class="card">
+      <div class="seg" role="radiogroup" aria-label="Ziel">
+        <label><input type="radio" name="target" value="pdf"><span><svg class="i"><use href="#down"/></svg>Handy</span></label>
+        <label><input type="radio" name="target" value="mail"><span><svg class="i"><use href="#mail"/></svg>Mail</span></label>
+        <label><input type="radio" name="target" value="copy"><span><svg class="i"><use href="#copy"/></svg>Kopie</span></label>
       </div>
-      <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#copy"/></svg>Kopieren</button></div>
-    </form>
+
+      <form class="target" id="f-pdf" data-target="pdf">
+        <p>Als PDF aufs Handy: herunterladen oder direkt teilen.</p>
+        <button class="btn" type="submit"><svg class="i"><use href="#down"/></svg>Scannen &amp; laden</button>
+      </form>
+
+      <form class="target" id="f-mail" data-target="mail" novalidate>
+        <p>Als durchsuchbares PDF, leere Seiten fliegen raus.</p>
+        <label class="field" for="to">An</label>
+        <input type="email" id="to" name="to" inputmode="email" autocomplete="email" placeholder="name@beispiel.de" required>
+        <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#mail"/></svg>Scannen &amp; senden</button></div>
+      </form>
+
+      <form class="target" id="f-copy" data-target="copy">
+        <p>Scannt und druckt direkt auf dem Drucker.</p>
+        <div class="row" style="margin-top:0">
+          <div><span class="stepper-label">Kopien</span>
+            <div class="stepper" data-for="c-copies"><button type="button" data-d="-1" aria-label="weniger">−</button><output id="c-copies">1</output><button type="button" data-d="1" aria-label="mehr">+</button></div>
+          </div>
+          <div class="grow"><span class="stepper-label">&nbsp;</span>
+            <label class="chip"><input type="checkbox" id="c-onesided"><span data-on="Einseitig drucken" data-off="Beidseitig drucken">Beidseitig drucken</span></label>
+          </div>
+        </div>
+        <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#copy"/></svg>Kopieren</button></div>
+      </form>
+    </div>
 
     <div class="card" id="history" hidden>
       <h2><span class="badge"><svg class="i"><use href="#list"/></svg></span>Verlauf<button type="button" class="clear" id="h-clear">Leeren</button></h2>
@@ -326,6 +340,16 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     el.addEventListener("change", () => { store.set(id, el.checked ? "1" : "0"); sync(); });
   }
   $("#to").value = store.get("to") || "";
+
+  // Scan target: one selector, only the chosen form shows.
+  function setTarget(t) {
+    if (!document.querySelector(`form.target[data-target="${t}"]`)) t = "pdf";
+    for (const f of document.querySelectorAll("form.target")) f.classList.toggle("on", f.dataset.target === t);
+    document.querySelector(`.seg input[value="${t}"]`).checked = true;
+    store.set("target", t);
+  }
+  for (const r of document.querySelectorAll('.seg input')) r.addEventListener("change", () => setTarget(r.value));
+  setTarget(store.get("target") || "pdf");
 
   // The job sheet
   const sheet = $("#sheet");
