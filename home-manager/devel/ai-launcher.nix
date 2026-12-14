@@ -1,0 +1,126 @@
+# `ai`: start whichever agent harness has the most quota left, going by the
+# usage sensors in Home Assistant (Claude Usage, Codex Usage and the
+# agy-ha-bridge). Harnesses that are not installed on a host are skipped.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.programs.ai-launcher;
+
+  harnessModule =
+    { name, ... }:
+    {
+      options = {
+        command = lib.mkOption {
+          type = lib.types.nonEmptyListOf lib.types.str;
+          default = [ name ];
+          description = "Command (and leading arguments) that starts the harness.";
+        };
+        sensors = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          example = [
+            "sensor.codex_usage_codex_5h_used"
+            "sensor.codex_usage_codex_weekly_used"
+          ];
+          description = ''
+            Home Assistant entities holding the harness's usage in percent
+            (session and weekly windows). The highest one is its score.
+          '';
+        };
+        fixedScore = lib.mkOption {
+          type = lib.types.nullOr lib.types.number;
+          default = null;
+          description = ''
+            Score for a harness without sensors (lower wins). Null ranks it
+            behind every harness whose usage is known.
+          '';
+        };
+        order = lib.mkOption {
+          type = lib.types.int;
+          default = 50;
+          description = "Tie-breaker between equal scores (lower wins).";
+        };
+      };
+    };
+
+  configFile = (pkgs.formats.json { }).generate "ai-launcher.json" {
+    homeAssistant = { inherit (cfg.homeAssistant) serverFile tokenFile; };
+    harnesses = lib.sort (a: b: a.order < b.order) (
+      lib.mapAttrsToList (name: h: {
+        inherit name;
+        inherit (h)
+          command
+          sensors
+          fixedScore
+          order
+          ;
+      }) cfg.harnesses
+    );
+  };
+
+  package = pkgs.writeShellApplication {
+    name = "ai";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+      pkgs.util-linux
+    ];
+    text = ''
+      export AI_LAUNCHER_CONFIG="''${AI_LAUNCHER_CONFIG:-${configFile}}"
+      ${builtins.readFile ./scripts/ai-launcher.sh}
+    '';
+  };
+
+  secretPath =
+    name:
+    config.sops.secrets."home-assistant/${name}".path
+      or "${config.xdg.configHome}/sops-nix/secrets/home-assistant/${name}";
+in
+{
+  options.programs.ai-launcher = {
+    enable = lib.mkEnableOption "the usage-aware `ai` agent launcher" // {
+      default = true;
+    };
+
+    harnesses = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule harnessModule);
+      default = { };
+      description = "Agent harnesses `ai` chooses from.";
+    };
+
+    homeAssistant = {
+      serverFile = lib.mkOption {
+        type = lib.types.str;
+        default = secretPath "server";
+        description = "File holding the Home Assistant base URL.";
+      };
+      tokenFile = lib.mkOption {
+        type = lib.types.str;
+        default = secretPath "token";
+        description = "File holding a Home Assistant long-lived access token.";
+      };
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    programs.ai-launcher.harnesses = {
+      claude.order = 10;
+      claude-work.order = 20;
+      codex.order = 30;
+      agy.order = 40;
+      # Unmetered: it routes through the subscription pool, so it is the
+      # overflow once every metered harness is nearly exhausted.
+      opencode = {
+        order = 50;
+        fixedScore = lib.mkDefault 90;
+      };
+    };
+
+    home.packages = [ package ];
+  };
+}

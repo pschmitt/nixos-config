@@ -14,6 +14,7 @@ in
     ./ai-memory.nix
     ../../modules/home-manager/antigravity-hooks.nix
     ./ai.nix
+    ./ai-launcher.nix
     ./android.nix
     ./cloud.nix
     ./codexbar.nix
