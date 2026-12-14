@@ -46,9 +46,6 @@ in
         uid = 1000;
         gid = 1000;
       };
-      "calendar/ics-url/private" = config.sops.mkHostSecret { mode = "0400"; };
-      "calendar/ics-url/bergmann-schmitt" = config.sops.mkHostSecret { mode = "0400"; };
-      "calendar/ics-url/work" = config.sops.mkHostSecret { mode = "0400"; };
     };
     templates."n8n/runners/env" = {
       content = ''
@@ -56,22 +53,6 @@ in
       '';
       mode = "0400";
       restartUnits = [ "${config.virtualisation.oci-containers.backend}-n8n-runner.service" ];
-    };
-    # Workflow secrets (e.g. the "📅 Glance Calendar Feed" workflow's ICS
-    # feed URLs) referenced from node expressions via `{{ $env.VAR }}`
-    # instead of being embedded literally in node parameters -- n8n
-    # workflows on this instance sync to a *public* GitHub repo
-    # (pschmitt/n8n-workflows), so anything typed directly into a node
-    # parameter is effectively published. $env references are safe to
-    # export; the values behind them are not.
-    templates."n8n/workflow-secrets/env" = {
-      content = ''
-        CALENDAR_ICS_URL_PRIVATE=${config.sops.placeholder."calendar/ics-url/private"}
-        CALENDAR_ICS_URL_BERGMANN_SCHMITT=${config.sops.placeholder."calendar/ics-url/bergmann-schmitt"}
-        CALENDAR_ICS_URL_WORK=${config.sops.placeholder."calendar/ics-url/work"}
-      '';
-      mode = "0400";
-      restartUnits = [ "${config.virtualisation.oci-containers.backend}-n8n.service" ];
     };
   };
 
@@ -136,9 +117,6 @@ in
 
         N8N_USER_FOLDER = "/data";
       };
-      environmentFiles = [
-        config.sops.templates."n8n/workflow-secrets/env".path
-      ];
       volumes = [
         "${n8nDataDir}:/data:rw"
         "${n8nHomeDir}/n8n-files:/home/node/.n8n-files:rw"

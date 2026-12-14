@@ -22,7 +22,6 @@ in
     ../../services/forgejo.nix
     ../../services/gitea-mirror.nix
     ../../services/github-backup.nix
-    ../../services/glance.nix
     ../../services/harmonia.nix
     ../../services/http/home-assistant.nix
     ../../services/hermes.nix
