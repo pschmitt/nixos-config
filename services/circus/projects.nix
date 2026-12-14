@@ -75,7 +75,7 @@ in
     Gadgetbridge.jobsets.x86_64 = job "master" "devShells.x86_64-linux";
     homeassistant-ais-vessel-tracker.jobsets.x86_64 = packages;
     homeassistant-audiobookshelf.jobsets.x86_64 = packages;
-    homeassistant-bunq.jobsets.x86_64 = job "master" "packages.x86_64-linux";
+    homeassistant-bunq.jobsets.x86_64 = packages;
     homeassistant-claude-usage.jobsets.x86_64 = job "master" "packages.x86_64-linux";
     homeassistant-coinbase-wallet.jobsets.x86_64 = packages;
     homeassistant-counterparty-logos.jobsets.x86_64 = packages;
