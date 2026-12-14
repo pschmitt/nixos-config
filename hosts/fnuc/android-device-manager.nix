@@ -148,6 +148,13 @@ in
       recommendedProxySettings = true;
       extraConfig = ''
         include ${nginxSnippetDir}/*.conf;
+        # The proxy rejects requests without an allowed Origin, and browsers
+        # leave it out of same-origin GETs (the UI's GET /bookmarks)
+        set $adm_origin $http_origin;
+        if ($adm_origin = "") {
+          set $adm_origin "https://$host";
+        }
+        proxy_set_header Origin $adm_origin;
         # Shells, logcat and screen mirroring are long-lived
         proxy_read_timeout 1h;
         proxy_send_timeout 1h;

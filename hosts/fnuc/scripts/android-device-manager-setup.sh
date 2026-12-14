@@ -57,6 +57,8 @@ setup_web() {
   rm -rf "${ADM_WEB_ROOT}.new"
   mkdir -p "${ADM_WEB_ROOT}.new"
   docker cp "${CONTAINER_ID}:/." "${ADM_WEB_ROOT}.new"
+  # Docker's own scaffolding of every container, not part of the image
+  rm -rf "${ADM_WEB_ROOT}.new/"{.dockerenv,dev,etc,proc,sys}
   echo "$ADM_VERSION" > "${ADM_WEB_ROOT}.new/.adm-version"
   chmod -R a+rX "${ADM_WEB_ROOT}.new"
 
