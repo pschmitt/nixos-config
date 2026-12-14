@@ -66,7 +66,9 @@ h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted
 .tabs[data-tab=print] .glider { transform: translateX(100%); }
 svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.panel { display: none; animation: rise .2s ease both; }
+.panel { display: none; animation: fade .2s ease both; }
+/* No transform here: it would pin the phone action button to the panel. */
+@keyframes fade { from { opacity: 0 } }
 .panel.on { display: block; }
 @keyframes rise { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
 
@@ -109,12 +111,6 @@ div.opt { cursor: default; }
 .sw:checked::after { transform: translateX(18px); }
 .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .scanhead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.step { text-align: center; font-size: 12.5px; color: var(--muted); padding: 4px 2px 0; }
-.step b {
-  display: grid; place-items: center; width: 24px; height: 24px; margin: 0 auto 5px; border-radius: 50%;
-  border: 1px solid var(--line); background: var(--field); color: var(--text); font-size: 12px; font-weight: 600;
-}
 
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--field); }
 .seg label { position: relative; }
@@ -206,6 +202,14 @@ form .btn[type=submit]:not(.small) svg.i { width: 20px; height: 20px; }
 .queue li .r { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .empty { color: var(--muted); font-size: 14px; }
 
+/* Phones: the tab's main button stays at the bottom of the screen. */
+@media (max-width: 999px) {
+  body { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+  form.target.on .btn[type=submit], #b-print { position: fixed; z-index: 14; left: 50%; transform: translateX(-50%); margin: 0;
+    bottom: calc(env(safe-area-inset-bottom) + 12px); width: min(528px, calc(100% - 24px)); box-shadow: 0 8px 24px rgba(16,24,40,.28); }
+  #b-print:disabled { opacity: 1; background: color-mix(in srgb, var(--accent) 40%, var(--field)); }
+  #dock { bottom: calc(env(safe-area-inset-bottom) + 84px) !important; }
+}
 #dock { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 8px);
   width: min(528px, calc(100% - 24px)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 #dock > * { pointer-events: auto; }
@@ -264,12 +268,16 @@ form .btn[type=submit]:not(.small) svg.i { width: 20px; height: 20px; }
 .pw:disabled { opacity: .5; }
 .btn.ghost { background: none; color: var(--text); border: 1px solid var(--line); }
 .queue li button { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 4px; }
-#console { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden;
-  box-shadow: 0 6px 24px rgba(16,24,40,.16); }
-@media (min-width: 1000px) { #dock { width: min(1124px, calc(100% - 56px)); } }
-#console summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--muted); user-select: none; }
-#console summary span { margin-left: 6px; font-size: 11px; color: var(--accent-ink); background: var(--accent); border-radius: 9px; padding: 1px 7px; }
-#log { margin: 0; padding: 10px 14px; max-height: 40vh; overflow: auto; background: #111418; color: #c9d1d9;
+.hb .cnt { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; color: var(--accent-ink); background: var(--accent); }
+#logdlg { width: min(900px, 94vw); max-height: 80vh; padding: 0; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.35); overflow: hidden; }
+#logdlg[open] { display: flex; flex-direction: column; animation: pop .15s ease both; }
+#logdlg::backdrop { background: rgba(10,12,16,.55); }
+#logdlg .vh { display: flex; align-items: center; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--line); }
+#logdlg .vh b { flex: 1; font-size: 15px; }
+#logdlg .x { border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px 8px; }
+#log { margin: 0; padding: 12px 16px; min-height: 30vh; flex: 1; overflow: auto; background: #111418; color: #c9d1d9;
   font: 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 #log .t { color: #6e7681; } #log .warn { color: #e3b341; } #log .error { color: #ff7b72; }
 .status.right { margin-left: auto; }
@@ -328,6 +336,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12.5 15H17"/></symbol>
   <symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
   <symbol id="server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
   <symbol id="gear" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
@@ -341,6 +350,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <header>
     <h1>Drucken &amp; Scannen<small>Brother-Drucker · ScanSnap</small></h1>
     <div class="hbtns">
+    <button type="button" class="hb" id="logbtn" title="Protokoll"><svg class="i"><use href="#term"/></svg><span class="cnt" id="log-new" hidden></span></button>
     <button type="button" class="hb" id="notify" title="Benachrichtigen, wenn ein Scan oder Druck fertig ist" aria-pressed="false"><svg class="i"><use href="#bell"/></svg></button>
     <button type="button" class="pw" hidden title="Steckdose von Drucker &amp; Scanner"><svg class="i"><use href="#power"/></svg><span class="pwl">Strom</span></button>
     </div>
@@ -395,12 +405,6 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
           <label><input type="radio" name="dpi" value="600"><span>600</span></label>
         </div>
       </details>
-      <div class="steps">
-        <div class="step"><b>1</b>Papier in den Einzug legen</div>
-        <div class="step"><b>2</b>Seite &amp; Richtung egal</div>
-        <div class="step"><b>3</b>Ziel wählen &amp; los</div>
-      </div>
-
       <form class="target" id="f-pdf" data-target="pdf">
         <button class="btn" type="submit"><svg class="i"><use href="#down"/></svg>Scannen</button>
       </form>
@@ -512,7 +516,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <div id="v-imgbox" hidden><img id="v-img" alt=""></div>
 </dialog>
 
-<!-- Bottom dock: the message above the Protokoll bar, whatever its height. -->
+<!-- Bottom dock for messages (above the action button on phones). -->
 <div id="dock">
 <div id="sheet" role="status" aria-live="polite">
   <div class="ico"><svg class="i spin" id="sh-i"><use href="#load"/></svg></div>
@@ -522,11 +526,12 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <button class="x" id="sh-x" aria-label="Schließen">×</button>
   <div class="life"><i></i></div>
 </div>
-<details id="console">
-<summary>Protokoll <span id="log-new" hidden></span></summary>
-<pre id="log" aria-live="off"></pre>
-</details>
 </div>
+
+<dialog id="logdlg" aria-label="Protokoll">
+  <div class="vh"><b>Protokoll</b><button type="button" class="x" id="log-x" aria-label="Schließen">✕</button></div>
+  <pre id="log" aria-live="off"></pre>
+</dialog>
 
 <script>
 (() => {
@@ -1065,7 +1070,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 
   // Console: what the server did, newest at the bottom.
   let logLast = 0, logUnseen = 0, logBusy = false;
-  const logEl = $("#log"), con = $("#console");
+  const logEl = $("#log"), con = $("#logdlg");
   async function pollLog() {
     if (logBusy) return; logBusy = true;
     try {
@@ -1076,15 +1081,17 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
         logEl.insertAdjacentHTML("beforeend", r.entries.map((e) =>
           `<div class="${e.level}"><span class="t">${new Date(e.t * 1000).toLocaleTimeString("de-DE")}</span> ${esc(e.msg)}</div>`).join(""));
         while (logEl.childElementCount > 300) logEl.firstElementChild.remove();
-        if (logLast && !con.open) { logUnseen += r.entries.length; $("#log-new").textContent = logUnseen; $("#log-new").hidden = false; }
+        if (logLast && !con.open) { logUnseen += r.entries.length; $("#log-new").textContent = logUnseen > 99 ? "99+" : logUnseen; $("#log-new").hidden = false; }
         if (atBottom || !logLast) logEl.scrollTop = logEl.scrollHeight;
       }
       logLast = r.last;
     } catch {} finally { logBusy = false; }
   }
-  con.addEventListener("toggle", () => {
-    if (con.open) { logUnseen = 0; $("#log-new").hidden = true; logEl.scrollTop = logEl.scrollHeight; }
+  $("#logbtn").addEventListener("click", () => {
+    con.showModal(); logUnseen = 0; $("#log-new").hidden = true; logEl.scrollTop = logEl.scrollHeight;
   });
+  $("#log-x").addEventListener("click", () => con.close());
+  con.addEventListener("click", (e) => { if (e.target === con) con.close(); });
 
   renderHist(); refresh(); pollLog();
   setInterval(() => { if (!document.hidden) { refresh(); pollLog(); } }, 4000);
