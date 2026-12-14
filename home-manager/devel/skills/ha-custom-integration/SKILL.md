@@ -1,6 +1,6 @@
 ---
 name: ha-custom-integration
-description: Use when creating, publishing, updating or documenting a Home Assistant custom integration repository, including HACS/Marketplace setup, branding, README badges, catalog submission and release checks.
+description: Use when creating, publishing, updating or documenting a Home Assistant custom integration repository, including HACS/Marketplace setup, branding, README badges, catalog submission, release checks, its Nix flake and Circus project, and updating its submodule in the HA configuration after a push.
 ---
 
 # Home Assistant custom integration
@@ -35,6 +35,35 @@ integration repository or its screenshots.
    repository and follow its symlink/deploy conventions. Edit the authored
    source, not a symlinked installation. Do not treat a submodule checkout as
    the canonical GitHub release.
+6. Package it for Nix and build it in Circus (next section).
+
+## Nix flake and Circus
+
+Every integration ships a flake, so NixOS users can install it and Circus
+builds it. Copy the template in [references/nix-flake.md](references/nix-flake.md):
+
+- `nix/package.nix` builds the component with nixpkgs'
+  `buildHomeAssistantComponent`; map each manifest requirement to
+  `home-assistant.python3Packages.<name>`, or the build's manifest check fails.
+- `flake.nix` exposes `packages.<system>.{<domain>,default}` and an
+  `overlays.default` that adds `pkgs.home-assistant-custom-components.<domain>`.
+  In a project with its own flake (a daemon or CLI), add those two to the
+  existing outputs instead and keep the project's `default`.
+- Add `.github/logo.png` (or `.svg`), a relative symlink to the brand icon: the
+  circus-extras dashboard looks there. Draw a simple original SVG when the
+  repository has no icon, and use it for the brand icon too.
+- Add a "Nix" section to the README and `/result` to `.gitignore`.
+- Lock and build on an `rworker`, never locally: `nix flake lock`, then
+  `nix build .#default` and the overlay
+  (`pkgs.home-assistant-custom-components.<domain>`).
+- Add the repository to nixos-config `services/circus/projects.nix`
+  (`<repo>.jobsets.x86_64 = packages;`, `repository = ...` when the GitHub name
+  differs, `job "<branch>" ...` when the default branch is not `main`). First
+  check that nixos-config-private's `services/circus-private-projects.nix`
+  does not declare it too: a second definition breaks rofl-15's evaluation.
+  Then deploy rofl-15 (`deploy` skill).
+- Build the branch the HA configuration actually tracks: a fork can have a
+  stale default branch (homeassistant-bunq: `master` on GitHub, work on `main`).
 
 ## Install badge and catalog
 
@@ -92,3 +121,12 @@ before acceptance.
   the release.
 - If this integration needs a HA instance restart, coordinate it separately
   from the repository documentation change.
+
+## After every push: update the HA submodule
+
+Whenever you push to an integration that the HA configuration repository
+carries as a submodule, update that submodule in the HA repository and commit
+the bump in the same task, without asking. Follow its `docs/integrations.md`
+("Updating submodules"): fast-forward only, skip submodules with another
+agent's uncommitted work, and run git on the HA host rather than over SSHFS
+when the update adds symlinks.
