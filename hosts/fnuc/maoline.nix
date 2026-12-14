@@ -30,6 +30,12 @@ in
       proxyPass = "http://127.0.0.1:${toString port}";
       recommendedProxySettings = true;
     };
+    # OCI's push URL carries maoline's push token: keep it out of the log.
+    locations."/push/" = {
+      proxyPass = "http://127.0.0.1:${toString port}";
+      recommendedProxySettings = true;
+      extraConfig = "access_log off;";
+    };
   };
 
   home-manager.users.${config.mainUser.username} =
@@ -114,6 +120,9 @@ in
               min_severity = "warning";
             }
           ];
+          # OCI Notifications post to /push/oci/<token> (tofu/maoline-push.tf
+          # in the private repo): poll the OCI source at once.
+          push.token_file = config.sops.secrets."maoline/push-token".path;
           rule = [
             {
               name = "suspected compromise: hold the LUKS unlock";
@@ -154,6 +163,10 @@ in
           sopsFile = config.host.sopsFile;
         };
         "maoline/oidc-client-secret" = {
+          mode = "0600";
+          sopsFile = config.host.sopsFile;
+        };
+        "maoline/push-token" = {
           mode = "0600";
           sopsFile = config.host.sopsFile;
         };

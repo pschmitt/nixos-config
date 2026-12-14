@@ -9,19 +9,24 @@ let
   # fnuc's vhost answers to its mesh names too, all on one certificate.
   upstreamName = "mao.fnuc.${config.domains.netbird}";
 
-  vhost = {
-    locations."/" = {
-      proxyPass = "https://maoline_mesh";
-      recommendedProxySettings = false;
-      extraConfig = ''
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_ssl_server_name on;
-        proxy_ssl_name ${upstreamName};
-        proxy_connect_timeout 3s;
-      '';
+  location = {
+    proxyPass = "https://maoline_mesh";
+    recommendedProxySettings = false;
+    extraConfig = ''
+      proxy_set_header Host $host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto https;
+      proxy_ssl_server_name on;
+      proxy_ssl_name ${upstreamName};
+      proxy_connect_timeout 3s;
+    '';
+  };
+  vhost.locations = {
+    "/" = location;
+    # OCI's push URL carries maoline's push token: keep it out of the log.
+    "/push/" = location // {
+      extraConfig = location.extraConfig + "access_log off;\n";
     };
   };
 in
