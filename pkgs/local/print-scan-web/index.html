@@ -225,7 +225,9 @@ form .btn[type=submit]:not(.small) svg.i { width: 20px; height: 20px; }
 #sheet.ticking:hover .life i, #sheet.ticking:focus-within .life i, #sheet.ticking.held .life i { animation-play-state: paused; }
 @keyframes life { from { transform: scaleX(1) } to { transform: scaleX(0) } }
 @keyframes sheetin { from { transform: translateY(16px); opacity: 0 } }
-#sheet.show { display: flex; animation: sheetin .25s ease both; }
+#sheet.show { display: flex; animation: sheetin .25s ease both; touch-action: pan-y; }
+#sheet.drag { animation: none; transition: none; user-select: none; }
+#sheet.snap { transition: transform .2s ease, opacity .2s ease; }
 #sheet .ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 9px; color: var(--accent-ink); background: var(--accent); }
 #sheet.done .ico { background: var(--ok); color: #fff; } #sheet.failed .ico { background: var(--bad); color: #fff; }
 #sheet .txt { flex: 1; min-width: 0; }
@@ -348,7 +350,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 </svg>
 <main>
   <header>
-    <h1>Drucken &amp; Scannen<small>Brother-Drucker · ScanSnap</small></h1>
+    <h1>Drucken &amp; Scannen</h1>
     <div class="hbtns">
     <button type="button" class="hb" id="logbtn" title="Protokoll"><svg class="i"><use href="#term"/></svg><span class="cnt" id="log-new" hidden></span></button>
     <button type="button" class="hb" id="notify" title="Benachrichtigen, wenn ein Scan oder Druck fertig ist" aria-pressed="false"><svg class="i"><use href="#bell"/></svg></button>
@@ -591,7 +593,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   const sheet = $("#sheet");
   let watching = null;
   function sheetShow(state, title, stage, progress, keep) {
-    sheet.classList.remove("ticking");
+    sheet.style.transform = sheet.style.opacity = "";
     sheet.className = "show " + state + (progress != null ? " determinate" : "");
     $("#sh-t").textContent = title; $("#sh-s").textContent = stage || "";
     $("#sh-b").style.width = progress != null ? Math.round(progress * 100) + "%" : "";
@@ -615,6 +617,40 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   const sheetHide = () => { sheet.classList.remove("show", "ticking"); sheetClosedFor = watching; };
   sheet.querySelector(".life i").addEventListener("animationend", sheetHide);
   sheet.addEventListener("pointerdown", () => sheet.classList.add("held"));
+  // Swipe sideways (or down) to dismiss.
+  let drag = null;
+  sheet.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+  });
+  sheet.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = Math.max(0, e.clientY - drag.y);
+    if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+    if (!drag.moved) { drag.moved = true; sheet.setPointerCapture(e.pointerId); sheet.classList.add("drag"); sheet.classList.remove("snap"); }
+    const down = dy > Math.abs(dx);
+    drag.dx = down ? 0 : dx; drag.dy = down ? dy : 0;
+    sheet.style.transform = `translate(${drag.dx}px, ${drag.dy}px)`;
+    sheet.style.opacity = String(1 - Math.min(1, Math.max(Math.abs(drag.dx) / sheet.offsetWidth, drag.dy / 120)) * .8);
+  });
+  const dragEnd = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if (!d.moved) return;
+    sheet.classList.remove("drag", "held"); sheet.classList.add("snap");
+    const gone = Math.abs(d.dx) > sheet.offsetWidth * .3 || d.dy > 50;
+    if (gone) {
+      sheet.style.transform = d.dy ? "translate(0, 120%)" : `translate(${Math.sign(d.dx) * 120}%, 0)`;
+      sheet.style.opacity = "0";
+      setTimeout(() => { sheetHide(); sheet.classList.remove("snap"); sheet.style.transform = sheet.style.opacity = ""; }, 200);
+    } else { sheet.style.transform = sheet.style.opacity = ""; }
+    // The click that ends a swipe must not press a button in the message.
+    const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    sheet.addEventListener("click", eat, { capture: true, once: true });
+    setTimeout(() => sheet.removeEventListener("click", eat, { capture: true }), 60);
+  };
+  sheet.addEventListener("pointerup", dragEnd);
+  sheet.addEventListener("pointercancel", dragEnd);
   for (const ev of ["pointerup", "pointercancel", "pointerleave"]) sheet.addEventListener(ev, () => sheet.classList.remove("held"));
   $("#sh-x").onclick = sheetHide;
 
