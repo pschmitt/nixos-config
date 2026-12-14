@@ -48,6 +48,7 @@ let
     };
 
   configFile = (pkgs.formats.json { }).generate "ai-launcher.json" {
+    inherit (cfg) default;
     homeAssistant = { inherit (cfg.homeAssistant) serverFile tokenFile; };
     harnesses = lib.sort (a: b: a.order < b.order) (
       lib.mapAttrsToList (name: h: {
@@ -91,6 +92,12 @@ in
       type = lib.types.attrsOf (lib.types.submodule harnessModule);
       default = { };
       description = "Agent harnesses `ai` chooses from.";
+    };
+
+    default = lib.mkOption {
+      type = lib.types.str;
+      default = "claude";
+      description = "Harness to start when Home Assistant cannot be reached.";
     };
 
     homeAssistant = {

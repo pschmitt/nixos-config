@@ -150,6 +150,11 @@ main() {
     states='{}'
   else
     states="$(ha_states)" || return 1
+    # Without usage data the ranking means nothing: take the default harness.
+    if [[ "$states" == "{}" && -z "${status:-}" ]]
+    then
+      use="$(jq -r '.default // empty' "$AI_LAUNCHER_CONFIG")"
+    fi
   fi
   rows="$(ranking "$states")" || return 1
 
