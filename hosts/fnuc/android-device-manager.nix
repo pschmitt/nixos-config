@@ -26,8 +26,8 @@ let
 
   stateDir = "/var/lib/android-device-manager";
   webRoot = "${stateDir}/web";
-  # nginx includes every *.conf in its proxy/ and ui/ (a glob, so a missing
-  # file is no error)
+  # nginx includes every *.conf in its proxy/ (a glob, so a missing file is
+  # no error) and serves preset.js
   nginxSnippetDir = "${stateDir}/nginx";
   tokenEnvFile = "${stateDir}/token.env";
   # uid of distroless' nonroot user, which the proxy image runs as
@@ -138,37 +138,48 @@ in
     };
 
     root = webRoot;
-    locations."/".extraConfig = ''
-      try_files $uri $uri/ /index.html;
-      # Presets the UI's proxy URL and token and connects to the adb server
-      # (see the setup script)
-      include ${nginxSnippetDir}/ui/*.conf;
-      # Always fetch the page anew: a cached copy lacks that script
-      etag off;
-      if_modified_since off;
-      expires -1;
-    '';
-
-    # The proxy's endpoints, on the UI's own origin: use the page's own URL
-    # (wss://adm.fnuc.…) as the UI's "Proxy URL".
-    locations."~ ^/(connect|adb-server|bookmarks)$" = {
-      proxyPass = "http://127.0.0.1:${toString proxyPort}";
-      proxyWebsockets = true;
-      recommendedProxySettings = true;
-      extraConfig = ''
-        include ${nginxSnippetDir}/proxy/*.conf;
-        # The proxy rejects requests without an allowed Origin, and browsers
-        # leave it out of same-origin GETs (the UI's GET /bookmarks)
-        set $adm_origin $http_origin;
-        if ($adm_origin = "") {
-          set $adm_origin "https://$host";
-        }
-        proxy_set_header Origin $adm_origin;
-        # Shells, logcat and screen mirroring are long-lived
-        proxy_read_timeout 1h;
-        proxy_send_timeout 1h;
-        proxy_buffering off;
+    locations = {
+      "/".extraConfig = ''
+        try_files $uri $uri/ /index.html;
+        # Presets the UI's proxy URL and token and connects to the adb server
+        # (see the setup script). A plain script runs before the app's module.
+        sub_filter '<script type="module"' '<script src="/adm-preset.js"></script><script type="module"';
+        sub_filter_once on;
+        # Always fetch the page anew: a cached copy may lack that script
+        etag off;
+        if_modified_since off;
+        expires -1;
       '';
+
+      "= /adm-preset.js".extraConfig = ''
+        alias ${nginxSnippetDir}/preset.js;
+        default_type application/javascript;
+        etag off;
+        if_modified_since off;
+        expires -1;
+      '';
+
+      # The proxy's endpoints, on the UI's own origin: use the page's own URL
+      # (wss://adm.fnuc.…) as the UI's "Proxy URL".
+      "~ ^/(connect|adb-server|bookmarks)$" = {
+        proxyPass = "http://127.0.0.1:${toString proxyPort}";
+        proxyWebsockets = true;
+        recommendedProxySettings = true;
+        extraConfig = ''
+          include ${nginxSnippetDir}/proxy/*.conf;
+          # The proxy rejects requests without an allowed Origin, and browsers
+          # leave it out of same-origin GETs (the UI's GET /bookmarks)
+          set $adm_origin $http_origin;
+          if ($adm_origin = "") {
+            set $adm_origin "https://$host";
+          }
+          proxy_set_header Origin $adm_origin;
+          # Shells, logcat and screen mirroring are long-lived
+          proxy_read_timeout 1h;
+          proxy_send_timeout 1h;
+          proxy_buffering off;
+        '';
+      };
     };
   };
 

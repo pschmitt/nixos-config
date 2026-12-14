@@ -1,6 +1,6 @@
 # Prepare Android Device Manager: the proxy's shared token (created once), the
-# nginx snippets that add it to proxied requests and preset it (and the proxy
-# URL) in the UI, and the static web UI
+# nginx snippet that adds it to proxied requests, the script that presets it
+# (and the proxy URL) in the UI, and the static web UI
 # copied out of upstream's data-only image whenever ADM_VERSION changes.
 #
 # Environment: ADM_VERSION, ADM_WEB_IMAGE, ADM_WEB_ROOT, ADM_TOKEN_ENV_FILE,
@@ -32,29 +32,49 @@ setup_token() {
     "proxy_set_header Authorization \"Bearer ${token}\";"
 
   # The UI keeps its proxy URL and token in localStorage ("adm.proxy").
-  # No single quotes in the script: it goes into a single-quoted nginx string.
-  # Point it at this site and give it the token: only who passed the SSO
-  # gate gets this page. The token must be right in the UI, too: the proxy
-  # has to echo the token subprotocol the browser offers, or the browser
-  # drops the connection.
-  local js
-  js='(function(){try{var k="adm.proxy",c=JSON.parse(localStorage.getItem(k)||"{}");'
-  js+='if(!c.proxyUrl||c.proxyUrl.indexOf("localhost")>=0){c.proxyUrl="wss://"+location.host}'
-  js+="c.token=\"${token}\";localStorage.setItem(k,JSON.stringify(c))}catch(e){}})();"
-  # Connect to fnuc's adb server right away: click the UI's "Connect to
-  # server" button once it has rendered (the UI has no option for this)
-  js+='(function(){var t=setInterval(function(){var b=[].find.call(document.querySelectorAll("button"),'
-  js+='function(x){return x.textContent.trim()=="Connect to server"});'
-  js+='if(b){clearInterval(t);b.click()}},250);setTimeout(function(){clearInterval(t)},15000)})();'
-  write_snippet ui/settings.conf \
-    "sub_filter '</head>' '<script>${js}</script></head>';" \
-    "sub_filter_once on;"
+  # nginx serves this script as /adm-preset.js and adds it to the page (a
+  # file, not an inline script: the page's CSP only allows scripts of its
+  # own origin). It points the UI at this site and gives it the token: only
+  # who passed the SSO gate gets it. The token must be right in the UI, too:
+  # the proxy has to echo the token subprotocol the browser offers, or the
+  # browser drops the connection.
+  # Then it connects to fnuc's adb server right away by clicking the UI's
+  # "Connect to server" button once it has rendered (the UI has no option
+  # for this).
+  write_snippet preset.js <<EOF
+(function () {
+  try {
+    var key = "adm.proxy";
+    var cfg = JSON.parse(localStorage.getItem(key) || "{}");
+    if (!cfg.proxyUrl || cfg.proxyUrl.indexOf("localhost") >= 0) {
+      cfg.proxyUrl = "wss://" + location.host;
+    }
+    cfg.token = "${token}";
+    localStorage.setItem(key, JSON.stringify(cfg));
+  } catch (e) {
+    console.error("adm-preset:", e);
+  }
 
-  # Left by an earlier version of this script
-  rm -f "${ADM_NGINX_SNIPPET_DIR}/auth.conf"
+  var timer = setInterval(function () {
+    var button = Array.prototype.find.call(
+      document.querySelectorAll("button"),
+      function (b) { return b.textContent.trim() === "Connect to server"; }
+    );
+    if (button) {
+      clearInterval(timer);
+      button.click();
+    }
+  }, 250);
+  setTimeout(function () { clearInterval(timer); }, 15000);
+})();
+EOF
+
+  # Left by earlier versions of this script
+  rm -rf "${ADM_NGINX_SNIPPET_DIR}/auth.conf" "${ADM_NGINX_SNIPPET_DIR}/ui"
 }
 
-# write_snippet RELPATH LINE...: an nginx snippet only nginx can read
+# write_snippet RELPATH [LINE...]: a file only nginx can read, with the
+# given lines, or stdin when there are none
 write_snippet() {
   local snippet="${ADM_NGINX_SNIPPET_DIR}/$1"
   shift
@@ -62,7 +82,12 @@ write_snippet() {
     "$ADM_NGINX_SNIPPET_DIR" "$(dirname "$snippet")"
   (
     umask 027
-    printf '%s\n' "$@" > "${snippet}.new"
+    if [[ $# -gt 0 ]]
+    then
+      printf '%s\n' "$@" > "${snippet}.new"
+    else
+      cat > "${snippet}.new"
+    fi
   )
   chgrp "$ADM_NGINX_GROUP" "${snippet}.new"
   mv "${snippet}.new" "$snippet"
