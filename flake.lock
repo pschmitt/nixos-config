@@ -1668,11 +1668,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797288234,
-        "narHash": "sha256-Jn+x4+ne7Wfd5F9z2yWiILSPtkn1FBgJsiYnyqEctZw=",
+        "lastModified": 1797288520,
+        "narHash": "sha256-vj2U97m7wSJXYrQsZ/OMx5Ejb+4xQzbqveUWDOC49tQ=",
         "owner": "pschmitt",
         "repo": "maoline",
-        "rev": "f4a13afa44e92f88a8c6303a92e838af1a3a46f2",
+        "rev": "f58b200aa53bac69eb74c382fbbba23a56aa3eff",
         "type": "github"
       },
       "original": {
