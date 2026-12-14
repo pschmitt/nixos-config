@@ -100,16 +100,18 @@ decide() {
     def c($k): $colors[$k] // "";
     def rep($n; $s): [range([$n, 0] | max)] | map($s) | join("");
     def rpad($n): . + rep($n - length; " ");
+    # Cells 1-5 green, 6-8 yellow, 9-10 red, so a fuller bar shifts color.
+    def level($p): if $p >= 80 then "red" elif $p >= 50 then "yellow" else "green" end;
     def bar($v):
       if $v == null then
         c("dim") + rep(10; "─") + "    ?" + c("reset")
       else
         ($v | round) as $p
         | ([(($p * 10 + 50) / 100 | floor), 10] | min) as $f
-        | (if $p >= 80 then c("red") elif $p >= 50 then c("yellow") else c("green") end)
-          # Line glyphs, not blocks: full-height blocks merge across rows.
-          + rep($f; "━") + c("reset") + c("dim") + rep(10 - $f; "─") + c("reset")
-          + " " + ("   " + ($p | tostring))[-3:] + "%"
+        # Line glyphs, not blocks: full-height blocks merge across rows.
+        | ([range($f) | c(level(. * 10 + 5)) + "━"] | join(""))
+          + c("reset") + c("dim") + rep(10 - $f; "─") + c("reset")
+          + " " + c(level($p)) + ("   " + ($p | tostring))[-3:] + "%" + c("reset")
       end;
     def usage:
       if .source == "fixed" then c("dim") + "fallback" + c("reset")
