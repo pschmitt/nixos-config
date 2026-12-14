@@ -32,6 +32,7 @@ setup_token() {
     "proxy_set_header Authorization \"Bearer ${token}\";"
 
   # The UI keeps its proxy URL and token in localStorage ("adm.proxy").
+  # No single quotes in the script: it goes into a single-quoted nginx string.
   # Point it at this site and give it the token: only who passed the SSO
   # gate gets this page. The token must be right in the UI, too: the proxy
   # has to echo the token subprotocol the browser offers, or the browser
@@ -40,6 +41,11 @@ setup_token() {
   js='(function(){try{var k="adm.proxy",c=JSON.parse(localStorage.getItem(k)||"{}");'
   js+='if(!c.proxyUrl||c.proxyUrl.indexOf("localhost")>=0){c.proxyUrl="wss://"+location.host}'
   js+="c.token=\"${token}\";localStorage.setItem(k,JSON.stringify(c))}catch(e){}})();"
+  # Connect to fnuc's adb server right away: click the UI's "Connect to
+  # server" button once it has rendered (the UI has no option for this)
+  js+='(function(){var t=setInterval(function(){var b=[].find.call(document.querySelectorAll("button"),'
+  js+='function(x){return x.textContent.trim()=="Connect to server"});'
+  js+='if(b){clearInterval(t);b.click()}},250);setTimeout(function(){clearInterval(t)},15000)})();'
   write_snippet ui/settings.conf \
     "sub_filter '</head>' '<script>${js}</script></head>';" \
     "sub_filter_once on;"

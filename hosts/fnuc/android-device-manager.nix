@@ -140,8 +140,13 @@ in
     root = webRoot;
     locations."/".extraConfig = ''
       try_files $uri $uri/ /index.html;
-      # Presets the UI's proxy URL and token (see the setup script)
+      # Presets the UI's proxy URL and token and connects to the adb server
+      # (see the setup script)
       include ${nginxSnippetDir}/ui/*.conf;
+      # Always fetch the page anew: a cached copy lacks that script
+      etag off;
+      if_modified_since off;
+      expires -1;
     '';
 
     # The proxy's endpoints, on the UI's own origin: use the page's own URL
