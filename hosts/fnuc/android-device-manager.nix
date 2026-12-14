@@ -8,9 +8,9 @@
 #   adb-proxy.nix runs on 127.0.0.1:5037), so the UI sees the same devices
 #   as everything else on fnuc and there is no second adb server.
 # - The SSO gate (Kanidm via oauth2-proxy) is the access control. The proxy
-#   also requires a shared token: it is generated on fnuc on first start and
-#   nginx adds it to every request, so nobody has to type it into the UI (any
-#   value in the UI's "Auth token" field works).
+#   also requires a shared token: it is generated on fnuc on first start, and
+#   nginx adds it to proxied requests and presets it, along with the proxy
+#   URL, in the UI, so nothing has to be typed into the UI's Proxy section.
 {
   config,
   lib,
@@ -26,7 +26,8 @@ let
 
   stateDir = "/var/lib/android-device-manager";
   webRoot = "${stateDir}/web";
-  # nginx includes every *.conf in here (a glob, so a missing file is no error)
+  # nginx includes every *.conf in its proxy/ and ui/ (a glob, so a missing
+  # file is no error)
   nginxSnippetDir = "${stateDir}/nginx";
   tokenEnvFile = "${stateDir}/token.env";
   # uid of distroless' nonroot user, which the proxy image runs as
@@ -45,6 +46,7 @@ let
       config.virtualisation.docker.package
       pkgs.coreutils
       pkgs.openssl
+      pkgs.systemd
     ];
     runtimeEnv = {
       ADM_VERSION = version;
@@ -138,6 +140,8 @@ in
     root = webRoot;
     locations."/".extraConfig = ''
       try_files $uri $uri/ /index.html;
+      # Presets the UI's proxy URL and token (see the setup script)
+      include ${nginxSnippetDir}/ui/*.conf;
     '';
 
     # The proxy's endpoints, on the UI's own origin: use the page's own URL
@@ -147,7 +151,7 @@ in
       proxyWebsockets = true;
       recommendedProxySettings = true;
       extraConfig = ''
-        include ${nginxSnippetDir}/*.conf;
+        include ${nginxSnippetDir}/proxy/*.conf;
         # The proxy rejects requests without an allowed Origin, and browsers
         # leave it out of same-origin GETs (the UI's GET /bookmarks)
         set $adm_origin $http_origin;
