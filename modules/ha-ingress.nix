@@ -9,7 +9,7 @@ let
   failover = cfg.dnsFailover;
 
   failoverScript = pkgs.writeShellApplication {
-    name = "ha-ingress-dns-failover";
+    name = "lb-dns-failover";
     runtimeInputs = [
       pkgs.curl
       pkgs.dig
@@ -17,10 +17,10 @@ let
       pkgs.gnugrep
       pkgs.jq
     ];
-    text = builtins.readFile ./scripts/ha-ingress-dns-failover.sh;
+    text = builtins.readFile ./scripts/lb-dns-failover.sh;
   };
 
-  stateDirectory = "ha-ingress-dns-failover";
+  stateDirectory = "lb-dns-failover";
 in
 {
   options.services.ha-ingress = {
@@ -113,8 +113,8 @@ in
     }
 
     (lib.mkIf failover.enable {
-      systemd.services.ha-ingress-dns-failover = {
-        description = "Move ha-ingress DNS records to this host while the load balancer is down";
+      systemd.services.lb-dns-failover = {
+        description = "Move the load balancer's DNS records to this host while it is down";
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
         environment = {
@@ -140,7 +140,7 @@ in
         };
       };
 
-      systemd.timers.ha-ingress-dns-failover = {
+      systemd.timers.lb-dns-failover = {
         wantedBy = [ "timers.target" ];
         timerConfig = {
           OnBootSec = "1min";
@@ -149,10 +149,10 @@ in
         };
       };
 
-      services.monit.checks.ha-ingress-dns-failover = {
+      services.monit.checks.lb-dns-failover = {
         type = "program";
         path = toString (
-          pkgs.writeShellScript "ha-ingress-failed-over" ''
+          pkgs.writeShellScript "lb-failed-over" ''
             ! ${lib.getExe pkgs.gnugrep} -qx fallback /var/lib/${stateDirectory}/mode 2>/dev/null
           ''
         );
