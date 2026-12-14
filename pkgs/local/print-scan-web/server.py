@@ -49,7 +49,7 @@ API_HELP = """print-scan-web REST API
 
 Scans (one at a time; 409 while the scanner is busy). JSON body, all optional
 but "to" and "copies":
-  color: true      color instead of grayscale
+  color: false     grayscale instead of color
   simplex: true    front sides only
 They answer 202 with a job; add ?wait=1 to get the finished job instead (and
 the PDF itself for scan/pdf).
@@ -227,7 +227,7 @@ def start_scan(kind, title, cmd):
 
 def scan_flags(body):
     flags = []
-    if body.get("color"):
+    if body.get("color", True):
         flags.append("-c")
     if body.get("simplex"):
         flags.append("-D")
