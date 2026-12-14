@@ -38,14 +38,14 @@ let
 in
 python3.pkgs.buildPythonApplication rec {
   pname = "tewi";
-  version = "5.0.0";
+  version = "6.0.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "anlar";
     repo = "tewi";
     rev = "v${version}";
-    hash = "sha256-P+sSWEBdfvg3O8vJQxnzUFGR2JG1WRk2KUxL2O2t+us=";
+    hash = "sha256-5wQ8WkOk/4JQ7h//0GWC2DCHjPHL35xVsqkbFnmWAJQ=";
   };
 
   # The upstream release references a shell completion that is absent from
