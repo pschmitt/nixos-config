@@ -7,8 +7,10 @@ let
 in
 {
   # Publishes Antigravity quotas from the official `agy usage --json` to Home
-  # Assistant via MQTT discovery. Shares the MQTT credentials of the Codex
-  # bridge (services/codex-ha-bridge.nix).
+  # Assistant via MQTT discovery. MQTT login: Mosquitto add-on user
+  # `agy-ha-bridge` (rbw entry "MQTT (agy-ha-bridge)").
+  sops.secrets."agy-ha-bridge/env".mode = "0600";
+
   systemd.user.services.agy-ha-bridge = {
     Unit = {
       Description = "Antigravity usage Home Assistant MQTT bridge";
@@ -20,7 +22,7 @@ in
         "AGY_BIN=${config.programs.antigravity-cli.package}/bin/agy"
         "AGY_POLL_SECONDS=300"
       ];
-      EnvironmentFile = [ config.sops.secrets."codex-ha-bridge/env".path ];
+      EnvironmentFile = [ config.sops.secrets."agy-ha-bridge/env".path ];
       Restart = "always";
       RestartSec = "30s";
     };
