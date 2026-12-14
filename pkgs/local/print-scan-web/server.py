@@ -77,7 +77,8 @@ the PDF itself for scan/pdf).
 Printing: multipart/form-data, fields file (repeat, up to 10: PDF, JPEG, PNG,
 Office and LibreOffice documents, text), copies (1-20), onesided (1).
   POST /api/print
-  GET  /api/inbox?limit=20          newest PDFs filed on the server
+  GET  /api/inbox?limit=20          newest PDFs filed on the server (needs the
+                                    Kanidm login, office-users; 401 without)
   GET  /api/inbox/file?name=X       one of them
   GET  /api/inbox/thumb?name=X      {"thumb", "pages"} of one of them
   POST /api/thumb                  a PDF (raw body) -> {"thumb": data URL of page 1}
@@ -673,6 +674,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def office_user(self):
+        # Set by nginx only after the Kanidm check (office-users); nginx
+        # blanks it on every other path, so a client cannot send its own.
+        return (self.headers.get("X-Office-User") or "").strip()
+
     def fail(self, status, message):
         self.send(status, {"error": message})
 
@@ -713,12 +719,20 @@ class Handler(BaseHTTPRequestHandler):
         elif path.startswith("/api/jobs/"):
             job = JOBS.get(path.rsplit("/", 1)[-1])
             self.send(HTTPStatus.OK, public(job)) if job else self.fail(HTTPStatus.NOT_FOUND, "Unbekannter Auftrag")
+        elif path == "/login":
+            # nginx sends the Kanidm sign-in through here; back to the page.
+            self.send_response(HTTPStatus.FOUND)
+            self.send_header("Location", "/#history")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif path.startswith("/api/inbox") and not self.office_user():
+            self.fail(HTTPStatus.UNAUTHORIZED, "Nur nach der Anmeldung")
         elif path == "/api/inbox":
             try:
                 limit = max(1, min(50, int(parse_qs(urlsplit(self.path).query).get("limit", ["20"])[0])))
             except ValueError:
                 limit = 20
-            self.send(HTTPStatus.OK, {"files": inbox_list(limit)})
+            self.send(HTTPStatus.OK, {"files": inbox_list(limit), "user": self.office_user()})
         elif path in ("/api/inbox/file", "/api/inbox/thumb"):
             name = parse_qs(urlsplit(self.path).query).get("name", [""])[0]
             pdf = inbox_path(name)

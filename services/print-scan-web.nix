@@ -7,6 +7,8 @@
 # It runs as the main user, next to scan-listen: it uses that user's scanner
 # password and mail account, and pauses the listener while it scans. No
 # login: nginx lets in the home LAN and the VPNs only, like the CUPS queue.
+# Only the scans filed on the server (/api/inbox) need the Kanidm sign-in
+# (office-users), at /login.
 # At home the public names resolve to the host (the router's DNS); elsewhere
 # they reach the load balancer, whose backends add the Kanidm gate
 # (services/http/print-scan.nix).
@@ -61,6 +63,12 @@ in
           null;
       defaultText = lib.literalExpression "the printer's autoPower switch, if enabled";
       description = "Home Assistant switch of the socket the printer and the scanner hang on; null: no power control.";
+    };
+
+    kanidmGroup = lib.mkOption {
+      type = lib.types.str;
+      default = "office-users";
+      description = "Kanidm group whose members may see the scans filed on the server.";
     };
 
     allowFrom = lib.mkOption {
@@ -146,21 +154,47 @@ in
       serverAliases = builtins.tail cfg.hostNames ++ meshHosts;
       enableACME = true;
       forceSSL = true;
+      sso = {
+        enable = true;
+        inherit (cfg) kanidmGroup;
+        displayName = "Drucken & Scannen";
+      };
       extraConfig = ''
         ${lib.concatMapStrings (net: "allow ${net};\n") cfg.allowFrom}
         deny all;
       '';
-      locations."/" = {
-        proxyPass = "http://127.0.0.1:${toString cfg.port}";
-        recommendedProxySettings = true;
-        extraConfig = ''
-          client_max_body_size 60m;
-          proxy_request_buffering on;
-          # ?wait=1 scans wait for the socket, the scanner and OCR.
-          proxy_read_timeout 900s;
-          gzip on;
-          gzip_types text/html application/json;
-        '';
+      locations = {
+        # The sign-in: Kanidm, then back to the page.
+        "= /login" = {
+          proxyPass = "http://127.0.0.1:${toString cfg.port}";
+          recommendedProxySettings = true;
+        };
+        # The scans filed on the server: a fetch gets a plain 401 instead of
+        # the redirect to Kanidm, and the backend gets the user.
+        "/api/inbox" = {
+          sso = false;
+          proxyPass = "http://127.0.0.1:${toString cfg.port}";
+          recommendedProxySettings = true;
+          extraConfig = ''
+            auth_request /internal/kanidm/auth;
+            auth_request_set $office_user $upstream_http_x_auth_request_preferred_username;
+            proxy_set_header X-Office-User $office_user;
+          '';
+        };
+        "/" = {
+          sso = false;
+          proxyPass = "http://127.0.0.1:${toString cfg.port}";
+          recommendedProxySettings = true;
+          extraConfig = ''
+            proxy_set_header X-Office-User "";
+            client_max_body_size 60m;
+            proxy_request_buffering on;
+            # ?wait=1 scans wait for the socket, the scanner and OCR.
+            proxy_read_timeout 900s;
+            gzip on;
+            gzip_types text/html application/json;
+          '';
+        };
       };
     };
   };
