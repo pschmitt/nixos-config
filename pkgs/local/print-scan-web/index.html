@@ -258,6 +258,8 @@ form .btn[type=submit]:not(.small) svg.i { width: 20px; height: 20px; }
 .hist .d { font-size: 12px; color: var(--muted); }
 .hist button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; padding: 6px; }
 .hist button.open { color: var(--accent); }
+svg.i.cl { width: 15px; height: 15px; vertical-align: -2px; margin-right: 5px; color: var(--accent); }
+.hist li.loading { opacity: .6; cursor: progress; }
 .pw { border: 1px solid var(--line); background: var(--field); color: var(--muted); border-radius: 8px; height: 34px; padding: 0 12px;
   display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; flex: none; margin-top: 4px; }
 .pw svg.i { width: 16px; height: 16px; }
@@ -336,6 +338,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
   <symbol id="up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
   <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
@@ -440,7 +443,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     <div class="col side">
     <div class="card" id="history">
       <h2><span class="badge"><svg class="i"><use href="#list"/></svg></span>Verlauf<button type="button" class="clear" data-clear="scan">Leeren</button></h2>
-      <p>Nur auf diesem Gerät gespeichert.</p>
+      <p>Scans von diesem Gerät, dazu die letzten 5 auf dem Server <svg class="i cl"><use href="#cloud"/></svg>.</p>
       <ul class="hist" id="h-list"></ul>
     </div>
     </div>
@@ -715,12 +718,13 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   const histAll = async () => ((await idb("readonly", (s) => s.getAll())) || []).sort((a, b) => b.at - a.at);
   async function histPut(entry) {
     await idb("readwrite", (s) => s.put(entry));
+    await loadInbox();
     const all = (await histAll()).filter((e) => isPrint(e) === isPrint(entry));
     for (const old of all.slice(HIST_MAX)) await idb("readwrite", (s) => s.delete(old.id));
     renderHist();
   }
   async function histAdd(job) {
-    const entry = { id: job.id, kind: job.kind, title: job.name || job.title, name: job.name, pages: job.pages, thumb: job.thumb, at: Date.now() };
+    const entry = { id: job.id, kind: job.kind, title: job.name || job.title, name: job.name, pages: job.pages, thumb: job.thumb, stored: job.stored || null, at: Date.now() };
     if (job.kind === "pdf" && job.download) {
       try { entry.blob = await (await fetch(job.download)).blob(); } catch {}
     }
@@ -845,24 +849,65 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 
   // "Scan 2026-12-14 17-20 – Stadtwerke …": the date is shown below anyway.
   const shortTitle = (e) => (e.title || "").replace(/^Scan \d{4}-\d\d-\d\d \d\d-\d\d( – )?/, "") || "Scan";
-  function histItem(e) {
+  // The newest PDFs on the server (~/Documents/Incoming/local): scans from
+  // other phones and the scanner's own button. Those this device scanned
+  // itself are already in its history, so they are left out, not counted.
+  const SERVER_N = 5;
+  let inbox = [];
+  const srvThumbs = new Map();
+  let inboxKey = "";
+  async function loadInbox() {  // true when the list changed
+    try {
+      const r = await fetch("/api/inbox?limit=40", { cache: "no-store" });
+      if (!r.ok) return false;
+      const files = (await r.json()).files || [], key = JSON.stringify(files);
+      if (key === inboxKey) return false;
+      inbox = files; inboxKey = key; return true;
+    } catch { return false; }
+  }
+  const syncInbox = async () => { if (await loadInbox()) renderHist(); };
+  const srvEntry = (f) => ({ id: "srv:" + f.name, kind: "server", server: true, stored: f.name, title: f.name.replace(/\.pdf$/i, ""),
+    at: f.mtime * 1000, size: f.size, thumb: srvThumbs.get(f.name)?.thumb, pages: srvThumbs.get(f.name)?.pages });
+  async function fillThumbs() {
+    for (const li of $("#h-list").querySelectorAll("li[data-srv]")) {
+      const name = li.dataset.srv;
+      if (srvThumbs.has(name)) continue;
+      srvThumbs.set(name, null);
+      try {
+        const t = await (await fetch("/api/inbox/thumb?name=" + encodeURIComponent(name))).json();
+        srvThumbs.set(name, t);
+        const cur = $("#h-list").querySelector(`li[data-srv="${CSS.escape(name)}"]`); if (!cur) continue;
+        if (t.thumb) cur.querySelector(".th").innerHTML = `<img src="${t.thumb}" alt="">`;
+        if (t.pages) cur.querySelector(".d").textContent = histDetail(srvEntry(inbox.find((f) => f.name === name) || { name, mtime: 0, size: 0 }));
+      } catch {}
+    }
+  }
+  const histDetail = (e) => {
     const detail = isPrint(e)
       ? `${e.copies}× · ${e.onesided ? "einseitig" : "beidseitig"} · ${fmt(e.size || 0)}`
-      : `${e.pages ? `${e.pages} Seite(n)` : ""}${e.blob ? ` · ${fmt(e.blob.size)}` : ""}`;
+      : `${e.pages ? `${e.pages} Seite(n)` : ""}${e.blob ? ` · ${fmt(e.blob.size)}` : e.size ? ` · ${fmt(e.size)}` : ""}`;
+    return `${when(e.at)}${detail ? " · " + detail.replace(/^ · /, "") : ""}`;
+  };
+  function histItem(e) {
     const action = isPrint(e) && e.files ? `<button type="button" class="open" data-a="again">Nochmal</button>` : "";
-    const opens = !!(e.blob || e.files);
+    const onServer = !isPrint(e) && e.stored && (e.server || inbox.some((f) => f.name === e.stored));
+    const opens = !!(e.blob || e.files || e.server);
     const th = e.thumb ? `<img src="${e.thumb}" alt="" loading="lazy">` : `<svg class="i k"><use href="#${KIND[e.kind] || "down"}"/></svg>`;
-    return `<li data-id="${e.id}"${opens ? ` class="opens" tabindex="0" role="button" title="${wide.matches ? "Ansehen" : navigator.canShare ? "Teilen" : "Öffnen"}"` : ""}><span class="th">${th}</span>
-      <div class="m"><div class="t">${esc(shortTitle(e))}</div><div class="d">${when(e.at)}${detail ? " · " + detail.replace(/^ · /, "") : ""}</div></div>
-      ${action}<button type="button" data-a="del" aria-label="Löschen">✕</button></li>`;
+    const cloud = onServer ? `<svg class="i cl" aria-label="auf dem Server"><title>${e.server ? "Auf dem Server" : "Auch auf dem Server"}</title><use href="#cloud"/></svg>` : "";
+    return `<li data-id="${esc(e.id)}"${e.server ? ` data-srv="${esc(e.stored)}"` : ""}${opens ? ` class="opens" tabindex="0" role="button" title="${wide.matches ? "Ansehen" : navigator.canShare ? "Teilen" : "Öffnen"}"` : ""}><span class="th">${th}</span>
+      <div class="m"><div class="t">${cloud}${esc(shortTitle(e))}</div><div class="d">${histDetail(e)}</div></div>
+      ${action}${e.server ? "" : `<button type="button" data-a="del" aria-label="Löschen">✕</button>`}</li>`;
   }
   async function renderHist() {
     const all = await histAll();
-    const scans = all.filter((e) => !isPrint(e)), prints = all.filter(isPrint);
+    const local = all.filter((e) => !isPrint(e)), prints = all.filter(isPrint);
+    const mine = new Set(local.map((e) => e.stored).filter(Boolean));
+    const scans = [...local, ...inbox.filter((f) => !mine.has(f.name)).slice(0, SERVER_N).map(srvEntry)].sort((a, b) => b.at - a.at);
     const empty = (what) => `<li class="empty">Noch keine ${what} auf diesem Gerät.</li>`;
     $("#h-list").innerHTML = scans.length ? scans.map(histItem).join("") : empty("Scans");
+    fillThumbs();
     $("#hp-list").innerHTML = prints.length ? prints.map(histItem).join("") : empty("Drucke");
-    $('[data-clear="scan"]').hidden = !scans.length; $('[data-clear="print"]').hidden = !prints.length;
+    $('[data-clear="scan"]').hidden = !local.length; $('[data-clear="print"]').hidden = !prints.length;
   }
   // A row opens its file; its buttons do the rest.
   for (const list of ["#h-list", "#hp-list"]) $(list).addEventListener("keydown", (ev) => {
@@ -877,6 +922,17 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       const name = li.querySelector(".t")?.textContent || "diesen Eintrag";
       if (!await ask("Aus dem Verlauf löschen?", { detail: `„${name}“ wird von diesem Gerät entfernt.`, ok: "Löschen", icon: "list", danger: true })) return;
       await idb("readwrite", (s) => s.delete(id)); return renderHist();
+    }
+    if (li.dataset.srv) {
+      const name = li.dataset.srv;
+      li.classList.add("loading");
+      try {
+        const r = await fetch("/api/inbox/file?name=" + encodeURIComponent(name));
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+        showFile(new File([await r.blob()], name, { type: "application/pdf" }));
+      } catch (err) { sheetShow("failed", name, err.message); loadInbox().then(renderHist); }
+      finally { li.classList.remove("loading"); }
+      return;
     }
     const e = await idb("readonly", (s) => s.get(id)); if (!e) return;
     if (b.dataset.a === "again" && e.files) {
@@ -1136,9 +1192,10 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   $("#log-x").addEventListener("click", () => con.close());
   con.addEventListener("click", (e) => { if (e.target === con) con.close(); });
 
-  renderHist(); refresh(); pollLog();
+  renderHist(); syncInbox(); refresh(); pollLog();
+  setInterval(() => { if (!document.hidden) syncInbox(); }, 30000);
   setInterval(() => { if (!document.hidden) { refresh(); pollLog(); } }, 4000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); syncInbox(); } });
 })();
 </script>
 </body>

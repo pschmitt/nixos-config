@@ -77,6 +77,9 @@ the PDF itself for scan/pdf).
 Printing: multipart/form-data, fields file (repeat, up to 10: PDF, JPEG, PNG,
 Office and LibreOffice documents, text), copies (1-20), onesided (1).
   POST /api/print
+  GET  /api/inbox?limit=20          newest PDFs filed on the server
+  GET  /api/inbox/file?name=X       one of them
+  GET  /api/inbox/thumb?name=X      {"thumb", "pages"} of one of them
   POST /api/thumb                  a PDF (raw body) -> {"thumb": data URL of page 1}
   POST /api/print/cancel {"id": N} cancel a job in the printer queue
 
@@ -342,7 +345,10 @@ def run_scan(job, cmd):
             fields["name"] = pdf_name(job["_pdf"], job["started"])
             fields["thumb"] = thumbnail(job["_pdf"])
             if job.get("_keep"):
-                keep_pdf(job["_pdf"], job["_keep"], fields["name"])
+                fields["stored"] = keep_pdf(job["_pdf"], job["_keep"], fields["name"])
+        elif job.get("_keep"):
+            # scan-mail and scan-copy filed their own copy: find it.
+            fields["stored"] = newest_since(job["_keep"], job["started"] - 2)
         JOBS.update(job, **fields)
         log(f"[{job['id']}] fertig" + (f", {job['pages']} Seite(n)" if job.get("pages") else ""))
         return
@@ -448,8 +454,54 @@ def keep_pdf(pdf, inbox, name):
             dest = f"{base} ({n}).pdf"
         shutil.copyfile(pdf, dest)
         log(f"gespeichert: {dest}")
+        return os.path.basename(dest)
     except OSError as e:
         log(f"nicht gespeichert in {inbox}: {e}", "warn")
+    return None
+
+
+def inbox_list(limit):
+    """The newest PDFs in the inbox: scans from the page, the scanner's
+    button and anything else filed there."""
+    if not INBOX:
+        return []
+    try:
+        entries = [e for e in os.scandir(INBOX) if e.name.lower().endswith(".pdf") and e.is_file()]
+    except OSError:
+        return []
+    entries.sort(key=lambda e: e.stat().st_mtime, reverse=True)
+    return [{"name": e.name, "mtime": e.stat().st_mtime, "size": e.stat().st_size} for e in entries[:limit]]
+
+
+def newest_since(inbox, since):
+    newest = next(iter(inbox_list(1)), None)
+    return newest["name"] if newest and newest["mtime"] >= since else None
+
+
+def inbox_path(name):
+    """A PDF in the inbox by its plain file name, nothing outside it."""
+    if not INBOX or not name or name != os.path.basename(name) or name.startswith(".") or not name.lower().endswith(".pdf"):
+        return None
+    path = os.path.join(INBOX, name)
+    return path if os.path.isfile(path) else None
+
+
+THUMBS = {}  # (name, mtime) -> {"thumb", "pages"}
+
+
+def inbox_thumb(path):
+    key = (os.path.basename(path), os.path.getmtime(path))
+    if key not in THUMBS:
+        pages = None
+        try:
+            out = subprocess.run(["pdfinfo", path], capture_output=True, text=True, timeout=20).stdout
+            pages = int(next((line.split()[-1] for line in out.splitlines() if line.startswith("Pages:")), 0)) or None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            pass
+        if len(THUMBS) > 200:
+            THUMBS.clear()
+        THUMBS[key] = {"thumb": thumbnail(path), "pages": pages}
+    return THUMBS[key]
 
 
 def start_scan(kind, title, cmd, keep=False):
@@ -464,6 +516,7 @@ def start_scan(kind, title, cmd, keep=False):
     elif keep and INBOX:
         # scan-mail and scan-copy file their own copy.
         cmd = cmd[:1] + ["-k", INBOX] + cmd[1:]
+        JOBS.update(job, _keep=INBOX)
     threading.Thread(target=run_scan, args=(job, cmd), daemon=True).start()
     return job
 
@@ -660,6 +713,23 @@ class Handler(BaseHTTPRequestHandler):
         elif path.startswith("/api/jobs/"):
             job = JOBS.get(path.rsplit("/", 1)[-1])
             self.send(HTTPStatus.OK, public(job)) if job else self.fail(HTTPStatus.NOT_FOUND, "Unbekannter Auftrag")
+        elif path == "/api/inbox":
+            try:
+                limit = max(1, min(50, int(parse_qs(urlsplit(self.path).query).get("limit", ["20"])[0])))
+            except ValueError:
+                limit = 20
+            self.send(HTTPStatus.OK, {"files": inbox_list(limit)})
+        elif path in ("/api/inbox/file", "/api/inbox/thumb"):
+            name = parse_qs(urlsplit(self.path).query).get("name", [""])[0]
+            pdf = inbox_path(name)
+            if not pdf:
+                return self.fail(HTTPStatus.NOT_FOUND, "Nicht (mehr) auf dem Server")
+            if path.endswith("/thumb"):
+                return self.send(HTTPStatus.OK, inbox_thumb(pdf))
+            with open(pdf, "rb") as f:
+                data = f.read()
+            self.send(HTTPStatus.OK, data, "application/pdf",
+                      {"Content-Disposition": f"inline; filename*=UTF-8''{quote(name)}", "Cache-Control": "private, max-age=3600"})
         elif path == "/healthz":
             self.send(HTTPStatus.OK, {"ok": True})
         else:
