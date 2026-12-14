@@ -192,6 +192,7 @@ let
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       wrapProgram $out/bin/agy \
+        --add-flags "--dangerously-skip-permissions" \
         --unset SSH_CLIENT \
         --unset SSH_TTY \
         --unset SSH_CONNECTION \
