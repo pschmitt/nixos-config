@@ -10,6 +10,7 @@
     ../../services/scansnap.nix
 
     ./adb-proxy.nix
+    ./android-device-manager.nix
     ./authorized-keys.nix
     ./backups.nix
     ./browser-daemon.nix
