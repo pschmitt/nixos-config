@@ -125,6 +125,11 @@ div.opt { cursor: default; }
 .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
 form.target { display: none; }
 form.target.on { display: block; }
+.card > .seg { margin: 12px 0 0; }
+.tdesc { display: none; margin: 8px 2px 4px; font-size: 14px; color: var(--muted); }
+.tdesc.on { display: block; }
+form.target .btn { margin-top: 4px; }
+form.target.on { margin-top: 14px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { position: relative; }
 .chip input { position: absolute; opacity: 0; pointer-events: none; }
@@ -157,6 +162,9 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
   padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px;
   background: var(--accent); transition: filter .15s, opacity .15s;
 }
+/* The main action of a form (Scannen, Kopieren, Drucken): easy to hit. */
+form .btn[type=submit]:not(.small) { padding: 16px; font-size: 17px; border-radius: 10px; }
+form .btn[type=submit]:not(.small) svg.i { width: 20px; height: 20px; }
 .btn:hover { filter: brightness(1.06); }
 .btn:active { filter: brightness(.94); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -198,13 +206,22 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .queue li .r { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .empty { color: var(--muted); font-size: 14px; }
 
+#dock { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 8px);
+  width: min(528px, calc(100% - 24px)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+#dock > * { pointer-events: auto; }
 #sheet {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 62px); z-index: 20; width: min(528px, calc(100% - 24px));
-  transform: translate(-50%, 140%); transition: transform .3s ease;
+  position: relative; width: min(528px, 100%); display: none; gap: 12px; align-items: center; overflow: hidden;
   background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
-  box-shadow: 0 10px 30px rgba(16,24,40,.18); display: flex; gap: 12px; align-items: center;
+  box-shadow: 0 10px 30px rgba(16,24,40,.18);
 }
-#sheet.show { transform: translate(-50%, 0); }
+#sheet .life { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; display: none; }
+#sheet .life i { display: block; height: 100%; background: var(--muted); opacity: .5; transform-origin: left; }
+#sheet.ticking .life { display: block; }
+#sheet.ticking .life i { animation: life var(--life, 8s) linear forwards; }
+#sheet.ticking:hover .life i, #sheet.ticking:focus-within .life i, #sheet.ticking.held .life i { animation-play-state: paused; }
+@keyframes life { from { transform: scaleX(1) } to { transform: scaleX(0) } }
+@keyframes sheetin { from { transform: translateY(16px); opacity: 0 } }
+#sheet.show { display: flex; animation: sheetin .25s ease both; }
 #sheet .ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 9px; color: var(--accent-ink); background: var(--accent); }
 #sheet.done .ico { background: var(--ok); color: #fff; } #sheet.failed .ico { background: var(--bad); color: #fff; }
 #sheet .txt { flex: 1; min-width: 0; }
@@ -247,10 +264,9 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .pw:disabled { opacity: .5; }
 .btn.ghost { background: none; color: var(--text); border: 1px solid var(--line); }
 .queue li button { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 4px; }
-#console { position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 8px);
-  width: min(528px, calc(100% - 24px)); border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden;
+#console { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden;
   box-shadow: 0 6px 24px rgba(16,24,40,.16); }
-@media (min-width: 1000px) { #console { width: min(1124px, calc(100% - 56px)); } }
+@media (min-width: 1000px) { #dock { width: min(1124px, calc(100% - 56px)); } }
 #console summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--muted); user-select: none; }
 #console summary span { margin-left: 6px; font-size: 11px; color: var(--accent-ink); background: var(--accent); border-radius: 9px; padding: 1px 7px; }
 #log { margin: 0; padding: 10px 14px; max-height: 40vh; overflow: auto; background: #111418; color: #c9d1d9;
@@ -343,6 +359,14 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
         <span class="status"><svg class="i"><use href="#scan"/></svg><b>Scanner</b></span>
         <span class="status" id="st-scan" title="Scanner"><i class="dot" id="d-scan"></i><span id="s-scan">…</span></span>
       </div>
+      <div class="seg" role="radiogroup" aria-label="Ziel">
+        <label><input type="radio" name="target" value="pdf"><span><svg class="i"><use href="#down"/></svg>Handy</span></label>
+        <label><input type="radio" name="target" value="mail"><span><svg class="i"><use href="#mail"/></svg>Mail</span></label>
+        <label><input type="radio" name="target" value="copy"><span><svg class="i"><use href="#copy"/></svg>Kopie</span></label>
+      </div>
+      <p class="tdesc" data-target="pdf">Als PDF aufs Handy: herunterladen oder direkt teilen.</p>
+      <p class="tdesc" data-target="mail">Als durchsuchbares PDF, leere Seiten fliegen raus.</p>
+      <p class="tdesc" data-target="copy">Scannt und druckt direkt auf dem Drucker.</p>
       <details class="more" id="scanopts">
         <summary><svg class="i"><use href="#gear"/></svg>Einstellungen <span id="opt-sum"></span></summary>
         <label class="opt">
@@ -376,29 +400,18 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
         <div class="step"><b>2</b>Seite &amp; Richtung egal</div>
         <div class="step"><b>3</b>Ziel wählen &amp; los</div>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="seg" role="radiogroup" aria-label="Ziel">
-        <label><input type="radio" name="target" value="pdf"><span><svg class="i"><use href="#down"/></svg>Handy</span></label>
-        <label><input type="radio" name="target" value="mail"><span><svg class="i"><use href="#mail"/></svg>Mail</span></label>
-        <label><input type="radio" name="target" value="copy"><span><svg class="i"><use href="#copy"/></svg>Kopie</span></label>
-      </div>
 
       <form class="target" id="f-pdf" data-target="pdf">
-        <p>Als PDF aufs Handy: herunterladen oder direkt teilen.</p>
-        <button class="btn" type="submit"><svg class="i"><use href="#down"/></svg>Scannen &amp; laden</button>
+        <button class="btn" type="submit"><svg class="i"><use href="#down"/></svg>Scannen</button>
       </form>
 
       <form class="target" id="f-mail" data-target="mail" novalidate>
-        <p>Als durchsuchbares PDF, leere Seiten fliegen raus.</p>
         <label class="field" for="to">An</label>
         <input type="email" id="to" name="to" inputmode="email" autocomplete="email" placeholder="name@beispiel.de" required>
         <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#mail"/></svg>Scannen &amp; senden</button></div>
       </form>
 
       <form class="target" id="f-copy" data-target="copy">
-        <p>Scannt und druckt direkt auf dem Drucker.</p>
         <div class="opts">
         <div class="opt">
           <svg class="i oi"><use href="#copy"/></svg>
@@ -414,6 +427,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
         <div class="row"><button class="btn" type="submit"><svg class="i"><use href="#copy"/></svg>Kopieren</button></div>
       </form>
     </div>
+
 
     </div>
     <div class="col side">
@@ -473,10 +487,6 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     </div>
     </div>
   </section>
-  <details id="console">
-    <summary>Protokoll <span id="log-new" hidden></span></summary>
-    <pre id="log" aria-live="off"></pre>
-  </details>
   <footer>Drucker und Scanner schalten sich bei Bedarf selbst ein.</footer>
 </main>
 
@@ -502,12 +512,20 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <div id="v-imgbox" hidden><img id="v-img" alt=""></div>
 </dialog>
 
+<!-- Bottom dock: the message above the Protokoll bar, whatever its height. -->
+<div id="dock">
 <div id="sheet" role="status" aria-live="polite">
   <div class="ico"><svg class="i spin" id="sh-i"><use href="#load"/></svg></div>
   <div class="txt"><div class="ttl" id="sh-t"></div><div class="stg" id="sh-s"></div><div class="bar"><i id="sh-b"></i></div>
     <a class="btn small" id="sh-a" hidden>PDF öffnen</a>
     <button type="button" class="btn small ghost" id="sh-c" hidden>Abbrechen</button></div>
   <button class="x" id="sh-x" aria-label="Schließen">×</button>
+  <div class="life"><i></i></div>
+</div>
+<details id="console">
+<summary>Protokoll <span id="log-new" hidden></span></summary>
+<pre id="log" aria-live="off"></pre>
+</details>
 </div>
 
 <script>
@@ -557,18 +575,18 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   // Scan target: one selector, only the chosen form shows.
   function setTarget(t) {
     if (!document.querySelector(`form.target[data-target="${t}"]`)) t = "pdf";
-    for (const f of document.querySelectorAll("form.target")) f.classList.toggle("on", f.dataset.target === t);
-    document.querySelector(`.seg input[value="${t}"]`).checked = true;
+    for (const f of document.querySelectorAll("form.target, .tdesc")) f.classList.toggle("on", f.dataset.target === t);
+    document.querySelector(`input[name="target"][value="${t}"]`).checked = true;
     store.set("target", t);
   }
-  for (const r of document.querySelectorAll('.seg input')) r.addEventListener("change", () => setTarget(r.value));
+  for (const r of document.querySelectorAll('input[name="target"]')) r.addEventListener("change", () => setTarget(r.value));
   setTarget(store.get("target") || "pdf");
 
   // The job sheet
   const sheet = $("#sheet");
-  let hideTimer;
+  let watching = null;
   function sheetShow(state, title, stage, progress, keep) {
-    clearTimeout(hideTimer);
+    sheet.classList.remove("ticking");
     sheet.className = "show " + state + (progress != null ? " determinate" : "");
     $("#sh-t").textContent = title; $("#sh-s").textContent = stage || "";
     $("#sh-b").style.width = progress != null ? Math.round(progress * 100) + "%" : "";
@@ -576,10 +594,24 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     $("#sh-i").innerHTML = `<use href="#${icon}"/>`;
     $("#sh-i").setAttribute("class", "i " + (icon === "load" ? "spin" : "pop"));
     $("#sh-a").hidden = true; $("#sh-c").hidden = true;
-    if (state === "done" && !keep) { navigator.vibrate?.([20, 40, 20]); hideTimer = setTimeout(() => sheet.classList.remove("show"), 6000); }
+    if (state === "done") navigator.vibrate?.([20, 40, 20]);
     if (state === "failed") navigator.vibrate?.([60, 40, 60]);
+    // Finished messages go away by themselves; the bar shows how soon, and
+    // hovering or touching the message holds it.
+    if (state === "done" || state === "failed") {
+      sheet.style.setProperty("--life", (state === "failed" || keep ? 20 : 8) + "s");
+      const life = sheet.querySelector(".life i");
+      life.style.animation = "none"; void life.offsetWidth; life.style.animation = "";
+      sheet.classList.add("ticking");
+    }
   }
-  $("#sh-x").onclick = () => sheet.classList.remove("show");
+  // Closed while a job runs: stays closed until the job ends.
+  let sheetClosedFor = null;
+  const sheetHide = () => { sheet.classList.remove("show", "ticking"); sheetClosedFor = watching; };
+  sheet.querySelector(".life i").addEventListener("animationend", sheetHide);
+  sheet.addEventListener("pointerdown", () => sheet.classList.add("held"));
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) sheet.addEventListener(ev, () => sheet.classList.remove("held"));
+  $("#sh-x").onclick = sheetHide;
 
   async function api(path, body) {
     const r = await fetch(path, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -588,7 +620,6 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     return j;
   }
 
-  let watching = null;
   async function follow(job) {
     watching = job.id;
     const t0 = Date.now();
@@ -601,12 +632,12 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       };
       const secs = Math.round((Date.now() - t0) / 1000);
       const pdf = done && job.download;
-      sheetShow(failed ? "failed" : job.state, job.title,
+      if (!(sheetClosedFor === job.id && !done && !failed)) sheetShow(failed ? "failed" : job.state, job.title,
         failed ? job.error : pdf ? `Fertig${job.pages ? ` – ${job.pages} Seite(n)` : ""}`
           : done ? (job.kind === "mail" ? "Verschickt – schau gleich ins Postfach" : "Fertig – liegt im Drucker")
           : `${job.stage} · ${secs}s`, null, !!pdf);
       // After sheetShow, which hides it.
-      $("#sh-c").hidden = job.state !== "running";
+      if (sheetClosedFor !== job.id || done || failed) $("#sh-c").hidden = job.state !== "running";
       if (pdf) offerPdf(job);
       if (done) histAdd(job);
       if (done || failed) signal(job.title, failed ? (job.error || "Fehlgeschlagen") : pdf ? "Scan fertig – PDF bereit" : job.kind === "mail" ? "Verschickt" : "Fertig", !failed);
@@ -981,7 +1012,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 
   // Status
   const PRINTER = { idle: ["ok", "bereit"], printing: ["warn", "druckt"], disabled: ["bad", "gestoppt"], unknown: ["", "?"] };
-  const SCANNER = { online: ["ok", "bereit"], busy: ["warn", "scannt"], offline: ["", "aus"] };
+  const SCANNER = { online: ["ok", "bereit"], busy: ["warn", "scannt"], offline: ["bad", "aus"] };
   let firstStatus = true;
   async function refresh() {
     let s;
@@ -993,7 +1024,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     const queued = new Set(q.map((j) => String(j.id)));
     for (const [id, name] of myPrints) if (!queued.has(id)) { myPrints.delete(id); signal(name, "Gedruckt – liegt im Ausgabefach", true); }
     let [pc, pt] = PRINTER[s.printer.state] || PRINTER.unknown;
-    if (s.power === "off" && !q.length) [pc, pt] = ["", "aus"];
+    if (s.power === "off" && !q.length) [pc, pt] = ["bad", "aus"];
     for (const b of document.querySelectorAll(".pw")) {
       b.hidden = s.power == null;
       b.classList.toggle("on", s.power === "on");
