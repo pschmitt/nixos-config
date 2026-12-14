@@ -7,6 +7,7 @@
       ../../modules/home-manager/claude-remote-control.nix
 
       ../../services/agy-warmup.nix
+      ../../services/agy-ha-bridge.nix
       ../../services/terminal-browser-headless.nix
       ./immich-mcp.nix
     ];
