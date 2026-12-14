@@ -267,7 +267,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
   <section class="panel" id="p-print" role="tabpanel">
     <form class="card" id="f-print">
       <h2><span class="badge b3"><svg class="i"><use href="#print"/></svg></span>Datei drucken</h2>
-      <p id="kinds">PDF, Fotos, Word- und LibreOffice-Dokumente.</p>
+      <p id="kinds">Am besten als PDF – Fotos gehen auch.</p>
       <label class="drop" id="drop">
         <svg class="i"><use href="#up"/></svg>
         <strong>Dateien auswählen</strong>
@@ -497,9 +497,8 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
       ? q.map((j) => `<li><span class="r">${j.rank === "active" ? "▶" : "#" + j.id}</span><span class="t">${esc(j.title)}</span></li>`).join("")
       : `<li class="empty">Leer – alles gedruckt.</li>`;
     if (s.address) { $("#mailhint").hidden = false; $("#mailto").textContent = s.address;
-      $("#mailto").href = "mailto:" + s.address + "?subject=" + encodeURIComponent("Bitte drucken"); }
-    if (!s.documents) $("#kinds").textContent = "PDF und Fotos (JPEG, PNG).";
-    if (firstStatus) {
+      $("#mailto").href = "mailto:" + s.address + "?subject=Drucken&body=" + encodeURIComponent("Am besten ein PDF anhängen (Fotos gehen auch) und abschicken – wird sofort gedruckt."); }
+        if (firstStatus) {
       firstStatus = false;
       const running = (s.jobs || []).find((j) => j.state === "running");
       if (running) { setScanBusy(true); follow(running); }
