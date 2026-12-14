@@ -194,6 +194,15 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 4px col
 @keyframes slide { 0% { transform: translateX(-100%) } 100% { transform: translateX(300%) } }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg) } }
 .pop { animation: pop .5s cubic-bezier(.2,1.6,.4,1) both; } @keyframes pop { from { transform: scale(.3) } to { transform: none } }
+.card h2 .clear { margin-left: auto; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hist li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 13px; border: 1px solid var(--line); animation: rise .25s ease both; }
+.hist .k { font-size: 20px; flex: none; }
+.hist .m { flex: 1; min-width: 0; }
+.hist .t { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist .d { font-size: 12px; color: var(--muted); }
+.hist button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 700; padding: 6px; }
+.hist button.open { color: var(--accent); }
 footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 22px; opacity: .8; }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -267,6 +276,12 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
       </div>
       <div class="row"><button class="btn b2" type="submit"><svg class="i"><use href="#copy"/></svg>Kopieren</button></div>
     </form>
+
+    <div class="card" id="history" hidden>
+      <h2><span class="badge"><svg class="i"><use href="#list"/></svg></span>Verlauf<button type="button" class="clear" id="h-clear">Leeren</button></h2>
+      <p>Nur auf diesem Gerät gespeichert.</p>
+      <ul class="hist" id="h-list"></ul>
+    </div>
   </section>
 
   <section class="panel" id="p-print" role="tabpanel">
@@ -382,6 +397,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
           : done ? (job.kind === "mail" ? "Verschickt – schau gleich ins Postfach ✨" : "Fertig – liegt im Drucker 🖨️")
           : `${job.stage} · ${secs}s`, null, !!pdf);
       if (pdf) offerPdf(job);
+      if (done) histAdd(job);
       if (done || failed) { setScanBusy(false); refresh(); return; }
       await new Promise((r) => setTimeout(r, 900));
       try { job = await (await fetch("/api/jobs/" + job.id, { headers: H })).json(); } catch {}
@@ -390,6 +406,63 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2
 
   const scanButtons = () => document.querySelectorAll("#f-mail .btn, #f-copy .btn, #f-pdf .btn");
   function setScanBusy(busy) { for (const b of scanButtons()) b.disabled = busy; }
+
+  // Scan history, on this device only: IndexedDB, with the PDFs themselves.
+  const HIST_MAX = 30;
+  const db = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("print-scan", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("scans", { keyPath: "id" });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+  async function idb(mode, fn) {
+    const d = await db; if (!d) return null;
+    return new Promise((resolve) => {
+      const tx = d.transaction("scans", mode); const r = fn(tx.objectStore("scans"));
+      tx.oncomplete = () => resolve(r && r.result); tx.onerror = () => resolve(null);
+    });
+  }
+  const histAll = async () => ((await idb("readonly", (s) => s.getAll())) || []).sort((a, b) => b.at - a.at);
+  async function histAdd(job) {
+    const entry = { id: job.id, kind: job.kind, title: job.title, pages: job.pages, at: Date.now() };
+    if (job.kind === "pdf" && job.download) {
+      try { entry.blob = await (await fetch(job.download)).blob(); entry.name = (job.download.split("/").at(-2) || "scan"); } catch {}
+    }
+    await idb("readwrite", (s) => s.put(entry));
+    const all = await histAll();
+    for (const old of all.slice(HIST_MAX)) await idb("readwrite", (s) => s.delete(old.id));
+    renderHist();
+  }
+  const KIND = { pdf: "📄", mail: "✉️", copy: "🖨️" };
+  const when = (t) => new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const fileName = (e) => "scan-" + new Date(e.at).toISOString().slice(0, 16).replace("T", "_").replace(":", "-") + ".pdf";
+  async function renderHist() {
+    const all = await histAll();
+    $("#history").hidden = !all.length;
+    $("#h-list").innerHTML = all.map((e) => `<li data-id="${e.id}"><span class="k">${KIND[e.kind] || "📄"}</span>
+      <div class="m"><div class="t">${esc(e.title)}</div><div class="d">${when(e.at)}${e.pages ? ` · ${e.pages} Seite(n)` : ""}${e.blob ? ` · ${fmt(e.blob.size)}` : ""}</div></div>
+      ${e.blob ? `<button type="button" class="open" data-a="open">${navigator.canShare ? "Teilen" : "Öffnen"}</button>` : ""}
+      <button type="button" data-a="del" aria-label="Löschen">✕</button></li>`).join("");
+  }
+  $("#h-list").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    const id = b.closest("li").dataset.id;
+    if (b.dataset.a === "del") { await idb("readwrite", (s) => s.delete(id)); return renderHist(); }
+    const e = await idb("readonly", (s) => s.get(id)); if (!e || !e.blob) return;
+    const file = new File([e.blob], fileName(e), { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: file.name }); } catch {}
+    } else {
+      const url = URL.createObjectURL(file); window.open(url, "_blank"); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  });
+  $("#h-clear").addEventListener("click", async () => {
+    if (!confirm("Verlauf auf diesem Gerät löschen?")) return;
+    await idb("readwrite", (s) => s.clear()); renderHist();
+  });
+  renderHist();
 
   // A finished scan: share it (phones) or open it.
   async function offerPdf(job) {
