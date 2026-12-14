@@ -7,6 +7,7 @@
       ../../modules/home-manager/claude-remote-control.nix
 
       ../../services/agy-warmup.nix
+      ../../services/orca-serve.nix
       ../../services/terminal-browser-headless.nix
       ./immich-mcp.nix
     ];
@@ -17,7 +18,10 @@
       pkgs.kitty
     ];
 
-    services.terminal-browser-headless.enable = true;
+    services = {
+      orca-serve.enable = true;
+      terminal-browser-headless.enable = true;
+    };
     programs.kubeconfigSnapshot.automatic.enable = true;
   };
 }
