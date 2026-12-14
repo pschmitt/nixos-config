@@ -138,9 +138,7 @@ decide() {
     | sort_by([(.score == null), (.score // 0), .order]) as $rows
     | if $mode == "status" then
         $rows[]
-        | c("bold") + (.name | rpad(12)) + c("reset") + " "
-          + c("dim") + (.command | join(" ") | rpad(32)) + c("reset") + " "
-          + usage
+        | c("bold") + (.name | rpad(12)) + c("reset") + " " + usage
       else
         # Without usage data the ranking means nothing: take the default.
         (if $use != "" then $use elif $states == null then $default else null end) as $want
