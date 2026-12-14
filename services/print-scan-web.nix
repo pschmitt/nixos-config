@@ -53,9 +53,10 @@ in
     allowFrom = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = lib.optional (config.networking.homeLan.cidr != null) config.networking.homeLan.cidr ++ [
-        # NetBird and Tailscale
+        # NetBird and Tailscale (IPv4)
         "100.64.0.0/10"
-        "fd7a:115c:a1e0::/48"
+        # Unique local IPv6: NetBird, Tailscale and the LAN, never the internet
+        "fd00::/8"
       ];
       description = "Client networks nginx lets in; everyone else gets 403.";
     };
