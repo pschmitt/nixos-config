@@ -244,7 +244,8 @@ form .btn[type=submit]:not(.small) svg.i { width: 20px; height: 20px; }
 
 .card h2 .clear { margin-left: auto; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.hist li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
+.hist li.empty { display: block; border-style: dashed; padding: 14px; color: var(--muted); font-size: 14px; text-align: center; }
+.hist li:not(.empty) { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
 .hist .k { width: 18px; height: 18px; flex: none; color: var(--muted); }
 .hist .th { width: 40px; height: 56px; flex: none; border-radius: 4px; border: 1px solid var(--line); background: #fff;
   display: grid; place-items: center; overflow: hidden; }
@@ -437,7 +438,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 
     </div>
     <div class="col side">
-    <div class="card" id="history" hidden>
+    <div class="card" id="history">
       <h2><span class="badge"><svg class="i"><use href="#list"/></svg></span>Verlauf<button type="button" class="clear" data-clear="scan">Leeren</button></h2>
       <p>Nur auf diesem Gerät gespeichert.</p>
       <ul class="hist" id="h-list"></ul>
@@ -486,7 +487,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       <ul class="queue" id="queue"><li class="empty">Leer – alles gedruckt.</li></ul>
     </div>
 
-    <div class="card" id="phistory" hidden>
+    <div class="card" id="phistory">
       <h2><span class="badge"><svg class="i"><use href="#list"/></svg></span>Verlauf<button type="button" class="clear" data-clear="print">Leeren</button></h2>
       <p>Nur auf diesem Gerät gespeichert – „Nochmal“ legt die Dateien wieder bereit.</p>
       <ul class="hist" id="hp-list"></ul>
@@ -858,8 +859,10 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   async function renderHist() {
     const all = await histAll();
     const scans = all.filter((e) => !isPrint(e)), prints = all.filter(isPrint);
-    $("#history").hidden = !scans.length; $("#h-list").innerHTML = scans.map(histItem).join("");
-    $("#phistory").hidden = !prints.length; $("#hp-list").innerHTML = prints.map(histItem).join("");
+    const empty = (what) => `<li class="empty">Noch keine ${what} auf diesem Gerät.</li>`;
+    $("#h-list").innerHTML = scans.length ? scans.map(histItem).join("") : empty("Scans");
+    $("#hp-list").innerHTML = prints.length ? prints.map(histItem).join("") : empty("Drucke");
+    $('[data-clear="scan"]').hidden = !scans.length; $('[data-clear="print"]').hidden = !prints.length;
   }
   // A row opens its file; its buttons do the rest.
   for (const list of ["#h-list", "#hp-list"]) $(list).addEventListener("keydown", (ev) => {
@@ -870,7 +873,11 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     const b = ev.target.closest("button") || (li.classList.contains("opens") ? { dataset: { a: "open" } } : null);
     if (!b) return;
     const id = li.dataset.id;
-    if (b.dataset.a === "del") { await idb("readwrite", (s) => s.delete(id)); return renderHist(); }
+    if (b.dataset.a === "del") {
+      const name = li.querySelector(".t")?.textContent || "diesen Eintrag";
+      if (!await ask("Aus dem Verlauf löschen?", { detail: `„${name}“ wird von diesem Gerät entfernt.`, ok: "Löschen", icon: "list", danger: true })) return;
+      await idb("readwrite", (s) => s.delete(id)); return renderHist();
+    }
     const e = await idb("readonly", (s) => s.get(id)); if (!e) return;
     if (b.dataset.a === "again" && e.files) {
       files = e.files.map((f) => new File([f.blob], f.name, { type: f.type }));
