@@ -11,13 +11,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "concord-mcp";
-  version = "0.28.0";
+  version = "0.29.0";
 
   src = fetchFromGitHub {
     owner = "Get-Concord-AI";
     repo = "concord-mcp";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-j3O4SD+TlsKrAFRreSq8nRgO2G5HAd9CIqkClEuv8Xo=";
+    hash = "sha256-K3/Frsiru0Mwp+q+b8oZjAjL4CGKZ8NUMXMi7SHj9Vo=";
   };
 
   # Concord keeps its user-level state in a hardcoded ~/.concord; move it to
@@ -38,7 +38,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_10;
     fetcherVersion = 3;
-    hash = "sha256-hsABHbA0DTqJxapTgkXLuVwuCLJiv55ydZ6weetN6lg=";
+    hash = "sha256-0L3Ub/bDOll4UBtS24WXrqEX21gR3ZqHQK5zWpzGKmI=";
   };
 
   nativeBuildInputs = [
