@@ -18,6 +18,7 @@
 # It binds to localhost behind nginx, which lets in the LAN and the VPNs
 # only. One scan runs at a time: the scanner serves a single connection.
 import argparse
+import base64
 import collections
 import shutil
 import json
@@ -34,7 +35,7 @@ from email import policy
 from email.parser import BytesParser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 MAX_BODY = 60 * 1024 * 1024
 MAX_FILE = 25 * 1024 * 1024
@@ -61,6 +62,8 @@ Scans (one at a time; 409 while the scanner is busy). JSON body, all optional
 but "to" and "copies":
   color: false     grayscale instead of color
   simplex: true    front sides only
+  dpi: 150|200|300|600   resolution (default 300)
+  keep: false      don't also file the PDF in the inbox on the server
 They answer 202 with a job; add ?wait=1 to get the finished job instead (and
 the PDF itself for scan/pdf).
 
@@ -204,6 +207,8 @@ class Jobs:
             "started": time.time(),
             "finished": None,
             "download": None,
+            "name": None,
+            "thumb": None,
         }
         with self.lock:
             self.jobs[job["id"]] = job
@@ -333,6 +338,10 @@ def run_scan(job, cmd):
         fields = {"state": "done", "finished": time.time()}
         if job.get("_pdf"):
             fields["download"] = f"/api/jobs/{job['id']}/pdf"
+            fields["name"] = pdf_name(job["_pdf"], job["started"])
+            fields["thumb"] = thumbnail(job["_pdf"])
+            if job.get("_keep"):
+                keep_pdf(job["_pdf"], job["_keep"], fields["name"])
         JOBS.update(job, **fields)
         log(f"[{job['id']}] fertig" + (f", {job['pages']} Seite(n)" if job.get("pages") else ""))
         return
@@ -344,6 +353,36 @@ def run_scan(job, cmd):
         error=message or f"Fehlgeschlagen: {last or f'exit {code}'}",
     )
     log(f"[{job['id']}] fehlgeschlagen: {message or last or code}", "error")
+
+
+def thumbnail(pdf):
+    """Page 1 as a small JPEG data URL, for the history on the page."""
+    # pdftoppm cannot write to stdout (poppler 26), so via a temp dir.
+    with tempfile.TemporaryDirectory(prefix="thumb-") as tmp:
+        try:
+            subprocess.run(["pdftoppm", "-jpeg", "-jpegopt", "quality=70", "-singlefile", "-f", "1", "-l", "1",
+                            "-scale-to", "160", pdf, os.path.join(tmp, "t")], capture_output=True, timeout=30)
+            with open(os.path.join(tmp, "t.jpg"), "rb") as f:
+                out = f.read()
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    return "data:image/jpeg;base64," + base64.b64encode(out).decode() if out else None
+
+
+def pdf_name(pdf, started):
+    """A file name for a scan: its date and the first line of text on it."""
+    stamp = time.strftime("%Y-%m-%d %H-%M", time.localtime(started))
+    snippet = ""
+    try:
+        text = subprocess.run(["pdftotext", "-l", "1", "-layout", pdf, "-"], capture_output=True, text=True, timeout=20).stdout
+        for line in text.splitlines():
+            words = re.findall(r"[^\W\d_][\w.&-]*", line)
+            if len(words) >= 2 and sum(len(w) for w in words) >= 6:
+                snippet = " ".join(words)[:48].rstrip(" .-")
+                break
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return f"Scan {stamp}" + (f" – {snippet}" if snippet else "")
 
 
 def cancel_scan(job_id):
@@ -373,21 +412,51 @@ def cancel_print(printer, job_id):
     return "Darf ich nicht abbrechen (anderer Absender)" if "authorized" in err.lower() or "forbidden" in err.lower() else err
 
 
-def start_scan(kind, title, cmd):
+INBOX = ""
+
+
+def keep_pdf(pdf, inbox, name):
+    """Also file a downloaded scan in the inbox on this host."""
+    try:
+        os.makedirs(inbox, exist_ok=True)
+        base = os.path.join(inbox, name.replace("/", "-"))
+        dest, n = base + ".pdf", 1
+        while os.path.exists(dest):  # same minute, same letterhead
+            n += 1
+            dest = f"{base} ({n}).pdf"
+        shutil.copyfile(pdf, dest)
+        log(f"gespeichert: {dest}")
+    except OSError as e:
+        log(f"nicht gespeichert in {inbox}: {e}", "warn")
+
+
+def start_scan(kind, title, cmd, keep=False):
     if not JOBS.scanner.acquire(blocking=False):
         return None
     job = JOBS.new(kind, title)
     if kind == "pdf":
         workdir = tempfile.mkdtemp(prefix="scan-")
         pdf = os.path.join(workdir, time.strftime("scan-%Y-%m-%d_%H-%M-%S.pdf"))
-        JOBS.update(job, _dir=workdir, _pdf=pdf)
+        JOBS.update(job, _dir=workdir, _pdf=pdf, _keep=INBOX if keep else None)
         cmd = cmd + ["-o", pdf]
+    elif keep and INBOX:
+        # scan-mail and scan-copy file their own copy.
+        cmd = cmd[:1] + ["-k", INBOX] + cmd[1:]
     threading.Thread(target=run_scan, args=(job, cmd), daemon=True).start()
     return job
 
 
+DPIS = {150, 200, 300, 600}
+
+
 def scan_flags(body):
     flags = []
+    try:
+        dpi = int(body.get("dpi", 300))
+    except (TypeError, ValueError):
+        dpi = 300
+    if dpi in DPIS and dpi != 300:
+        flags += ["-r", str(dpi)]
     if body.get("color", True):
         flags.append("-c")
     if body.get("simplex"):
@@ -498,9 +567,10 @@ def print_files(printer, soffice, files, copies, sides):
             if kind != "pdf":
                 cmd += ["-o", "fit-to-page", "-o", "media=A4"]
             result = subprocess.run(cmd + ["--", path], capture_output=True, text=True, timeout=60)
+            thumb = thumbnail(path) if kind == "pdf" and result.returncode == 0 else None
         if result.returncode == 0:
             log(f"printed {name!r} x{copies}: {result.stdout.strip()}")
-            results.append({"name": name, "ok": True})
+            results.append({"name": name, "ok": True, "thumb": thumb})
         else:
             log(f"printing {name!r} failed: {result.stderr.strip()}")
             results.append({"name": name, "ok": False, "error": result.stderr.strip() or "lp failed"})
@@ -568,8 +638,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(HTTPStatus.NOT_FOUND, "Kein PDF (mehr) da")
         with open(pdf, "rb") as f:
             data = f.read()
+        name = (job.get("name") or "scan") + ".pdf"
+        ascii_name = name.encode("ascii", "replace").decode().replace("?", "_").replace('"', "")
         self.send(HTTPStatus.OK, data, "application/pdf",
-                  {"Content-Disposition": f'attachment; filename="{os.path.basename(pdf)}"'})
+                  {"Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"})
 
     def same_origin(self):
         # A page elsewhere must not print or mail through a visitor's
@@ -630,13 +702,14 @@ class Handler(BaseHTTPRequestHandler):
             log(f"Steckdose {'eingeschaltet' if on else 'ausgeschaltet'} (Drucker & Scanner)")
             self.server.status.value = None
             return self.send(HTTPStatus.OK, {"power": "on" if on else "off"})
+        keep = bool(body.get("keep", True)) and bool(INBOX)
         if path == "/api/scan/pdf":
-            job = start_scan("pdf", "Scan als PDF", ["scan-pdf", *scan_flags(body)])
+            job = start_scan("pdf", "Scan als PDF", ["scan-pdf", *scan_flags(body)], keep)
         elif path == "/api/scan/mail":
             to = str(body.get("to", "")).strip()
             if len(to) > 254 or not EMAIL.match(to):
                 return self.fail(HTTPStatus.BAD_REQUEST, "Bitte eine gültige Mail-Adresse angeben")
-            job = start_scan("mail", f"Scan an {to}", ["scan-mail", *scan_flags(body), to])
+            job = start_scan("mail", f"Scan an {to}", ["scan-mail", *scan_flags(body), to], keep)
         elif path == "/api/scan/copy":
             copies = copies_of(body.get("copies", 1))
             if copies is None:
@@ -644,7 +717,7 @@ class Handler(BaseHTTPRequestHandler):
             cmd = ["scan-copy", "-n", str(copies), *scan_flags(body)]
             if body.get("onesided"):
                 cmd.append("-1")
-            job = start_scan("copy", f"{copies}× kopieren", cmd)
+            job = start_scan("copy", f"{copies}× kopieren", cmd, keep)
         else:
             return self.fail(HTTPStatus.NOT_FOUND, "Nicht gefunden")
         if job is None:
@@ -707,6 +780,8 @@ def main():
     parser.add_argument("--page", required=True, help="index.html")
     parser.add_argument("--ha-url", default="", help="Home Assistant URL, for the power socket")
     parser.add_argument("--ha-token-file", default="", help="file with a Home Assistant token")
+    parser.add_argument("--inbox", default=os.environ.get("SCAN_INBOX") or os.path.expanduser("~/Documents/Incoming/local"),
+                        help="where scans are also filed (keep); empty: never")
     parser.add_argument("--power-switch", default="", help="the printer/scanner socket's switch entity")
     args = parser.parse_args()
 
@@ -716,7 +791,8 @@ def main():
     server.printer = args.printer
     server.mail_address = args.mail_address
     server.soffice = args.soffice
-    global POWER, STATUS
+    global POWER, STATUS, INBOX
+    INBOX = args.inbox
     POWER = Power(args.ha_url, args.ha_token_file, args.power_switch)
     STATUS = server.status = Status(args.scanner, args.printer)
     with open(args.page, "rb") as f:

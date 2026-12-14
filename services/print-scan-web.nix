@@ -105,6 +105,8 @@ in
         config.systemd.package
         pkgs.getent
         pkgs.iputils
+        # pdftotext: names scans after their first line
+        pkgs.poppler-utils
       ];
       serviceConfig = {
         ExecStart = lib.escapeShellArgs (

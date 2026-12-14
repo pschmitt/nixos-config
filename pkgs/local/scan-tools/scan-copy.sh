@@ -20,6 +20,7 @@ ${bold}Options:${reset}
   ${cyan}-n${reset}, ${cyan}--copies${reset} COUNT     copies of every page (default: 1)
   ${cyan}-1${reset}, ${cyan}--one-sided${reset}        print on one side of the paper (default: both sides)
 $(scan_options_help)
+  ${cyan}-k${reset}, ${cyan}--keep${reset} DIR         also save the PDF in DIR
   ${cyan}-h${reset}, ${cyan}--help${reset}             this help
 
 ${dim}Set NO_COLOR to turn the colors off.${reset}
@@ -28,8 +29,8 @@ EOF
 
 main() {
   colors_for 2
-  local copies=1 sides=two-sided-long-edge opt work pdf pages
-  declare -gA long_opts=([copies]="n:" [one-sided]=1 [help]=h)
+  local copies=1 sides=two-sided-long-edge opt work pdf pages keep=""
+  declare -gA long_opts=([copies]="n:" [one-sided]=1 [keep]="k:" [help]=h)
   add_scan_long_opts
   if ! expand_long_opts "$@"
   then
@@ -38,7 +39,7 @@ main() {
   fi
   set -- "${args[@]}"
 
-  while getopts ":n:1hDcr:B" opt
+  while getopts ":n:1k:hDcr:B" opt
   do
     if scan_option "$opt" "${OPTARG:-}"
     then
@@ -47,6 +48,7 @@ main() {
     case "$opt" in
       n) copies="$OPTARG" ;;
       1) sides=one-sided ;;
+      k) keep="$OPTARG" ;;
       h)
         usage 1
         return 0
@@ -86,6 +88,10 @@ main() {
   set_scan_flags
   scan-pdf "${scan_flags[@]}" -o "$pdf" || return 1
   pages="$(pdf_pages "$pdf")"
+  if [[ -n "$keep" ]]
+  then
+    keep_copy "$pdf" "$keep"
+  fi
 
   info "Printing ${pages:-the} page(s) x ${copies} on ${bold}${SCAN_PRINTER}${reset} (${sides}) ..."
   # One document, so the pages pair up front and back (CUPS starts every

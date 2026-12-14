@@ -266,6 +266,19 @@ write_pdf() {
   mv -f "$result" "$target"
 }
 
+# keep_copy PDF DIR: also save the scan in DIR, under its date. A failure
+# here only warns: the scan itself went through.
+keep_copy() {
+  local dest
+  dest="${2}/scan-$(date +%Y-%m-%d_%H-%M-%S).pdf"
+  if mkdir -p -- "$2" && cp -- "$1" "$dest"
+  then
+    info "Saved a copy as ${dest}"
+  else
+    warn "could not save a copy in $2"
+  fi
+}
+
 # pdf_pages FILE: its page count.
 pdf_pages() {
   pdfinfo "$1" 2> /dev/null | awk '/^Pages:/ { print $2 }'

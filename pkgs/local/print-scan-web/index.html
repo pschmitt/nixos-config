@@ -32,7 +32,7 @@ body {
   padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 110px);
 }
 main { max-width: 560px; margin: 0 auto; padding: 16px 16px 0; }
-header { margin: 4px 2px 14px; }
+header { margin: 4px 2px 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 h1 { font-size: 21px; letter-spacing: -.01em; margin: 0; line-height: 1.2; font-weight: 700; }
 h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
 
@@ -76,6 +76,16 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .scanrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .scanrow .status b { font-weight: 600; color: var(--text); margin-right: 4px; }
 .opt { display: flex; align-items: center; gap: 12px; padding: 10px 0; cursor: pointer; }
+.more { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.more summary { cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 12px 0; font-size: 14px; font-weight: 600; list-style: none; user-select: none; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary svg.i { width: 18px; height: 18px; color: var(--muted); }
+.more summary span { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-weight: 400; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more summary::after { content: "▸"; color: var(--muted); transition: transform .15s; } .more[open] summary::after { transform: rotate(90deg); }
+.more[open] { padding-bottom: 14px; }
+.opt.dpi { cursor: default; padding-bottom: 6px; }
+.seg.seg4 { grid-template-columns: repeat(4, 1fr); margin: 0 0 0 34px; }
+.seg.seg4 span { padding: 7px 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .opt.last { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 12px; }
 .opt + .opt { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .opt .oi { width: 22px; height: 22px; color: var(--muted); transition: color .15s; }
@@ -190,13 +200,20 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .hist li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
 .hist .k { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.hist .th { width: 40px; height: 56px; flex: none; border-radius: 4px; border: 1px solid var(--line); background: #fff;
+  display: grid; place-items: center; overflow: hidden; }
+.hist .th img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.hist .th:not(:has(img)) { background: var(--field); }
 .hist .m { flex: 1; min-width: 0; }
-.hist .t { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card { min-width: 0; }
+.hist .t { font-weight: 500; font-size: 14px; overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .hist .d { font-size: 12px; color: var(--muted); }
 .hist button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; padding: 6px; }
 .hist button.open { color: var(--accent); }
-.pw { border: 1px solid var(--line); background: var(--field); color: var(--muted); border-radius: 7px; width: 28px; height: 26px; display: inline-grid; place-items: center; cursor: pointer; margin-left: 4px; padding: 0; }
-.pw svg.i { width: 15px; height: 15px; }
+.pw { border: 1px solid var(--line); background: var(--field); color: var(--muted); border-radius: 8px; height: 34px; padding: 0 12px;
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; flex: none; margin-top: 4px; }
+.pw svg.i { width: 16px; height: 16px; }
 .pw.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
 .pw:disabled { opacity: .5; }
 .btn.ghost { background: none; color: var(--text); border: 1px solid var(--line); }
@@ -207,6 +224,33 @@ input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 #log { margin: 0; padding: 10px 14px; max-height: 45vh; overflow: auto; background: #111418; color: #c9d1d9;
   font: 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 #log .t { color: #6e7681; } #log .warn { color: #e3b341; } #log .error { color: #ff7b72; }
+.status.right { margin-left: auto; }
+.hist button.th { padding: 0; cursor: zoom-in; }
+#viewer { position: fixed; top: 0; right: 0; bottom: 0; width: min(46vw, 820px); z-index: 30; display: flex; flex-direction: column;
+  background: var(--card); border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(0,0,0,.18); animation: slidein .2s ease both; }
+@keyframes slidein { from { transform: translateX(30px); opacity: 0 } }
+#viewer .vh { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--line); }
+#viewer .vh b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+#viewer .vh .btn.small { padding: 7px 12px; font-size: 14px; text-decoration: none; width: auto; margin: 0; }
+#viewer .x { border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px 8px; }
+#viewer iframe { flex: 1; border: 0; width: 100%; background: #525659; }
+#v-imgbox { flex: 1; overflow: auto; display: grid; place-items: center; background: #525659; padding: 20px; }
+#v-imgbox img { max-width: 100%; box-shadow: 0 2px 12px rgba(0,0,0,.4); }
+
+/* Desktop: both halves side by side, no tabs; PDFs open on the side. */
+@media (min-width: 1000px) {
+  main { max-width: 1180px; padding: 32px 28px 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; align-items: start; }
+  main > header, main > details, main > footer { grid-column: 1 / -1; }
+  header { margin-bottom: 22px; }
+  h1 { font-size: 28px; } h1 small { font-size: 14px; }
+  .tabs { display: none; }
+  .panel, .panel.on { display: block; animation: none; }
+  .panel::before { display: block; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 2px 10px; }
+  #p-scan::before { content: "Scannen"; } #p-print::before { content: "Drucken"; }
+  body.viewing main { margin-left: max(0px, calc((100vw - min(46vw, 820px) - 1180px) / 2)); max-width: calc(100vw - min(46vw, 820px)); grid-template-columns: 1fr; }
+  body.viewing main > .panel { grid-column: 1; }
+  body.viewing #sheet { left: calc((100vw - min(46vw, 820px)) / 2); width: min(528px, calc(100vw - min(46vw, 820px) - 32px)); }
+}
 footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -222,6 +266,9 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="dpi" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></symbol>
   <symbol id="palette" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4.5 4H16a2 2 0 0 0-1.4 3.4c.4.5.4 1.2 0 1.7-.6.6-1.5.9-2.6.9z"/><circle cx="7.5" cy="10.5" r="1.2"/><circle cx="10.5" cy="6.5" r="1.2"/><circle cx="15.5" cy="7" r="1.2"/></symbol>
   <symbol id="sides" viewBox="0 0 24 24"><path d="M8 3h8l4 4v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M4 7v13a1 1 0 0 0 1 1h10"/></symbol>
   <symbol id="power" viewBox="0 0 24 24"><path d="M12 2v10M18.36 6.64a9 9 0 1 1-12.73 0"/></symbol>
@@ -230,6 +277,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 <main>
   <header>
     <h1>Drucken &amp; Scannen<small>Brother-Drucker · ScanSnap</small></h1>
+    <button type="button" class="pw" hidden title="Steckdose von Drucker &amp; Scanner"><svg class="i"><use href="#power"/></svg><span class="pwl">Strom</span></button>
   </header>
 
   <nav class="tabs" role="tablist" data-tab="scan">
@@ -241,19 +289,37 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   <section class="panel on" id="p-scan" role="tabpanel">
     <div class="card">
       <div class="scanrow">
-        <span class="status" id="st-scan" title="Scanner"><svg class="i"><use href="#scan"/></svg><b>Scanner</b><i class="dot" id="d-scan"></i><span id="s-scan">…</span></span>
-        <button type="button" class="pw" hidden aria-label="Strom (Drucker &amp; Scanner)"><svg class="i"><use href="#power"/></svg></button>
+        <span class="status"><svg class="i"><use href="#scan"/></svg><b>Scanner</b></span>
+        <span class="status" id="st-scan" title="Scanner"><i class="dot" id="d-scan"></i><span id="s-scan">…</span></span>
       </div>
-      <label class="opt">
-        <svg class="i oi"><use href="#palette"/></svg>
-        <span class="ot"><b>Farbe</b><small data-on="In Farbe scannen" data-off="Schwarz-weiß – kleinere Dateien">In Farbe scannen</small></span>
-        <input type="checkbox" class="sw" id="o-color" role="switch">
-      </label>
-      <label class="opt last">
-        <svg class="i oi"><use href="#sides"/></svg>
-        <span class="ot"><b>Beidseitig</b><small data-on="Vorder- und Rückseiten, leere fliegen raus" data-off="Nur die Vorderseiten">Vorder- und Rückseiten, leere fliegen raus</small></span>
-        <input type="checkbox" class="sw" id="o-duplex" role="switch">
-      </label>
+      <details class="more" id="scanopts">
+        <summary><svg class="i"><use href="#gear"/></svg>Einstellungen <span id="opt-sum"></span></summary>
+        <label class="opt">
+          <svg class="i oi"><use href="#palette"/></svg>
+          <span class="ot"><b>Farbe</b><small data-on="In Farbe scannen" data-off="Schwarz-weiß – kleinere Dateien">In Farbe scannen</small></span>
+          <input type="checkbox" class="sw" id="o-color" role="switch">
+        </label>
+        <label class="opt">
+          <svg class="i oi"><use href="#sides"/></svg>
+          <span class="ot"><b>Beidseitig</b><small data-on="Vorder- und Rückseiten, leere fliegen raus" data-off="Nur die Vorderseiten">Vorder- und Rückseiten, leere fliegen raus</small></span>
+          <input type="checkbox" class="sw" id="o-duplex" role="switch">
+        </label>
+        <label class="opt">
+          <svg class="i oi"><use href="#server"/></svg>
+          <span class="ot"><b>Auf dem Server speichern</b><small data-on="Zusätzlich im Scan-Eingang ablegen" data-off="Nur aufs Handy / per Mail / kopieren">Zusätzlich im Scan-Eingang ablegen</small></span>
+          <input type="checkbox" class="sw" id="o-keep" role="switch">
+        </label>
+        <div class="opt dpi">
+          <svg class="i oi"><use href="#dpi"/></svg>
+          <span class="ot"><b>Auflösung</b><small id="dpi-hint"></small></span>
+        </div>
+        <div class="seg seg4" role="radiogroup" aria-label="Auflösung">
+          <label><input type="radio" name="dpi" value="150"><span>150</span></label>
+          <label><input type="radio" name="dpi" value="200"><span>200</span></label>
+          <label><input type="radio" name="dpi" value="300"><span>300</span></label>
+          <label><input type="radio" name="dpi" value="600"><span>600</span></label>
+        </div>
+      </details>
       <div class="steps">
         <div class="step"><b>1</b>Papier in den Einzug legen</div>
         <div class="step"><b>2</b>Seite &amp; Richtung egal</div>
@@ -303,7 +369,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 
   <section class="panel" id="p-print" role="tabpanel">
     <form class="card" id="f-print">
-      <h2><span class="badge"><svg class="i"><use href="#print"/></svg></span>Datei drucken<span class="status" id="st-print" title="Drucker"><i class="dot" id="d-print"></i><span id="s-print">…</span><button type="button" class="pw" hidden aria-label="Strom (Drucker &amp; Scanner)"><svg class="i"><use href="#power"/></svg></button></span></h2>
+      <h2><span class="badge"><svg class="i"><use href="#print"/></svg></span>Datei drucken<span class="status right" id="st-print" title="Drucker"><i class="dot" id="d-print"></i><span id="s-print">…</span></span></h2>
       <p id="kinds">Am besten als PDF – Fotos gehen auch.</p>
       <label class="drop" id="drop">
         <svg class="i"><use href="#up"/></svg>
@@ -342,6 +408,16 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   </details>
   <footer>Drucker und Scanner schalten sich bei Bedarf selbst ein.</footer>
 </main>
+
+<aside id="viewer" hidden aria-label="Vorschau">
+  <div class="vh">
+    <b id="v-title"></b>
+    <a class="btn small ghost" id="v-dl">Herunterladen</a>
+    <button type="button" class="x" id="v-x" aria-label="Schließen">✕</button>
+  </div>
+  <iframe id="v-frame" title="Vorschau"></iframe>
+  <div id="v-imgbox" hidden><img id="v-img" alt=""></div>
+</aside>
 
 <div id="sheet" role="status" aria-live="polite">
   <div class="ico"><svg class="i spin" id="sh-i"><use href="#load"/></svg></div>
@@ -382,8 +458,8 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   const setStepper = (id, n) => { const out = $("#" + id); out.value = out.textContent = Math.min(20, Math.max(1, n)); };
 
   // Options persist
-  const defaults = { "o-color": "1", "o-duplex": store.get("o-simplex") === "1" ? "0" : "1" };
-  for (const id of ["o-color", "o-duplex", "c-onesided", "p-onesided"]) {
+  const defaults = { "o-color": "1", "o-keep": "1", "o-duplex": store.get("o-simplex") === "1" ? "0" : "1" };
+  for (const id of ["o-color", "o-duplex", "o-keep", "c-onesided", "p-onesided"]) {
     const el = $("#" + id); el.checked = (store.get(id) ?? defaults[id] ?? "0") === "1";
     // The text that names the current choice: the chip's label, or the
     // switch row's description.
@@ -486,30 +562,82 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     renderHist();
   }
   async function histAdd(job) {
-    const entry = { id: job.id, kind: job.kind, title: job.title, pages: job.pages, at: Date.now() };
+    const entry = { id: job.id, kind: job.kind, title: job.name || job.title, name: job.name, pages: job.pages, thumb: job.thumb, at: Date.now() };
     if (job.kind === "pdf" && job.download) {
       try { entry.blob = await (await fetch(job.download)).blob(); } catch {}
     }
     await histPut(entry);
   }
-  async function histAddPrint(list, copies, onesided, title) {
+  // Thumbnail of a photo, drawn in the browser (the server renders PDFs).
+  async function imageThumb(file) {
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = 160 / Math.max(bmp.width, bmp.height);
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.7);
+    } catch { return null; }
+  }
+  async function histAddPrint(list, copies, onesided, title, results) {
     const total = list.reduce((n, f) => n + f.size, 0);
+    let thumb = (results || []).find((r) => r.thumb)?.thumb || null;
+    if (!thumb) for (const f of list) if (f.type.startsWith("image/") && (thumb = await imageThumb(f))) break;
     await histPut({
-      id: "p" + Date.now().toString(36), kind: "print", title, copies, onesided, at: Date.now(), size: total,
+      id: "p" + Date.now().toString(36), kind: "print", title, copies, onesided, at: Date.now(), size: total, thumb,
       files: total <= KEEP_FILES ? list.map((f) => ({ name: f.name, type: f.type, blob: f })) : null,
     });
   }
   const KIND = { pdf: "down", mail: "mail", copy: "copy", print: "print" };
   const when = (t) => new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  const fileName = (e) => "scan-" + new Date(e.at).toISOString().slice(0, 16).replace("T", "_").replace(":", "-") + ".pdf";
+  const fileName = (e) => (e.name || "Scan " + new Date(e.at).toLocaleString("sv-SE").slice(0, 16).replace(":", "-")) + ".pdf";
+  // Save a file under its name (desktop), share it (phones).
+  async function handOut(file) {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: file.name }); } catch {}
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // Desktop: show a PDF or photo in a side panel instead of downloading it.
+  const wide = matchMedia("(min-width: 1000px)");
+  let viewUrl = null;
+  function view(file) {
+    if (viewUrl) URL.revokeObjectURL(viewUrl);
+    viewUrl = URL.createObjectURL(file);
+    const img = file.type.startsWith("image/");
+    $("#v-imgbox").hidden = !img; $("#v-frame").hidden = img;
+    if (img) $("#v-img").src = viewUrl; else $("#v-frame").src = viewUrl;
+    $("#v-title").textContent = file.name;
+    $("#v-dl").href = viewUrl; $("#v-dl").download = file.name;
+    $("#viewer").hidden = false; document.body.classList.add("viewing");
+  }
+  function unview() {
+    $("#viewer").hidden = true; document.body.classList.remove("viewing");
+    $("#v-frame").src = "about:blank";
+    if (viewUrl) { URL.revokeObjectURL(viewUrl); viewUrl = null; }
+  }
+  $("#v-x").addEventListener("click", unview);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#viewer").hidden) unview(); });
+  wide.addEventListener("change", () => { if (!wide.matches) unview(); renderHist(); });
+  const showFile = (file) => (wide.matches ? view(file) : handOut(file));
+  const entryFile = (e) => e.blob ? new File([e.blob], fileName(e), { type: "application/pdf" })
+    : e.files?.[0] ? new File([e.files[0].blob], e.files[0].name, { type: e.files[0].type }) : null;
+
+  // "Scan 2026-12-14 17-20 – Stadtwerke …": the date is shown below anyway.
+  const shortTitle = (e) => (e.title || "").replace(/^Scan \d{4}-\d\d-\d\d \d\d-\d\d( – )?/, "") || "Scan";
   function histItem(e) {
     const detail = isPrint(e)
       ? `${e.copies}× · ${e.onesided ? "einseitig" : "beidseitig"} · ${fmt(e.size || 0)}`
       : `${e.pages ? `${e.pages} Seite(n)` : ""}${e.blob ? ` · ${fmt(e.blob.size)}` : ""}`;
     const action = isPrint(e) ? (e.files ? `<button type="button" class="open" data-a="again">Nochmal</button>` : "")
-      : (e.blob ? `<button type="button" class="open" data-a="open">${navigator.canShare ? "Teilen" : "Öffnen"}</button>` : "");
-    return `<li data-id="${e.id}"><svg class="i k"><use href="#${KIND[e.kind] || "down"}"/></svg>
-      <div class="m"><div class="t">${esc(e.title)}</div><div class="d">${when(e.at)}${detail ? " · " + detail.replace(/^ · /, "") : ""}</div></div>
+      : (e.blob ? `<button type="button" class="open" data-a="open">${wide.matches ? "Ansehen" : navigator.canShare ? "Teilen" : "Laden"}</button>` : "");
+    const th = e.thumb ? `<img src="${e.thumb}" alt="" loading="lazy">` : `<svg class="i k"><use href="#${KIND[e.kind] || "down"}"/></svg>`;
+    const thumb = (e.blob || e.files) ? `<button type="button" class="th" data-a="open" aria-label="Ansehen">${th}</button>` : `<span class="th">${th}</span>`;
+    return `<li data-id="${e.id}">${thumb}
+      <div class="m"><div class="t">${esc(shortTitle(e))}</div><div class="d">${when(e.at)}${detail ? " · " + detail.replace(/^ · /, "") : ""}</div></div>
       ${action}<button type="button" data-a="del" aria-label="Löschen">✕</button></li>`;
   }
   async function renderHist() {
@@ -531,13 +659,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       $("#f-print").scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    if (!e.blob) return;
-    const file = new File([e.blob], fileName(e), { type: "application/pdf" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: file.name }); } catch {}
-    } else {
-      const url = URL.createObjectURL(file); window.open(url, "_blank"); setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }
+    const file = entryFile(e); if (file) showFile(file);
   });
   for (const b of document.querySelectorAll("[data-clear]")) b.addEventListener("click", async () => {
     const prints = b.dataset.clear === "print";
@@ -550,13 +672,19 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   async function offerPdf(job) {
     const a = $("#sh-a");
     a.href = job.download; a.hidden = false;
-    a.textContent = navigator.canShare ? "PDF teilen / sichern" : "PDF öffnen";
+    a.textContent = wide.matches ? "PDF ansehen" : navigator.canShare ? "PDF teilen / sichern" : "PDF öffnen";
     a.onclick = async (e) => {
+      if (wide.matches) {
+        e.preventDefault();
+        try { view(new File([await (await fetch(job.download)).blob()], (job.name || "Scan") + ".pdf", { type: "application/pdf" })); }
+        catch { location.href = job.download; }
+        return;
+      }
       if (!navigator.canShare) return;
       e.preventDefault();
       try {
         const blob = await (await fetch(job.download)).blob();
-        const name = (job.download_name || "scan") + ".pdf";
+        const name = (job.name || "Scan") + ".pdf";
         const file = new File([blob], name, { type: "application/pdf" });
         if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name });
         else location.href = job.download;
@@ -564,7 +692,27 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     };
   }
 
-  const opts = () => ({ color: $("#o-color").checked, simplex: !$("#o-duplex").checked });
+  // The collapsed settings say what they are set to.
+  function optSummary() {
+    const dpi = document.querySelector('input[name="dpi"]:checked')?.value || "300";
+    $("#opt-sum").textContent = [$("#o-color").checked ? "Farbe" : "Schwarz-weiß",
+      $("#o-duplex").checked ? "beidseitig" : "nur vorne", dpi + " dpi", ...($("#o-keep").checked ? ["speichern"] : [])].join(" · ");
+  }
+  for (const id of ["#o-color", "#o-duplex", "#o-keep"]) $(id).addEventListener("change", optSummary);
+  // Resolution
+  const DPI_HINT = { 150: "Klein & schnell – reicht für Belege", 200: "Etwas schärfer, noch klein",
+                     300: "Standard – gut für Texte und OCR", 600: "Sehr fein für Fotos – große Dateien, langsam" };
+  function setDpi(v) {
+    if (!DPI_HINT[v]) v = "300";
+    document.querySelector(`input[name="dpi"][value="${v}"]`).checked = true;
+    $("#dpi-hint").textContent = DPI_HINT[v];
+    optSummary();
+    store.set("dpi", v);
+  }
+  for (const r of document.querySelectorAll('input[name="dpi"]')) r.addEventListener("change", () => setDpi(r.value));
+  setDpi(store.get("dpi") || "300");
+  const opts = () => ({ color: $("#o-color").checked, simplex: !$("#o-duplex").checked,
+                        dpi: +document.querySelector('input[name="dpi"]:checked').value, keep: $("#o-keep").checked });
   $("#f-mail").addEventListener("submit", async (e) => {
     e.preventDefault();
     const to = $("#to").value.trim();
@@ -629,7 +777,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       let j = {}; try { j = JSON.parse(xhr.responseText); } catch {}
       if (xhr.status === 200) {
         sheetShow("done", title, "Wird gedruckt – gleich im Ausgabefach");
-        histAddPrint(files, +$("#p-copies").textContent, $("#p-onesided").checked, title);
+        histAddPrint(files, +$("#p-copies").textContent, $("#p-onesided").checked, title, j.results);
         files = []; renderFiles();
       } else {
         const bad = (j.results || []).filter((r) => !r.ok).map((r) => `${r.name}: ${r.error}`).join(" · ");
@@ -660,6 +808,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
       b.classList.toggle("on", s.power === "on");
       b.title = s.power === "on" ? "Strom ausschalten (Drucker & Scanner)" : "Strom einschalten (Drucker & Scanner)";
       b.dataset.state = s.power;
+      b.querySelector(".pwl").textContent = s.power === "on" ? "An" : s.power === "off" ? "Aus" : "?";
     }
     $("#d-print").className = "dot " + pc; $("#s-print").textContent = pt + (q.length ? ` · ${q.length} in Arbeit` : "");
     $("#queue").innerHTML = q.length
