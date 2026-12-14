@@ -41,6 +41,15 @@ in
       '';
       description = "Address embedded in pairing links for remote clients.";
     };
+
+    claudeConfigDir = lib.mkOption {
+      type = lib.types.str;
+      default = config.home.sessionVariables.CLAUDE_CONFIG_DIR or "${config.xdg.configHome}/claude";
+      defaultText = lib.literalExpression ''
+        config.home.sessionVariables.CLAUDE_CONFIG_DIR or "''${config.xdg.configHome}/claude"
+      '';
+      description = "CLAUDE_CONFIG_DIR exported to orca-serve (e.g. claude-auto).";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -55,9 +64,7 @@ in
       Service = {
         Type = "simple";
         Environment = [
-          "CLAUDE_CONFIG_DIR=${
-            config.home.sessionVariables.CLAUDE_CONFIG_DIR or "${config.xdg.configHome}/claude"
-          }"
+          "CLAUDE_CONFIG_DIR=${cfg.claudeConfigDir}"
           "CODEX_HOME=${config.home.sessionVariables.CODEX_HOME or "${config.xdg.configHome}/codex"}"
         ];
         ExecStart = lib.concatStringsSep " " (
