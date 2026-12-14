@@ -518,6 +518,7 @@ def main():
     server.status = Status(args.scanner, args.printer)
     with open(args.page, "rb") as f:
         server.page = f.read()
+
     def expire():
         while True:
             time.sleep(300)
