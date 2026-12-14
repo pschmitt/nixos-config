@@ -274,6 +274,13 @@ cleanup() {
 }
 
 main() {
+  # SSH Host (ssh_host) runs `true` to test the connection when it is set up
+  # and as its health check: answer it without touching the device.
+  if [[ ${SSH_ORIGINAL_COMMAND:-} == "true" ]]
+  then
+    return 0
+  fi
+
   case "${1:-}" in
     -h|--help)
       usage
