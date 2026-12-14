@@ -20,15 +20,26 @@ let
           description = "Command (and leading arguments) that starts the harness.";
         };
         sensors = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [ ];
-          example = [
-            "sensor.codex_usage_codex_5h_used"
-            "sensor.codex_usage_codex_weekly_used"
-          ];
+          # A plain list is still accepted; its entries are labelled by
+          # position (session, week).
+          type = lib.types.coercedTo (lib.types.listOf lib.types.str) (
+            l:
+            lib.listToAttrs (
+              lib.imap0 (
+                i: entity:
+                lib.nameValuePair (if i < 2 then lib.elemAt [ "session" "week" ] i else "quota${toString i}") entity
+              ) l
+            )
+          ) (lib.types.attrsOf lib.types.str);
+          default = { };
+          example = {
+            session = "sensor.codex_usage_codex_5h_used";
+            week = "sensor.codex_usage_codex_weekly_used";
+          };
           description = ''
-            Home Assistant entities holding the harness's usage in percent
-            (session and weekly windows). The highest one is its score.
+            Home Assistant entities holding the harness's usage in percent,
+            by label (shown next to its bar). The highest one is the
+            harness's score.
           '';
         };
         fixedScore = lib.mkOption {
@@ -62,6 +73,17 @@ let
       }) cfg.harnesses
     );
   };
+
+  completion = pkgs.writeTextDir "share/zsh/site-functions/_ai" ''
+    #compdef ai
+    local -a harnesses=(${lib.escapeShellArgs (lib.attrNames cfg.harnesses)})
+    _arguments -S \
+      '(- *)'{-h,--help}'[show help]' \
+      '(-s --status)'{-s,--status}'[show every harness'"'"'s usage]' \
+      '(-n --dry-run)'{-n,--dry-run}'[print the command that would run]' \
+      '(-u --use)'{-u+,--use=}'[start this harness regardless of usage]:harness:compadd -a harnesses' \
+      '*:: :_files'
+  '';
 
   package = pkgs.writeShellApplication {
     name = "ai";
@@ -128,6 +150,9 @@ in
       };
     };
 
-    home.packages = [ package ];
+    home.packages = [
+      package
+      completion
+    ];
   };
 }

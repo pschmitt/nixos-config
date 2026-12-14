@@ -80,7 +80,8 @@ ranking() {
         | .value
         | select(.name as $n | $installed | index($n))
         | . as $h
-        | [ .sensors[] | $states[.] | tonumber? ] as $values
+        | [ .sensors | to_entries[] | { label: .key, value: ($states[.value] | tonumber?) } ] as $quotas
+        | [ $quotas[].value | numbers ] as $values
         | if (.sensors | length) == 0 then
             { score: $h.fixedScore, source: "fixed" }
           elif ($values | length) == 0 then
@@ -88,23 +89,106 @@ ranking() {
           else
             { score: ($values | max), source: "ha" }
           end
-        | . + { name: $h.name, command: $h.command, order: $order }
+        | . + { name: $h.name, command: $h.command, order: $order, quotas: $quotas }
       ]
     # Unknown usage ranks behind everything with a score.
     | sort_by([(.score == null), (.score // 0), .order])
   ' "$AI_LAUNCHER_CONFIG"
 }
 
+# Set the color variables when FD $1 is a terminal and NO_COLOR is unset.
+setup_colors() {
+  local fd="$1"
+  if [[ -t "$fd" && -z "${NO_COLOR:-}" ]]
+  then
+    C_RESET=$'\e[0m'
+    C_BOLD=$'\e[1m'
+    C_DIM=$'\e[2m'
+    C_GREEN=$'\e[32m'
+    C_YELLOW=$'\e[33m'
+    C_RED=$'\e[31m'
+  fi
+}
+
+# A 10-cell bar for a usage percentage, green/yellow/red; "?" when unknown.
+render_bar() {
+  local value="$1"
+  local width=10
+  local pct filled color bar=""
+
+  if [[ -z "$value" || "$value" == null ]]
+  then
+    printf '%s%s    ?%s' "${C_DIM:-}" "$(printf '%*s' "$width" '' | tr ' ' '-')" "${C_RESET:-}"
+    return 0
+  fi
+
+  pct="$(printf '%.0f' "$value")"
+  filled=$(( (pct * width + 50) / 100 ))
+  if (( filled > width ))
+  then
+    filled=$width
+  fi
+
+  if (( pct >= 80 ))
+  then
+    color="${C_RED:-}"
+  elif (( pct >= 50 ))
+  then
+    color="${C_YELLOW:-}"
+  else
+    color="${C_GREEN:-}"
+  fi
+
+  local i
+  for (( i = 0; i < width; i++ ))
+  do
+    if (( i < filled ))
+    then
+      bar+="█"
+    else
+      bar+="░"
+    fi
+  done
+  printf '%s%s%s %3d%%' "$color" "$bar" "${C_RESET:-}" "$pct"
+}
+
+# Usage details of one ranking row: a bar per quota, or why there is none.
+render_usage() {
+  local row="$1"
+  local source label value
+  source="$(jq -r '.source' <<< "$row")"
+  case "$source" in
+    fixed)
+      printf '%sfallback%s' "${C_DIM:-}" "${C_RESET:-}"
+      return 0
+      ;;
+    unknown)
+      printf '%susage unknown%s' "${C_DIM:-}" "${C_RESET:-}"
+      return 0
+      ;;
+  esac
+
+  local sep=""
+  while IFS=$'\t' read -r label value
+  do
+    printf '%s%s %s' "$sep" "$label" "$(render_bar "$value")"
+    sep="   "
+  done < <(jq -r '.quotas[] | [.label, (.value // "null" | tostring)] | @tsv' <<< "$row")
+}
+
 print_status() {
   local rows="$1"
-  jq -r '
-    .[]
-    | [ .name,
-        (if .score == null then "?" else (.score | tostring) + "%" end),
-        .source,
-        (.command | join(" ")) ]
-    | @tsv
-  ' <<< "$rows" | column -t -s $'\t' -N HARNESS,USED,SOURCE,COMMAND
+  local row name
+
+  setup_colors 1
+  while IFS= read -r row
+  do
+    name="$(jq -r '.name' <<< "$row")"
+    printf '%s%-12s%s %s%-32s%s %s\n' \
+      "${C_BOLD:-}" "$name" "${C_RESET:-}" \
+      "${C_DIM:-}" "$(jq -r '.command | join(" ")' <<< "$row")" "${C_RESET:-}" \
+      "$(render_usage "$row")"
+  done < <(jq -c '.[]' <<< "$rows")
 }
 
 main() {
@@ -180,7 +264,10 @@ main() {
 
   local -a cmd
   mapfile -t cmd < <(jq -r '.command[]' <<< "$pick")
-  printf 'ai: %s\n' "$(jq -r '"\(.name) (\(if .score == null then "usage unknown" elif .source == "fixed" then "fallback" else "\(.score)% used" end))"' <<< "$pick")" >&2
+  setup_colors 2
+  printf 'ai: %s%s%s  %s\n' \
+    "${C_BOLD:-}" "$(jq -r '.name' <<< "$pick")" "${C_RESET:-}" \
+    "$(render_usage "$pick")" >&2
 
   if [[ -n "${dry_run:-}" ]]
   then
