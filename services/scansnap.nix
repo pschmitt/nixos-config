@@ -33,6 +33,13 @@ in
   imports = [ ../profiles/features/brother-printer.nix ];
 
   options.services.scansnap = {
+    package = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = scan-tools;
+      description = "scan-tools as configured here, for other services (print-scan-web).";
+    };
+
     listener.enable = lib.mkEnableOption "the scan-listen user service (Scan button to PDF in ~/Documents/Incoming/local)";
 
     remoteHost = lib.mkOption {

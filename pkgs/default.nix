@@ -53,6 +53,7 @@ in
   ldif2json = pkgs.callPackage ./local/ldif2json { };
   pinentry-guess = pkgs.callPackage ./local/pinentry-guess { };
   pycolumn = pkgs.callPackage ./local/pycolumn { };
+  print-scan-web = pkgs.callPackage ./local/print-scan-web { };
   scan-tools = pkgs.callPackage ./local/scan-tools { inherit scansnack; };
   inherit scansnack;
   teams-messages = pkgs.callPackage ./local/teams-messages { inherit inputs; };

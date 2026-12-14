@@ -1,0 +1,532 @@
+# print-scan-web: the printer and the scanner from a phone. One page
+# (index.html) and a small JSON API over the tools that do the work:
+#
+#   scan-pdf            scan the feeder into a PDF to download
+#   scan-mail ADDRESS   scan the feeder and mail the PDF
+#   scan-copy -n N      scan the feeder and print it: the copier
+#   lp                  print an uploaded PDF or image
+#   soffice             turn an uploaded document (Word, LibreOffice, text)
+#                       into a PDF first
+#
+# GET /api describes the REST API (the page uses the same).
+#
+# It binds to localhost behind nginx, which lets in the LAN and the VPNs
+# only. One scan runs at a time: the scanner serves a single connection.
+import argparse
+import shutil
+import json
+import os
+import re
+import subprocess
+import tempfile
+import threading
+import time
+import uuid
+from email import policy
+from email.parser import BytesParser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+MAX_BODY = 60 * 1024 * 1024
+MAX_FILE = 25 * 1024 * 1024
+MAX_FILES = 10
+MAX_COPIES = 20
+EMAIL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
+MAGIC = [(b"%PDF", "pdf"), (b"\xff\xd8\xff", "jpg"), (b"\x89PNG\r\n\x1a\n", "png")]
+# Documents LibreOffice turns into PDFs, by extension.
+DOCUMENTS = {
+    ".doc", ".docx", ".odt", ".rtf", ".txt", ".md",
+    ".xls", ".xlsx", ".ods", ".csv",
+    ".ppt", ".pptx", ".odp",
+}
+CONVERT_TIMEOUT = 180
+JOB_TIMEOUT = 15 * 60
+KEEP_JOBS = 20
+KEEP_PDF = 60 * 60
+
+API_HELP = """print-scan-web REST API
+
+Scans (one at a time; 409 while the scanner is busy). JSON body, all optional
+but "to" and "copies":
+  color: true      color instead of grayscale
+  simplex: true    front sides only
+They answer 202 with a job; add ?wait=1 to get the finished job instead (and
+the PDF itself for scan/pdf).
+
+  POST /api/scan/pdf               scan into a PDF; download it from the job
+  POST /api/scan/mail {"to": ADDRESS}
+  POST /api/scan/copy {"copies": 1-20, "onesided": false}
+  GET  /api/jobs/ID                state: running, done or failed (+ stage, error)
+  GET  /api/jobs/ID/pdf            the PDF of a finished scan/pdf job (kept 1 h)
+
+Printing: multipart/form-data, fields file (repeat, up to 10: PDF, JPEG, PNG,
+Office and LibreOffice documents, text), copies (1-20), onesided (1).
+  POST /api/print
+
+  GET  /api/status                 scanner, printer, queue, recent jobs
+
+Examples:
+  curl -X POST 'https://HOST/api/scan/pdf?wait=1' -o scan.pdf
+  curl -X POST -d '{"to": "me@example.com", "color": true}' https://HOST/api/scan/mail
+  curl -F file=@letter.docx -F copies=2 https://HOST/api/print
+"""
+
+# What the scan tools say on stderr (NO_COLOR), in German for the page.
+STAGES = [
+    (re.compile(r"Waiting for the scanner"), "Warte auf den Scanner – bitte einschalten und Deckel öffnen …"),
+    (re.compile(r"No answer from"), "Scanner antwortet nicht, versuche es trotzdem …"),
+    (re.compile(r"Pausing scan-listen"), "Scanner wird vorbereitet …"),
+    (re.compile(r"Scanning on"), "Scanne …"),
+    (re.compile(r"Scanned (\d+) page"), "{0} Seite(n) gescannt"),
+    (re.compile(r"Dropped (\d+) blank"), "{0} leere Seite(n) entfernt"),
+    (re.compile(r"Running OCR"), "Texterkennung läuft …"),
+    (re.compile(r"Printing"), "Wird gedruckt …"),
+    (re.compile(r"Sent to"), "An den Drucker geschickt"),
+    (re.compile(r"Mailed"), "Mail ist unterwegs"),
+]
+ERRORS = [
+    (re.compile(r"nothing was scanned"), "Nichts gescannt – liegt Papier im Einzug?"),
+    (re.compile(r"every page was blank"), "Alle Seiten waren leer."),
+    (re.compile(r"cannot resolve the scanner|Cannot talk to the scanner|Connection|timed out", re.I),
+     "Der Scanner ist nicht erreichbar – ist er eingeschaltet und der Deckel offen?"),
+]
+
+
+def log(text):
+    print(text, flush=True)
+
+
+class Jobs:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.scanner = threading.Lock()
+        self.jobs = {}
+
+    def new(self, kind, title):
+        job = {
+            "id": uuid.uuid4().hex[:12],
+            "kind": kind,
+            "title": title,
+            "state": "running",
+            "stage": "Startet …",
+            "pages": None,
+            "error": None,
+            "started": time.time(),
+            "finished": None,
+            "download": None,
+        }
+        with self.lock:
+            self.jobs[job["id"]] = job
+            for old in sorted(self.jobs.values(), key=lambda j: j["started"])[:-KEEP_JOBS]:
+                drop_pdf(old)
+                del self.jobs[old["id"]]
+        return job
+
+    def update(self, job, **fields):
+        with self.lock:
+            job.update(fields)
+
+    def get(self, job_id):
+        with self.lock:
+            job = self.jobs.get(job_id)
+            return dict(job) if job else None
+
+    def wait(self, job_id):
+        while True:
+            job = self.get(job_id)
+            if job is None or job["state"] != "running":
+                return job
+            time.sleep(0.5)
+
+    def recent(self, count=5):
+        with self.lock:
+            return [public(j) for j in sorted(self.jobs.values(), key=lambda j: -j["started"])[:count]]
+
+    def expire(self):
+        with self.lock:
+            for job in self.jobs.values():
+                if job.get("_pdf") and job["finished"] and time.time() - job["finished"] > KEEP_PDF:
+                    drop_pdf(job)
+
+
+def drop_pdf(job):
+    if job.get("_dir"):
+        shutil.rmtree(job["_dir"], ignore_errors=True)
+    job["_pdf"] = job["_dir"] = job["download"] = None
+
+
+def public(job):
+    return {k: v for k, v in job.items() if not k.startswith("_")}
+
+
+JOBS = Jobs()
+
+
+def run_scan(job, cmd):
+    """Run a scan tool, following its progress; the scanner lock is held."""
+    last = ""
+    env = dict(os.environ, NO_COLOR="1")
+    try:
+        proc = subprocess.Popen(
+            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE, text=True, env=env,
+        )
+        timer = threading.Timer(JOB_TIMEOUT, proc.kill)
+        timer.start()
+        try:
+            for line in proc.stderr:
+                line = line.strip()
+                if not line:
+                    continue
+                last = line
+                log(f"[{job['id']}] {line}")
+                for pattern, text in STAGES:
+                    match = pattern.search(line)
+                    if match:
+                        fields = {"stage": text.format(*match.groups())}
+                        if pattern.pattern.startswith("Scanned"):
+                            fields["pages"] = int(match.group(1))
+                        JOBS.update(job, **fields)
+                        break
+            code = proc.wait()
+        finally:
+            timer.cancel()
+    except OSError as e:
+        code, last = 127, str(e)
+    finally:
+        JOBS.scanner.release()
+
+    if code == 0:
+        fields = {"state": "done", "finished": time.time()}
+        if job.get("_pdf"):
+            fields["download"] = f"/api/jobs/{job['id']}/pdf"
+        JOBS.update(job, **fields)
+        return
+    if job.get("_dir"):
+        drop_pdf(job)
+    message = next((text for pattern, text in ERRORS if pattern.search(last)), None)
+    JOBS.update(
+        job, state="failed", finished=time.time(),
+        error=message or f"Fehlgeschlagen: {last or f'exit {code}'}",
+    )
+
+
+def start_scan(kind, title, cmd):
+    if not JOBS.scanner.acquire(blocking=False):
+        return None
+    job = JOBS.new(kind, title)
+    if kind == "pdf":
+        workdir = tempfile.mkdtemp(prefix="scan-")
+        pdf = os.path.join(workdir, time.strftime("scan-%Y-%m-%d_%H-%M-%S.pdf"))
+        JOBS.update(job, _dir=workdir, _pdf=pdf)
+        cmd = cmd + ["-o", pdf]
+    threading.Thread(target=run_scan, args=(job, cmd), daemon=True).start()
+    return job
+
+
+def scan_flags(body):
+    flags = []
+    if body.get("color"):
+        flags.append("-c")
+    if body.get("simplex"):
+        flags.append("-D")
+    return flags
+
+
+def copies_of(value):
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return None
+    return n if 1 <= n <= MAX_COPIES else None
+
+
+class Status:
+    """Scanner and printer state, cached for a moment: every open page polls."""
+
+    def __init__(self, scanner, printer):
+        self.scanner, self.printer = scanner, printer
+        self.lock = threading.Lock()
+        self.value, self.at = None, 0.0
+
+    def get(self):
+        with self.lock:
+            if self.value is None or time.time() - self.at > 2:
+                self.value, self.at = self.probe(), time.time()
+            return self.value
+
+    def probe(self):
+        return {"scanner": self.scanner_state(), "printer": self.printer_state()}
+
+    def scanner_state(self):
+        if JOBS.scanner.locked():
+            return "busy"
+        try:
+            out = subprocess.run(["getent", "ahostsv4", self.scanner], capture_output=True, text=True, timeout=3).stdout
+            ip = out.split()[0] if out.split() else None
+            if ip and subprocess.run(["ping", "-c", "1", "-W", "1", ip], capture_output=True, timeout=3).returncode == 0:
+                return "online"
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        return "offline"
+
+    def printer_state(self):
+        state, queue = "unknown", []
+        try:
+            out = subprocess.run(["lpstat", "-p", self.printer], capture_output=True, text=True, timeout=5).stdout
+            if "disabled" in out:
+                state = "disabled"
+            elif "now printing" in out:
+                state = "printing"
+            elif "idle" in out:
+                state = "idle"
+            # lpq: Rank Owner Job File(s) Total Size
+            out = subprocess.run(["lpq", "-P", self.printer], capture_output=True, text=True, timeout=5).stdout
+            for line in out.splitlines():
+                cols = line.split()
+                if len(cols) >= 6 and cols[2].isdigit():
+                    queue.append({"rank": cols[0], "id": int(cols[2]), "title": " ".join(cols[3:-2])})
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        return {"state": state, "queue": queue}
+
+
+CONVERT = threading.Lock()
+
+
+def to_pdf(soffice, path, workdir):
+    """A document as PDF through LibreOffice, or (None, error)."""
+    if not soffice:
+        return None, "Dokumente werden hier nicht unterstützt"
+    # One conversion at a time, each with a throwaway profile.
+    with CONVERT:
+        try:
+            result = subprocess.run(
+                [soffice, "--headless", "--norestore", "--nolockcheck",
+                 f"-env:UserInstallation=file://{workdir}/profile",
+                 "--convert-to", "pdf", "--outdir", workdir, path],
+                capture_output=True, text=True, timeout=CONVERT_TIMEOUT,
+                env=dict(os.environ, HOME=workdir),
+            )
+        except subprocess.TimeoutExpired:
+            return None, "Umwandeln in PDF dauerte zu lange"
+    pdf = os.path.join(workdir, os.path.splitext(os.path.basename(path))[0] + ".pdf")
+    if result.returncode != 0 or not os.path.exists(pdf):
+        log(f"soffice failed: {result.stderr.strip()}")
+        return None, "Konnte das Dokument nicht in PDF umwandeln"
+    return pdf, None
+
+
+def print_files(printer, soffice, files, copies, sides):
+    results = []
+    for name, kind, data in files:
+        with tempfile.TemporaryDirectory(prefix="print-") as workdir:
+            ext = kind if kind in ("pdf", "jpg", "png") else kind.lstrip(".")
+            path = os.path.join(workdir, "upload." + ext)
+            with open(path, "wb") as f:
+                f.write(data)
+            if kind not in ("pdf", "jpg", "png"):
+                path, error = to_pdf(soffice, path, workdir)
+                if error:
+                    results.append({"name": name, "ok": False, "error": error})
+                    continue
+                kind = "pdf"
+            cmd = ["lp", "-d", printer, "-t", (name or "Upload")[:120], "-n", str(copies), "-o", f"sides={sides}"]
+            if kind != "pdf":
+                cmd += ["-o", "fit-to-page", "-o", "media=A4"]
+            result = subprocess.run(cmd + ["--", path], capture_output=True, text=True, timeout=60)
+        if result.returncode == 0:
+            log(f"printed {name!r} x{copies}: {result.stdout.strip()}")
+            results.append({"name": name, "ok": True})
+        else:
+            log(f"printing {name!r} failed: {result.stderr.strip()}")
+            results.append({"name": name, "ok": False, "error": result.stderr.strip() or "lp failed"})
+    return results
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "print-scan-web"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def send(self, status, body, ctype="application/json; charset=utf-8", headers=None):
+        if not isinstance(body, bytes):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def fail(self, status, message):
+        self.send(status, {"error": message})
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path == "/":
+            self.send(HTTPStatus.OK, self.server.page, "text/html; charset=utf-8",
+                      {"Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:"})
+        elif path == "/api/status":
+            self.send(HTTPStatus.OK, dict(
+                self.server.status.get(), jobs=JOBS.recent(),
+                address=self.server.mail_address, documents=bool(self.server.soffice),
+            ))
+        elif path in ("/api", "/api/"):
+            self.send(HTTPStatus.OK, API_HELP.encode(), "text/plain; charset=utf-8")
+        elif path.startswith("/api/jobs/") and path.endswith("/pdf"):
+            self.send_pdf(JOBS.get(path.split("/")[3]))
+        elif path.startswith("/api/jobs/"):
+            job = JOBS.get(path.rsplit("/", 1)[-1])
+            self.send(HTTPStatus.OK, public(job)) if job else self.fail(HTTPStatus.NOT_FOUND, "Unbekannter Auftrag")
+        elif path == "/healthz":
+            self.send(HTTPStatus.OK, {"ok": True})
+        else:
+            self.fail(HTTPStatus.NOT_FOUND, "Nicht gefunden")
+
+    def send_pdf(self, job):
+        pdf = job and job.get("_pdf")
+        if not pdf or job["state"] != "done" or not os.path.exists(pdf):
+            return self.fail(HTTPStatus.NOT_FOUND, "Kein PDF (mehr) da")
+        with open(pdf, "rb") as f:
+            data = f.read()
+        self.send(HTTPStatus.OK, data, "application/pdf",
+                  {"Content-Disposition": f'attachment; filename="{os.path.basename(pdf)}"'})
+
+    def same_origin(self):
+        # A page elsewhere must not print or mail through a visitor's
+        # browser: browsers name the page a POST comes from, scripts (curl)
+        # name none.
+        if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none"):
+            return False
+        origin = self.headers.get("Origin")
+        return origin is None or urlsplit(origin).netloc == self.headers.get("Host")
+
+    def body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            return None
+        return self.rfile.read(length)
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        if not self.same_origin():
+            return self.fail(HTTPStatus.FORBIDDEN, "Verboten")
+        raw = self.body()
+        if raw is None:
+            self.close_connection = True
+            return self.fail(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Zu groß (max. 25 MB pro Datei)")
+        if path == "/api/print":
+            return self.post_print(raw)
+        try:
+            body = json.loads(raw or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            return self.fail(HTTPStatus.BAD_REQUEST, "Ungültige Anfrage")
+        if path == "/api/scan/pdf":
+            job = start_scan("pdf", "Scan als PDF", ["scan-pdf", *scan_flags(body)])
+        elif path == "/api/scan/mail":
+            to = str(body.get("to", "")).strip()
+            if len(to) > 254 or not EMAIL.match(to):
+                return self.fail(HTTPStatus.BAD_REQUEST, "Bitte eine gültige Mail-Adresse angeben")
+            job = start_scan("mail", f"Scan an {to}", ["scan-mail", *scan_flags(body), to])
+        elif path == "/api/scan/copy":
+            copies = copies_of(body.get("copies", 1))
+            if copies is None:
+                return self.fail(HTTPStatus.BAD_REQUEST, f"1 bis {MAX_COPIES} Kopien")
+            cmd = ["scan-copy", "-n", str(copies), *scan_flags(body)]
+            if body.get("onesided"):
+                cmd.append("-1")
+            job = start_scan("copy", f"{copies}× kopieren", cmd)
+        else:
+            return self.fail(HTTPStatus.NOT_FOUND, "Nicht gefunden")
+        if job is None:
+            return self.fail(HTTPStatus.CONFLICT, "Der Scanner ist gerade beschäftigt")
+        if parse_qs(urlsplit(self.path).query).get("wait") not in (None, ["0"]):
+            job = JOBS.wait(job["id"])
+            if job["state"] == "done" and job["kind"] == "pdf":
+                return self.send_pdf(job)
+            return self.send(HTTPStatus.OK if job["state"] == "done" else HTTPStatus.INTERNAL_SERVER_ERROR, public(job))
+        self.send(HTTPStatus.ACCEPTED, public(job))
+
+    def post_print(self, raw):
+        ctype = self.headers.get("Content-Type", "")
+        if not ctype.startswith("multipart/form-data"):
+            return self.fail(HTTPStatus.BAD_REQUEST, "Ungültige Anfrage")
+        msg = BytesParser(policy=policy.HTTP).parsebytes(
+            b"Content-Type: " + ctype.encode() + b"\r\nMIME-Version: 1.0\r\n\r\n" + raw
+        )
+        fields, files = {}, []
+        for part in msg.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            data = part.get_payload(decode=True) or b""
+            if part.get_filename() is not None:
+                if not data:
+                    continue
+                filename = os.path.basename(part.get_filename())
+                kind = next((k for magic, k in MAGIC if data.startswith(magic)), None)
+                ext = os.path.splitext(filename.lower())[1]
+                if kind is None and ext in DOCUMENTS and self.server.soffice:
+                    kind = ext
+                if kind is None:
+                    return self.fail(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, f"{filename}: kann ich nicht drucken (PDF, Bilder, Word, LibreOffice, Text)")
+                if len(data) > MAX_FILE:
+                    return self.fail(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, f"{filename}: zu groß (max. 25 MB)")
+                files.append((filename, kind, data))
+            elif name:
+                fields[name] = data.decode(errors="replace")
+        if not files:
+            return self.fail(HTTPStatus.BAD_REQUEST, "Keine Datei ausgewählt")
+        if len(files) > MAX_FILES:
+            return self.fail(HTTPStatus.BAD_REQUEST, f"Höchstens {MAX_FILES} Dateien auf einmal")
+        copies = copies_of(fields.get("copies", "1"))
+        if copies is None:
+            return self.fail(HTTPStatus.BAD_REQUEST, f"1 bis {MAX_COPIES} Kopien")
+        sides = "one-sided" if fields.get("onesided") == "1" else "two-sided-long-edge"
+        results = print_files(self.server.printer, self.server.soffice, files, copies, sides)
+        self.server.status.value = None
+        ok = all(r["ok"] for r in results)
+        self.send(HTTPStatus.OK if ok else HTTPStatus.BAD_GATEWAY, {"results": results})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--listen", default="127.0.0.1:8797", help="HOST:PORT")
+    parser.add_argument("--printer", default="bro", help="CUPS queue")
+    parser.add_argument("--scanner", default="scanner.lan", help="scanner host name")
+    parser.add_argument("--mail-address", default="", help="print-by-mail address, shown on the page")
+    parser.add_argument("--soffice", default="", help="LibreOffice's soffice, to print documents (empty: PDFs and images only)")
+    parser.add_argument("--page", required=True, help="index.html")
+    args = parser.parse_args()
+
+    host, port = args.listen.rsplit(":", 1)
+    server = ThreadingHTTPServer((host, int(port)), Handler)
+    server.daemon_threads = True
+    server.printer = args.printer
+    server.mail_address = args.mail_address
+    server.soffice = args.soffice
+    server.status = Status(args.scanner, args.printer)
+    with open(args.page, "rb") as f:
+        server.page = f.read()
+    def expire():
+        while True:
+            time.sleep(300)
+            JOBS.expire()
+
+    threading.Thread(target=expire, daemon=True).start()
+    log(f"listening on {args.listen}")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
