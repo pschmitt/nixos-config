@@ -54,6 +54,12 @@ in
       };
       Service = {
         Type = "simple";
+        Environment = [
+          "CLAUDE_CONFIG_DIR=${
+            config.home.sessionVariables.CLAUDE_CONFIG_DIR or "${config.xdg.configHome}/claude"
+          }"
+          "CODEX_HOME=${config.home.sessionVariables.CODEX_HOME or "${config.xdg.configHome}/codex"}"
+        ];
         ExecStart = lib.concatStringsSep " " (
           [
             (lib.getExe cfg.package)
