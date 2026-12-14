@@ -3,12 +3,21 @@
 # events to Signal through Home Assistant. The private host module adds the
 # clouds to `services.maoline.settings`.
 #
+# Rules: when a watched VM looks copied or tampered with (a suspected
+# clone, an untrusted snapshot, image or export), maoline holds its remote
+# LUKS unlock on every host that unlocks it (luks-ssh-unlock hold), so a
+# reboot does not hand the disk key to a possibly compromised machine.
+# Only a person releases a hold (`luks-ssh-unlock release`).
+#
 # The dashboard is mao.<main domain>: nginx here (and on the load-balancer
 # backends, services/http/maoline.nix) passes it to maoline, which signs
 # people in with Kanidm itself (client maoline, group maoline-users).
 { config, inputs, ... }:
 let
   port = 8722;
+  luksPackage = config.services.luks-ssh-unlock.package;
+  # The other hosts that send LUKS passphrases to the cloud VMs.
+  unlockPeers = map (h: "${h}.${config.domains.netbird}") [ "lrz" ];
   osDomain = config.domains.main;
   host = "mao.${config.domains.main}";
 in
@@ -48,6 +57,31 @@ in
               "''${HASS_SERVER:-http://10.5.1.1:8123}/api/services/notify/signal_me"
         '';
       };
+      luksHold = pkgs.writeShellApplication {
+        name = "maoline-luks-hold";
+        runtimeInputs = [
+          luksPackage
+          pkgs.openssh
+        ];
+        text = ''
+          target="$1"
+          reason="$2"
+          rc=0
+          luks-ssh-unlock hold "$target" --reason "$reason" --by maoline || {
+            echo "local hold of $target failed" >&2
+            rc=1
+          }
+          for peer in ${lib.escapeShellArgs unlockPeers}; do
+            # shellcheck disable=SC2029 # quoted for the remote shell
+            ssh -o BatchMode=yes -o ConnectTimeout=15 "$peer" \
+              "luks-ssh-unlock hold $(printf '%q' "$target") --reason $(printf '%q' "$reason") --by maoline" || {
+              echo "hold of $target on $peer failed" >&2
+              rc=1
+            }
+          done
+          exit "$rc"
+        '';
+      };
     in
     {
       imports = [ inputs.maoline.homeManagerModules.default ];
@@ -78,6 +112,37 @@ in
               type = "command";
               command = [ (lib.getExe signal) ];
               min_severity = "warning";
+            }
+          ];
+          rule = [
+            {
+              name = "suspected compromise: hold the LUKS unlock";
+              sources = [
+                "openstack*"
+                "oci*"
+                "guest"
+              ];
+              kinds = [
+                "guest.clone_suspected"
+                "volume.snapshot_created"
+                "volume.attachment_changed"
+                "instance.action"
+                "audit.event"
+              ];
+              min_severity = "critical";
+              in_maintenance = false;
+              trusted_actor = false;
+              actions = [
+                {
+                  type = "command";
+                  command = [
+                    (lib.getExe luksHold)
+                    "{resource_name}"
+                    "maoline: {kind} ({id})"
+                  ];
+                  timeout_seconds = 120;
+                }
+              ];
             }
           ];
         };
