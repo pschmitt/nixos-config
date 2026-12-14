@@ -404,6 +404,21 @@
         "type": "github"
       }
     },
+    "crane_13": {
+      "locked": {
+        "lastModified": 1796168165,
+        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
     "crane_2": {
       "locked": {
         "lastModified": 1794962885,
@@ -1642,9 +1657,33 @@
         "type": "github"
       }
     },
+    "maoline": {
+      "inputs": {
+        "crane": "crane_7",
+        "flake-utils": [
+          "flake-utils"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797282436,
+        "narHash": "sha256-bgMynvL3kzuKz9zUCw9SpguLI9bhyjHOw64iauO757Y=",
+        "owner": "pschmitt",
+        "repo": "maoline",
+        "rev": "680d4db2d8de5ee0f25030fca077351181f292b2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pschmitt",
+        "repo": "maoline",
+        "type": "github"
+      }
+    },
     "mesh-dns": {
       "inputs": {
-        "crane": "crane_8",
+        "crane": "crane_9",
         "fenix": "fenix_2",
         "flake-utils": "flake-utils_3",
         "nixpkgs": [
@@ -1688,7 +1727,7 @@
     },
     "monarch": {
       "inputs": {
-        "crane": "crane_7",
+        "crane": "crane_8",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -2497,7 +2536,7 @@
     },
     "printlabel": {
       "inputs": {
-        "crane": "crane_9",
+        "crane": "crane_10",
         "flake-utils": [
           "flake-utils"
         ],
@@ -2618,7 +2657,7 @@
     },
     "rbw": {
       "inputs": {
-        "crane": "crane_10",
+        "crane": "crane_11",
         "home-manager": [
           "home-manager"
         ],
@@ -2692,6 +2731,7 @@
         "luciole": "luciole",
         "luks-mount": "luks-mount",
         "luks-ssh-unlock": "luks-ssh-unlock",
+        "maoline": "maoline",
         "mickey": "mickey",
         "monarch": "monarch",
         "myl": "myl",
@@ -2845,7 +2885,7 @@
     },
     "rworker": {
       "inputs": {
-        "crane": "crane_11",
+        "crane": "crane_12",
         "flake-utils": [
           "flake-utils"
         ],
@@ -2996,7 +3036,7 @@
     },
     "stricknani": {
       "inputs": {
-        "crane": "crane_12",
+        "crane": "crane_13",
         "flake-utils": [
           "flake-utils"
         ],

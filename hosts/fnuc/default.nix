@@ -18,6 +18,7 @@
     ./home-manager.nix
     ./hypruse-remote.nix
     ./jbod.nix
+    ./maoline.nix
     ./memory-snapshot.nix
     ./monit.nix
     ./networking.nix

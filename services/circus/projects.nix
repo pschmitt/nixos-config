@@ -143,6 +143,13 @@ in
       };
       workers = armWorkers;
     };
+    maoline = {
+      jobsets = {
+        x86_64 = hydra;
+        aarch64 = arm;
+      };
+      workers = armWorkers;
+    };
     monarch = {
       consumerBuild.enable = true;
       jobsets = {

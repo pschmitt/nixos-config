@@ -96,6 +96,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Watches what the cloud providers do to the VMs (hosts/fnuc/maoline.nix).
+    maoline = {
+      url = "github:pschmitt/maoline";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-utils.follows = "flake-utils";
+      };
+    };
+
     # Vocalinux dictation (home-manager/gui/vocalinux.nix).
     vocalinux = {
       url = "github:VocaHQ/vocalinux";
