@@ -2,8 +2,27 @@
 # service with the user's own clouds.yaml and sends warnings and critical
 # events to Signal through Home Assistant. The private host module adds the
 # clouds to `services.maoline.settings`.
+#
+# The dashboard is mao.<main domain>: nginx here (and on the load-balancer
+# backends, services/http/maoline.nix) passes it to maoline, which signs
+# people in with Kanidm itself (client maoline, group maoline-users).
 { config, inputs, ... }:
+let
+  port = 8722;
+  osDomain = config.domains.main;
+  host = "mao.${config.domains.main}";
+in
 {
+  services.nginx.virtualHosts.${host} = {
+    serverAliases = config.domains.meshHosts "mao";
+    enableACME = true;
+    forceSSL = true;
+    locations."/" = {
+      proxyPass = "http://127.0.0.1:${toString port}";
+      recommendedProxySettings = true;
+    };
+  };
+
   home-manager.users.${config.mainUser.username} =
     {
       config,
@@ -37,6 +56,16 @@
         enable = true;
         settings = {
           # The OpenStack projects come from the private host module.
+          web = {
+            listen = "127.0.0.1:${toString port}";
+            oidc = {
+              issuer = "https://id.${osDomain}/oauth2/openid/maoline";
+              client_id = "maoline";
+              client_secret_file = config.sops.secrets."maoline/oidc-client-secret".path;
+              redirect_url = "https://${host}/auth/callback";
+              allowed_groups = [ "maoline-users" ];
+            };
+          };
           notify = [
             {
               type = "command";
@@ -47,9 +76,15 @@
         };
       };
 
-      sops.secrets."home-assistant/token" = {
-        mode = "0600";
-        sopsFile = config.host.sopsFile;
+      sops.secrets = {
+        "home-assistant/token" = {
+          mode = "0600";
+          sopsFile = config.host.sopsFile;
+        };
+        "maoline/oidc-client-secret" = {
+          mode = "0600";
+          sopsFile = config.host.sopsFile;
+        };
       };
     };
 }

@@ -2,6 +2,7 @@
   imports = [
     ../../services/healthchecks.nix
     ../../services/http/home-assistant.nix
+    ../../services/http/maoline.nix
     ../../services/http/print-scan.nix
     ../../services/stalwart.nix
     ../../services/turris-ssh-tunnel.nix

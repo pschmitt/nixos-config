@@ -279,6 +279,20 @@ let
         hash = "sha256-7d14/2OgFEcZxC0DKJdvwgmfynv5BTj8wOBhYwpcAWU=";
       };
     };
+    # The maoline dashboard on fnuc (hosts/fnuc/maoline.nix).
+    maoline = {
+      displayName = "maoline";
+      landing = "https://mao.${config.domains.main}";
+      callback = "/auth/callback";
+      secret = "maoline/oidc-client-secret";
+      accessGroup = "maoline-users";
+      pkce = true;
+      groupScope = "groups_name";
+      icon = {
+        url = "https://raw.githubusercontent.com/pschmitt/maoline/680d4db/.github/logo.svg";
+        hash = "sha256-jN6fu2u4xUKEJFRySHa8qdB0gMe7Re7NmNab4fpP3ZY=";
+      };
+    };
     rworker = {
       displayName = "rworker";
       landing = "https://rworker.${config.domains.main}";
@@ -363,6 +377,7 @@ in
     "kanidm/second-user" = config.sops.mkHostSecret { };
     "kanidm/second-user-email" = config.sops.mkHostSecret { };
     "kanidm/silo-client-secret" = config.sops.mkHostSecret { };
+    "maoline/oidc-client-secret" = config.sops.mkHostSecret { };
     "rworker/oidc-client-secret" = config.sops.mkHostSecret { };
   };
   sops.templates =
@@ -444,6 +459,7 @@ in
             "circus-admin"
             "dawarich-users"
             "hermes-access"
+            "maoline-users"
             # Media services for the household: Audiobookshelf, Seerr.
             "media"
             "mealie-users"
@@ -465,6 +481,7 @@ in
           lib.genAttrs
             [
               "browser-daemon-users"
+              "maoline-users"
               "media"
               "rworker-users"
             ]
