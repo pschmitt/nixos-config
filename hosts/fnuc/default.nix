@@ -9,7 +9,7 @@
     ../../services/harmonia.nix
     ../../services/scansnap.nix
 
-    ./adb-proxy.nix
+    ./adbhub.nix
     ./authorized-keys.nix
     ./backups.nix
     ./browser-daemon.nix
@@ -27,7 +27,6 @@
     ./prompt.nix
     ./resource-control.nix
     ./services.nix
-    ./ws-scrcpy-web.nix
     ./zsh.nix
   ];
 

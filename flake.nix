@@ -86,6 +86,14 @@
       };
     };
 
+    adbhub = {
+      url = "github:pschmitt/adbhub";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-utils.follows = "flake-utils";
+      };
+    };
+
     declaroid = {
       url = "github:pschmitt/declaroid";
       inputs.nixpkgs.follows = "nixpkgs";
