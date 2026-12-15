@@ -44,4 +44,22 @@ else
   exit 1
 fi
 
+# KernelSU arrives after boot, so none of its boot stages ran. Load the
+# modules' SELinux rules (Zygisk Next needs execmem in system_server, without
+# it Vector crashes system_server) and soft-reboot once so Zygisk Next injects
+# into a fresh zygote. Root and adbd survive; this script runs again after the
+# soft reboot but stops at the boot id check. Zygisk Next disables itself after
+# a crash, which skips the soft reboot from then on.
+su > "$state/modules.log" 2>&1 <<'EOF'
+for rule in /data/adb/modules/*/sepolicy.rule
+do
+  [ -e "${rule%/*}/disable" ] || /data/adb/ksud sepolicy apply "$rule"
+done
+zn=/data/adb/modules/zygisksu
+if [ -d "$zn" ] && [ ! -e "$zn/disable" ] && [ ! -e "$zn/remove" ]
+then
+  setsid /data/adb/ksud soft-reboot > /dev/null 2>&1 &
+fi
+EOF
+
 # vim: set ft=sh et ts=2 sw=2 :
