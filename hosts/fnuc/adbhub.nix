@@ -32,9 +32,13 @@ in
   environment.systemPackages = [ adbhubPkg ];
 
   # Same value as the adbhub client's secret on the Kanidm primary (rofl-10).
-  sops.secrets."adbhub/oidc-client-secret" = config.sops.mkHostSecret {
-    owner = config.services.adbhub.user;
-    restartUnits = [ "adbhub.service" ];
+  sops.secrets = {
+    "adbhub/oidc-client-secret" = config.sops.mkHostSecret {
+      owner = config.services.adbhub.user;
+      restartUnits = [ "adbhub.service" ];
+    };
+    # Same value on every cluster node (hosts/gk4/adbhub-node.nix).
+    "adbhub/cluster-psk" = config.sops.mkHostSecret { restartUnits = [ "adbhub.service" ]; };
   };
 
   services = {
@@ -58,8 +62,21 @@ in
         allowedHosts = allHosts;
       };
 
+      # Cluster hub: nodes (laptops with phones on USB) dial in over the mesh
+      # only (NetBird first, Tailscale as fallback) and authenticate with the
+      # pre-shared key; their devices show up here "via <node>".
+      cluster = {
+        listen = [ "0.0.0.0" ];
+        nodes = [ "gk4" ];
+        openFirewallInterfaces = [
+          config.services.netbird.clients.netbird-io.interface
+          "tailscale0"
+        ];
+        pskFile = config.sops.secrets."adbhub/cluster-psk".path;
+      };
+
       devices = {
-        # Zenfone 10
+        # Zenfone 10 (on whichever cluster host it is plugged into)
         zf10 = {
           match = "ASUS_AI2302";
           label = "Zenfone 10";
