@@ -77,7 +77,8 @@ in
             echo "local hold of $target failed" >&2
             rc=1
           }
-          for peer in ${lib.escapeShellArgs unlockPeers}; do
+          peers=(${lib.escapeShellArgs unlockPeers})
+          for peer in "''${peers[@]}"; do
             # shellcheck disable=SC2029 # quoted for the remote shell
             ssh -o BatchMode=yes -o ConnectTimeout=15 "$peer" \
               "luks-ssh-unlock hold $(printf '%q' "$target") --reason $(printf '%q' "$reason") --by maoline" || {
