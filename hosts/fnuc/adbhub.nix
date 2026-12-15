@@ -37,7 +37,7 @@ in
       owner = config.services.adbhub.user;
       restartUnits = [ "adbhub.service" ];
     };
-    # Same value on every cluster node (hosts/gk4/adbhub-node.nix).
+    # Same value on every cluster node (services/adbhub-node.nix).
     "adbhub/cluster-psk" = config.sops.mkHostSecret { restartUnits = [ "adbhub.service" ]; };
   };
 
@@ -67,7 +67,10 @@ in
       # pre-shared key; their devices show up here "via <node>".
       cluster = {
         listen = [ "0.0.0.0" ];
-        nodes = [ "gk4" ];
+        nodes = [
+          "ge2"
+          "gk4"
+        ];
         openFirewallInterfaces = [
           config.services.netbird.clients.netbird-io.interface
           "tailscale0"
