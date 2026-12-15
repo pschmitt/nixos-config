@@ -11,11 +11,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797369184,
-        "narHash": "sha256-fMtrwMqsBcH2PZpmqZDlVfISjix1biGIPRLays4FVy0=",
+        "lastModified": 1797370832,
+        "narHash": "sha256-ArEWKbdakKCyjZnbg3kH9nF9WeoAYmQy7dQRVZfR9qo=",
         "owner": "pschmitt",
         "repo": "adbhub",
-        "rev": "9b27257adc9a940794d2a1ea0293f71994478999",
+        "rev": "c46a3e18bc94eaa140c2f0941de096df0381f3d1",
         "type": "github"
       },
       "original": {
@@ -2054,11 +2054,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797364920,
-        "narHash": "sha256-Vkzr1Tt+2jHfr7maoZTculc6+WiwJ2V8fBs20VgoJr0=",
+        "lastModified": 1797370906,
+        "narHash": "sha256-ugYliwhRtWFlmB52YQ4fy2ZYjdpmPqMbqZX41/4bRio=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "3e91d69bddb46efbcc6ca70c5ad2ace8882c10fc",
+        "rev": "af1c26d194db0c2b225ec1d7218744062635f483",
         "type": "github"
       },
       "original": {
