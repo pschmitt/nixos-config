@@ -88,7 +88,9 @@ in
         px5 = {
           match = "redfin";
           label = "Pixel 5";
-          imageUrl = "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-5-5g.jpg";
+          # The black model (GSMArena's product shot is the green one): its
+          # back and front from GSMArena's gallery, inlined as a data URL.
+          imageUrl = "data:image/jpeg;base64,${builtins.readFile ./adbhub-images/pixel-5-black.jpg.b64}";
           proxy.port = 15558;
         };
       };
