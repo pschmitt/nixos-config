@@ -32,7 +32,25 @@ _: {
     }
   ];
 
-  root.enabled = false;
+  root = {
+    enabled = true;
+    framework = "kernelsu";
+    grants = [ "com.android.shell" ];
+  };
+
+  modules = {
+    zygisksu = {
+      name = "Zygisk Next";
+      source = "github";
+      repo = "Dr-TSNG/ZygiskNext";
+    };
+    zygisk_vector = {
+      name = "Vector";
+      source = "github";
+      repo = "JingMatrix/Vector";
+      asset = "Release\\.zip$";
+    };
+  };
 
   # Asus Battery care: its lowest charging limit (80, 90 or 100) and
   # "Steady charging"; merges with the settings of imports/base.nix.
@@ -42,6 +60,28 @@ _: {
   };
 
   apps = {
+    "dev.pschmitt.termux".rootGrant = true;
+    "io.github.lsposed.disableflagsecure" = {
+      name = "Enable Screenshot";
+      store = "github";
+      repo = "LSPosed/DisableFlagSecure";
+      xposed.scope = [
+        "system"
+        "com.android.systemui"
+      ];
+    };
+    "me.weishu.kernelsu" = {
+      name = "KernelSU";
+      store = "github";
+      repo = "tiann/KernelSU";
+      asset = "^KernelSU_.*-release\\.apk$";
+    };
+    "org.lsposed.lsprivilege" = {
+      name = "LSPrivilege";
+      store = "github";
+      repo = "LSPosed/LSPrivilege";
+      asset = "^LSPrivilege-release\\.apk$";
+    };
     # Insurance & Health
     "de.tk.tkapp".name = "TK-App";
     "de.tk.apps.android.tkident".name = "TK-Ident";

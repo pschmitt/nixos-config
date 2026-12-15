@@ -155,6 +155,12 @@
       "url": "https://github.com/pschmitt/termuxpp/releases/download/latest/termux-app_apt-android-7-release_arm64-v8a.apk",
       "version": "latest"
     },
+    "io.github.lsposed.disableflagsecure": {
+      "sha256": "dcf2006ad130ed58e97cc2bc506e9548044349ebd651c07c7646dd51acb4e852",
+      "store": "github",
+      "url": "https://github.com/LSPosed/DisableFlagSecure/releases/download/v5.0.1/app-release.apk",
+      "version": "v5.0.1"
+    },
     "io.homeassistant.companion.android": {
       "arch": "arm64",
       "hash": "sha256-znffQijYUI5ZF3tHlZ29iPcLGcsKqZJIzO33UZ9zvRI=",
@@ -166,6 +172,12 @@
       "hash": "sha256-VMNpwWE7GjFd56cFGbeWtn3TO+aTPeWR/8tuVsGZAXs=",
       "store": "gplay",
       "versionCode": 80
+    },
+    "me.weishu.kernelsu": {
+      "sha256": "6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790",
+      "store": "github",
+      "url": "https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk",
+      "version": "v3.3.2"
     },
     "moe.shizuku.privileged.api": {
       "sha256": "6ea6dee65d5ddc626b6b75b2c2f67f8cc547fa47d7b437e6892639c37eaffe43",
@@ -199,6 +211,12 @@
       "sha256": "0f7bca8365a13cea1cb2c21fb3c96b6fd73fbd64c3b7bd247b764f3e11ed8eba",
       "store": "fdroid",
       "url": "https://app.futo.org/fdroid/repo/keyboard-11751.apk"
+    },
+    "org.lsposed.lsprivilege": {
+      "sha256": "6c41c32821b29a6d6f9a6c9a52bea3c51e58c4e517d86ae342edde5d55b903f5",
+      "store": "github",
+      "url": "https://github.com/LSPosed/LSPrivilege/releases/download/pre-release/LSPrivilege-release.apk",
+      "version": "pre-release"
     },
     "org.mozilla.firefox": {
       "arch": "arm64",
