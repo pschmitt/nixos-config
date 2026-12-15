@@ -158,6 +158,13 @@ in
         };
       };
 
+      # Start after the user's secrets exist, or the first start after a
+      # new secret fails (and only the restart 30 s later works).
+      systemd.user.services.maoline.Unit = {
+        After = [ "sops-nix.service" ];
+        Wants = [ "sops-nix.service" ];
+      };
+
       sops.secrets = {
         "home-assistant/token" = {
           mode = "0600";
