@@ -36,11 +36,15 @@ in
         # Zenfone 10
         zf10 = {
           match = "ASUS_AI2302";
+          label = "Zenfone 10";
+          imageUrl = "https://fdn2.gsmarena.com/vv/bigpic/asus-zenfone10.jpg";
           proxy.port = 15555;
         };
         # Mi Pad 4 (Wi-Fi ADB from fnuc while USB is down; USB wins otherwise)
         mp4 = {
           match = "clover";
+          label = "Mi Pad 4";
+          imageUrl = "https://fdn2.gsmarena.com/vv/bigpic/xiaomi-mi-pad-4.jpg";
           proxy.port = 15556;
           connect = [
             "mi-pad-4.lan:5555"
@@ -51,6 +55,8 @@ in
         # Pixel 11 Pro: proxied while on USB or after a manual/auto `adb::connect p11`.
         p11 = {
           match = "grizzly";
+          label = "Pixel 11 Pro";
+          imageUrl = "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-11-pro.jpg";
           proxy.port = 15557;
           commands.connect = {
             label = "Connect p11";
@@ -61,6 +67,8 @@ in
         # Pixel 5: proxied while on USB or after a manual `adb connect`.
         px5 = {
           match = "redfin";
+          label = "Pixel 5";
+          imageUrl = "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-5-5g.jpg";
           proxy.port = 15558;
         };
       };
