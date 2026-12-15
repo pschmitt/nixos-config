@@ -52,6 +52,11 @@ surface and keep secrets masked by default.
   `collection_assign`.
 - Use a secret: `secret_to_file` (field, or `totp_code`) writes it to a 0600
   file; use it as `"$(cat FILE)"` and delete the file. Never `cat` it bare.
+- Store a secret you hold in a file (for example from `browser_secret_to_file`):
+  `create` or `update` with `password_file`. Never pipe a secret into
+  `rbw add` or `rbw edit`: without a terminal they parse stdin as YAML/JSON,
+  and a parse error prints the input, secret included (leaked an API key on
+  2026-12-15).
 - Anything else (sends, orgs, config): the `rbw` passthrough tool, redacted.
 - Never pass back a masked `••••••••` value; leave unchanged fields out.
 - A locked vault: unlock via Home Assistant below, then retry.
