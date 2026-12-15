@@ -90,12 +90,14 @@ in
             autoOnOfflineSelect = true;
           };
         };
-        # Pixel 5: proxied while on USB or after a manual `adb connect`.
+        # Pixel 5: on USB, or over Wi-Fi ADB (reconnected by adbhub, so a
+        # restart of adbhub and its adb server does not lose it).
         px5 = {
           match = "redfin";
           label = "Pixel 5";
           imageUrl = img "pixel-5";
           proxy.port = 15558;
+          connect = [ "px5.lan:5555" ];
         };
       };
     };
