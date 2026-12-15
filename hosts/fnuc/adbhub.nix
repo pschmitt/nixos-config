@@ -11,6 +11,9 @@
 }:
 let
   adbhubPort = 8080;
+  # Device pictures: the device types' front and rear renders from NetBox
+  # (the right colour variants), composed and inlined as WebP data URLs.
+  img = name: "data:image/webp;base64,${builtins.readFile ./adbhub-images/${name}.webp.b64}";
   adbhubPkg = inputs.adbhub.packages.${pkgs.stdenv.hostPlatform.system}.adbhub;
 
   # adb.fnuc.<mesh domain> on every mesh network
@@ -55,16 +58,14 @@ in
         zf10 = {
           match = "ASUS_AI2302";
           label = "Zenfone 10";
-          imageUrl = "https://fdn2.gsmarena.com/vv/bigpic/asus-zenfone10.jpg";
+          imageUrl = img "zenfone-10";
           proxy.port = 15555;
         };
         # Mi Pad 4 (Wi-Fi ADB from fnuc while USB is down; USB wins otherwise)
         mp4 = {
           match = "clover";
           label = "Mi Pad 4";
-          # The black model (GSMArena's product shot is the gold one): the
-          # front view cropped from its photo gallery, inlined as a data URL.
-          imageUrl = "data:image/jpeg;base64,${builtins.readFile ./adbhub-images/mi-pad-4-black.jpg.b64}";
+          imageUrl = img "mi-pad-4";
           proxy.port = 15556;
           connect = [
             "mi-pad-4.lan:5555"
@@ -76,7 +77,7 @@ in
         p11 = {
           match = "grizzly";
           label = "Pixel 11 Pro";
-          imageUrl = "https://fdn2.gsmarena.com/vv/bigpic/google-pixel-11-pro.jpg";
+          imageUrl = img "pixel-11-pro";
           proxy.port = 15557;
           commands.connect = {
             label = "Connect p11";
@@ -88,9 +89,7 @@ in
         px5 = {
           match = "redfin";
           label = "Pixel 5";
-          # The black model (GSMArena's product shot is the green one): its
-          # back and front from GSMArena's gallery, inlined as a data URL.
-          imageUrl = "data:image/jpeg;base64,${builtins.readFile ./adbhub-images/pixel-5-black.jpg.b64}";
+          imageUrl = img "pixel-5";
           proxy.port = 15558;
         };
       };
