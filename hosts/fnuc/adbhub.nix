@@ -84,14 +84,26 @@ in
           match = "ASUS_AI2302";
           label = "Zenfone 10";
           imageUrl = img "zenfone-10";
-          proxy.port = 15555;
+          proxy = {
+            port = 15555;
+            # Loopback only: NetBird/Tailscale are trusted interfaces here, so a
+            # 0.0.0.0 proxy gave every mesh host unauthenticated adb. Remote use
+            # goes through the authenticated cluster (adbhub connect/scrcpy).
+            address = "127.0.0.1";
+          };
         };
         # Mi Pad 4 (Wi-Fi ADB from fnuc while USB is down; USB wins otherwise)
         mp4 = {
           match = "clover";
           label = "Mi Pad 4";
           imageUrl = img "mi-pad-4";
-          proxy.port = 15556;
+          proxy = {
+            port = 15556;
+            # Loopback only: NetBird/Tailscale are trusted interfaces here, so a
+            # 0.0.0.0 proxy gave every mesh host unauthenticated adb. Remote use
+            # goes through the authenticated cluster (adbhub connect/scrcpy).
+            address = "127.0.0.1";
+          };
           connect = [
             "mi-pad-4.lan:5555"
             "127.0.0.1:15566"
@@ -103,7 +115,13 @@ in
           match = "grizzly";
           label = "Pixel 11 Pro";
           imageUrl = img "pixel-11-pro";
-          proxy.port = 15557;
+          proxy = {
+            port = 15557;
+            # Loopback only: NetBird/Tailscale are trusted interfaces here, so a
+            # 0.0.0.0 proxy gave every mesh host unauthenticated adb. Remote use
+            # goes through the authenticated cluster (adbhub connect/scrcpy).
+            address = "127.0.0.1";
+          };
           commands.connect = {
             label = "Connect p11";
             exec = "zsh -lc 'zhj adb::connect p11'";
@@ -116,7 +134,13 @@ in
           match = "redfin";
           label = "Pixel 5";
           imageUrl = img "pixel-5";
-          proxy.port = 15558;
+          proxy = {
+            port = 15558;
+            # Loopback only: NetBird/Tailscale are trusted interfaces here, so a
+            # 0.0.0.0 proxy gave every mesh host unauthenticated adb. Remote use
+            # goes through the authenticated cluster (adbhub connect/scrcpy).
+            address = "127.0.0.1";
+          };
           connect = [ "px5.lan:5555" ];
         };
       };
