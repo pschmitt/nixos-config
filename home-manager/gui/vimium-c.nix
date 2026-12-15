@@ -28,6 +28,11 @@
           passKeys = "";
           pattern = "^https?://browser\\..*\\.brkn\\.lol";
         }
+        # adbhub: keys go to the mirrored device and its shell.
+        {
+          passKeys = "";
+          pattern = "^https?://adb\\.fnuc\\.";
+        }
       ];
 
       # No unmaps: these keys are unbound in Vimium C (it errors on unmapping them).
