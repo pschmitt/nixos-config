@@ -10,24 +10,17 @@ let
 
   gpcConfigPath = "${config.xdg.configHome}/gpc/config.json";
 
-  # Devices with a scrcpy::DEVICE alias (private zsh plugin scrcpy.zsh)
+  # One scrcpy launcher per device. `adbhub scrcpy` (the adbhub CLI, with
+  # scrcpy and adb bundled) focuses the device's open window or connects
+  # through the adbhub cluster (a phone on this host's USB directly, others
+  # tunnelled from the hub) and reconnects until the window is closed.
+  adbhubCli = inputs.adbhub.packages.${system}.adbhub;
   scrcpyDevices = [
     "mp4"
     "p11"
     "px5"
     "zf10"
   ];
-
-  scrcpyDesktop = pkgs.writeShellApplication {
-    name = "scrcpy-desktop";
-    runtimeInputs = [
-      pkgs.jq
-      pkgs.libnotify
-      pkgs.util-linux # flock
-      pkgs.zhj
-    ];
-    text = builtins.readFile ./scripts/scrcpy-desktop.sh;
-  };
 
   # playconsole-cli hardcodes $HOME/.playconsole-cli/config.json as its config
   # default and has no XDG support, so pin --config to an XDG path instead.
@@ -92,8 +85,7 @@ in
     scrcpy
   ];
 
-  # One launcher per device: focuses the device's open scrcpy window, or
-  # starts scrcpy when there is none.
+  # One launcher per device (see adbhubCli above).
   xdg.desktopEntries = lib.listToAttrs (
     map (
       device:
@@ -101,7 +93,7 @@ in
         name = "scrcpy (${device})";
         genericName = "Android Remote Control";
         comment = "Display and control the ${device} Android device";
-        exec = "${lib.getExe scrcpyDesktop} ${device}";
+        exec = "${lib.getExe adbhubCli} scrcpy --notify ${device}";
         icon = "scrcpy";
         terminal = false;
         categories = [

@@ -115,6 +115,11 @@ in
           match = "grizzly";
           label = "Pixel 11 Pro";
           imageUrl = img "pixel-11-pro";
+          # Ask before a stream starts and never unlock it automatically.
+          confirm = {
+            connect = true;
+            unlock = true;
+          };
           proxy = {
             port = 15557;
             # Loopback only: NetBird/Tailscale are trusted interfaces here, so a
