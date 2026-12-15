@@ -30,6 +30,7 @@ in
       listen = "127.0.0.1:${toString adbhubPort}";
       connectInterval = 30;
       declaroidBin = lib.getExe inputs.declaroid.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      extraPackages = [ pkgs.zsh ];
 
       devices = {
         # Zenfone 10
@@ -47,10 +48,15 @@ in
           ];
           reverseTunnel.port = 15566;
         };
-        # Pixel 11 Pro: proxied while on USB or after a manual `adb connect`.
+        # Pixel 11 Pro: proxied while on USB or after a manual/auto `adb::connect p11`.
         p11 = {
           match = "grizzly";
           proxy.port = 15557;
+          commands.connect = {
+            label = "Connect p11";
+            exec = "zsh -lc 'zhj adb::connect p11'";
+            autoOnOfflineSelect = true;
+          };
         };
         # Pixel 5: proxied while on USB or after a manual `adb connect`.
         px5 = {
