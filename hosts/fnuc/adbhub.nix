@@ -22,11 +22,6 @@ in
 
   environment.systemPackages = [ adbhubPkg ];
 
-  # Let custom commands (e.g. rbw) reach the user's running agent socket.
-  systemd.services.adbhub.environment.XDG_RUNTIME_DIR = "/run/user/${
-    toString config.users.users.${config.mainUser.username}.uid
-  }";
-
   services = {
     adbhub = {
       enable = true;
