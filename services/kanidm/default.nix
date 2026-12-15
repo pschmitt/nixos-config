@@ -6,6 +6,26 @@
 }:
 let
   clients = {
+    # adbhub on fnuc: served only on its mesh names (adb.fnuc.<mesh>).
+    adbhub =
+      let
+        hosts = map (mesh: "adb.fnuc.${mesh}") config.domains.mesh;
+      in
+      {
+        displayName = "adbhub";
+        landing = "https://${builtins.head hosts}";
+        callback = "/auth/oidc/callback";
+        extraRedirects = map (host: "https://${host}/auth/oidc/callback") (builtins.tail hosts);
+        # Same value as adbhub/oidc-client-secret in the fnuc host file.
+        secret = "adbhub/oidc-client-secret";
+        accessGroup = "adbhub-users";
+        pkce = true;
+        groupScope = "groups";
+        icon = {
+          url = "https://raw.githubusercontent.com/pschmitt/adbhub/3de3140d12421f65c14d187128e8728845b4f4d2/assets/logo.svg";
+          hash = "sha256-cf7MR5BEvmmk5pDVP6wWdyJFjgz+PhHJM6aJTmYvkGw=";
+        };
+      };
     alles = {
       displayName = "Alles";
       landing = "https://alles.${config.domains.main}";
@@ -364,6 +384,7 @@ in
   imports = [ ./server.nix ];
 
   sops.secrets = {
+    "adbhub/oidc-client-secret" = config.sops.mkHostSecret { };
     # Secrets of apps on other hosts: copies of what the app reads (monarch,
     # audiobookshelf) or the app's own value (silo). Circus' is the shared one.
     "browser-daemon/oidc-client-secret" = { };
@@ -455,6 +476,7 @@ in
             # Owner only: the default for clients and gated sites, and the admin
             # role for apps that map one from a group claim (Mealie).
             "admins"
+            "adbhub-users"
             "browser-daemon-users"
             "circus-admin"
             "dawarich-users"
@@ -480,6 +502,7 @@ in
         //
           lib.genAttrs
             [
+              "adbhub-users"
               "browser-daemon-users"
               "maoline-users"
               "media"

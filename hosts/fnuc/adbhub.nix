@@ -1,6 +1,7 @@
 # ADB device hub on fnuc: owns adb-server, exposes devices over TCP proxies
 # (`adb connect fnuc:<port>`), serves the WebCodecs scrcpy / PWA remote-app UI
-# on adb.fnuc.<mesh domain>, and integrates declaroid.
+# on adb.fnuc.<mesh domain> behind native Kanidm sign-in, and integrates
+# declaroid.
 {
   config,
   inputs,
@@ -22,6 +23,12 @@ in
 
   environment.systemPackages = [ adbhubPkg ];
 
+  # Same value as the adbhub client's secret on the Kanidm primary (rofl-10).
+  sops.secrets."adbhub/oidc-client-secret" = config.sops.mkHostSecret {
+    owner = config.services.adbhub.user;
+    restartUnits = [ "adbhub.service" ];
+  };
+
   services = {
     adbhub = {
       enable = true;
@@ -31,6 +38,17 @@ in
       connectInterval = 30;
       declaroidBin = lib.getExe inputs.declaroid.packages.${pkgs.stdenv.hostPlatform.system}.default;
       extraPackages = [ pkgs.zsh ];
+
+      # Native Kanidm sign-in (client `adbhub`, group adbhub-users); the
+      # local CLI uses the API token in /run/adbhub/api-token.
+      oidc = {
+        enable = true;
+        issuerUrl = "https://id.${config.domains.main}/oauth2/openid/adbhub";
+        clientId = "adbhub";
+        clientSecretFile = config.sops.secrets."adbhub/oidc-client-secret".path;
+        allowedGroups = [ "adbhub-users" ];
+        allowedHosts = allHosts;
+      };
 
       devices = {
         # Zenfone 10
@@ -78,11 +96,7 @@ in
       inherit serverAliases;
       enableACME = true;
       forceSSL = true;
-      # The SSO gate is bypassed for requests that come in over the mesh
-      sso = {
-        enable = true;
-        haIngressBypass = false;
-      };
+      # adbhub signs users in itself (Kanidm OIDC, services.adbhub.oidc).
 
       locations."/" = {
         proxyPass = "http://127.0.0.1:${toString adbhubPort}";
