@@ -4,6 +4,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -66,6 +67,11 @@ def available():
     return usage.f_bavail * usage.f_frsize
 
 
+def root_name(target):
+    """The gcroot file name for `target` ("jobset/attr" -> "jobset--attr")."""
+    return target.replace("/", "--")
+
+
 def main():
     project, repository, *targets = sys.argv[1:]
     commit = main_commit(repository)
@@ -84,7 +90,11 @@ def main():
         wanted[target] = path
 
     ROOTS.mkdir(parents=True, exist_ok=True)
+    # Targets name a jobset too ("workstations/hosts.ge2"): one flat root
+    # per target, so no root needs a directory of its own.
+    roots = {root_name(t) for t in targets}
     for name, path in sorted(wanted.items()):
+        name = root_name(name)
         root = ROOTS / name
         if root.is_symlink() and os.readlink(root) == path:
             continue
@@ -117,8 +127,14 @@ def main():
 
     # Release outputs of targets that are no longer configured; a target
     # without a successful build (or that failed) keeps its previous output.
+    # Nested directories are leftovers of runs before the names were
+    # flattened (released only now, after their targets got flat roots).
     for root in ROOTS.iterdir():
-        if not root.name.startswith(".incoming-") and root.name not in targets:
+        if root.is_dir() and not root.is_symlink():
+            shutil.rmtree(root)
+            print("Removed stale", root.name, flush=True)
+            continue
+        if not root.name.startswith(".incoming-") and root.name not in roots:
             root.unlink()
             print("Released", root.name)
     if failed:
