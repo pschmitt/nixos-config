@@ -1,7 +1,9 @@
-#!/system/bin/sh
+#!/bin/sh
 # Run once after boot. An interrupted or failed attempt disables later runs;
 # delete ~/.local/state/lsprivilege/disabled to opt in again.
 set -eu
+# TermuxService injects LD_LIBRARY_PATH/LD_PRELOAD, which can break /system/bin tools.
+unset LD_LIBRARY_PATH LD_PRELOAD
 
 state="$HOME/.local/state/lsprivilege"
 assets="$HOME/.local/share/lsprivilege"
