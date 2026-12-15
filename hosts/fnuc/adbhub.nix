@@ -62,7 +62,9 @@ in
         mp4 = {
           match = "clover";
           label = "Mi Pad 4";
-          imageUrl = "https://fdn2.gsmarena.com/vv/bigpic/xiaomi-mi-pad-4.jpg";
+          # The black model (GSMArena's product shot is the gold one): the
+          # front view cropped from its photo gallery, inlined as a data URL.
+          imageUrl = "data:image/jpeg;base64,${builtins.readFile ./adbhub-images/mi-pad-4-black.jpg.b64}";
           proxy.port = 15556;
           connect = [
             "mi-pad-4.lan:5555"
