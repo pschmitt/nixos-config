@@ -76,8 +76,11 @@ gotchas). This skill is the order of steps.
    started over another agent's claim and had to be stopped).
 7. **Wait, then verify.** `nixos-upgrade` is a oneshot unit: it stays `activating` for the whole
    upgrade, and `systemctl is-active` already fails then, so a `until ! systemctl is-active ...`
-   loop returns at once. Wait in the background with
+   or `while systemctl is-active -q ...` loop returns at once. Wait in the background with
    `while [ "$(systemctl show -P ActiveState nixos-upgrade)" = activating ]; do sleep 10; done`.
+   Until the run ends, `Result` and `ExecMainStatus` still describe the *previous* run, so
+   `Result=success` alone proves nothing; an empty `ExecMainExitTimestamp` means it is still
+   running (2026-12-15, fnuc: a deploy was reported done while the build was still going).
    Then verify each host: `readlink -f /run/current-system` changed, the unit is `inactive` with
    `Finished NixOS Upgrade` in `journalctl -u nixos-upgrade`, and the thing you deployed is there
    (version, unit, file). Find the deployed binary through the unit, not the process:
