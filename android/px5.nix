@@ -36,6 +36,10 @@ _: {
   root = {
     enabled = true;
     framework = "apatch";
+    # Written by Home Manager from SOPS (home-manager/devel/android.nix), so
+    # grants apply without a reboot. A string, not a Nix path: a path would
+    # copy the key into the store.
+    superkey_file = "~/.config/declaroid/px5-apatch.key";
   };
   # APatch 11 only mounts a module's system/ files through a metamodule. This
   # one mounts like Magisk does on mp4 (magic mount: bind mounts, no overlayfs),

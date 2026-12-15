@@ -46,15 +46,25 @@ in
   ];
 
   sops = {
-    secrets."termuxpp/adb_devices" = {
-      mode = "0600";
-      path = "${config.xdg.configHome}/termuxpp/adb-devices.json";
-      sopsFile = config.host.sopsDefaultFile;
-    };
+    secrets = {
+      "termuxpp/adb_devices" = {
+        mode = "0600";
+        path = "${config.xdg.configHome}/termuxpp/adb-devices.json";
+        sopsFile = config.host.sopsDefaultFile;
+      };
 
-    secrets."google-play/service-account-json" = {
-      mode = "0600";
-      sopsFile = config.host.sopsDefaultFile;
+      # px5's APatch superkey: declaroid loads root grants into the kernel with
+      # it instead of asking for a reboot (root.superkey_file in android/px5.nix).
+      "declaroid/px5/apatch_superkey" = {
+        mode = "0600";
+        path = "${config.xdg.configHome}/declaroid/px5-apatch.key";
+        sopsFile = config.host.sopsDefaultFile;
+      };
+
+      "google-play/service-account-json" = {
+        mode = "0600";
+        sopsFile = config.host.sopsDefaultFile;
+      };
     };
 
     templates."gpc-config" = {
