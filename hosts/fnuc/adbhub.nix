@@ -1,6 +1,7 @@
 # ADB device hub on fnuc: owns adb-server, exposes devices over TCP proxies
 # (`adb connect fnuc:<port>`), serves the WebCodecs scrcpy / PWA remote-app UI
-# on adb.fnuc.<mesh domain> behind native Kanidm sign-in, and integrates
+# on adb.fnuc.<mesh domain> and adb.<main domain> (through the load
+# balancer) behind native Kanidm sign-in, and integrates
 # declaroid.
 {
   config,
@@ -16,9 +17,13 @@ let
   img = name: "data:image/webp;base64,${builtins.readFile ./adbhub-images/${name}.webp.b64}";
   adbhubPkg = inputs.adbhub.packages.${pkgs.stdenv.hostPlatform.system}.adbhub;
 
-  # adb.fnuc.<mesh domain> on every mesh network
-  allHosts = config.domains.meshHosts "adb";
-  primaryHost = builtins.head allHosts;
+  # adb.fnuc.<mesh domain> on every mesh network; the public
+  # adb.<main domain> comes in through the load-balancer backends
+  # (services/http/adbhub.nix), which pass it on over the mesh.
+  meshHosts = config.domains.meshHosts "adb";
+  publicHost = "adb.${config.domains.main}";
+  allHosts = meshHosts ++ [ publicHost ];
+  primaryHost = builtins.head meshHosts;
   serverAliases = builtins.tail allHosts;
 in
 {

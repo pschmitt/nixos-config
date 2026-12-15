@@ -6,10 +6,11 @@
 }:
 let
   clients = {
-    # adbhub on fnuc: served only on its mesh names (adb.fnuc.<mesh>).
+    # adbhub on fnuc: on its mesh names (adb.fnuc.<mesh>) and publicly as
+    # adb.<main domain> through the load balancer.
     adbhub =
       let
-        hosts = map (mesh: "adb.fnuc.${mesh}") config.domains.mesh;
+        hosts = [ "adb.${config.domains.main}" ] ++ map (mesh: "adb.fnuc.${mesh}") config.domains.mesh;
       in
       {
         displayName = "adbhub";

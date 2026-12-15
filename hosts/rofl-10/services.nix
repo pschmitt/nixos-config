@@ -24,6 +24,7 @@ in
     ../../services/github-backup.nix
     ../../services/harmonia.nix
     ../../services/http/home-assistant.nix
+    ../../services/http/adbhub.nix
     ../../services/http/maoline.nix
     ../../services/http/print-scan.nix
     ../../services/hermes.nix
