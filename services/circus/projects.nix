@@ -23,6 +23,13 @@ let
 in
 {
   services.circus.projects = {
+    adbhub = {
+      jobsets = {
+        x86_64 = hydra;
+        aarch64 = arm;
+      };
+      workers = armWorkers;
+    };
     alles = {
       jobsets = {
         x86_64 = hydra;
