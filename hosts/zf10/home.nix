@@ -14,10 +14,19 @@ let
   '';
 in
 {
-  nixpp.nativeFiles = {
-    ".config/termuxpp/boot/lsprivilege.sh".source = ./scripts/lsprivilege-boot.sh;
-    ".local/share/lsprivilege/lsprivilege".source = binary;
-    ".local/share/lsprivilege/${release}.bin".source = profile;
+  nixpp = {
+    bootScripts."lsprivilege.sh" = {
+      source = ./scripts/lsprivilege-boot.sh;
+      environment = "android";
+    };
+    # Waits for the root lsprivilege obtains; fnuc's adb-proxy falls back to
+    # Wi-Fi ADB when the USB link is down.
+    adbTcpPort = 5555;
+
+    nativeFiles = {
+      ".local/share/lsprivilege/lsprivilege".source = binary;
+      ".local/share/lsprivilege/${release}.bin".source = profile;
+    };
   };
 
   # fzf can crash in the guest's Go scheduler with multiple processors.

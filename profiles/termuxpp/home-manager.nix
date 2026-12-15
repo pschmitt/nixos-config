@@ -31,6 +31,10 @@
       # System facts beyond what termuxpp's integration passes down (user,
       # check level, sops file).
       host.sopsFile = config.sops.defaultSopsFile;
+
+      # Start Shizuku (self-updates, permission grants) with root after boot;
+      # without Shizuku or root the boot script only logs why it gave up.
+      nixpp.shizuku.startAtBoot = true;
       sops.age.sshKeyPaths = lib.mkDefault [ "${config.user.home}/.ssh/id_ed25519" ];
     };
   };
