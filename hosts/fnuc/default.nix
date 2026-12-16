@@ -27,6 +27,7 @@
     ./prompt.nix
     ./resource-control.nix
     ./services.nix
+    ./spoofoogle.nix
     ./zsh.nix
   ];
 
