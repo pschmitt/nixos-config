@@ -85,6 +85,8 @@ in
         Service = {
           # It finds tmux, git and the agent CLIs on PATH.
           Environment = [
+            # Where the login shells' tmux server has its socket.
+            "TMUX_TMPDIR=%t"
             "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin"
             "CLAUDE_CONFIG_DIR=${config.programs.claude-code.configDir}"
             "CODEX_HOME=${config.xdg.configHome}/codex"
