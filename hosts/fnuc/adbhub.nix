@@ -156,7 +156,7 @@ in
         # auto-connect it).
         tv = {
           match = "kirkwood";
-          label = "TV Streamer";
+          label = "Wolfgang der III";
           imageUrl = img "tv-streamer-4k";
           relayPort = 55559;
           confirm = {
