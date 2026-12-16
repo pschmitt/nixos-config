@@ -60,6 +60,6 @@ in
       sops
       ssh-to-age
     ]
-    # upstream only ships an x86_64 Linux binary we can use
+    # the dependency hash in pkgs/ccmux is x86_64 only
     ++ lib.optional pkgs.stdenv.hostPlatform.isx86_64 pkgs.ccmux;
 }

@@ -1,0 +1,80 @@
+diff --git a/src/tui/components/SessionItem.tsx b/src/tui/components/SessionItem.tsx
+index 639720a..58f0fe0 100644
+--- a/src/tui/components/SessionItem.tsx
++++ b/src/tui/components/SessionItem.tsx
+@@ -280,10 +280,14 @@ function getAttentionColor(session: EnrichedSession): string {
+  * reads the live `theme` after `applyTheme`, rather than freezing the default
+  * palette at import time. */
+ export function agentColorFor(agentType: string): string {
++  // Same colors as `resume`; claude-work and claude-auto are variants of
++  // claude, told apart by their config dir (see agentVariant).
+   // Brand-matched colors; shared slots (blue, mauve, teal) are intentional.
+   const colors: Record<string, string> = {
+-    claude: theme.peach,
+-    codex: theme.green,
++    claude: "#f5a582",
++    "claude-work": "#af87ff",
++    "claude-auto": "#005faf",
++    codex: "#48cdb9",
+     opencode: theme.blue,
+     gemini: theme.mauve,
+     pi: theme.teal,
+@@ -291,12 +295,30 @@ export function agentColorFor(agentType: string): string {
+     // signals the family; the short codes and labels tell them apart.
+     omp: theme.teal,
+     cursor: theme.rosewater,
+-    antigravity: theme.blue,
++    antigravity: "#8bb5ff",
+     copilot: theme.mauve,
+   };
+   return colors[agentType] ?? theme.overlay;
+ }
+ 
++const AGENT_ICONS: Record<string, string> = {
++  claude: "\uec82",
++  "claude-work": "\uec82",
++  "claude-auto": "\uec82",
++  codex: "\uec81",
++  antigravity: "\u{f02ad}",
++};
++
++function agentVariant(session: {
++  agentType: string;
++  logPath: string | null;
++}): string {
++  if (session.agentType !== "claude") return session.agentType;
++  return (
++    session.logPath?.match(/\/(claude-work|claude-auto)\//)?.[1] ?? "claude"
++  );
++}
++
+ /** PR cell color by derived state; `none` (no state, e.g. background-agent
+  * PRs) keeps the prior neutral mauve. A function for the same call-time reason
+  * as {@link agentColorFor}. */
+@@ -1107,7 +1129,7 @@ export const SessionItem: Component<SessionItemProps> = (props) => {
+     void tick();
+     return isAgeFaded(props.session, props.ageFadeAfter ?? 24, Date.now());
+   });
+-  const agentColor = () => agentColorFor(props.session.agentType);
++  const agentColor = () => agentColorFor(agentVariant(props.session));
+ 
+   const bgColor = () =>
+     props.selected && !props.dimmed ? theme.surface : undefined;
+@@ -1195,10 +1217,15 @@ export const SessionItem: Component<SessionItemProps> = (props) => {
+       return props.session.version ? formatVersion(props.session.version) : "-";
+     },
+     get agentLabel() {
+-      return getAgentDisplayName(props.session.agentType);
++      const icon = AGENT_ICONS[props.session.agentType];
++      const name = getAgentDisplayName(props.session.agentType);
++      return icon ? `${icon} ${name}` : name;
+     },
+     get agentShortLabel() {
+-      return getAgentShortCode(props.session.agentType);
++      return (
++        AGENT_ICONS[props.session.agentType] ??
++        getAgentShortCode(props.session.agentType)
++      );
+     },
+     get timeLabel() {
+       return timeLabel();
