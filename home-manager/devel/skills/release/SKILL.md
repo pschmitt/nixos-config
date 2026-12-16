@@ -33,8 +33,11 @@ order of steps and the traps that cost rounds before.
    steps into what actually ships. A forgotten changelog means editing the last release.
 6. For browser-daemon, review the release changes for effects on Home Assistant. Update the
    integration code in `custom_components/browser_daemon/` for daemon API, Python client, or
-   behavior changes, and validate it with the component's checks before tagging. Release
-   preparation bumps the integration version and its pinned Python client automatically.
+   behavior changes, and validate it with the component's checks before tagging. If the Home
+   Assistant app options, launcher, or docs changed (`browser-daemon/`, `container/`), run
+   `python3 -m unittest discover -s container -v` and keep `home-assistant-apps`'s
+   `browser-daemon/` mirror in sync. Release preparation bumps the integration version, its
+   pinned Python client, and `browser-daemon/config.yaml` automatically.
 7. The tag is GPG-signed: run the unlock and probe from `CONTEXT.md` (`gpg-signing` skill) right
    before every signed commit and again right before `release-tag`; the cache can expire while
    CI runs.
@@ -57,7 +60,10 @@ order of steps and the traps that cost rounds before.
 ## After: roll it out
 
 For browser-daemon, verify the matching `browser-daemon-client` version is available on
-PyPI before updating the integration in Home Assistant.
+PyPI before updating the integration in Home Assistant, and verify `.github/workflows/docker.yaml`
+published `ghcr.io/pschmitt/browser-daemon:X.Y.Z` (amd64 + arm64) before updating the Home
+Assistant app (`home-assistant-apps` Renovate PR or manual bump, then update the installed app
+on each Home Assistant instance running it and confirm the nodes return online in the mesh).
 
 1. Follow the `deploy` skill for the rollout (bump the input in `nixos-config` on an `rworker`,
    commit, push, deploy to the affected hosts). The standing rule is to do this without asking;

@@ -35,8 +35,8 @@ gotchas). This skill is the order of steps.
    `rworker` needed; a lock update puts no real load on the machine. (Builds and full
    evaluations still go to a worker.) For a change in
    `nixos-config-private`, push the private repo first, then bump `nixos-config-private`.
-   browser-daemon has its own `rbw` input: after an rbw deploy, pin it to the same commit (rbw's
-   `AGENTS.md`, "Deploy").
+   browser-daemon has its own `rbw` input (pin it after an rbw deploy per rbw's `AGENTS.md`), and
+   daemon/container changes also require updating its Home Assistant app once `docker.yaml` finishes.
    luks-ssh-unlock embeds `console-core`: after a console deploy, run luks-ssh-unlock's
    `scripts/bump-console-core.sh` and push, then `nix flake update console luks-ssh-unlock` in one
    commit (console's `AGENTS.md`, "Deploy").
