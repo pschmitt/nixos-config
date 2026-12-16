@@ -10,6 +10,7 @@
 
         ../../services/agy-warmup.nix
         ../../services/orca-serve.nix
+        ../../services/paseo.nix
         ../../services/terminal-browser-headless.nix
         ./immich-mcp.nix
       ];
@@ -24,6 +25,10 @@
         orca-serve = {
           enable = true;
           claudeConfigDir = "${config.xdg.configHome}/claude-auto";
+        };
+        paseo = {
+          enable = true;
+          relay.enable = true;
         };
         terminal-browser-headless.enable = true;
       };

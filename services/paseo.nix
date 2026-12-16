@@ -1,0 +1,106 @@
+# Paseo daemon with the Mux plugin: chat from the phone with the agents running
+# in this user's tmux panes. Listens on localhost only; pair a phone with
+# `paseo daemon pair`.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.services.paseo;
+
+  overrides = (pkgs.formats.json { }).generate "paseo-config.json" {
+    daemon = {
+      listen = "127.0.0.1:${toString cfg.port}";
+      relay.enabled = cfg.relay.enable;
+      # Its usage polling reads the agent CLIs' OAuth credentials.
+      usage.enabled = false;
+    };
+    pluginsEnabled = true;
+    plugins.paseo-mux = {
+      source = "directory";
+      path = "${cfg.muxPackage}";
+      inherit (cfg.mux) enable;
+    };
+  };
+
+  applyConfig = pkgs.writeShellApplication {
+    name = "paseo-apply-config";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    text = builtins.readFile ./scripts/paseo-config.sh;
+  };
+in
+{
+  options.services.paseo = {
+    enable = lib.mkEnableOption "Paseo daemon (remote control for coding agents)";
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.llm-agents.paseo;
+      defaultText = lib.literalExpression "pkgs.llm-agents.paseo";
+      description = "Package providing the paseo CLI and daemon.";
+    };
+
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 6767;
+      description = "Localhost TCP port of the daemon.";
+    };
+
+    relay.enable = lib.mkEnableOption ''
+      Paseo's end-to-end encrypted relay, to reach the daemon from a paired
+      phone. Anyone holding a pairing link can run commands as this user
+    '';
+
+    mux.enable = lib.mkEnableOption "the Mux plugin for tmux panes" // {
+      default = true;
+    };
+
+    muxPackage = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.paseo-mux;
+      defaultText = lib.literalExpression "pkgs.paseo-mux";
+      description = "Mux plugin directory loaded by the daemon.";
+    };
+
+    claudeConfigDir = lib.mkOption {
+      type = lib.types.str;
+      default = config.home.sessionVariables.CLAUDE_CONFIG_DIR or "${config.xdg.configHome}/claude";
+      defaultText = lib.literalExpression ''
+        config.home.sessionVariables.CLAUDE_CONFIG_DIR or "''${config.xdg.configHome}/claude"
+      '';
+      description = "CLAUDE_CONFIG_DIR the daemon and Mux read transcripts from.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    home.packages = [ cfg.package ];
+
+    systemd.user.services.paseo = {
+      Unit = {
+        Description = "Paseo daemon";
+        After = [ "network-online.target" ];
+        Wants = [ "network-online.target" ];
+      };
+      Service = {
+        Type = "simple";
+        Environment = [
+          "CLAUDE_CONFIG_DIR=${cfg.claudeConfigDir}"
+          "CODEX_HOME=${config.home.sessionVariables.CODEX_HOME or "${config.xdg.configHome}/codex"}"
+          # Where tmux keeps its sockets on NixOS (programs.tmux.secureSocket).
+          "TMUX_TMPDIR=%t"
+        ];
+        ExecStartPre = "${lib.getExe applyConfig} ${overrides}";
+        ExecStart = "${lib.getExe cfg.package} daemon run";
+        Restart = "on-failure";
+        RestartSec = "5s";
+        WorkingDirectory = config.home.homeDirectory;
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+  };
+}
