@@ -46,7 +46,6 @@ let
       jq
       coreutils
       gnused
-      openssl
       fixGpxSpikes
     ];
     text = builtins.readFile ./endurain-ingest.sh;
@@ -63,7 +62,7 @@ let
   networkName = "endurain";
 
   # renovate: datasource=docker depName=ghcr.io/endurain-project/endurain
-  endurainVersion = "v0.21.2";
+  endurainVersion = "v0.22.1";
 
   runtimePkg =
     if containerBackend == "docker" then
@@ -96,7 +95,8 @@ in
           endurainUnit
         ];
       };
-      # Endurain user login for the ingest service (username + password).
+      # Endurain API key for the ingest service (plus the account login,
+      # needed to mint a new key when it expires).
       "endurain-ingest/env" = config.sops.mkHostSecret {
         owner = ingestUser;
       };
@@ -213,8 +213,6 @@ in
         POSTGRES_HOST = "/run/postgresql";
         DB_HOST = "/run/postgresql";
         POSTGRES_PORT = "5432";
-
-        REVERSE_GEO_PROVIDER = "geocode";
       };
       environmentFiles = [
         config.sops.secrets."endurain/env".path

@@ -124,7 +124,7 @@ let
       secret = "kanidm/endurain-client-secret";
       pkce = true;
       icon = {
-        url = "https://raw.githubusercontent.com/endurain-project/endurain/v0.21.2/frontend/public/apple-touch-icon.png";
+        url = "https://raw.githubusercontent.com/endurain-project/endurain/v0.22.1/frontend/public/apple-touch-icon.png";
         hash = "sha256-tNxm18ORWju8eGA3+kuqwp+mX1AkVmDzr1ySleIdCbM=";
       };
     };
