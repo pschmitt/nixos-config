@@ -39,6 +39,19 @@ index be54012..8c1ec64 100644
        summary: paneSummaryOf(session, paneInfo),
        // One read, one answer: when git resolved this cwd, the repo name is
        // the main checkout's basename from that SAME read, so `project` and
+diff --git a/src/lib/agents.ts b/src/lib/agents.ts
+index 5bf615b..36478cb 100644
+--- a/src/lib/agents.ts
++++ b/src/lib/agents.ts
+@@ -1177,7 +1177,7 @@ export const BUILTIN_AGENTS: AgentDef[] = [
+   },
+   {
+     name: "antigravity",
+-    displayName: "Antigravity",
++    displayName: "agy",
+     shortCode: "ag",
+     processMatch: /^agy$/i,
+     // Path form only (like gemini): the argv[0] basename match above covers
 diff --git a/src/lib/icons.ts b/src/lib/icons.ts
 index 85975e9..3b58db1 100644
 --- a/src/lib/icons.ts
@@ -152,7 +165,7 @@ index 639720a..c797de9 100644
    const bgColor = () =>
      props.selected && !props.dimmed ? theme.surface : undefined;
 diff --git a/src/tui/components/session-columns.ts b/src/tui/components/session-columns.ts
-index bb2df32..b4a92c1 100644
+index bb2df32..90a5694 100644
 --- a/src/tui/components/session-columns.ts
 +++ b/src/tui/components/session-columns.ts
 @@ -167,7 +167,7 @@ const DEFAULT_COLUMNS: ColumnsConfig = {
@@ -178,7 +191,7 @@ index bb2df32..b4a92c1 100644
      }
      case "agent":
 -      return entry.mode === "short" ? 2 : 8;
-+      return entry.mode === "short" ? 2 : 13;
++      return entry.mode === "short" ? 2 : 10;
      case "version":
        return 10;
      case "pane":
