@@ -13,7 +13,10 @@ main() {
   [[ -s "$config" ]] || printf '{"version":1}\n' > "$config"
 
   tmp="$(mktemp "${config}.XXXXXX")"
-  if ! jq -s '.[0] * .[1]' "$config" "$overrides" > "$tmp"
+  # Plugin entries are replaced whole: Paseo refuses to start on unknown keys.
+  if ! jq -s '.[0] as $live | .[1] as $nix
+    | ($live * $nix) | .plugins = (($live.plugins // {}) + $nix.plugins)' \
+    "$config" "$overrides" > "$tmp"
   then
     rm -f "$tmp"
     return 1

@@ -21,7 +21,7 @@ let
     plugins.paseo-mux = {
       source = "directory";
       path = "${cfg.muxPackage}";
-      inherit (cfg.mux) enable;
+      enabled = cfg.mux.enable;
     };
   };
 
