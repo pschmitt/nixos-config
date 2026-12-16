@@ -10,6 +10,8 @@
 let
   cfg = config.services.paseo;
 
+  muxDir = "${config.home.homeDirectory}/.paseo/nix-plugins/paseo-mux";
+
   overrides = (pkgs.formats.json { }).generate "paseo-config.json" {
     daemon = {
       listen = "127.0.0.1:${toString cfg.port}";
@@ -20,7 +22,7 @@ let
     pluginsEnabled = true;
     plugins.paseo-mux = {
       source = "directory";
-      path = "${cfg.muxPackage}";
+      path = muxDir;
       enabled = cfg.mux.enable;
     };
   };
@@ -94,7 +96,7 @@ in
           # Where tmux keeps its sockets on NixOS (programs.tmux.secureSocket).
           "TMUX_TMPDIR=%t"
         ];
-        ExecStartPre = "${lib.getExe applyConfig} ${overrides}";
+        ExecStartPre = "${lib.getExe applyConfig} ${overrides} ${cfg.muxPackage} ${muxDir}";
         ExecStart = "${lib.getExe cfg.package} daemon run";
         Restart = "on-failure";
         RestartSec = "5s";
