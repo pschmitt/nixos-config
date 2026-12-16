@@ -14,14 +14,16 @@ in
   systemd = {
     # It needs its own address on the speakers' L2 network.
     nspawn.${name} = {
-      execConfig = {
-        Boot = true;
-        LinkJournal = "no";
-        # The root filesystem is owned by the host's root.
-        PrivateUsers = false;
-        ResolvConf = "off";
+      settings = {
+        Exec = {
+          Boot = true;
+          LinkJournal = "no";
+          # The root filesystem is owned by the host's root.
+          PrivateUsers = false;
+          ResolvConf = "off";
+        };
+        Network.Bridge = "hass-br0";
       };
-      networkConfig.Bridge = "hass-br0";
     };
 
     services."systemd-nspawn@${name}" = {

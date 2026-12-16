@@ -4,6 +4,8 @@
   system.autoUpgrade = {
     enable = true;
     flake = "github:pschmitt/nixos-config";
+    # --upgrade only updates channels; with a flake it does nothing but warn.
+    upgrade = false;
     flags = [
       # FIXME auto-accept nixConfig.extra-substituters from flake.nix
       "--accept-flake-config"
