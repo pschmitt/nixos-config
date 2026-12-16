@@ -155,6 +155,17 @@ hash fails with HTTP 422. `gh-x86_64` is the counterpart for small x86-64 hosts.
 commit and push by hand (steps 2 to 4), build as above, then restart. See the `rworker` skill for
 `gh-aarch64` leases.
 
+The full `toplevel` of the OCI hosts (oci-*) does not build on GitHub runners: the
+`oracle-cloud-agent` RPM fetch from `yum.eu-frankfurt-1.oci.oraclecloud.com` fails there, so the
+build stops at `etc` and `nixos-system-*` (2026-12-16, oci-03). That RPM is fixed-output and
+already in the host's store, so build only what the bump changed: take the `.drv` paths of the
+project's package and its unit from the failed `build.log` (for monarch `monarch-<version>.drv`
+and `unit-monarch.service.drv`), then on the worker
+`nix build --accept-flake-config --keep-going --no-link --print-out-paths <pkg.drv>^out <unit.drv>^out > ~/out`
+and `nix path-info -r $(cat ~/out) | niks3 push --stdin`. The host builds the few small
+remaining derivations itself in about a minute. Run commands on a lease with
+`rworker ssh <name> -- '<cmd>'`; `rworker exec` creates a new ad-hoc VM instead.
+
 ## Slow or hung build nodes
 
 `nixos-upgrade` offloads to the shared build nodes (rofl-13 to rofl-16). When they are busy
