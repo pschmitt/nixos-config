@@ -26,7 +26,9 @@ Options:
                    Print full build logs, like nix build -L (not for
                    nixos-upgrade.service runs: see its journal instead)
       --reboot     Reboot each host after a successful update
-      --poweroff   Power off each host afterwards, even if the update failed
+      --poweroff   Power off each host afterwards, even if the update failed.
+                   Outside tmux it runs in a new tmux session, so a dropped
+                   SSH connection does not stop it
   -h, --help       Show this help message
 
 EXTRA-ARGS go to nh os switch (for example --show-trace). With
@@ -266,10 +268,15 @@ deploy_remote_tree() {
 
 # Run nixos-upgrade.service (the pushed main branch) and follow its log. The
 # unit keeps running if the SSH session dies when NetworkManager restarts.
+# With "poweroff" the host powers itself off, so that this does not depend on
+# the connection surviving the upgrade.
 upgrade_remote() {
-  local host="$1" rc=0
+  local host="$1" action="${2:-}" rc=0
 
-  ssh "$host" sudo bash -s 2>&1 <<'EOF' | redact_identifiers || rc=$?
+  # shellcheck disable=SC2029
+  ssh "$host" sudo bash -s -- "$action" 2>&1 <<'EOF' | redact_identifiers || rc=$?
+# A lost connection must not kill this script before the poweroff
+trap '' HUP PIPE
 old_system="$(readlink -f /run/current-system)"
 journalctl --follow --lines=0 --output=cat --unit=nixos-upgrade.service &
 journal_pid=$!
@@ -281,6 +288,10 @@ new_system="$(readlink -f /run/current-system)"
 if [[ "$old_system" != "$new_system" ]]
 then
   nix store diff-closures "$old_system" "$new_system"
+fi
+if [[ "${1:-}" == poweroff ]]
+then
+  systemctl poweroff
 fi
 exit "$rc"
 EOF
@@ -295,8 +306,11 @@ power_action() {
     # YUP_POWEROFF_COMMAND overrides the local power off (e.g. a countdown)
     if [[ "$action" == poweroff && -n "${YUP_POWEROFF_COMMAND:-}" ]]
     then
-      bash -c "$YUP_POWEROFF_COMMAND"
-      return
+      if bash -c "$YUP_POWEROFF_COMMAND"
+      then
+        return 0
+      fi
+      printf 'YUP_POWEROFF_COMMAND failed, powering off directly\n' >&2
     fi
     sudo systemctl "$action"
     return
@@ -306,6 +320,35 @@ power_action() {
   ssh "$host" sudo systemctl "$action"
 }
 
+# A hangup of the terminal (dropped SSH connection) would stop yup before the
+# poweroff, so run it in a tmux session, which outlives the connection.
+run_in_tmux() {
+  local session="yupngo-$$" cmd var env_args=() attach=()
+
+  for var in NIXOS_CONFIG_DIR PRIVATE_CONFIG_DIR SSH_AUTH_SOCK YUP_POWEROFF_COMMAND
+  do
+    if [[ -n "${!var:-}" ]]
+    then
+      env_args+=(-e "${var}=${!var}")
+    fi
+  done
+
+  printf -v cmd '%q ' "$0" "$@"
+  if [[ ! -t 0 || ! -t 1 ]]
+  then
+    attach=(-d)
+  fi
+
+  # Keep the pane of a failed run around, to see what happened
+  tmux new-session "${attach[@]}" -s "$session" -c "$PWD" "${env_args[@]}" "$cmd" \; \
+    set-option -w remain-on-exit failed || return 1
+
+  if [[ "${#attach[@]}" -gt 0 ]]
+  then
+    printf 'Running in the background: tmux attach -t %s\n' "$session"
+  fi
+}
+
 update_host() {
   local host="$1" rc=0
 
@@ -313,7 +356,12 @@ update_host() {
   then
     deploy_remote_tree "$REPO_DIR" "$host" "${EXTRA_ARGS[@]}" || rc=1
   else
-    upgrade_remote "$host" || rc=1
+    upgrade_remote "$host" "$POWER_ACTION" || rc=1
+    # The host already powered itself off
+    if [[ "$POWER_ACTION" == poweroff ]]
+    then
+      return "$rc"
+    fi
   fi
 
   # Power off unconditionally (yupngo), reboot only on success
@@ -421,6 +469,7 @@ main() {
   LOCAL=""
   EXTRA_ARGS=()
   LOCAL_HOST="$(hostname)"
+  local args=("$@")
 
   while [[ "$#" -gt 0 ]]
   do
@@ -474,6 +523,16 @@ main() {
         ;;
     esac
   done
+
+  if [[ "$POWER_ACTION" == poweroff && -z "${TMUX:-}" ]]
+  then
+    if command -v tmux >/dev/null
+    then
+      run_in_tmux "${args[@]}"
+      return
+    fi
+    printf 'Warning: no tmux, a lost connection will stop the poweroff\n' >&2
+  fi
 
   if [[ ! -t 1 ]]
   then

@@ -19,7 +19,9 @@ or `nixos-config-private.git` next to this repository), or commits ahead of
 the revision pinned in `flake.lock`, are copied along and used through
 `--override-input nixos-config-private`.
 
-`yupngo` is `yup --poweroff`; set `YUP_POWEROFF_COMMAND` to replace the local power off. On desktops, the `yup-startup` user service runs
+`yupngo` is `yup --poweroff`; set `YUP_POWEROFF_COMMAND` to replace the local power off.
+Outside tmux it runs in a new `yupngo-<pid>` tmux session, so a dropped SSH connection does not
+stop it (`tmux attach` to get back). On desktops, the `yup-startup` user service runs
 `yup` once a day in a pane of the `main` tmux session.
 
 ## Deploy a working tree
