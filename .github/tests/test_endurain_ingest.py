@@ -140,6 +140,27 @@ class IngestTest(unittest.TestCase):
         self.assertIn("transient=1", result.stdout)
         self.assertEqual(list((self.root / "state").iterdir()), [])
 
+    def test_small_jump_in_a_run_is_dropped(self):
+        def point(second, lat):
+            return (
+                f'<trkpt lat="{lat}" lon="10"><time>2026-01-01T12:00:{second:02}Z</time></trkpt>'
+            )
+
+        # 2 m steps with a single fix 15 m off at the 31st second.
+        points = [point(i, 50 + i * 0.000018 + (0.000135 if i == 30 else 0)) for i in range(60)]
+        gpx = self.root / "run.gpx"
+        gpx.write_text(
+            "<gpx><trk><type>running</type><trkseg>" + "".join(points) + "</trkseg></trk></gpx>"
+        )
+        out = self.root / "out.gpx"
+        script = SCRIPT.with_name("fix-gpx-spikes.py")
+        result = subprocess.run(
+            ["python3", str(script), str(gpx), str(out)], text=True, capture_output=True
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "1")
+        self.assertEqual(out.read_text().count("<trkpt"), 59)
+
 
 if __name__ == "__main__":
     unittest.main()

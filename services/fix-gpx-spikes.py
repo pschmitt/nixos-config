@@ -9,6 +9,12 @@ Two adjacent spike points that jump to roughly the same wrong spot will
 not be caught (the leg between them looks normal) - this is a conservative
 filter, not a general outlier remover.
 
+A second pass drops points that cannot be reached from the last kept one at
+the speed Endurain allows for the sport. Endurain (0.22) splits a track at
+such a jump and, when the route ends near where it was, discards everything
+in between: a single 15 m jump can turn a 14 km run into 300 m. The pass is
+skipped when it would remove more than 5% of a segment.
+
 Processing is per <trkseg>, so segment boundaries are never compared
 across. Everything outside a removed trkpt's exact text span (extensions,
 namespaces, formatting) is preserved byte-for-byte.
@@ -34,6 +40,8 @@ from datetime import datetime
 
 MAX_SPEED_MPS = float(os.environ.get("GPX_MAX_SPEED_MPS", "25"))  # ~90 km/h
 MAX_PASSES = 5
+MAX_JUMP_SHARE = 0.05
+TYPE_RE = re.compile(r"<type>([^<]*)</type>")
 
 TRKSEG_RE = re.compile(r"<trkseg\b[^>]*>.*?</trkseg>", re.DOTALL)
 TRKPT_RE = re.compile(r"<trkpt\b[^>]*?(?:/>|>.*?</trkpt>)", re.DOTALL)
@@ -82,6 +90,49 @@ def find_spikes(points):
         if speed_in > MAX_SPEED_MPS and speed_out > MAX_SPEED_MPS:
             spikes.append((i, speed_in, speed_out))
     return spikes
+
+
+def jump_cap(text):
+    """Return Endurain's speed cap in m/s for the sport of the file."""
+    match = TYPE_RE.search(text)
+    sport = match.group(1).lower() if match else ""
+    if any(word in sport for word in ("run", "walk", "hik", "treadmill")):
+        return 12.0
+    if "cycl" in sport or "bik" in sport:
+        return 35.0
+    return 50.0
+
+
+def drop_jumps(seg_text, seg_index, cap):
+    """Drop points that are unreachable from the last kept point."""
+    matches = list(TRKPT_RE.finditer(seg_text))
+    last = None
+    spans = []
+    details = []
+    for match in matches:
+        point = parse_point(match.group(0))
+        if point is None:
+            continue
+        if last is not None:
+            seconds = max((point[2] - last[2]).total_seconds(), 1.0)
+            speed = haversine(last[0], last[1], point[0], point[1]) / seconds
+            if speed > cap:
+                spans.append(match.span())
+                details.append(
+                    {
+                        "segment": seg_index,
+                        "time": point[2].isoformat(),
+                        "lat": point[0],
+                        "lon": point[1],
+                        "speed_in_mps": speed,
+                        "speed_out_mps": 0.0,
+                    }
+                )
+                continue
+        last = point
+    if len(spans) > MAX_JUMP_SHARE * len(matches):
+        return seg_text, []
+    return remove_spans(seg_text, spans), details
 
 
 def total_distance(text):
@@ -138,16 +189,21 @@ def process(text):
     """Return (cleaned_text, details) for the whole GPX document."""
     all_details = []
     seg_counter = itertools.count()
+    cap = jump_cap(text)
+
+    def clean(seg_text, index):
+        cleaned, spikes = clean_segment(seg_text, index)
+        cleaned, jumps = drop_jumps(cleaned, index, cap)
+        all_details.extend(spikes + jumps)
+        return cleaned
 
     def repl(m):
-        cleaned, details = clean_segment(m.group(0), next(seg_counter))
-        all_details.extend(details)
-        return cleaned
+        return clean(m.group(0), next(seg_counter))
 
     if TRKSEG_RE.search(text):
         cleaned_text = TRKSEG_RE.sub(repl, text)
     else:
-        cleaned_text, all_details = clean_segment(text, 0)
+        cleaned_text = clean(text, 0)
 
     return cleaned_text, all_details
 
