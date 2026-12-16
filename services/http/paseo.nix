@@ -1,6 +1,6 @@
 # Public entry for the Paseo web UI (hosts/fnuc/paseo.nix): paseo.<main domain>
-# through the load balancer, behind the Kanidm gate (admins: whoever gets in
-# can run commands as the user), passed on to fnuc over the mesh. Identical on
+# through the load balancer, behind the Kanidm gate (paseo-users: whoever
+# gets in can run commands as the user), passed on to fnuc over the mesh. Identical on
 # every load-balancer backend.
 { config, lib, ... }:
 let
@@ -12,6 +12,7 @@ let
   vhost = {
     sso = {
       enable = true;
+      kanidmGroup = "paseo-users";
       displayName = "Paseo";
     };
     locations."/" = {

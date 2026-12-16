@@ -1,7 +1,7 @@
 # Paseo (services/paseo.nix): phone app through its relay, and the web UI on
 # paseo.fnuc.<mesh domain> and paseo.<main domain> (through the load balancer,
 # services/http/paseo.nix). The daemon has no sign-in for the web UI and can
-# run commands as the user, so every name is behind the Kanidm gate (admins).
+# run commands as the user, so every name is behind the Kanidm gate (paseo-users).
 { config, ... }:
 let
   user = config.mainUser.username;
@@ -28,6 +28,7 @@ in
     forceSSL = true;
     sso = {
       enable = true;
+      kanidmGroup = "paseo-users";
       displayName = "Paseo";
     };
     locations."/" = {

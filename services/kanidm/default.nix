@@ -491,6 +491,8 @@ in
             "nextcloud-users"
             # print-scan-web from outside: the household.
             "office-users"
+            # The Paseo web UI: whoever gets in can run commands as the user.
+            "paseo-users"
             "rworker-users"
             "stricknani-users"
             "trek-users"
@@ -507,6 +509,7 @@ in
               "browser-daemon-users"
               "maoline-users"
               "media"
+              "paseo-users"
               "rworker-users"
             ]
             (_: {
