@@ -10,7 +10,19 @@
 let
   cfg = config.services.paseo;
 
-  muxDir = "${config.home.homeDirectory}/.paseo/nix-plugins/paseo-mux";
+  home = "${config.xdg.configHome}/paseo";
+  muxDir = "${home}/nix-plugins/paseo-mux";
+
+  # The CLI finds the daemon and its credential through PASEO_HOME. A wrapper
+  # also covers shells that were open before the switch.
+  cli = pkgs.symlinkJoin {
+    name = "paseo-${cfg.package.version}";
+    paths = [ cfg.package ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram "$out/bin/paseo" --set-default PASEO_HOME ${lib.escapeShellArg home}
+    '';
+  };
 
   overrides = (pkgs.formats.json { }).generate "paseo-config.json" {
     daemon = {
@@ -80,7 +92,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [ cfg.package ];
+    home.packages = [ cli ];
 
     systemd.user.services.paseo = {
       Unit = {
@@ -91,6 +103,7 @@ in
       Service = {
         Type = "simple";
         Environment = [
+          "PASEO_HOME=${home}"
           "CLAUDE_CONFIG_DIR=${cfg.claudeConfigDir}"
           "CODEX_HOME=${config.home.sessionVariables.CODEX_HOME or "${config.xdg.configHome}/codex"}"
           # Where tmux keeps its sockets on NixOS (programs.tmux.secureSocket).
