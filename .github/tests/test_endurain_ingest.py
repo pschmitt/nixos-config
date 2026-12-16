@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the ingester against both supported Endurain API contracts."""
+"""Exercise the ingester against the Endurain v0.22 API contract."""
 
 import os
 import subprocess
@@ -9,7 +9,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "services" / "endurain-ingest.sh"
 FAKE_CURL = r"""#!/usr/bin/env python3
-import base64, hashlib, json, os, pathlib, sys
+import hashlib, json, os, pathlib, sys
 args = sys.argv[1:]
 url = args[-1]
 out = pathlib.Path(args[args.index('-o') + 1])
@@ -18,31 +18,20 @@ scenario = os.environ['FAKE_SCENARIO']
 with (state / 'calls').open('a') as log:
     log.write(url + '\n')
 status = 200
-if url.endswith('/auth/login'):
-    challenge = next(a.split('=', 1)[1] for a in args if a.startswith('code_challenge='))
-    (state / 'challenge').write_text(challenge)
-    for name in ('username', 'password'):
-        assert any(a.startswith(name + '@') and pathlib.Path(a.split('@', 1)[1]).is_file() for a in args)
-    if scenario == 'legacy':
-        body = {'access_token': 'test-token'}
-    elif scenario == 'mfa':
-        body = {'next_step': 'mfa'}
+headers = [args[i + 1] for i, a in enumerate(args) if a == '-H']
+sent = [pathlib.Path(h[1:]).read_text() if h.startswith('@') else h for h in headers]
+assert 'X-API-Key: test-key\n' in sent, 'request without the API key'
+if url.endswith('/activities/upload'):
+    upload = next(a for a in args if a.startswith('file=@'))
+    content = pathlib.Path(upload[6:].split(';')[0]).read_bytes()
+    assert 'Idempotency-Key: "%s"' % hashlib.sha256(content).hexdigest() in sent
+    if scenario == 'bad-key':
+        status, body = 400, {'type': 'urn:endurain:error:idempotency-key-invalid'}
     else:
-        body = {'next_step': 'exchange', 'session_id': '11111111-1111-4111-8111-111111111111', 'device_id': 'test-device'}
-elif '/auth/sessions/' in url:
-    verifier = json.load(sys.stdin)['code_verifier']
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
-    assert challenge == (state / 'challenge').read_text()
-    body = {'next_step': 'tokens', 'access_token': 'test-token', 'device_id': 'test-device'}
-elif '/activities/upload' in url:
-    status = 202
-    body = {'id': '22222222-2222-4222-8222-222222222222'}
-elif '/activities/ingestion-jobs/' in url:
-    body = {'status': 'completed'}
+        status = 202
+        body = {'id': '22222222-2222-4222-8222-222222222222'}
 elif '/jobs/' in url:
-    if scenario == 'legacy':
-        status, body = 404, {}
-    elif scenario == 'invalid':
+    if scenario == 'invalid':
         body = {'status': 'failed', 'error_code': 'invalid_file'}
     elif scenario == 'failed':
         body = {'status': 'failed', 'error_code': 'processing_failed'}
@@ -76,8 +65,7 @@ class IngestTest(unittest.TestCase):
             PATH=f"{self.bin}:{os.environ['PATH']}",
             FAKE_STATE=str(self.root),
             ENDURAIN_STATE_DIR=str(self.root / "state"),
-            ENDURAIN_USERNAME="example",
-            ENDURAIN_PASSWORD="example-password",
+            ENDURAIN_API_KEY="test-key",
         )
 
     def run_bash(self, scenario, command):
@@ -97,28 +85,10 @@ class IngestTest(unittest.TestCase):
             capture_output=True,
         )
 
-    def test_mobile_pkce_exchange(self):
-        result = self.run_bash("v21", "login example.invalid")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "test-token")
-        self.assertEqual((self.root / "state/device-id").read_text(), "test-device")
-        self.assertEqual(len((self.root / "calls").read_text().splitlines()), 2)
-
-    def test_legacy_login_and_job_route(self):
-        result = self.run_bash(
-            "legacy",
-            'token="$(login example.invalid)"; poll_upload example.invalid "$token" job file "$ENDURAIN_STATE_DIR/marker"',
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((self.root / "state/marker").exists())
-        self.assertIn(
-            "/activities/ingestion-jobs/job", (self.root / "calls").read_text()
-        )
-
     def test_new_job_states(self):
         result = self.run_bash(
-            "v21",
-            'poll_upload example.invalid token job file "$ENDURAIN_STATE_DIR/marker"; [[ "$upload_outcome" == uploaded ]]',
+            "ok",
+            'poll_upload example.invalid job file "$ENDURAIN_STATE_DIR/marker"; [[ "$upload_outcome" == uploaded ]]',
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.root / "state/marker").exists())
@@ -127,7 +97,7 @@ class IngestTest(unittest.TestCase):
     def test_transient_failure_is_not_marked_handled(self):
         result = self.run_bash(
             "failed",
-            'poll_upload example.invalid token job file "$ENDURAIN_STATE_DIR/marker"; [[ "$upload_outcome" == transient ]]',
+            'poll_upload example.invalid job file "$ENDURAIN_STATE_DIR/marker"; [[ "$upload_outcome" == transient ]]',
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.root / "state/marker").exists())
@@ -137,13 +107,13 @@ class IngestTest(unittest.TestCase):
         watch.mkdir()
         (watch / "activity.fit").write_bytes(b"synthetic activity")
         self.env.update(ENDURAIN_HOST="example.invalid", ENDURAIN_WATCH_DIR=str(watch))
-        first = self.run_bash("v21", "main")
+        first = self.run_bash("ok", "main")
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertIn("uploaded=1", first.stdout)
         calls = (self.root / "calls").read_text()
         self.assertIn("/activities/upload", calls)
         self.assertIn("/jobs/", calls)
-        second = self.run_bash("v21", "main")
+        second = self.run_bash("ok", "main")
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertIn("nothing new", second.stdout)
         self.assertEqual((self.root / "calls").read_text(), calls)
@@ -160,10 +130,15 @@ class IngestTest(unittest.TestCase):
         self.assertIn("duplicate=1", result.stdout)
         self.assertNotIn("/activities/upload", (self.root / "calls").read_text())
 
-    def test_mfa_is_refused(self):
-        result = self.run_bash("mfa", "login example.invalid")
+    def test_rejected_header_does_not_discard_the_file(self):
+        watch = self.root / "watch"
+        watch.mkdir()
+        (watch / "activity.fit").write_bytes(b"synthetic activity")
+        self.env.update(ENDURAIN_HOST="example.invalid", ENDURAIN_WATCH_DIR=str(watch))
+        result = self.run_bash("bad-key", "main")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("requires MFA", result.stderr)
+        self.assertIn("transient=1", result.stdout)
+        self.assertEqual(list((self.root / "state").iterdir()), [])
 
 
 if __name__ == "__main__":
