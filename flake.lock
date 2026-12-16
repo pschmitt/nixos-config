@@ -3196,11 +3196,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796220275,
-        "narHash": "sha256-4TK9abc+b0Z27KzzBcoQw5FCTJCopbnfA9KwVW9MIxs=",
+        "lastModified": 1797411992,
+        "narHash": "sha256-KCg6L94iDkRVnyubYzI2Iq6RdO4KYFoazD8E8OwbgZ0=",
         "owner": "pschmitt",
         "repo": "tagesschau",
-        "rev": "5f30eb48b357898b5dbe15a495580f52daded022",
+        "rev": "688c39e0209cbf930047cea59c57bec6da2ec8ad",
         "type": "github"
       },
       "original": {
