@@ -31,7 +31,7 @@
         # adbhub: keys go to the mirrored device and its shell.
         {
           passKeys = "";
-          pattern = "^https?://adb\\.fnuc\\.";
+          pattern = "^https?://adb\\..*\\.brkn\\.lol";
         }
       ];
 
