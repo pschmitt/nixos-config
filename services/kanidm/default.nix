@@ -509,7 +509,6 @@ in
               "browser-daemon-users"
               "maoline-users"
               "media"
-              "paseo-users"
               "rworker-users"
             ]
             (_: {
