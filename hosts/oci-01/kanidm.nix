@@ -5,10 +5,10 @@
     ../../services/kanidm/server.nix
   ];
 
-  services.ha-ingress.backendPort = 9443;
+  services.lb-backend.port = 9443;
 
   # Serve the issuer locally too, so SSO here keeps working when the load
-  # balancer is gone and DNS points at this host (./ha-ingress.nix).
+  # balancer is gone and DNS points at this host (./lb-backend.nix).
   networking.hosts."127.0.0.1" = [ config.services.kanidm.server.settings.domain ];
 
   services.kanidm = {

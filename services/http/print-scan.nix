@@ -5,7 +5,7 @@
 # need no login. Identical on every load-balancer backend.
 { config, lib, ... }:
 let
-  inherit (config.services.ha-ingress) backendPort;
+  backendPort = config.services.lb-backend.port;
   names = map (n: "${n}.${config.domains.main}") [
     "print"
     "scan"
@@ -42,9 +42,9 @@ let
   };
 in
 {
-  imports = [ ../../modules/ha-ingress.nix ];
+  imports = [ ../../modules/lb-backend.nix ];
 
-  services.ha-ingress.hostnames = lib.optionals (backendPort != null) names;
+  services.lb-backend.hostnames = lib.optionals (backendPort != null) names;
 
   services.nginx = {
     upstreams.print_scan_mesh.servers = {
@@ -60,7 +60,7 @@ in
       };
     }
     // lib.optionalAttrs (backendPort != null) {
-      "ha-ingress-${primary}" = vhost // {
+      "lb-${primary}" = vhost // {
         serverName = primary;
         serverAliases = aliases;
         useACMEHost = primary;

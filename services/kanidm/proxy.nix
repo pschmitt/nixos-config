@@ -10,7 +10,7 @@ let
   origin = "https://${host}";
   secret = name: config.sops.secrets."kanidm/${name}".path;
   kanidmHost = config.services.kanidm.server.settings.domain;
-  inherit (config.services.ha-ingress) backendPort;
+  backendPort = config.services.lb-backend.port;
 
   # Virtual hosts on every server that sign in through this proxy: this
   # host's own, plus the other servers' (read lazily from their
@@ -180,7 +180,7 @@ in
       };
     };
 
-    ha-ingress.hostnames = lib.optional (backendPort != null) host;
+    lb-backend.hostnames = lib.optional (backendPort != null) host;
 
     # Like Kanidm's own vhost: a standby without public ingress serves the
     # gateway on the load balancer port only.
@@ -193,7 +193,7 @@ in
       }
       // lib.optionalAttrs (backendPort != null) {
         # The load balancer forwards TLS by SNI to this port on both servers.
-        ha-ingress-sso = gateway // {
+        lb-sso = gateway // {
           serverName = host;
           useACMEHost = host;
           onlySSL = true;
@@ -207,7 +207,7 @@ in
         };
         # The load balancer's health check (no SNI) lands on Kanidm's backend
         # vhost: fail it when this gateway is down too, so both fail over.
-        ha-ingress-kanidm.locations."= /status" = {
+        lb-kanidm.locations."= /status" = {
           proxyPass = "https://${config.services.kanidm.server.settings.bindaddress}";
           recommendedProxySettings = false;
           extraConfig = ''
@@ -223,7 +223,7 @@ in
             proxy_ssl_trusted_certificate ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt;
           '';
         };
-        ha-ingress-kanidm.locations."= /internal/gateway-ping" = {
+        lb-kanidm.locations."= /internal/gateway-ping" = {
           proxyPass = "${config.services.oauth2-proxy.httpAddress}/ping";
           recommendedProxySettings = false;
           extraConfig = "internal;";

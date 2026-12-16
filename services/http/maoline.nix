@@ -4,7 +4,7 @@
 # (OIDC client maoline). Identical on every load-balancer backend.
 { config, lib, ... }:
 let
-  inherit (config.services.ha-ingress) backendPort;
+  backendPort = config.services.lb-backend.port;
   name = "mao.${config.domains.main}";
   # fnuc's vhost answers to its mesh names too, all on one certificate.
   upstreamName = "mao.fnuc.${config.domains.netbird}";
@@ -31,9 +31,9 @@ let
   };
 in
 {
-  imports = [ ../../modules/ha-ingress.nix ];
+  imports = [ ../../modules/lb-backend.nix ];
 
-  services.ha-ingress.hostnames = lib.optionals (backendPort != null) [ name ];
+  services.lb-backend.hostnames = lib.optionals (backendPort != null) [ name ];
 
   services.nginx = {
     upstreams.maoline_mesh.servers = {
@@ -48,7 +48,7 @@ in
       };
     }
     // lib.optionalAttrs (backendPort != null) {
-      "ha-ingress-${name}" = vhost // {
+      "lb-${name}" = vhost // {
         serverName = name;
         useACMEHost = name;
         onlySSL = true;

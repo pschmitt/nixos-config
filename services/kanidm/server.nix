@@ -7,7 +7,7 @@
 let
   host = "id.${config.domains.main}";
   cfg = config.services.kanidm;
-  inherit (config.services.ha-ingress) backendPort;
+  backendPort = config.services.lb-backend.port;
   peer = cfg.replicationPeer;
   replication = cfg.server.settings.replication or null;
   replicationPort = lib.last (lib.splitString ":" replication.bindaddress);
@@ -40,7 +40,7 @@ let
   };
 in
 {
-  imports = [ ../../modules/ha-ingress.nix ];
+  imports = [ ../../modules/lb-backend.nix ];
 
   options.services.kanidm = {
     ingress = {
@@ -165,7 +165,7 @@ in
     };
 
     services = {
-      ha-ingress.hostnames = lib.optional (backendPort != null) host;
+      lb-backend.hostnames = lib.optional (backendPort != null) host;
 
       nginx.virtualHosts =
         lib.optionalAttrs cfg.ingress.public {
@@ -175,7 +175,7 @@ in
           };
         }
         // lib.optionalAttrs (backendPort != null) {
-          ha-ingress-kanidm = proxy // {
+          lb-kanidm = proxy // {
             serverName = host;
             # The load balancer's health check sends no SNI or Host header.
             default = true;

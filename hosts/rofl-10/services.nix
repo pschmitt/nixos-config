@@ -74,8 +74,8 @@ in
       defaultEnableACMEForDefaultHosts = false;
       defaultUseACMEHostForDefaultHosts = wildcardCert;
     };
-    ha-ingress = {
-      backendPort = 9443;
+    lb-backend = {
+      port = 9443;
       loadBalancerName = "lb.${config.domains.main}";
     };
     kanidm = {

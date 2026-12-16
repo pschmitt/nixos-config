@@ -8,7 +8,7 @@
 # Stateless sites, identical on every host that imports this module, so the
 # OpenStack load balancer can send them to whichever backend is up.
 let
-  inherit (config.services.ha-ingress) backendPort;
+  backendPort = config.services.lb-backend.port;
   site = inputs.pschmitt-dev.packages.${pkgs.stdenv.hostPlatform.system}.default;
   resume = "https://p.schmi.tt/resume-pschmitt-2024.pdf";
   github = "301 https://github.com/pschmitt";
@@ -40,9 +40,9 @@ let
   };
 in
 {
-  imports = [ ../../modules/ha-ingress.nix ];
+  imports = [ ../../modules/lb-backend.nix ];
 
-  services.ha-ingress.hostnames = lib.optionals (backendPort != null) (lib.attrNames sites);
+  services.lb-backend.hostnames = lib.optionals (backendPort != null) (lib.attrNames sites);
 
   services.nginx.virtualHosts = lib.mkMerge (
     lib.mapAttrsToList (
@@ -54,7 +54,7 @@ in
         };
       }
       // lib.optionalAttrs (backendPort != null) {
-        "ha-ingress-${name}" = vhost // {
+        "lb-${name}" = vhost // {
           serverName = name;
           useACMEHost = name;
           onlySSL = true;

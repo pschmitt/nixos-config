@@ -9,7 +9,7 @@
     ../../services/turris-ssh-tunnel.nix
 
     ./bulwark.nix
-    ./ha-ingress.nix
+    ./lb-backend.nix
     ./http-static.nix
     ./kanidm.nix
     ./mail-autoconfig.nix

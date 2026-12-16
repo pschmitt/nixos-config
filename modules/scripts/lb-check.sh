@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Probe every ha-ingress hostname at one address: the load balancer or this
+# Probe every load-balanced hostname at one address: the load balancer or this
 # host's own backend. Any HTTP answer below 500 counts as healthy, since most
 # sites redirect to a sign-in or ask for credentials.
 #
-# Usage: ha-ingress-check NAME:PORT HOSTNAME...
+# Usage: lb-check NAME:PORT HOSTNAME...
 #   NAME:PORT  where to connect (NAME is resolved, SNI stays HOSTNAME).
 #              With port 443, plain HTTP on port 80 is checked too.
 

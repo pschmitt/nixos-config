@@ -9,7 +9,7 @@
 # to whichever backend is up. Each host reaches HA over both meshes (Netbird
 # and Tailscale); the main instance falls back to the Nabu Casa relay.
 let
-  inherit (config.services.ha-ingress) backendPort;
+  backendPort = config.services.lb-backend.port;
   mainDomain = config.domains.main;
 
   # The Nabu Casa remote-UI hostname is a per-instance secret (its UUID
@@ -131,7 +131,7 @@ let
   '';
 in
 {
-  imports = [ ../../modules/ha-ingress.nix ];
+  imports = [ ../../modules/lb-backend.nix ];
 
   sops.secrets."nabu-casa/hass-relay-host" = config.sops.mkHostSecret {
     owner = config.services.nginx.user;
@@ -147,7 +147,7 @@ in
     '';
   };
 
-  services.ha-ingress.hostnames = lib.optionals (backendPort != null) (
+  services.lb-backend.hostnames = lib.optionals (backendPort != null) (
     lib.concatMap (name: [ name ] ++ aliasesOf name) (lib.attrNames sites)
   );
 
@@ -185,7 +185,7 @@ in
           };
         }
         // lib.optionalAttrs (backendPort != null) {
-          "ha-ingress-${name}" = vhost // {
+          "lb-${name}" = vhost // {
             serverName = name;
             serverAliases = aliasesOf name;
             useACMEHost = name;

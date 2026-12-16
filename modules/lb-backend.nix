@@ -5,12 +5,12 @@
   ...
 }:
 let
-  cfg = config.services.ha-ingress;
+  cfg = config.services.lb-backend;
   failover = cfg.dnsFailover;
-  monitored = cfg.backendPort != null && cfg.loadBalancerName != null && cfg.hostnames != [ ];
+  monitored = cfg.port != null && cfg.loadBalancerName != null && cfg.hostnames != [ ];
 
   checkScript = pkgs.writeShellApplication {
-    name = "ha-ingress-check";
+    name = "lb-check";
     runtimeInputs = [ pkgs.curl ];
     text = builtins.readFile ./scripts/lb-check.sh;
   };
@@ -45,12 +45,12 @@ let
   stateDirectory = "lb-dns-failover";
 in
 {
-  options.services.ha-ingress = {
-    backendPort = lib.mkOption {
+  options.services.lb-backend = {
+    port = lib.mkOption {
       type = lib.types.nullOr lib.types.port;
       default = null;
       description = ''
-        HTTPS port the OpenStack load balancer (ha-ingress) forwards TLS to.
+        HTTPS port the OpenStack load balancer forwards TLS to.
         Services that sit behind it add an nginx vhost listening here.
       '';
     };
@@ -136,16 +136,16 @@ in
   config = lib.mkMerge [
     {
       # Cloud security groups limit this port to the load balancer.
-      networking.firewall.allowedTCPPorts = lib.optional (cfg.backendPort != null) cfg.backendPort;
+      networking.firewall.allowedTCPPorts = lib.optional (cfg.port != null) cfg.port;
     }
 
     (lib.mkIf monitored {
       services.monit.checks = {
         # The load balancer as clients see it.
-        ha-ingress-lb = mkCheck "${cfg.loadBalancerName}:443";
+        lb-public = mkCheck "${cfg.loadBalancerName}:443";
         # This host's backend: the load balancer hides a dead member by
         # using the other one.
-        ha-ingress-backend = mkCheck "127.0.0.1:${toString cfg.backendPort}";
+        lb-backend = mkCheck "127.0.0.1:${toString cfg.port}";
       };
     })
 

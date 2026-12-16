@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Point the ha-ingress hostnames at this host while the load balancer is down,
+# Point the load-balanced hostnames at this host while the load balancer is down,
 # and back at the load balancer once it has recovered.
 #
 # Runs once per timer tick. Normal operation makes no Cloudflare calls: the
