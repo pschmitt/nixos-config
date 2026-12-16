@@ -57,7 +57,7 @@ index 85975e9..3b58db1 100644
  
  /**
 diff --git a/src/tui/components/SessionItem.tsx b/src/tui/components/SessionItem.tsx
-index 639720a..a60593f 100644
+index 639720a..c797de9 100644
 --- a/src/tui/components/SessionItem.tsx
 +++ b/src/tui/components/SessionItem.tsx
 @@ -280,10 +280,14 @@ function getAttentionColor(session: EnrichedSession): string {
@@ -110,10 +110,14 @@ index 639720a..a60593f 100644
  /** PR cell color by derived state; `none` (no state, e.g. background-agent
   * PRs) keeps the prior neutral mauve. A function for the same call-time reason
   * as {@link agentColorFor}. */
-@@ -687,10 +710,25 @@ const FieldCell: Component<{
+@@ -686,11 +709,28 @@ const FieldCell: Component<{
+       );
      }
      case "agent": {
-       const raw = entry.mode === "short" ? ctx.agentShortLabel : ctx.agentLabel;
+-      const raw = entry.mode === "short" ? ctx.agentShortLabel : ctx.agentLabel;
++      const raw = (
++        entry.mode === "short" ? ctx.agentShortLabel : ctx.agentLabel
++      ).toLowerCase();
 +      // Only the icon carries the agent color. In short mode it stands in
 +      // for the code.
 +      const icon = AGENT_ICONS[ctx.session.agentType];
@@ -134,11 +138,11 @@ index 639720a..a60593f 100644
 +            {`${icon} `}
 +          </Text>
 +          <Text fg={dimColor(ctx, theme.text)} wrapMode="none">
-+            {entry.mode === "short" ? "" : alignText(raw, width - 2, side)}
++            {entry.mode === "short" ? "" : alignText(raw, width - 2, "left")}
            </Text>
          </box>
        );
-@@ -1107,7 +1145,7 @@ export const SessionItem: Component<SessionItemProps> = (props) => {
+@@ -1107,7 +1147,7 @@ export const SessionItem: Component<SessionItemProps> = (props) => {
      void tick();
      return isAgeFaded(props.session, props.ageFadeAfter ?? 24, Date.now());
    });
@@ -148,7 +152,7 @@ index 639720a..a60593f 100644
    const bgColor = () =>
      props.selected && !props.dimmed ? theme.surface : undefined;
 diff --git a/src/tui/components/session-columns.ts b/src/tui/components/session-columns.ts
-index bb2df32..90a5694 100644
+index bb2df32..b4a92c1 100644
 --- a/src/tui/components/session-columns.ts
 +++ b/src/tui/components/session-columns.ts
 @@ -167,7 +167,7 @@ const DEFAULT_COLUMNS: ColumnsConfig = {
@@ -174,7 +178,7 @@ index bb2df32..90a5694 100644
      }
      case "agent":
 -      return entry.mode === "short" ? 2 : 8;
-+      return entry.mode === "short" ? 2 : 10;
++      return entry.mode === "short" ? 2 : 13;
      case "version":
        return 10;
      case "pane":
