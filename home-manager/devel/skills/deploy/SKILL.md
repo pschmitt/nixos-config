@@ -67,6 +67,15 @@ gotchas). This skill is the order of steps.
      (a non-root login needs `sudo -n` there too, and `--no-block` keeps the SSH call from
      waiting for the whole upgrade).
 
+   `nixos-upgrade` resolves `github:pschmitt/nixos-config` through Nix's fetcher cache, which
+   keeps a branch's commit for up to an hour (`tarball-ttl`). An upgrade started within that hour
+   of an earlier one can build the `main` it saw before your push and report success without
+   your bump (2026-12-16, fnuc/gk4/ge2: a second adbhub bump 15 minutes after the first was
+   missing). When the host upgraded less than an hour ago, refresh the cache first, as the user
+   that runs the upgrade (root): `sudo -n nix flake metadata --refresh github:pschmitt/nixos-config`
+   locally, `ssh root@<host> 'nix flake metadata --refresh github:pschmitt/nixos-config'`
+   elsewhere; its `Revision` must be your pushed commit. Then restart the unit.
+
    Deploy from the pushed commit. To try something live before committing, use
    `just deploy <host>` from another host (`AGENTS.md`); commit and push once it works.
    Read the overlaps `start_work` returns before restarting anything: most name `flake.lock` and are
