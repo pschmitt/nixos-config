@@ -1,6 +1,5 @@
 {
   inputs,
-  lib,
   pkgs,
   ...
 }:
@@ -17,6 +16,7 @@ in
     ./ai.nix
     ./ai-launcher.nix
     ./android.nix
+    ./ccmux.nix
     ./cloud.nix
     ./codexbar.nix
     ./concord.nix
@@ -38,28 +38,24 @@ in
     ./zsh.nix
   ];
 
-  home.packages =
-    with pkgs;
-    [
-      envsubst
-      flarectl
-      httpasswdPkg
-      inotify-tools
-      sqlite
-      websocat
+  home.packages = with pkgs; [
+    envsubst
+    flarectl
+    httpasswdPkg
+    inotify-tools
+    sqlite
+    websocat
 
-      inputs.ruamel-fmt.packages.${pkgs.stdenv.hostPlatform.system}.ruamel-fmt
+    inputs.ruamel-fmt.packages.${pkgs.stdenv.hostPlatform.system}.ruamel-fmt
 
-      # task runners
-      gnumake
-      go-task
-      just
+    # task runners
+    gnumake
+    go-task
+    just
 
-      # encryption tools
-      age
-      sops
-      ssh-to-age
-    ]
-    # the dependency hash in pkgs/ccmux is x86_64 only
-    ++ lib.optional pkgs.stdenv.hostPlatform.isx86_64 pkgs.ccmux;
+    # encryption tools
+    age
+    sops
+    ssh-to-age
+  ];
 }
