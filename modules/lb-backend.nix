@@ -11,7 +11,10 @@ let
 
   checkScript = pkgs.writeShellApplication {
     name = "lb-check";
-    runtimeInputs = [ pkgs.curl ];
+    runtimeInputs = [
+      pkgs.curl
+      pkgs.gawk
+    ];
     text = builtins.readFile ./scripts/lb-check.sh;
   };
 
