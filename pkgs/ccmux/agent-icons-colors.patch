@@ -1,5 +1,63 @@
+diff --git a/src/daemon/pane-discovery.ts b/src/daemon/pane-discovery.ts
+index 75a866f..368ed87 100644
+--- a/src/daemon/pane-discovery.ts
++++ b/src/daemon/pane-discovery.ts
+@@ -88,6 +88,8 @@ export async function scanTmuxPanesOrThrow(): Promise<PaneScan> {
+           "#{pane_current_command}",
+           "#{pane_current_path}",
+           "#{window_id}",
++          // Set by a Claude wrapper: claude, claude-work or claude-auto.
++          "#{@agent}",
+         ].join(PANE_FIELD_SEP),
+       ),
+       {
+@@ -140,6 +142,7 @@ export async function scanTmuxPanesOrThrow(): Promise<PaneScan> {
+       currentCommand,
+       currentPath,
+       windowId,
++      agentTag,
+     ] = line.split(PANE_FIELD_SEP);
+ 
+     const panePid = parseInt(panePidStr, 10);
+@@ -169,6 +172,7 @@ export async function scanTmuxPanesOrThrow(): Promise<PaneScan> {
+         paneTitle: paneTitle || null,
+         currentCommand: currentCommand || null,
+         currentPath: currentPath || null,
++        agentTag: agentTag || null,
+       });
+     }
+   }
+diff --git a/src/daemon/server.ts b/src/daemon/server.ts
+index be54012..8c1ec64 100644
+--- a/src/daemon/server.ts
++++ b/src/daemon/server.ts
+@@ -1079,6 +1079,7 @@ export class DaemonServer {
+       tmuxTarget,
+       paneCwd,
+       paneTitle: paneInfo?.paneTitle ?? null,
++      agentTag: paneInfo?.agentTag ?? null,
+       summary: paneSummaryOf(session, paneInfo),
+       // One read, one answer: when git resolved this cwd, the repo name is
+       // the main checkout's basename from that SAME read, so `project` and
+diff --git a/src/lib/icons.ts b/src/lib/icons.ts
+index 85975e9..3b58db1 100644
+--- a/src/lib/icons.ts
++++ b/src/lib/icons.ts
+@@ -55,9 +55,9 @@ const nerdfontIcons: Record<string, string> = {
+   "waiting:": "\uF253",
+   "waiting:other": "\uF059",
+   idle: "\u{F04B2}",
+-  done: "\uF00C",
+-  unread: "\u{F0EB0}",
+-  read: "\uF00C",
++  done: "\u{F012C}",
++  unread: "\u{F012C}",
++  read: "\u{F012C}",
+ };
+ 
+ /**
 diff --git a/src/tui/components/SessionItem.tsx b/src/tui/components/SessionItem.tsx
-index 639720a..58f0fe0 100644
+index 639720a..a60593f 100644
 --- a/src/tui/components/SessionItem.tsx
 +++ b/src/tui/components/SessionItem.tsx
 @@ -280,10 +280,14 @@ function getAttentionColor(session: EnrichedSession): string {
@@ -7,7 +65,7 @@ index 639720a..58f0fe0 100644
   * palette at import time. */
  export function agentColorFor(agentType: string): string {
 +  // Same colors as `resume`; claude-work and claude-auto are variants of
-+  // claude, told apart by their config dir (see agentVariant).
++  // claude, told apart by the pane's `@agent` option (see agentVariant).
    // Brand-matched colors; shared slots (blue, mauve, teal) are intentional.
    const colors: Record<string, string> = {
 -    claude: theme.peach,
@@ -19,7 +77,7 @@ index 639720a..58f0fe0 100644
      opencode: theme.blue,
      gemini: theme.mauve,
      pi: theme.teal,
-@@ -291,12 +295,30 @@ export function agentColorFor(agentType: string): string {
+@@ -291,12 +295,31 @@ export function agentColorFor(agentType: string): string {
      // signals the family; the short codes and labels tell them apart.
      omp: theme.teal,
      cursor: theme.rosewater,
@@ -40,18 +98,47 @@ index 639720a..58f0fe0 100644
 +
 +function agentVariant(session: {
 +  agentType: string;
-+  logPath: string | null;
++  agentTag?: string | null;
 +}): string {
-+  if (session.agentType !== "claude") return session.agentType;
-+  return (
-+    session.logPath?.match(/\/(claude-work|claude-auto)\//)?.[1] ?? "claude"
-+  );
++  const tag = session.agentTag;
++  return session.agentType === "claude" &&
++    (tag === "claude-work" || tag === "claude-auto")
++    ? tag
++    : session.agentType;
 +}
 +
  /** PR cell color by derived state; `none` (no state, e.g. background-agent
   * PRs) keeps the prior neutral mauve. A function for the same call-time reason
   * as {@link agentColorFor}. */
-@@ -1107,7 +1129,7 @@ export const SessionItem: Component<SessionItemProps> = (props) => {
+@@ -687,10 +710,25 @@ const FieldCell: Component<{
+     }
+     case "agent": {
+       const raw = entry.mode === "short" ? ctx.agentShortLabel : ctx.agentLabel;
++      // Only the icon carries the agent color. In short mode it stands in
++      // for the code.
++      const icon = AGENT_ICONS[ctx.session.agentType];
++      if (!icon) {
++        return (
++          <box width={width}>
++            <Text fg={dimColor(ctx, ctx.agentColor)} wrapMode="none">
++              {alignText(raw, width, side)}
++            </Text>
++          </box>
++        );
++      }
+       return (
+-        <box width={width}>
++        <box width={width} flexDirection="row">
+           <Text fg={dimColor(ctx, ctx.agentColor)} wrapMode="none">
+-            {alignText(raw, width, side)}
++            {`${icon} `}
++          </Text>
++          <Text fg={dimColor(ctx, theme.text)} wrapMode="none">
++            {entry.mode === "short" ? "" : alignText(raw, width - 2, side)}
+           </Text>
+         </box>
+       );
+@@ -1107,7 +1145,7 @@ export const SessionItem: Component<SessionItemProps> = (props) => {
      void tick();
      return isAgeFaded(props.session, props.ageFadeAfter ?? 24, Date.now());
    });
@@ -60,21 +147,54 @@ index 639720a..58f0fe0 100644
  
    const bgColor = () =>
      props.selected && !props.dimmed ? theme.surface : undefined;
-@@ -1195,10 +1217,15 @@ export const SessionItem: Component<SessionItemProps> = (props) => {
-       return props.session.version ? formatVersion(props.session.version) : "-";
-     },
-     get agentLabel() {
--      return getAgentDisplayName(props.session.agentType);
-+      const icon = AGENT_ICONS[props.session.agentType];
-+      const name = getAgentDisplayName(props.session.agentType);
-+      return icon ? `${icon} ${name}` : name;
-     },
-     get agentShortLabel() {
--      return getAgentShortCode(props.session.agentType);
-+      return (
-+        AGENT_ICONS[props.session.agentType] ??
-+        getAgentShortCode(props.session.agentType)
-+      );
-     },
-     get timeLabel() {
-       return timeLabel();
+diff --git a/src/tui/components/session-columns.ts b/src/tui/components/session-columns.ts
+index bb2df32..90a5694 100644
+--- a/src/tui/components/session-columns.ts
++++ b/src/tui/components/session-columns.ts
+@@ -167,7 +167,7 @@ const DEFAULT_COLUMNS: ColumnsConfig = {
+   row1: {
+     left: [
+       "index",
+-      { field: "status", mode: { default: "icon", sm: "short", md: "full" } },
++      { field: "status", mode: "icon" },
+       { field: "project", mode: { default: "dirname", md: "full" } },
+     ],
+     right: {
+@@ -201,7 +201,7 @@ const DEFAULT_COLUMNS: ColumnsConfig = {
+  */
+ export const SIDEBAR_DEFAULT_COLUMNS: ColumnsConfig = {
+   row1: {
+-    left: ["status", "project"],
++    left: [{ field: "status", mode: "icon" }, "project"],
+     right: ["pr:short", "agent:short"],
+   },
+   row2: {
+@@ -981,7 +981,7 @@ export function entryRightWidth(
+           : glyph;
+     }
+     case "agent":
+-      return entry.mode === "short" ? 2 : 8;
++      return entry.mode === "short" ? 2 : 10;
+     case "version":
+       return 10;
+     case "pane":
+diff --git a/src/types/session.ts b/src/types/session.ts
+index dcf4045..d708f11 100644
+--- a/src/types/session.ts
++++ b/src/types/session.ts
+@@ -314,6 +314,8 @@ export interface EnrichedSession extends Session {
+   tmuxTarget: string | null;
+   /** The pane's current working directory (preferred over log-derived cwd) */
+   paneCwd: string | null;
++  /** The pane's `@agent` option (e.g. claude-work) */
++  agentTag?: string | null;
+   /**
+    * The tmux pane title, raw. Kept on the wire beside the normalized
+    * {@link summary} below: it is what `ccmux show --json` has to show anyone
+@@ -428,4 +430,6 @@ export interface TmuxPane {
+   currentCommand: string | null;
+   /** Current working directory of the pane */
+   currentPath: string | null;
++  /** The `@agent` pane option, naming the agent variant */
++  agentTag?: string | null;
+ }

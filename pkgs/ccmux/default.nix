@@ -26,7 +26,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-auQHMpsUmZtHEZjkVYiBAWfWVivNm4gpCUJMdvbVkQc=";
   };
 
-  # Nerd Font agent icons and per-agent colors, matching `resume`.
+  # Nerd Font agent icons and colors as in `resume`, variants from the @agent
+  # pane option, icon-only status, tmux-agentbar's done glyph.
   patches = [ ./agent-icons-colors.patch ];
 
   nodeModules = stdenvNoCC.mkDerivation {
