@@ -84,6 +84,9 @@ in
           match = "ASUS_AI2302";
           label = "Zenfone 10";
           imageUrl = img "zenfone-10";
+          # Pinned: node relay ports follow the sorted device IDs, and "tv"
+          # sorts before "zf10".
+          relayPort = 55558;
           proxy = {
             port = 15555;
             # Loopback only: NetBird/Tailscale are trusted interfaces here, so a
@@ -147,6 +150,20 @@ in
             address = "127.0.0.1";
           };
           connect = [ "px5.lan:5555" ];
+        };
+        # Google TV Streamer (4K): Wi-Fi ADB only. Starting a stream or
+        # unlocking turns the TV on, so both ask first (and nodes do not
+        # auto-connect it).
+        tv = {
+          match = "kirkwood";
+          label = "TV Streamer";
+          imageUrl = img "tv-streamer-4k";
+          relayPort = 55559;
+          confirm = {
+            connect = true;
+            unlock = true;
+          };
+          connect = [ "wolfgang-der-iii.lan:5555" ];
         };
       };
     };
