@@ -3,6 +3,7 @@
   imports = [
     ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/specializations/rofl-build-node
+    ../../services/autoupgrade-reboot.nix
     ../../services/luks-ssh-unlock/push-client.nix
     ../../services/circus
     ../../services/circus/projects.nix

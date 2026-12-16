@@ -3,6 +3,7 @@
     ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/specializations/rofl-build-node
     ../../services/circus/agent.nix
+    ../../services/autoupgrade-reboot.nix
     ../../services/luks-ssh-unlock/push-client.nix
 
     ./prompt.nix
