@@ -9,6 +9,7 @@
         ../../modules/home-manager/claude-remote-control.nix
 
         ../../services/agy-warmup.nix
+        ../../services/moshi-hook.nix
         ../../services/orca-serve.nix
         ../../services/terminal-browser-headless.nix
         ./immich-mcp.nix
