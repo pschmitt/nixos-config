@@ -212,6 +212,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # A new NVIDIA driver under the running module leaves the GPUs unusable
+    # (CDI fails, vLLM stops) until a reboot. allowReboot compares the kernel
+    # modules too; the LUKS root is unlocked remotely by the edif controller.
+    system.autoUpgrade.allowReboot = lib.mkForce true;
+
     networking = {
       useNetworkd = true;
       proxy = {
