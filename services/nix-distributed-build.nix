@@ -2,6 +2,7 @@
 {
   nix = {
     distributedBuilds = true;
+    # The rofl builders are x86_64 and build i686 natively (extra-platforms).
     buildMachines = [
       {
         hostName = "rofl-13.${config.domains.main}";
@@ -13,6 +14,7 @@
         # publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUwvbStwRCtUc1NISnhTSFVIb3ltSHZxZXZGcnFPbWZBQmo3QWMxaFMzVFEgcm9vdEByb2ZsLTAzCg==";
         systems = [
           "aarch64-linux"
+          "i686-linux"
           "x86_64-linux"
         ];
         maxJobs = 28;
@@ -33,6 +35,7 @@
         # publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUwvbStwRCtUc1NISnhTSFVIb3ltSHZxZXZGcnFPbWZBQmo3QWMxaFMzVFEgcm9vdEByb2ZsLTAzCg==";
         systems = [
           "aarch64-linux"
+          "i686-linux"
           "x86_64-linux"
         ];
         maxJobs = 28;
@@ -51,6 +54,7 @@
         # NOTE we rely on the public keys being setup by programs.ssh.knownHosts
         systems = [
           "aarch64-linux"
+          "i686-linux"
           "x86_64-linux"
         ];
         maxJobs = 28;
@@ -69,6 +73,7 @@
         # NOTE we rely on the public keys being setup by programs.ssh.knownHosts
         systems = [
           "aarch64-linux"
+          "i686-linux"
           "x86_64-linux"
         ];
         maxJobs = 28;
