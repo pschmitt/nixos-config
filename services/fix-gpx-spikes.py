@@ -252,7 +252,8 @@ def main():
         d_before = total_distance(text)
         d_after = total_distance(cleaned_text)
         print(
-            "distance: {:.3f} km -> {:.3f} km (-{:.3f} km via {} point(s))".format(
+            "distance: {:.3f} km -> {:.3f} km "
+            "(-{:.3f} km via {} point(s))".format(
                 d_before / 1000,
                 d_after / 1000,
                 (d_before - d_after) / 1000,
