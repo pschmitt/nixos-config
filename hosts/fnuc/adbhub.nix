@@ -84,6 +84,8 @@ in
           match = "ASUS_AI2302";
           label = "Zenfone 10";
           imageUrl = img "zenfone-10";
+          # Streams on the Screen tab without pressing Start.
+          autoStream = true;
           # Pinned: node relay ports follow the sorted device IDs, and "tv"
           # sorts before "zf10".
           relayPort = 55558;
@@ -100,6 +102,8 @@ in
           match = "clover";
           label = "Mi Pad 4";
           imageUrl = img "mi-pad-4";
+          # Streams on the Screen tab without pressing Start.
+          autoStream = true;
           proxy = {
             port = 15556;
             # Loopback only: NetBird/Tailscale are trusted interfaces here, so a
