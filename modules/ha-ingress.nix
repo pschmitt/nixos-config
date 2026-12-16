@@ -7,6 +7,28 @@
 let
   cfg = config.services.ha-ingress;
   failover = cfg.dnsFailover;
+  monitored = cfg.backendPort != null && cfg.loadBalancerName != null && cfg.hostnames != [ ];
+
+  checkScript = pkgs.writeShellApplication {
+    name = "ha-ingress-check";
+    runtimeInputs = [ pkgs.curl ];
+    text = builtins.readFile ./scripts/lb-check.sh;
+  };
+
+  mkCheck = target: {
+    type = "program";
+    path = lib.escapeShellArgs (
+      [
+        (lib.getExe checkScript)
+        target
+      ]
+      ++ lib.unique cfg.hostnames
+    );
+    group = "network";
+    conditions = ''
+      if status > 0 for 3 cycles then alert
+    '';
+  };
 
   failoverScript = pkgs.writeShellApplication {
     name = "lb-dns-failover";
@@ -42,16 +64,21 @@ in
       '';
     };
 
+    loadBalancerName = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        DNS name that always resolves to the load balancer. When set on a
+        backend, Monit probes every hostname through it and on the local
+        backend port.
+      '';
+    };
+
     dnsFailover = {
       enable = lib.mkEnableOption ''
         moving the load balancer's DNS records to this host while the load
         balancer is unreachable, and back once it has recovered
       '';
-
-      loadBalancerName = lib.mkOption {
-        type = lib.types.str;
-        description = "DNS name that always resolves to the load balancer.";
-      };
 
       fallbackName = lib.mkOption {
         type = lib.types.str;
@@ -112,6 +139,16 @@ in
       networking.firewall.allowedTCPPorts = lib.optional (cfg.backendPort != null) cfg.backendPort;
     }
 
+    (lib.mkIf monitored {
+      services.monit.checks = {
+        # The load balancer as clients see it.
+        ha-ingress-lb = mkCheck "${cfg.loadBalancerName}:443";
+        # This host's backend: the load balancer hides a dead member by
+        # using the other one.
+        ha-ingress-backend = mkCheck "127.0.0.1:${toString cfg.backendPort}";
+      };
+    })
+
     (lib.mkIf failover.enable {
       systemd.services.lb-dns-failover = {
         description = "Move the load balancer's DNS records to this host while it is down";
@@ -119,7 +156,7 @@ in
         wants = [ "network-online.target" ];
         environment = {
           HOSTNAMES = lib.concatStringsSep " " (lib.unique cfg.hostnames);
-          LB_NAME = failover.loadBalancerName;
+          LB_NAME = cfg.loadBalancerName;
           FALLBACK_NAME = failover.fallbackName;
           PROBE_HOST = failover.probeHost;
           PROBE_PATH = failover.probePath;

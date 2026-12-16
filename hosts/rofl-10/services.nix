@@ -74,7 +74,10 @@ in
       defaultEnableACMEForDefaultHosts = false;
       defaultUseACMEHostForDefaultHosts = wildcardCert;
     };
-    ha-ingress.backendPort = 9443;
+    ha-ingress = {
+      backendPort = 9443;
+      loadBalancerName = "lb.${config.domains.main}";
+    };
     kanidm = {
       replicationPeer = {
         origin = "repl://oci-01.${config.domains.vpn}:8444";
