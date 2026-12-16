@@ -19,7 +19,7 @@ in
       source = ./scripts/lsprivilege-boot.sh;
       environment = "android";
     };
-    # fnuc's adb-proxy falls back to Wi-Fi ADB when the USB link is down.
+    # adbhub falls back to Wi-Fi ADB when the USB link is down.
     adbTcpPort = 5555;
     # Root comes from lsprivilege a while after boot (it sleeps 30 s first):
     # the boot scripts that need it (ADB port, Shizuku) wait for it.

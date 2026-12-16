@@ -1,6 +1,5 @@
 {
   imports = [
-    ./adb-proxy.nix
     ./browser.nix
     ./browser-daemon.nix
     ./cli-proxy-api.nix
