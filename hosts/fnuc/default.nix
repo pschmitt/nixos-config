@@ -23,6 +23,7 @@
     ./monit.nix
     ./networking.nix
     ./nix-cache-mirror.nix
+    ./paseo.nix
     ./printing.nix
     ./prompt.nix
     ./resource-control.nix

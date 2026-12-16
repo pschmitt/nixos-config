@@ -30,7 +30,10 @@ let
       relay.enabled = cfg.relay.enable;
       # Its usage polling reads the agent CLIs' OAuth credentials.
       usage.enabled = false;
+      # Other Host headers than localhost and IP addresses are refused.
+      inherit (cfg) hostnames;
     };
+    features.webUi.enabled = cfg.webUi.enable;
     pluginsEnabled = true;
     plugins.paseo-mux = {
       source = "directory";
@@ -69,6 +72,17 @@ in
       Paseo's end-to-end encrypted relay, to reach the daemon from a paired
       phone. Anyone holding a pairing link can run commands as this user
     '';
+
+    webUi.enable = lib.mkEnableOption ''
+      the browser app on the daemon's port. It has no sign-in of its own here:
+      only publish it behind one
+    '';
+
+    hostnames = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Additional Host headers the daemon accepts, for a reverse proxy.";
+    };
 
     mux.enable = lib.mkEnableOption "the Mux plugin for tmux panes" // {
       default = true;

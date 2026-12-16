@@ -141,7 +141,7 @@ in
     '';
 
     virtualHosts = {
-      # services/http/{static-sites,home-assistant,adbhub,maoline,print-scan}.nix, services/kanidm: :443 belongs
+      # services/http/{static-sites,home-assistant,adbhub,maoline,paseo,print-scan}.nix, services/kanidm: :443 belongs
       # to the stream proxy above.
       "id.${mainDomain}".listen = lib.mkForce publicListen;
       "sso.${mainDomain}".listen = lib.mkForce publicListen;
@@ -152,6 +152,7 @@ in
       "mao.${mainDomain}".listen = lib.mkForce publicListen;
       "gh.pschmitt.dev".listen = lib.mkForce publicListen;
       "github.pschmitt.dev".listen = lib.mkForce publicListen;
+      "paseo.${mainDomain}".listen = lib.mkForce publicListen;
       "p.${mainDomain}".listen = lib.mkForce publicListen;
       "p.schmi.tt".listen = lib.mkForce publicListen;
       "philipp.schmi.tt".listen = lib.mkForce publicListen;
