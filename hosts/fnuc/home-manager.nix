@@ -1,6 +1,9 @@
 { config, pkgs, ... }:
 {
-  imports = [ ../../profiles/specializations/server/interactive/browser.nix ];
+  imports = [
+    ../../profiles/specializations/server/interactive/browser.nix
+    ../../services/moshi-hook.nix
+  ];
 
   home-manager.users.${config.mainUser.username} =
     { config, ... }:
@@ -9,7 +12,6 @@
         ../../modules/home-manager/claude-remote-control.nix
 
         ../../services/agy-warmup.nix
-        ../../services/moshi-hook.nix
         ../../services/orca-serve.nix
         ../../services/terminal-browser-headless.nix
         ./immich-mcp.nix
