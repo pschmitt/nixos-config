@@ -11,11 +11,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797439042,
-        "narHash": "sha256-8SxFHhBoCMVL6SwBcFl2Gan7ea06DU7j1UG0hmnVqNA=",
+        "lastModified": 1797439659,
+        "narHash": "sha256-im2DZKnKuR+Klzu44dhwgKMF21qb/C+00hObF9PKzrs=",
         "owner": "pschmitt",
         "repo": "adbhub",
-        "rev": "85befd161d9cd6444e509509daf5b5b121bde56a",
+        "rev": "cbcb8726fb4ca83ee248aaf760329e55cfd73427",
         "type": "github"
       },
       "original": {
@@ -585,11 +585,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797438964,
-        "narHash": "sha256-eqh5c+ayI/fi5Q4VAfzYBez30HMtlG1I8g5ZIk0/gSY=",
+        "lastModified": 1797439864,
+        "narHash": "sha256-TVSp/7JAYh//Wj/IzPQuJDtTD28VdqBWXIT1YlZTHOA=",
         "owner": "pschmitt",
         "repo": "declaroid",
-        "rev": "1d398f3dbbe9fe89c2fdfb0d40a072d8fc890e67",
+        "rev": "f3909eaf9a62ef432fa8637f845b831a4b7043fc",
         "type": "github"
       },
       "original": {
