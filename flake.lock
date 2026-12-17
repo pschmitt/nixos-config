@@ -976,7 +976,7 @@
     "github-keys": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-uGSeUn6pMfrtGPr3929LfYy9q/E0KfZBQpYb3GgNsts=",
+        "narHash": "sha256-OEyUJEWYnf788ZlixHfCYYq8UbvIM2YdSRYkFBTcGdw=",
         "type": "file",
         "url": "https://github.com/pschmitt.keys"
       },
