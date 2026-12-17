@@ -43,5 +43,16 @@
   home.packages = with pkgs; [
     inputs.tdc.packages.${pkgs.stdenv.hostPlatform.system}.tdc
     todoist-cli
+    # Product photos for the shopping list.
+    (writeShellApplication {
+      name = "grocery-item-photo";
+      runtimeInputs = [
+        coreutils
+        curl
+        jq
+        timg
+      ];
+      text = builtins.readFile ./scripts/grocery-item-photo.sh;
+    })
   ];
 }
