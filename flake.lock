@@ -3293,11 +3293,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797519162,
-        "narHash": "sha256-p8yc+zod0SzOpEDPRueBVKqEDw8fQkaT+m1AV6SGTn4=",
+        "lastModified": 1797535112,
+        "narHash": "sha256-I5a3KsKHf3o6UMI7h/J58HbGixuMJx2U0MCM3ksn+aA=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "bd58d2ad7d1851d6d5c54de0e7a1a1e72bd263b4",
+        "rev": "0a04769f3d81e25b313023697657d1cb95fe0f72",
         "type": "github"
       },
       "original": {
