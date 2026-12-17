@@ -1,9 +1,11 @@
-# Apps that only make sense on a rooted device, imported by px5/mp4
-# only -- zf10 isn't rooted and doesn't import this.
+# Apps that only make sense on a device rooted with Magisk or APatch, imported
+# by px5/mp4. zf10 (KernelSU) sets its own grants in zf10.nix.
 _: {
   # Apps that get su (declaroid's root.grants): Magisk grants it at once,
   # APatch after the next reboot. Other grants are left alone.
   root.grants = [
+    # adb shell
+    "com.android.shell"
     # TermuxPP (imports/termuxpp.nix) runs su for the nixpp guest system.
     "dev.pschmitt.termux"
   ];
