@@ -2910,11 +2910,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796466421,
-        "narHash": "sha256-INKS/ZtvjXLYYer6IiYuZWTOlThOO5mYU5YprZkA4jc=",
+        "lastModified": 1797176844,
+        "narHash": "sha256-1UCh4V8vr2l/OrYeVgwVdDHORYG0XsY0PHi1rqJRqpg=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "3c1261f35bbe790053bfd44c4878ff968f70842e",
+        "rev": "620b6d10bec8609fc1978eeab96076a56cbf8221",
         "type": "github"
       },
       "original": {
@@ -3317,11 +3317,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796936640,
-        "narHash": "sha256-jzPH/7Uqb/i9Ke/ffoC2h7jQ5IBMHhKxX77qkNmsNhA=",
+        "lastModified": 1797525330,
+        "narHash": "sha256-pLYFRu0THTw+TWUUQgNVCXJRRHiTPO0GCD+MuB9nwXs=",
         "owner": "pschmitt",
         "repo": "tmux-agentbar",
-        "rev": "538bae10771fbd44ea5a0bfd800d93df1ea6e07a",
+        "rev": "587fc736e3e6b129e46766bfb5c0fe510383338f",
         "type": "github"
       },
       "original": {
