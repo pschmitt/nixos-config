@@ -22,7 +22,8 @@ The conversation context is kept in full; nothing is summarised.
   file-based auto-memory (`projects/<cwd-encoded>/memory/`), merged into the
   target's: the newer copy of each file wins and nothing is deleted. If both
   hosts added memories, check `MEMORY.md` on the target for lost index lines.
-  ai-memory (the MCP) is shared between hosts and needs no copy.
+  This copy is the fallback: migrate the memories through ai-memory first
+  (step 4), which is shared between hosts.
 - Moves on request: other paths the conversation depends on (working folders,
   backups, clones under `~/.cache/agents/`) with `--with PATH`, to the same
   absolute path. The session's scratchpad goes along automatically.
@@ -39,9 +40,17 @@ The conversation context is kept in full; nothing is summarised.
    use the id from the rollout file name under `~/.codex/sessions/`.
 3. Make the work reachable on the target: commit and push (a WIP commit is
    fine) or rsync the tree. Pull it on the target before resuming.
-4. Stop anything that must not run twice: `ScheduleWakeup` with `stop: true`
+4. Migrate the memories through ai-memory, the primary path (it is shared
+   between hosts): read the project's auto-memory (`MEMORY.md` and the files
+   it lists) and save each one that matters for the work as an ai-memory page
+   (`memory_write_page`, or `memory_write_pages_batch` for several; project
+   scope, feedback and rules under `_rules/`, gotchas under `gotchas/`).
+   Check with `memory_query` that they are found. The file copy below is only
+   the fallback. On the target, `memory_query` before relying on a rule you
+   remember from the old host.
+5. Stop anything that must not run twice: `ScheduleWakeup` with `stop: true`
    or `CronDelete` for loops, and background jobs.
-5. Dry-run, then run:
+6. Dry-run, then run:
 
    ```bash
    scripts/agent-move.sh --dry-run SESSION_ID TARGET_HOST
@@ -51,7 +60,7 @@ The conversation context is kept in full; nothing is summarised.
    ```
 
    `--no-launch` only copies and prints the resume command.
-6. Tell the user the tmux window name on the target, and stop working in the
+7. Tell the user the tmux window name on the target, and stop working in the
    source session: two live copies of one session diverge.
 
 ## Pitfalls
