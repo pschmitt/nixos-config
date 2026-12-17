@@ -8,12 +8,18 @@
 # --with PATH  also rsync PATH (file or directory) to the same absolute path on
 #              the target, e.g. a working folder outside the repository. The
 #              session's scratchpad directory is added automatically.
+# --copy-memory  also merge the project's file-based auto-memory into the
+#              target's (fallback: migrate memories through ai-memory first).
+#
+# After a move, a marker in ~/.local/state/tmux-agents/moved/<id> keeps
+# tmux-agents from auto-resuming the session here after a reboot.
 set -euo pipefail
 
 agent=claude
 dry_run=0
 launch=1
 extra=()
+copy_memory=0
 
 while [[ $# -gt 0 ]]
 do
@@ -21,6 +27,7 @@ do
     --agent) agent="$2"; shift 2 ;;
     --dry-run) dry_run=1; shift ;;
     --no-launch) launch=0; shift ;;
+    --copy-memory) copy_memory=1; shift ;;
     --with) extra+=("$(realpath -m "$2")"); shift 2 ;;
     --) shift; break ;;
     -*) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -30,7 +37,7 @@ done
 
 if [[ $# -ne 2 ]]
 then
-  echo "Usage: ${0##*/} [--agent claude|codex] [--dry-run] [--no-launch] [--with PATH]... SESSION_ID TARGET_HOST" >&2
+  echo "Usage: ${0##*/} [--agent claude|codex] [--dry-run] [--no-launch] [--copy-memory] [--with PATH]... SESSION_ID TARGET_HOST" >&2
   exit 2
 fi
 
@@ -114,11 +121,11 @@ then
   run rsync -a "$sessiondir/" "$target:$root/${rel%.jsonl}/"
 fi
 
-# File-based auto-memory of the project (projects/<cwd-encoded>/memory/). Merge
-# it into the target's copy: --update keeps whichever file is newer, nothing is
-# deleted there. ai-memory (MCP) needs no copy, it is shared between hosts.
+# File-based auto-memory of the project (projects/<cwd-encoded>/memory/), only
+# with --copy-memory: memories normally move through ai-memory (shared between
+# hosts). --update keeps whichever file is newer, nothing is deleted there.
 memdir="$(dirname "$transcript")/memory"
-if [[ "$agent" == claude && -d "$memdir" ]]
+if [[ "$copy_memory" == 1 && "$agent" == claude && -d "$memdir" ]]
 then
   echo "Memory: $memdir"
   run ssh "$target" mkdir -p "$root/$(dirname "$rel")/memory"
@@ -152,6 +159,18 @@ do
     run rsync -a "$p" "$target:$p"
   fi
 done
+
+# Keep tmux-agents on this host from auto-resuming the session after a reboot,
+# and clear a marker on the target left by an earlier move away from it.
+markers="${XDG_STATE_HOME:-$HOME/.local/state}/tmux-agents/moved"
+run mkdir -p "$markers"
+if [[ "$dry_run" == 1 ]]
+then
+  echo "+ echo 'to $target at <now>' > $markers/$session"
+else
+  printf 'to %s at %s\n' "$target" "$(date -Iseconds)" >"$markers/$session"
+fi
+run ssh "$target" rm -f "$markers/$session"
 
 if [[ "$launch" == 0 ]]
 then

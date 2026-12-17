@@ -18,12 +18,17 @@ The conversation context is kept in full; nothing is summarised.
 ## What moves and what does not
 
 - Moves: the transcript (`projects/<cwd-encoded>/<id>.jsonl`, plus the
-  `<id>/` directory with subagent and tool-result files), and the project's
-  file-based auto-memory (`projects/<cwd-encoded>/memory/`), merged into the
-  target's: the newer copy of each file wins and nothing is deleted. If both
-  hosts added memories, check `MEMORY.md` on the target for lost index lines.
-  This copy is the fallback: migrate the memories through ai-memory first
-  (step 4), which is shared between hosts.
+  `<id>/` directory with subagent and tool-result files).
+- Memories move through ai-memory (step 4), which is shared between hosts.
+  `--copy-memory` also merges the project's file-based auto-memory
+  (`projects/<cwd-encoded>/memory/`) into the target's, as a fallback when
+  ai-memory is down: the newer copy of each file wins and nothing is deleted.
+  If both hosts added memories, check `MEMORY.md` on the target.
+- Auto-resume: the script leaves a marker in
+  `~/.local/state/tmux-agents/moved/<id>` on the source host. After a reboot,
+  `tmux-agents` restore then types the resume command behind a "moved" note
+  without Enter, instead of resuming a second live copy. Moving a session back
+  clears the marker on that host.
 - Moves on request: other paths the conversation depends on (working folders,
   backups, clones under `~/.cache/agents/`) with `--with PATH`, to the same
   absolute path. The session's scratchpad goes along automatically.
@@ -46,7 +51,7 @@ The conversation context is kept in full; nothing is summarised.
    (`memory_write_page`, or `memory_write_pages_batch` for several; project
    scope, feedback and rules under `_rules/`, gotchas under `gotchas/`).
    Check with `memory_query` that they are found. The file copy below is only
-   the fallback. On the target, `memory_query` before relying on a rule you
+   the fallback (`--copy-memory`). On the target, `memory_query` before relying on a rule you
    remember from the old host.
 5. Stop anything that must not run twice: `ScheduleWakeup` with `stop: true`
    or `CronDelete` for loops, and background jobs.

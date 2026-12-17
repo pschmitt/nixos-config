@@ -354,9 +354,19 @@ fill_pane() {
   local target="$1"
   local pane_json="$2"
   local resume cmd
+  local id moved
   resume="$(jq -r '.agent.resume // empty' <<<"$pane_json")"
   cmd="$(jq -r '.command // empty' <<<"$pane_json")"
-  if [[ -n "$resume" ]]
+  id="$(jq -r '.agent.id // empty' <<<"$pane_json")"
+  # agent-move leaves a marker when a session moved to another host: resuming
+  # it here too would give two live copies of one conversation. Type the
+  # resume command without Enter, behind a note, so it stays one keypress away.
+  moved="$STATE_DIR/moved/$id"
+  if [[ -n "$resume" && -n "$id" && -e "$moved" ]]
+  then
+    printf 'Not resuming %s: %s\n' "$id" "$(head -n1 "$moved")" >&2
+    run_tmux send-keys -t "$target" -l "# moved: $(head -n1 "$moved"). To resume here anyway: $resume"
+  elif [[ -n "$resume" ]]
   then
     run_tmux send-keys -t "$target" -l "$resume"
     run_tmux send-keys -t "$target" Enter
