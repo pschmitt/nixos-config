@@ -9,9 +9,11 @@
 #
 # Casting from HA (TTS) needs the Cast player served locally: run
 # app/cache_cast_receiver.py as "spoof", copy app/cast_receiver_cache into each
-# runtime/device_bootstrap/<id>/ (new speakers too), and, as upstream does not
-# serve it from there, apply /home/spoof/patch-cast.py (again after update.sh),
-# then restart mini-device-manager.
+# runtime/device_bootstrap/<id>/ (new speakers too), then run
+# /home/spoof/patch-cast.py (again after update.sh) and restart
+# mini-device-manager. The patch also lets the speakers reach GitHub Pages for
+# the Music Assistant cast app, but they still refuse to launch it, so it is
+# turned off per player in Music Assistant.
 _:
 let
   name = "spoofoogle";
