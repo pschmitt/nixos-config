@@ -14,6 +14,10 @@
     ./vpn.nix
   ];
 
+  # The default push user (luks-ssh-unlock-push-<host>) is longer than the
+  # 31 characters Linux allows; the controllers use the same name (fleet.nix).
+  services.luks-ssh-unlock.activationScript.push.user = "luks-push-rofl-wiit-01";
+
   hardware.disko.openstack.rootDiskId =
     (builtins.fromJSON (builtins.readFile ./tf-vars.json)).disks.root.id;
 

@@ -188,6 +188,7 @@ let
     {
       name = "rofl-wiit-01";
       hostname = "rofl-wiit-01.brkn.lol";
+      pushUser = "luks-push-rofl-wiit-01";
       # OpenStack: its noVNC console in the tui and its console log (the
       # cloud has no serial consoles). It lives in the -nix project, not the
       # one $OS_CLOUD points at.
@@ -237,6 +238,10 @@ let
   luksSecretsFile =
     target: inputs.nixos-config-private.outPath + "/hosts/${target.name}/luks.sops.yaml";
 
+  # User names are limited to 31 characters: long host names set a shorter
+  # pushUser (luks-push-<host>) here and push.user on the host itself.
+  pushUser = target: target.pushUser or "luks-ssh-unlock-push-${target.name}";
+
   pubkeySecret = target: keySet: algo: {
     name = "ssh/${target.name}/${keySet}/${algo}/pubkey";
     value = {
@@ -244,7 +249,7 @@ let
       key = "ssh/${keySet}/${algo}/pubkey";
     }
     // lib.optionalAttrs (target.hasInitrdCheck && keySet == "host_keys" && algo == "ed25519") {
-      group = "luks-ssh-unlock-push-${target.name}";
+      group = pushUser target;
       mode = "0440";
     };
   };
@@ -369,6 +374,7 @@ let
       requireSignature = true;
       pushReceiver = lib.optionalAttrs target.hasInitrdCheck {
         enable = true;
+        user = pushUser target;
         authorizedKeysFile = config.sops.secrets."ssh/${target.name}/host_keys/ed25519/pubkey".path;
       };
     };
