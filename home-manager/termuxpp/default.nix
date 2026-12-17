@@ -169,7 +169,10 @@ in
     sidebar = {
       # The current session and active tmux window as a filled accent pill.
       style = "rounded";
-      right.enabled = true;
+      right = {
+        enabled = true;
+        show-chat-button = true;
+      };
       left = {
         show-sessions = true;
         show-tmux-windows = false;
