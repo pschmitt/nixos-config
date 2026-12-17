@@ -3,6 +3,7 @@
   imports = [
     ../../profiles/specializations/server/interactive/browser.nix
     ../../services/moshi-hook.nix
+    ../../services/tpp-chatd.nix
   ];
 
   home-manager.users.${config.mainUser.username} =
