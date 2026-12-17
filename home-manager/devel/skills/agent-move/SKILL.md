@@ -19,6 +19,9 @@ The conversation context is kept in full; nothing is summarised.
 
 - Moves: the transcript (`projects/<cwd-encoded>/<id>.jsonl`, plus the
   `<id>/` directory with subagent and tool-result files).
+- Moves on request: other paths the conversation depends on (working folders,
+  backups, clones under `~/.cache/agents/`) with `--with PATH`, to the same
+  absolute path. The session's scratchpad goes along automatically.
 - Does not move: uncommitted files, running processes and background tasks,
   shell state, loops and cron jobs, MCP server state, the prompt cache
   (the first turn after resuming is slower and costlier).
@@ -39,6 +42,7 @@ The conversation context is kept in full; nothing is summarised.
    ```bash
    scripts/agent-move.sh --dry-run SESSION_ID TARGET_HOST
    scripts/agent-move.sh SESSION_ID TARGET_HOST          # Claude Code
+   scripts/agent-move.sh --with ~/Backups/work/TICKET-x SESSION_ID TARGET_HOST
    scripts/agent-move.sh --agent codex SESSION_ID TARGET_HOST
    ```
 
@@ -56,4 +60,9 @@ The conversation context is kept in full; nothing is summarised.
 - If the target is offline or has no tmux server, use `--no-launch` and
   resume by hand.
 - Work-profile sessions live under `~/.config/claude-work`; run the script
-  with `CLAUDE_CONFIG_DIR` set to that directory.
+  with `CLAUDE_CONFIG_DIR` set to that directory (inside such a session it
+  already is). The resume command on the target gets the same value.
+- Before moving, list what the conversation relies on outside the repository
+  (paths in the PROTOCOL, scratch scripts, local config it edited) and pass
+  each with `--with`. Credentials files (`~/.config/ipmi`, kubeconfigs) only
+  when the work needs them there, and say so to the user.

@@ -3,12 +3,17 @@
 # it there in a tmux window.
 #
 # Usage: agent-move.sh [--agent claude|codex] [--dry-run] [--no-launch]
-#                      SESSION_ID TARGET_HOST
+#                      [--with PATH]... SESSION_ID TARGET_HOST
+#
+# --with PATH  also rsync PATH (file or directory) to the same absolute path on
+#              the target, e.g. a working folder outside the repository. The
+#              session's scratchpad directory is added automatically.
 set -euo pipefail
 
 agent=claude
 dry_run=0
 launch=1
+extra=()
 
 while [[ $# -gt 0 ]]
 do
@@ -16,6 +21,7 @@ do
     --agent) agent="$2"; shift 2 ;;
     --dry-run) dry_run=1; shift ;;
     --no-launch) launch=0; shift ;;
+    --with) extra+=("$(realpath -m "$2")"); shift 2 ;;
     --) shift; break ;;
     -*) echo "Unknown option: $1" >&2; exit 2 ;;
     *) break ;;
@@ -24,7 +30,7 @@ done
 
 if [[ $# -ne 2 ]]
 then
-  echo "Usage: ${0##*/} [--agent claude|codex] [--dry-run] [--no-launch] SESSION_ID TARGET_HOST" >&2
+  echo "Usage: ${0##*/} [--agent claude|codex] [--dry-run] [--no-launch] [--with PATH]... SESSION_ID TARGET_HOST" >&2
   exit 2
 fi
 
@@ -68,7 +74,8 @@ then
   exit 1
 fi
 
-cwd="$(jq -r 'select(.cwd != null) | .cwd' "$transcript" | head -n1)"
+# first(...) stops reading early; "jq | head" dies of SIGPIPE under pipefail on long transcripts.
+cwd="$(jq -rn 'first(inputs | select(.cwd != null) | .cwd)' "$transcript")"
 if [[ -z "$cwd" ]]
 then
   echo "Could not determine the session's working directory" >&2
@@ -107,15 +114,47 @@ then
   run rsync -a "$sessiondir/" "$target:$root/${rel%.jsonl}/"
 fi
 
+# The scratchpad (/tmp/claude-<uid>/s/<id>) is named in the transcript; files
+# the conversation refers to there keep working at the same path.
+if [[ "$agent" == claude ]]
+then
+  scratch="$(grep -m1 -oE "/tmp/claude-$(id -u)/s/[0-9a-z]+/scratchpad" "$transcript" | sed -n 1p || true)"
+  if [[ -n "$scratch" && -d "$scratch" ]]
+  then
+    extra+=("$scratch")
+  fi
+fi
+
+for p in "${extra[@]}"
+do
+  if [[ ! -e "$p" ]]
+  then
+    echo "WARNING: --with $p does not exist here, skipped." >&2
+    continue
+  fi
+  echo "Extra: $p"
+  run ssh "$target" mkdir -p "$(dirname "$p")"
+  if [[ -d "$p" ]]
+  then
+    run rsync -a "$p/" "$target:$p/"
+  else
+    run rsync -a "$p" "$target:$p"
+  fi
+done
+
 if [[ "$launch" == 0 ]]
 then
-  echo "Copied. Resume on $target with: cd '$cwd' && $agent resume $session"
+  case "$agent" in
+    claude) echo "Copied. Resume on $target with: cd '$cwd' && CLAUDE_CONFIG_DIR='$root' claude --resume $session" ;;
+    codex) echo "Copied. Resume on $target with: cd '$cwd' && CODEX_HOME='$root' codex resume $session" ;;
+  esac
   exit 0
 fi
 
 case "$agent" in
-  claude) resume_cmd="claude --resume $session" ;;
-  codex) resume_cmd="codex resume $session" ;;
+  # Pass the config dir: a work-profile session is not found under the default one.
+  claude) resume_cmd="CLAUDE_CONFIG_DIR=$root claude --resume $session" ;;
+  codex) resume_cmd="CODEX_HOME=$root codex resume $session" ;;
 esac
 
 run ssh "$target" \
