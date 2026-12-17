@@ -86,6 +86,11 @@ let
           glyph = "󰄬";
           color = "A3BE8C";
         }
+        {
+          state = "idle";
+          glyph = "";
+          color = "6C7086";
+        }
       ];
   # Full: "INDEX ICON NAME STATE"; compact (@status-compact, prefix C-e):
   # "INDEX ICON STATE"
