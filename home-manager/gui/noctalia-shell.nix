@@ -901,8 +901,8 @@ in
                 # every account Home Assistant discovers, capped by
                 # bar_metric_limit. The tooltip always lists every account
                 # regardless of this.
-                bar_card_filter = "Pro, Codex";
-                bar_metric_limit = 3;
+                bar_card_filter = "WIIT, Pro, Codex, Antigravity";
+                bar_metric_limit = 4;
                 # "detailed" is the only non-icon mode (the plugin's old
                 # "summary" option was collapsed into it); bar_show_name/value/
                 # reset stay unset (default false) so the bar itself still shows
