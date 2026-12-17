@@ -173,12 +173,14 @@ in
             label = "Claude Work";
             command = "claude-work";
             kind = "claude";
+            color = "#af87ff";
           }
           {
             id = "claude-auto";
             label = "Claude Auto";
             command = "claude-auto";
             kind = "claude";
+            color = "#005faf";
           }
         ];
       };
