@@ -86,7 +86,7 @@ in
           imageUrl = img "zenfone-10";
           # Streams on the Screen tab without pressing Start.
           autoStream = true;
-          # Pinned: node relay ports follow the sorted device IDs, and "tv"
+          # Pinned: node relay ports follow the sorted device IDs, and "wd3"
           # sorts before "zf10".
           relayPort = 55558;
           proxy = {
@@ -158,7 +158,7 @@ in
         # Google TV Streamer (4K): Wi-Fi ADB only. Starting a stream or
         # unlocking turns the TV on, so both ask first (and nodes do not
         # auto-connect it).
-        tv = {
+        wd3 = {
           match = "kirkwood";
           label = "Wolfgang der III";
           imageUrl = img "tv-streamer-4k";
