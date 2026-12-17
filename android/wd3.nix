@@ -22,6 +22,8 @@ _: {
   adb = {
     start_cmd = "zhj adb::connect wolfgang-der-iii.lan";
   };
+  # The launcher follows the system setting
+  settings.clock = "24h";
   profiles = [
     {
       name = "main";
