@@ -36,7 +36,9 @@ in
       disableMultiplexing = true;
       hosts."tpp-chatd" = ''
         Host fnuc fnuc.lan f gk4 gk4.lan k ge2 ge2.lan gec g r? r?? rofl*
+          LocalForward /data/data/dev.pschmitt.termux/files/usr/tmp/tpp-chatd-%n.sock 127.0.0.1:7502
           LocalForward 7502 127.0.0.1:7502
+          StreamLocalBindUnlink yes
           ExitOnForwardFailure no
       '';
     };
