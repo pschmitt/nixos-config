@@ -65,6 +65,12 @@
       "store": "fdroid",
       "url": "https://f-droid.org/repo/dev.imranr.obtainium.fdroid_23623.apk"
     },
+    "dev.pschmitt.alles": {
+      "sha256": "d4863c0ac0365906d4e8c9f6cec4eba08a2384563110311c9a39d0e121ea0cb1",
+      "store": "github",
+      "url": "https://github.com/pschmitt/alles/releases/download/latest/alles-latest-app-arm64-v8a-release.apk",
+      "version": "latest"
+    },
     "dev.pschmitt.termux": {
       "sha256": "870ee081ec6538a43da9c9f6a03d3f615c785aa801b86289115fc74298fa26e5",
       "store": "github",

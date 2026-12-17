@@ -5,6 +5,13 @@
 # live here -- anything device-specific stays in that device's own file.
 _: {
   apps = {
+    # Only has a rolling "latest" prerelease, which declaroid falls back to
+    "dev.pschmitt.alles" = {
+      name = "Alles";
+      store = "github";
+      repo = "pschmitt/alles";
+      asset = "app-arm64-v8a-release\\.apk$";
+    };
     "org.fdroid.fdroid" = {
       name = "F-Droid";
       store = "url";
