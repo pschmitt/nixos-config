@@ -165,7 +165,23 @@ in
       # The session and tmux window pickers open in the middle of the
       # terminal, above the keyboard while it is shown.
       picker-position = "terminal";
-      chat.colors.accent = "#6E48AA";
+      chat = {
+        colors.accent = "#6E48AA";
+        agents = [
+          {
+            id = "claude-work";
+            label = "Claude Work";
+            command = "claude-work";
+            kind = "claude";
+          }
+          {
+            id = "claude-auto";
+            label = "Claude Auto";
+            command = "claude-auto";
+            kind = "claude";
+          }
+        ];
+      };
     };
     sidebar = {
       # The current session and active tmux window as a filled accent pill.
