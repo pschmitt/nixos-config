@@ -8,15 +8,15 @@
 # the admin password in the dashboard.
 #
 # An HTTPS scale only accepts handshake records of up to 4096 bytes. The ACME
-# certificates here are ECDSA P-256 (the NixOS default), so the chain stays
-# small. An HTTP-only scale (WS-30, or a Body Cardio before the HTTPS
+# certificate for the vhost is ECDSA P-256 (the NixOS default), so the chain
+# stays small. An HTTP-only scale (WS-30, or a Body Cardio before the HTTPS
 # firmware) would need an extra LAN-only port-80 route without a redirect.
 { config, ... }:
 let
   host = "weigh.${config.domains.main}";
   listenPort = 8780;
   containerPort = 8080;
-  dataDir = "/var/lib/yourownweigh";
+  dataDir = "/mnt/data/srv/yourownweigh";
   containerBackend = config.virtualisation.oci-containers.backend;
   # renovate: datasource=docker depName=ghcr.io/tomanthony/yourownweigh versioning=semver-coerced
   version = "0.5.0";
@@ -36,6 +36,7 @@ in
     image = "ghcr.io/tomanthony/yourownweigh:${version}";
     autoStart = true;
     environment = {
+      # The server only accepts requests for this origin.
       YOW_PUBLIC_ORIGIN = "https://${host}";
       TZ = config.time.timeZone;
     };
@@ -47,35 +48,17 @@ in
     ];
   };
 
-  services = {
-    nginx.virtualHosts."${host}" = {
-      enableACME = true;
-      forceSSL = true;
-
-      locations."/" = {
-        proxyPass = "http://127.0.0.1:${toString listenPort}";
-        # The bridge pairs over a WebSocket.
-        proxyWebsockets = true;
-        # Keeps the Host header (it must match YOW_PUBLIC_ORIGIN) and sets
-        # X-Forwarded-Proto and X-Forwarded-For.
-        recommendedProxySettings = true;
+  # Public on purpose (no auth): the scales cannot sign in.
+  services.containerServices.services.yourownweigh = {
+    port = listenPort;
+    hosts = [ host ];
+    monitoring = {
+      restart.systemdUnit = config.virtualisation.oci-containers.containers.yourownweigh.serviceName;
+      failCycles = 3;
+      restartLimit = {
+        restarts = 3;
+        cycles = 15;
       };
-    };
-
-    monit.checks.yourownweigh = {
-      type = "host";
-      address = "127.0.0.1";
-      group = "services";
-      restartUnit = "${containerBackend}-yourownweigh.service";
-      conditions = ''
-          with timeout 180 seconds
-        if failed
-          port ${toString listenPort}
-          with timeout 30 seconds
-          for 3 cycles
-        then restart
-        if 3 restarts within 15 cycles then alert
-      '';
     };
   };
 }

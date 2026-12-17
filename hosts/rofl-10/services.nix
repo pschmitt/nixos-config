@@ -64,6 +64,7 @@ in
     ../../services/wallos.nix
     ../../services/whoami.nix
     ../../services/wishlist.nix
+    ../../services/yourownweigh.nix
 
     ./restic.nix
     ./syncthing.nix
