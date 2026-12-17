@@ -1170,6 +1170,7 @@
               rofl-wiit-01 = {
                 system = "x86_64-linux";
                 deviceType = "server";
+                homeManager = true;
               };
               edif-01 = {
                 system = "x86_64-linux";
