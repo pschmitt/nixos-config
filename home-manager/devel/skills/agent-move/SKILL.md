@@ -18,7 +18,11 @@ The conversation context is kept in full; nothing is summarised.
 ## What moves and what does not
 
 - Moves: the transcript (`projects/<cwd-encoded>/<id>.jsonl`, plus the
-  `<id>/` directory with subagent and tool-result files).
+  `<id>/` directory with subagent and tool-result files), and the project's
+  file-based auto-memory (`projects/<cwd-encoded>/memory/`), merged into the
+  target's: the newer copy of each file wins and nothing is deleted. If both
+  hosts added memories, check `MEMORY.md` on the target for lost index lines.
+  ai-memory (the MCP) is shared between hosts and needs no copy.
 - Moves on request: other paths the conversation depends on (working folders,
   backups, clones under `~/.cache/agents/`) with `--with PATH`, to the same
   absolute path. The session's scratchpad goes along automatically.

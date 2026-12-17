@@ -114,6 +114,17 @@ then
   run rsync -a "$sessiondir/" "$target:$root/${rel%.jsonl}/"
 fi
 
+# File-based auto-memory of the project (projects/<cwd-encoded>/memory/). Merge
+# it into the target's copy: --update keeps whichever file is newer, nothing is
+# deleted there. ai-memory (MCP) needs no copy, it is shared between hosts.
+memdir="$(dirname "$transcript")/memory"
+if [[ "$agent" == claude && -d "$memdir" ]]
+then
+  echo "Memory: $memdir"
+  run ssh "$target" mkdir -p "$root/$(dirname "$rel")/memory"
+  run rsync -a --update "$memdir/" "$target:$root/$(dirname "$rel")/memory/"
+fi
+
 # The scratchpad (/tmp/claude-<uid>/s/<id>) is named in the transcript; files
 # the conversation refers to there keep working at the same path.
 if [[ "$agent" == claude ]]
