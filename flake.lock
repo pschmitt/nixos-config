@@ -585,11 +585,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797523840,
-        "narHash": "sha256-pvE5N1aSbvlRJkyJD/RqwJA+rjM3pud6f+WTwc9K6/8=",
+        "lastModified": 1797524541,
+        "narHash": "sha256-y5Gkzl1lGyZeHNyfRPO+ZogvXyjqMDv/dCuxdegnqgU=",
         "owner": "pschmitt",
         "repo": "declaroid",
-        "rev": "b9c3d0027b0d95cbaae7159b0ec5557a9ac59db4",
+        "rev": "2f9cea1e52a04a594cc7ca5ec61560626c7c2d20",
         "type": "github"
       },
       "original": {
