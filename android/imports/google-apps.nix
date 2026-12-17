@@ -20,12 +20,6 @@ _: {
     "com.google.android.apps.docs" = {
       name = "Drive";
     };
-    "com.google.android.apps.nbu.files" = {
-      name = "Files by Google";
-      state = {
-        installed = false;
-      };
-    };
     "com.google.android.inputmethod.latin" = {
       name = "Gboard";
     };
