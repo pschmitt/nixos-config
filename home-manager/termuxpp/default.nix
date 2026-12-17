@@ -178,6 +178,12 @@ in
       picker-position = "terminal";
       chat = {
         colors.accent = "#6E48AA";
+        hosts = [
+          "fnuc"
+          "gk4"
+          "ge2"
+          "rofl-wiit-01"
+        ];
         agents = [
           {
             id = "claude-work";
