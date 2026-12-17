@@ -14,6 +14,7 @@ _: {
     ./imports/chat.nix
     ./imports/devel.nix
     ./imports/fitness.nix
+    ./imports/google-apps.nix
     # ./imports/lineageos.nix
     ./imports/google-pixel.nix
     ./imports/hack.nix
@@ -59,6 +60,7 @@ _: {
       name = "Mastodon";
     };
     "com.google.android.apps.walletnfcrel".name = "Google Wallet";
+    "com.netflix.mediaclient".name = "Netflix";
     # Navigation & Travel
     "de.hafas.android.db" = {
       name = "DB Navigator";

@@ -29,12 +29,6 @@
       "store": "gplay",
       "versionCode": 56800002
     },
-    "com.netflix.mediaclient": {
-      "arch": "arm64",
-      "hash": "sha256-zndjVKwu6Q/VBA47EfZ+2JkPAsYXHSg46WY4jswTD10=",
-      "store": "gplay",
-      "versionCode": 74836
-    },
     "com.topjohnwu.magisk": {
       "sha256": "89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7",
       "store": "github",

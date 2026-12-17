@@ -1,5 +1,5 @@
-# Google apps installed on the selected device configs. Keep these out of
-# the shared Android baseline so devices can omit the bundle by not importing it.
+# Google apps installed on p11 and mp4. Keep these out of the shared Android
+# baseline so px5 and zf10 can omit the bundle by not importing it.
 _: {
   apps = {
     "com.google.android.GoogleCamera" = {

@@ -118,12 +118,6 @@
       "store": "gplay",
       "versionCode": 263361943
     },
-    "com.netflix.mediaclient": {
-      "arch": "arm64",
-      "hash": "sha256-zndjVKwu6Q/VBA47EfZ+2JkPAsYXHSg46WY4jswTD10=",
-      "store": "gplay",
-      "versionCode": 74836
-    },
     "com.nextcloud.client": {
       "arch": "arm64",
       "hash": "sha256-EK9tBJWgjmu3IPd9BT2XmEn3DQUc7V7/P7K9GgyDAdA=",

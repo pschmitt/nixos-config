@@ -371,6 +371,66 @@
       "hash": "sha256-05oZpW4D5u/M7NYi8r6jeW4fqJ3VsbK7WRZzwstUdeU=",
       "store": "gplay",
       "versionCode": 214402542
+    },
+    "com.google.android.apps.docs": {
+      "arch": "arm64",
+      "hash": "sha256-EjxhC4lYCr30YM96IQE5xJGp7/Igc/ypRFo9wOr/NDU=",
+      "store": "gplay",
+      "versionCode": 214768759
+    },
+    "com.google.android.apps.maps": {
+      "arch": "arm64",
+      "hash": "sha256-aHCwpu7J1ORf53L2uhu3GTsO4lCQ9a6nVnXulhRnsqM=",
+      "store": "gplay",
+      "versionCode": 1068916962
+    },
+    "com.google.android.apps.messaging": {
+      "arch": "arm64",
+      "hash": "sha256-Jll6ELee1TebYCgPoonbR6TYz59R3ZqgiObHPImR1jg=",
+      "store": "gplay",
+      "versionCode": 329732900
+    },
+    "com.google.android.apps.photos": {
+      "arch": "arm64",
+      "hash": "sha256-CzoXE1nv9pvHjPGg+2UyNETGHByiBk6hJWGjd/DFv4c=",
+      "store": "gplay",
+      "versionCode": 52801725
+    },
+    "com.google.android.calendar": {
+      "arch": "arm64",
+      "hash": "sha256-/ym45C6DEod0QDCfA0gporNz81JnG6DmOzbc/M4bQfQ=",
+      "store": "gplay",
+      "versionCode": 2018399640
+    },
+    "com.google.android.contacts": {
+      "arch": "arm64",
+      "hash": "sha256-WJdFjtZVAC6frWU5+pPVCTa1nZ2SXY+YrBGWFX3mqgk=",
+      "store": "gplay",
+      "versionCode": 3303633
+    },
+    "com.google.android.deskclock": {
+      "arch": "arm64",
+      "hash": "sha256-bPTXLKrf5uQGCt8v8XK4GFtAjLndbV0WJYVmjmrS/nY=",
+      "store": "gplay",
+      "versionCode": 76133250
+    },
+    "com.google.android.dialer": {
+      "arch": "arm64",
+      "hash": "sha256-hgTQ6OwyQZ92WQXcZkeoR+tWbYNTQxF01WyBIl5uzng=",
+      "store": "gplay",
+      "versionCode": 20264703
+    },
+    "com.google.android.gm": {
+      "arch": "arm64",
+      "hash": "sha256-mkHAl4PnMSWN0tHRoQDXsxFmSa92A5f3/EvfaFvqN0s=",
+      "store": "gplay",
+      "versionCode": 66239184
+    },
+    "com.google.android.inputmethod.latin": {
+      "arch": "arm64",
+      "hash": "sha256-+aLxn+Cz7usAfhjyDHcsEgQeJJRQI+6poAfTnv4vAFQ=",
+      "store": "gplay",
+      "versionCode": 176071990
     }
   },
   "version": 1
