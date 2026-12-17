@@ -1,0 +1,10 @@
+{
+  "apps": {
+    "com.pschmitt.keywatch": {
+      "sha256": "84ec22f4ccd826c22bb02687d60c85ebee91775d610e8ce696d2b85d64d29084",
+      "store": "github",
+      "url": "https://github.com/pschmitt/keywatch/releases/download/v1.0/keywatch-v1.0.apk",
+      "version": "v1.0"
+    }
+  }
+}
