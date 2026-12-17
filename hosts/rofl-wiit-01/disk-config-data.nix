@@ -38,13 +38,6 @@ in
                       "noatime"
                     ];
                   };
-                  "@data" = {
-                    mountpoint = "/mnt/data";
-                    mountOptions = [
-                      "compress=zstd"
-                      "noatime"
-                    ];
-                  };
                 };
               };
             };
