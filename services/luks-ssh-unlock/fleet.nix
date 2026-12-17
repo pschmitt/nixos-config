@@ -188,12 +188,19 @@ let
     {
       name = "rofl-wiit-01";
       hostname = "rofl-wiit-01.brkn.lol";
-      # OpenStack: its noVNC console in the tui (the CLI uses $OS_CLOUD), and
-      # its console log (the cloud has no serial consoles).
-      console.type = "openstack";
+      # OpenStack: its noVNC console in the tui and its console log (the
+      # cloud has no serial consoles). It lives in the -nix project, not the
+      # one $OS_CLOUD points at.
+      console = {
+        type = "openstack";
+        parameters.cloud = "internal-employee-pschmitt-nix";
+      };
       serialConsole = {
         type = "openstack";
-        parameters.mode = "log";
+        parameters = {
+          cloud = "internal-employee-pschmitt-nix";
+          mode = "log";
+        };
       };
       hasInitrdCheck = true;
       healthcheckCmd = encryptedRootHealthcheck;

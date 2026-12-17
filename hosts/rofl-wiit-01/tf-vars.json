@@ -1,0 +1,1 @@
+{"disks":{"data":{"az":"sz1","id":"47c99ad5-4630-4fbf-95c4-51c151e76825","name":"rofl-wiit-01-data"},"root":{"az":"sz1","id":"f3e97e69-a039-45a4-885c-e4345fdb76c2","name":"rofl-wiit-01-boot-volume"}},"network":{"floating_ip":"89.163.244.85"}}
