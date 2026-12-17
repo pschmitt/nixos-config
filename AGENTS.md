@@ -304,6 +304,14 @@
   `guiEnable`, `bluetoothEnable`) — referencing `config` in `imports` causes an
   infinite recursion. See `home-manager/README.md`.
 
+## Android devices (declaroid)
+- Device configs are `android/<device>.nix`, pinned in `android/<device>.lock.json`.
+- After every `declaroid lock` (or a hand edit of a lock file), run
+  `declaroid fetch --push android/<device>.lock.json` before or with the commit.
+  `declaroid apply` and CI build one APK bundle from **all** lock files, so a
+  single APK missing from the binary cache breaks it for every device, and Play
+  often stops serving old versions.
+
 ## NetBox
 - When working on NetBox inventory or metadata tasks, load the `netbox` skill and follow its [conventions](./home-manager/devel/skills/netbox/references/conventions.md).
 
