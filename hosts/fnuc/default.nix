@@ -29,6 +29,7 @@
     ./resource-control.nix
     ./services.nix
     ./spoofoogle.nix
+    ./yourownweigh.nix
     ./zsh.nix
   ];
 
