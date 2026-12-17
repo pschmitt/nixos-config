@@ -5,6 +5,9 @@ _: {
   device = "clover";
   # CPU ABI of the phone: picks the build of per-ABI F-Droid apps when locking on a host
   abi = "arm64-v8a";
+  # On the tablet on purpose, not managed (needed for a login approval flow):
+  # never removed by `apply --enforce` (declaroid docs/config.md, `keep:`).
+  keep = [ "de.traderepublic.app" ];
   imports = [
     ./imports/apps.nix
     ./imports/base.nix
