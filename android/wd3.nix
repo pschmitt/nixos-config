@@ -1,7 +1,7 @@
 # Google TV Streamer 4K (kirkwood): its declaroid device config,
 # `declaroidConfigurations.wd3` in flake.nix. It does not import the shared
 # ./imports modules, which are meant for phones and tablets.
-# The sideloaded apps are our own builds, kept in ~/Backups; how each was built
+# Cast Fix and the screensaver are our own builds, kept in ~/Backups; how each was built
 # is in the Obsidian note "Wolfgang der III (Google TV Streamer) setup".
 # dev.pschmitt.adbhub.helper is not listed: adbhub installs it itself.
 let
@@ -43,12 +43,22 @@ _: {
     # VPN
     "com.tailscale.ipn".name = "Tailscale";
     "io.netbird.client".name = "NetBird";
-    # Launcher: Clean Your TV with pschmitt/cleanyourtv-patches (weather line,
-    # no greeting, short date)
-    "com.gathin.tvhome" = build "Home" "launcher-weather/home-weather-shortdate.apk";
+    # Launcher and Remote Access: releases of pschmitt/cleanyourtv, its
+    # wolfgang branch (weather line, no greeting, short date)
+    "com.gathin.tvhome" = {
+      name = "Home";
+      store = "github";
+      repo = "pschmitt/cleanyourtv";
+      asset = "^cleanyourtv-launcher\\.apk$";
+    };
+    "io.github.maxhayim.remoteaccess" = {
+      name = "Remote Access";
+      store = "github";
+      repo = "pschmitt/cleanyourtv";
+      asset = "^cleanyourtv-remote-access\\.apk$";
+    };
     # pschmitt/castfix, a fork of thayford/castfix with a watchdog
     "com.thayford.castfix" = build "Cast Fix" "addons/castfix-1.3.1.2.apk";
-    "io.github.maxhayim.remoteaccess" = build "Remote Access" "addons/remote-access.apk";
     "io.github.thewombraider.dvdtv" = build "DVD screensaver" "addons/dvd-tv.apk";
     "com.pschmitt.keywatch" = {
       name = "KeyWatch";

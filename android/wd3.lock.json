@@ -1,9 +1,10 @@
 {
   "apps": {
     "com.gathin.tvhome": {
-      "hash": "sha256-DECv+nCbZV6VaNfvMTZTqjkbjOyg5SYD7I2xb/NIo6c=",
-      "path": "/home/pschmitt/Backups/wolfgang-der-iii/cleanyourtv/launcher-weather/home-weather-shortdate.apk",
-      "store": "local"
+      "sha256": "514f80527cdaf4c7e710e990aca1a6e1a0c9f3d25e6cfbf0cd39aaad0de88cce",
+      "store": "github",
+      "url": "https://github.com/pschmitt/cleanyourtv/releases/download/v3.7-wolfgang.1/cleanyourtv-launcher.apk",
+      "version": "v3.7-wolfgang.1"
     },
     "com.pschmitt.keywatch": {
       "sha256": "84ec22f4ccd826c22bb02687d60c85ebee91775d610e8ce696d2b85d64d29084",
@@ -34,9 +35,10 @@
       "versionCode": 24520256
     },
     "io.github.maxhayim.remoteaccess": {
-      "hash": "sha256-3HGJB+wxW6Kq2WLHUguzVS6/qpqpgcNriGF693D7fw8=",
-      "path": "/home/pschmitt/Backups/wolfgang-der-iii/cleanyourtv/addons/remote-access.apk",
-      "store": "local"
+      "sha256": "54d4ae2ed766a4196ac0f96c1ea6d7b0dfacdb91e24b6a1dacc5dac224d8f669",
+      "store": "github",
+      "url": "https://github.com/pschmitt/cleanyourtv/releases/download/v3.7-wolfgang.1/cleanyourtv-remote-access.apk",
+      "version": "v3.7-wolfgang.1"
     },
     "io.github.thewombraider.dvdtv": {
       "hash": "sha256-dqmeJa0VLf1cT3uVreKOzWFMrVPo1areA7qmhZ3XFPY=",
