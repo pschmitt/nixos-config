@@ -123,5 +123,9 @@ in
       # `declaroid lock` writes android/<device>.lock.json here.
       source = checkout;
       bundle = "git+file://${checkout}#android-apks";
+      # `declaroid fetch` and `lock` push the APKs they add to the S3 cache
+      # (pinned: niks3 collects unpinned closures after 5 days), so that CI,
+      # the build hosts and adbhub can substitute the Play ones.
+      push.enable = true;
     };
 }
