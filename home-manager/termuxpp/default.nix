@@ -252,6 +252,8 @@ in
                   key = "PGDN";
                   display = "PgDn";
                 };
+                # Long press toggles the Chat View.
+                hold.action = "toggle-chat-view";
               }
             )
             (
