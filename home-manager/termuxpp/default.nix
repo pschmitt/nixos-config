@@ -31,7 +31,17 @@ in
     ../gui/home-assistant-secrets.nix
   ];
 
-  dotfiles.sshClient.disableMultiplexing = true;
+  dotfiles = {
+    sshClient = {
+      disableMultiplexing = true;
+      hosts."tpp-chatd" = ''
+        Host fnuc fnuc.lan f gk4 gk4.lan k ge2 ge2.lan gec g r? r?? rofl*
+          LocalForward 7502 127.0.0.1:7502
+          ExitOnForwardFailure no
+      '';
+    };
+    zsh.nixShell.default = true;
+  };
   host.stateVersion = "26.05";
 
   nixpp = {
@@ -117,7 +127,6 @@ in
       exec "$HOME/.nix-profile/bin/zsh" -l
     fi
   '';
-  dotfiles.zsh.nixShell.default = true;
   # No systemd or NixOS system on the phones: do not ship these local zsh
   # plugins and functions (they need systemctl, journalctl, bootctl,
   # udevadm and nixos-rebuild).
