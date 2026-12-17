@@ -13,9 +13,6 @@ _: {
         };
       };
     };
-    "com.todoist" = {
-      name = "Todoist";
-    };
     # Not wanted on px5 (redfin).
     "de.dhl.paket" = {
       name = "DHL Paket";

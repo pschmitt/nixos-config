@@ -9,7 +9,6 @@ _: {
     ./imports/base.nix
     ./imports/chat.nix
     ./imports/fitness.nix
-    ./imports/lineageos.nix
     ./imports/obtainium.nix
     ./imports/shopping.nix
     ./imports/termuxpp.nix
@@ -82,20 +81,10 @@ _: {
       repo = "LSPosed/LSPrivilege";
       asset = "^LSPrivilege-release\\.apk$";
     };
-    # Insurance & Health
-    "de.tk.tkapp".name = "TK-App";
-    "de.tk.apps.android.tkident".name = "TK-Ident";
     # Security
     "com.authy.authy".name = "Authy";
     "com.LuxTrustMobile".name = "LuxTrust Mobile";
     # System
     "projekt.launcher".name = "Hyperion Launcher";
-    "projekt.hyperion.dock" = {
-      name = "hyperion dock";
-      # Only distributed via APKMirror: keep the APK here, `declaroid lock`
-      # pins it and `declaroid fetch --push` puts it into the binary cache.
-      store = "local";
-      path = "~/.local/share/declaroid/apks/hyperion-dock.apk";
-    };
   };
 }

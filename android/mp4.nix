@@ -10,6 +10,7 @@ _: {
     ./imports/base.nix
     ./imports/chat.nix
     ./imports/lineageos.nix
+    ./imports/google-apps.nix
     ./imports/homelab.nix
     ./imports/lulz.nix
     ./imports/media.nix
@@ -40,18 +41,21 @@ _: {
     charging_limit = 70;
   };
   apps = {
+    "app.alextran.immich".name = "Immich";
+    "de.swr.avp.ard".name = "ARD Mediathek";
+    "com.zdf.android.mediathek".name = "ZDF";
+    "org.lineageos.glimpse" = {
+      name = "Photos (Glimpse/LineageOS)";
+      state = {
+        installed = true;
+        disabled = true;
+      };
+    };
     # Banking & Finance
     "com.kaching.merchant" = {
       name = "SumUp Business";
     };
-    # Approves Trade Republic web logins for Home Assistant (tr-approve-login).
-    "de.traderepublic.app" = {
-      name = "Trade Republic";
-    };
     # Chat
-    "io.element.android.x" = {
-      name = "Element X";
-    };
     # Own apps
     "dev.pschmitt.syncwich" = {
       name = "Syncwich";

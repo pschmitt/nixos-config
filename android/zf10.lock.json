@@ -1,11 +1,5 @@
 {
   "apps": {
-    "app.alextran.immich": {
-      "arch": "arm64",
-      "hash": "sha256-wmAeIxXSj/U87qFsd37/Q0dkSn3+9PLrinI29dNE1PA=",
-      "store": "gplay",
-      "versionCode": 3040299
-    },
     "chat.fluffy.fluffychat": {
       "arch": "arm64",
       "hash": "sha256-nozdPyagb+QRuC99pFxPxhE9tkQ5BaXsz6JjFGuGFQc=",
@@ -35,72 +29,6 @@
       "hash": "sha256-nzsiU4NpkDbPWhtiLkdY8lttHol40FBlSJrYazYGQHc=",
       "store": "gplay",
       "versionCode": 1080
-    },
-    "com.google.android.apps.docs": {
-      "arch": "arm64",
-      "hash": "sha256-EjxhC4lYCr30YM96IQE5xJGp7/Igc/ypRFo9wOr/NDU=",
-      "store": "gplay",
-      "versionCode": 214768759
-    },
-    "com.google.android.apps.maps": {
-      "arch": "arm64",
-      "hash": "sha256-aHCwpu7J1ORf53L2uhu3GTsO4lCQ9a6nVnXulhRnsqM=",
-      "store": "gplay",
-      "versionCode": 1068916962
-    },
-    "com.google.android.apps.messaging": {
-      "arch": "arm64",
-      "hash": "sha256-Jll6ELee1TebYCgPoonbR6TYz59R3ZqgiObHPImR1jg=",
-      "store": "gplay",
-      "versionCode": 329732900
-    },
-    "com.google.android.apps.photos": {
-      "arch": "arm64",
-      "hash": "sha256-CzoXE1nv9pvHjPGg+2UyNETGHByiBk6hJWGjd/DFv4c=",
-      "store": "gplay",
-      "versionCode": 52801725
-    },
-    "com.google.android.apps.walletnfcrel": {
-      "arch": "arm64",
-      "hash": "sha256-u4IdsllYB1BDSRlThmk3umAfj6BAHsjpSUbfZbcgCoc=",
-      "store": "gplay",
-      "versionCode": 934060083
-    },
-    "com.google.android.calendar": {
-      "arch": "arm64",
-      "hash": "sha256-/ym45C6DEod0QDCfA0gporNz81JnG6DmOzbc/M4bQfQ=",
-      "store": "gplay",
-      "versionCode": 2018399640
-    },
-    "com.google.android.contacts": {
-      "arch": "arm64",
-      "hash": "sha256-WJdFjtZVAC6frWU5+pPVCTa1nZ2SXY+YrBGWFX3mqgk=",
-      "store": "gplay",
-      "versionCode": 3303633
-    },
-    "com.google.android.deskclock": {
-      "arch": "arm64",
-      "hash": "sha256-bPTXLKrf5uQGCt8v8XK4GFtAjLndbV0WJYVmjmrS/nY=",
-      "store": "gplay",
-      "versionCode": 76133250
-    },
-    "com.google.android.dialer": {
-      "arch": "arm64",
-      "hash": "sha256-hgTQ6OwyQZ92WQXcZkeoR+tWbYNTQxF01WyBIl5uzng=",
-      "store": "gplay",
-      "versionCode": 20264703
-    },
-    "com.google.android.gm": {
-      "arch": "arm64",
-      "hash": "sha256-mkHAl4PnMSWN0tHRoQDXsxFmSa92A5f3/EvfaFvqN0s=",
-      "store": "gplay",
-      "versionCode": 66239184
-    },
-    "com.google.android.inputmethod.latin": {
-      "arch": "arm64",
-      "hash": "sha256-+aLxn+Cz7usAfhjyDHcsEgQeJJRQI+6poAfTnv4vAFQ=",
-      "store": "gplay",
-      "versionCode": 176071990
     },
     "com.imaginecurve.curve.prd": {
       "arch": "arm64",
@@ -132,18 +60,6 @@
       "store": "gplay",
       "versionCode": 21310
     },
-    "de.tk.apps.android.tkident": {
-      "arch": "arm64",
-      "hash": "sha256-OIsWVMdpNBF6VtPdLC2FOGh90RdthFByzYJZsQZ8oko=",
-      "store": "gplay",
-      "versionCode": 10045
-    },
-    "de.tk.tkapp": {
-      "arch": "arm64",
-      "hash": "sha256-u+QyfqcH6kvM4V0lpbY25YYuI9eCDGaM795+BlkHlus=",
-      "store": "gplay",
-      "versionCode": 34599
-    },
     "dev.imranr.obtainium.fdroid": {
       "sha256": "fe6fdfec826f50cd565e5480ae051cc5883fc65ab2ec89f3b6fd949f2e8d6e1f",
       "store": "fdroid",
@@ -167,12 +83,6 @@
       "store": "gplay",
       "versionCode": 25506
     },
-    "io.netbird.client": {
-      "arch": "arm64",
-      "hash": "sha256-VMNpwWE7GjFd56cFGbeWtn3TO+aTPeWR/8tuVsGZAXs=",
-      "store": "gplay",
-      "versionCode": 80
-    },
     "me.weishu.kernelsu": {
       "sha256": "6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790",
       "store": "github",
@@ -195,12 +105,6 @@
       "sha256": "8f766c6d60b2e2975e5e5bb0f110a487f03ab28f3e16dca794419e94ffde767c",
       "store": "fdroid",
       "url": "https://f-droid.org/repo/nodomain.freeyourgadget.internethelper_10.apk"
-    },
-    "org.breezyweather": {
-      "sha256": "829175ceb23d0e539f99b27d22ff10e06ba8d446ac070b28585a36316fd295d5",
-      "store": "github",
-      "url": "https://github.com/breezy-weather/breezy-weather/releases/download/v6.2.2/breezy-weather-arm64-v8a-v6.2.2_standard.apk",
-      "version": "v6.2.2"
     },
     "org.fdroid.fdroid": {
       "sha256": "dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959",
@@ -235,11 +139,6 @@
       "hash": "sha256-NGr7hNKFd9/NRg/48pklduZ2Z7MOwhnryU7g3J1e19Y=",
       "store": "gplay",
       "versionCode": 306071
-    },
-    "projekt.hyperion.dock": {
-      "store": "local",
-      "hash": "sha256-BO+S9LAdYEjCdO0tr83yPvYC0fISESzGwpBuMdgQkIU=",
-      "path": "~/.local/share/declaroid/apks/hyperion-dock.apk"
     },
     "projekt.launcher": {
       "arch": "arm64",

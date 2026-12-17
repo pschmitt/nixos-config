@@ -47,15 +47,21 @@ _: {
     charging_limit = 80;
   };
   apps = {
+    "app.alextran.immich".name = "Immich";
+    "org.breezyweather" = {
+      name = "Breezy Weather";
+      store = "github";
+      repo = "breezy-weather/breezy-weather";
+      asset = "^breezy-weather-arm64-v8a-.*_standard\\.apk$";
+    };
+    "com.todoist".name = "Todoist";
+    "org.joinmastodon.android" = {
+      name = "Mastodon";
+    };
+    "com.google.android.apps.walletnfcrel".name = "Google Wallet";
     # Navigation & Travel
     "de.hafas.android.db" = {
       name = "DB Navigator";
-    };
-    # Launcher
-    "com.kieronquinn.app.smartspacer" = {
-      name = "Smartspacer";
-      store = "github";
-      repo = "KieronQuinn/Smartspacer";
     };
     # Misc
     "de.ka.kamedi.heat_it" = {

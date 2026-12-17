@@ -58,20 +58,10 @@ _: {
     charging_limit = 70;
   };
   apps = {
-    # Finance: no banking apps on px5 (no imports/banking.nix), only Trade
-    # Republic, like mp4.
+    "app.alextran.immich".name = "Immich";
+    # Finance: Trade Republic is the only banking app on px5.
     "de.traderepublic.app" = {
       name = "Trade Republic";
-    };
-    # Development
-    "com.github.android" = {
-      name = "GitHub";
-    };
-    # Launcher
-    "com.kieronquinn.app.smartspacer" = {
-      name = "Smartspacer";
-      store = "github";
-      repo = "KieronQuinn/Smartspacer";
     };
     # Lets screenshots and screen recordings capture FLAG_SECURE windows in
     # every app. An LSPosed module: needs Vector (imports/modules.nix), which

@@ -10,15 +10,6 @@ _: {
         "ro.product.device" = "grizzly";
       };
     };
-    # Wanted by px5 (redfin) and p11 (grizzly), not mp4 (clover).
-    "org.joinmastodon.android" = {
-      name = "Mastodon";
-      "if" = {
-        not = {
-          "ro.product.device" = "clover";
-        };
-      };
-    };
     # Only wanted by mp4.
     "com.twitter.android" = {
       name = "X";

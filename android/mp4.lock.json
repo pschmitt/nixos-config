@@ -41,11 +41,6 @@
       "store": "izzyondroid",
       "url": "https://apt.izzysoft.de/fdroid/repo/com.fibelatti.pinboard_3210000.apk"
     },
-    "com.fujitsu.pfu.scansnapcloudeu": {
-      "sha256": "88fb0aeef05f8c7c2206a54df30592f78f0438172cf5e03de58f736e11a5bcf3",
-      "store": "url",
-      "url": "https://blobs.brkn.lol/android/apps/ScanSnapCloud-1.8.2-55.apk"
-    },
     "com.github.catfriend1.syncthingfork": {
       "sha256": "20fb0c3b81d0c583b97023289a104326504f969caab3ab4308cbe7590d052b3e",
       "store": "fdroid",
@@ -189,12 +184,6 @@
       "store": "gplay",
       "versionCode": 469445958
     },
-    "de.traderepublic.app": {
-      "arch": "arm64",
-      "hash": "sha256-1w7QkFDWZHHUEnRhmccNyh1l+NJNx/81fTYdBIHFxXI=",
-      "store": "gplay",
-      "versionCode": 32167
-    },
     "dev.imranr.obtainium.fdroid": {
       "sha256": "fe6fdfec826f50cd565e5480ae051cc5883fc65ab2ec89f3b6fd949f2e8d6e1f",
       "store": "fdroid",
@@ -235,12 +224,6 @@
       "hash": "sha256-qE6ikU3eovRGNwB/eZqdgLbO4Pn6kXZc4SvSLhL4cyc=",
       "store": "gplay",
       "versionCode": 22
-    },
-    "io.element.android.x": {
-      "arch": "arm64",
-      "hash": "sha256-hL1waLP8o6dMRVWegai79WnRQr9QNfHy2aDbOwKbFq0=",
-      "store": "gplay",
-      "versionCode": 202612000
     },
     "io.github.a13e300.ksuwebui": {
       "sha256": "c843bab0963807cd844980de42eeb9902c1d1b68b3f5ea13a28ca63150dc2e09",

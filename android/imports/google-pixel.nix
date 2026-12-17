@@ -17,9 +17,6 @@ _: {
     "com.google.android.apps.chromecast.app" = {
       name = "Google Home";
     };
-    "com.google.android.apps.wear.companion" = {
-      name = "Wear OS";
-    };
     "com.google.android.apps.subscriptions.red" = {
       name = "Google One";
     };

@@ -8,14 +8,5 @@ _: {
         };
       };
     };
-    # Not wanted on px5 (redfin).
-    "com.google.android.apps.walletnfcrel" = {
-      name = "Google Wallet";
-      "if" = {
-        not = {
-          "ro.product.device" = "redfin";
-        };
-      };
-    };
   };
 }

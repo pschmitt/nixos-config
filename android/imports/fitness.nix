@@ -38,11 +38,5 @@ _: {
         };
       };
     };
-    "org.breezyweather" = {
-      name = "Breezy Weather";
-      store = "github";
-      repo = "breezy-weather/breezy-weather";
-      asset = "^breezy-weather-arm64-v8a-.*_standard\\.apk$";
-    };
   };
 }

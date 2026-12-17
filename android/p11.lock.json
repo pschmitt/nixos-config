@@ -71,11 +71,6 @@
       "store": "izzyondroid",
       "url": "https://apt.izzysoft.de/fdroid/repo/com.fibelatti.pinboard_3210000.apk"
     },
-    "com.fujitsu.pfu.scansnapcloudeu": {
-      "sha256": "88fb0aeef05f8c7c2206a54df30592f78f0438172cf5e03de58f736e11a5bcf3",
-      "store": "url",
-      "url": "https://blobs.brkn.lol/android/apps/ScanSnapCloud-1.8.2-55.apk"
-    },
     "com.github.android": {
       "arch": "arm64",
       "hash": "sha256-UEoNn+RjfJOp/hWlRiWS9y8L/GQ0uQDy8T03PEJrJx0=",
@@ -129,12 +124,6 @@
       "store": "gplay",
       "versionCode": 934060083
     },
-    "com.google.android.apps.wear.companion": {
-      "arch": "arm64",
-      "hash": "sha256-7pRms5TMZBLIqB1iBvrEty4kzRgJ0kW+R7YGXlUJ82k=",
-      "store": "gplay",
-      "versionCode": 331805907
-    },
     "com.google.android.apps.wearables.maestro.companion": {
       "arch": "arm64",
       "hash": "sha256-mgWGoXvBA554GrWFRZ5VmvvNSJI2oV2X2Wm+cqCrK7E=",
@@ -152,12 +141,6 @@
       "hash": "sha256-xdA3sYJpv+Njn2zOd4xjnrieNXUzc/JwCcb253kSe7o=",
       "store": "gplay",
       "versionCode": 56800002
-    },
-    "com.kieronquinn.app.smartspacer": {
-      "sha256": "995aa34f7ed5931a70c31f5f05f71c3b60da1a5d8e21b63a55662a8e3e5f87e0",
-      "store": "github",
-      "url": "https://github.com/KieronQuinn/Smartspacer/releases/download/1.11.6/Smartspacer-v1.11.6.apk",
-      "version": "1.11.6"
     },
     "com.lgeha.nuts": {
       "arch": "arm64",
@@ -267,12 +250,6 @@
       "store": "gplay",
       "versionCode": 469445958
     },
-    "de.traderepublic.app": {
-      "arch": "arm64",
-      "hash": "sha256-1w7QkFDWZHHUEnRhmccNyh1l+NJNx/81fTYdBIHFxXI=",
-      "store": "gplay",
-      "versionCode": 32167
-    },
     "dev.imranr.obtainium.fdroid": {
       "sha256": "fe6fdfec826f50cd565e5480ae051cc5883fc65ab2ec89f3b6fd949f2e8d6e1f",
       "store": "fdroid",
@@ -319,12 +296,6 @@
       "store": "github",
       "url": "https://github.com/nix-community/nixos-avf-image-app/releases/download/v0.3.1/app-release.apk",
       "version": "v0.3.1"
-    },
-    "io.nuki": {
-      "arch": "arm64",
-      "hash": "sha256-rnBV9gccZ3cmtKHCr3Q/iItFxLZtWsTzcQ/75Lae6h4=",
-      "store": "gplay",
-      "versionCode": 1415
     },
     "md.obsidian": {
       "arch": "arm64",

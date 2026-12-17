@@ -3,9 +3,6 @@
 # same media apps.
 _: {
   apps = {
-    "de.swr.avp.ard" = {
-      name = "ARD Mediathek";
-    };
     # Only wanted by mp4.
     "tv.arte.plus7" = {
       name = "ARTE";
@@ -30,9 +27,6 @@ _: {
           "ro.product.device" = "redfin";
         };
       };
-    };
-    "com.zdf.android.mediathek" = {
-      name = "ZDF";
     };
     "com.google.android.youtube" = {
       name = "YouTube";

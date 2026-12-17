@@ -26,9 +26,6 @@ _: {
     "io.homeassistant.companion.android" = {
       name = "Home Assistant";
     };
-    "app.alextran.immich" = {
-      name = "Immich";
-    };
     "com.artemchep.keyguard" = {
       name = "Keyguard";
     };

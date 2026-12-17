@@ -11,9 +11,6 @@ _: {
         };
       };
     };
-    "io.nuki" = {
-      name = "Nuki Smart Lock";
-    };
     # Not wanted on px5 (redfin).
     "com.mcu.reolink" = {
       name = "Reolink";
