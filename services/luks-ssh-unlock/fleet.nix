@@ -185,6 +185,19 @@ let
       hasInitrdCheck = true;
       healthcheckCmd = encryptedRootHealthcheck;
     }
+    {
+      name = "rofl-wiit-01";
+      hostname = "rofl-wiit-01.brkn.lol";
+      # OpenStack: its noVNC console in the tui (the CLI uses $OS_CLOUD), and
+      # its console log (the cloud has no serial consoles).
+      console.type = "openstack";
+      serialConsole = {
+        type = "openstack";
+        parameters.mode = "log";
+      };
+      hasInitrdCheck = true;
+      healthcheckCmd = encryptedRootHealthcheck;
+    }
   ];
 
   # By default, each importing host unlocks every other fleet member.
