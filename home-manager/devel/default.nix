@@ -35,6 +35,7 @@ in
     ./sh.nix
     ./tea.nix
     ./tmux-agentbar.nix
+    ./tpp-chatd.nix
     ./zsh.nix
   ];
 

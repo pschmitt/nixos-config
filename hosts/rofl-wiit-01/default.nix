@@ -6,6 +6,7 @@
     ../../profiles/specializations/server
     ../../services/autoupgrade-reboot.nix
     ../../services/luks-ssh-unlock/push-client.nix
+    ../../services/tpp-chatd.nix
 
     ./hardware.nix
     ./luks-data.nix
