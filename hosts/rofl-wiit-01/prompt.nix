@@ -1,3 +1,6 @@
 {
-  dotfiles.promptColor = "magenta";
+  dotfiles = {
+    promptColor = "magenta";
+    promptHostAlias = "rw1";
+  };
 }
