@@ -36,6 +36,8 @@ in
 {
   imports = [
     inputs.declaroid.homeManagerModules.default
+    # for `declaroid fetch --push`
+    ./niks3.nix
   ];
 
   sops = {
