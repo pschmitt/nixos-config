@@ -6,6 +6,12 @@
 # To recreate it: debootstrap trixie into /var/lib/machines/spoofoogle (with
 # systemd-resolved, dbus, sudo, git and python3), enable systemd-networkd, then
 # run install.sh from the Spoofoogle checkout as the unprivileged user "spoof".
+#
+# Casting from HA (TTS) needs the Cast player served locally: run
+# app/cache_cast_receiver.py as "spoof", copy app/cast_receiver_cache into each
+# runtime/device_bootstrap/<id>/ (new speakers too), and, as upstream does not
+# serve it from there, apply /home/spoof/patch-cast.py (again after update.sh),
+# then restart mini-device-manager.
 _:
 let
   name = "spoofoogle";
