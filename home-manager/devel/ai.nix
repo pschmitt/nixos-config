@@ -206,7 +206,8 @@ let
   # the closure of the binary, so the load fails, the X11 fallback finds no
   # `DISPLAY`, and ctrl-v ends with "clipboard read is not supported on this
   # system". Provide the library and default `WAYLAND_DISPLAY` to the headless
-  # `ssh-clipboard` compositor so image pasting works over SSH.
+  # `ssh-clipboard` compositor so image pasting works over SSH. Only hosts that
+  # run that compositor need this; everywhere else opencode stays unwrapped.
   opencodeWrapped = pkgs.symlinkJoin {
     name = "opencode-wrapped";
     inherit (pkgs.llm-agents.opencode) version;
@@ -916,7 +917,8 @@ in
 
       opencode = {
         enable = true;
-        package = opencodeWrapped;
+        package =
+          if config.services.ssh-clipboard.headlessWayland then opencodeWrapped else pkgs.llm-agents.opencode;
         skills = allSkills;
         context = builtins.readFile ./CONTEXT.md;
         web.enable = false;
