@@ -2054,11 +2054,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797604283,
-        "narHash": "sha256-Fp8tA/aLHp3+7Jevj2oROuqpJi1bi0JS8qvd8ieVgVk=",
+        "lastModified": 1797605543,
+        "narHash": "sha256-ItdQqeG9ID6XJ4jknHXctmPN+ySF1fsrrAO2iHOGZWk=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "3e073f8a83b8e8b49fe2dea63505663124e99e93",
+        "rev": "ee024ed0f4c8afcc0ee8b0419486732c7fc35d3a",
         "type": "github"
       },
       "original": {
@@ -2815,6 +2815,7 @@
         "teams-live": "teams-live",
         "termuxpp": "termuxpp",
         "tmux-agentbar": "tmux-agentbar",
+        "tmux-harness": "tmux-harness",
         "tmux-slay": "tmux-slay",
         "tmux-xpanes": "tmux-xpanes",
         "tsvtool": "tsvtool",
@@ -3327,6 +3328,29 @@
       "original": {
         "owner": "pschmitt",
         "repo": "tmux-agentbar",
+        "type": "github"
+      }
+    },
+    "tmux-harness": {
+      "inputs": {
+        "flake-utils": [
+          "flake-utils"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797605227,
+        "narHash": "sha256-EoOXXXWoTedllr8oKF58d92NTBwzoz9KVWKby2aCdcg=",
+        "owner": "pschmitt",
+        "repo": "tmux-harness",
+        "rev": "ef8432258e35d5ef059efdb7499582311254c3f1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pschmitt",
+        "repo": "tmux-harness",
         "type": "github"
       }
     },
