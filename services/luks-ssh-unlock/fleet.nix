@@ -374,6 +374,7 @@ let
       requireSignature = true;
       pushReceiver = lib.optionalAttrs target.hasInitrdCheck {
         enable = true;
+        allowPush = false;
         user = pushUser target;
         authorizedKeysFile = config.sops.secrets."ssh/${target.name}/host_keys/ed25519/pubkey".path;
       };
