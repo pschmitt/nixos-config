@@ -256,12 +256,71 @@ impl Candidate<'_> {
     }
 }
 
+/// Claude Code config dirs (one per account) may share one projects/ tree
+/// through a symlink.
+fn claude_projects(agent: &Agent) -> PathBuf {
+    let dir = agent.config_dir.join("projects");
+    fs::canonicalize(&dir).unwrap_or(dir)
+}
+
+/// Which account started each Claude session, for accounts that share a
+/// projects/ tree: every account logs its own prompts, with the session id,
+/// to history.jsonl in its config dir.
+fn claude_owners(agents: &Agents) -> HashMap<String, &str> {
+    let mut sharing: HashMap<PathBuf, Vec<(&str, &Agent)>> = HashMap::new();
+    for (name, agent) in agents {
+        if agent.kind == Kind::Claude {
+            sharing
+                .entry(claude_projects(agent))
+                .or_default()
+                .push((name, agent));
+        }
+    }
+    let mut owners = HashMap::new();
+    for (name, agent) in sharing
+        .into_values()
+        .filter(|group| group.len() > 1)
+        .flatten()
+    {
+        // sessions/ also covers a running session that has no prompt logged yet.
+        let live = paths(&agent.config_dir, "sessions/*.json")
+            .filter_map(|path| serde_json::from_reader::<_, Value>(File::open(path).ok()?).ok());
+        for row in json_lines(&agent.config_dir.join("history.jsonl")).chain(live) {
+            let id = field(&row, "sessionId");
+            if !id.is_empty() {
+                owners.entry(id.to_owned()).or_insert(name);
+            }
+        }
+    }
+    owners
+}
+
 pub fn discover(agents: &Agents, mut emit: impl FnMut(Session) -> bool) {
     let mut seen = HashSet::new();
     let mut candidates = Vec::new();
     let mut titles = HashMap::new();
+    let owners = claude_owners(agents);
     for (name, agent) in agents {
-        if !seen.insert((agent.kind, &agent.config_dir)) {
+        if agent.kind == Kind::Claude {
+            let projects = claude_projects(agent);
+            if !seen.insert((agent.kind, projects.clone())) {
+                continue;
+            }
+            candidates.extend(paths(&projects, "*/*.jsonl").filter_map(|path| {
+                let owner = path
+                    .file_stem()
+                    .and_then(|id| id.to_str())
+                    .and_then(|id| owners.get(id).copied());
+                Some(Candidate::Transcript {
+                    stamp: modified(&path)?,
+                    name: owner.unwrap_or(name),
+                    kind: agent.kind,
+                    path,
+                })
+            }));
+            continue;
+        }
+        if !seen.insert((agent.kind, agent.config_dir.clone())) {
             continue;
         }
         let pattern = match agent.kind {
@@ -269,7 +328,7 @@ pub fn discover(agents: &Agents, mut emit: impl FnMut(Session) -> bool) {
                 titles.insert(name.as_str(), codex_titles(&agent.config_dir));
                 "sessions/*/*/*/*.jsonl"
             }
-            Kind::Claude => "projects/*/*.jsonl",
+            Kind::Claude => unreachable!("Claude transcripts are found above"),
             Kind::Agy => {
                 let db = agent.config_dir.join("conversation_summaries.db");
                 if db.is_file() {
@@ -804,6 +863,66 @@ fn find_from_end<T>(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn shared_claude_projects_are_listed_once_under_their_account() {
+        let root = env::temp_dir().join(format!("resume-shared-{}", std::process::id()));
+        let shared = root.join("claude/projects/-work");
+        fs::create_dir_all(&shared).unwrap();
+        fs::create_dir_all(root.join("claude-work")).unwrap();
+        std::os::unix::fs::symlink(
+            root.join("claude/projects"),
+            root.join("claude-work/projects"),
+        )
+        .unwrap();
+        for id in ["personal", "work", "unknown"] {
+            fs::write(
+                shared.join(format!("{id}.jsonl")),
+                format!(
+                    r#"{{"type":"user","cwd":"/work","sessionId":"{id}","message":{{"content":"hi"}}}}"#
+                ),
+            )
+            .unwrap();
+        }
+        fs::write(
+            root.join("claude/history.jsonl"),
+            r#"{"sessionId":"personal"}"#,
+        )
+        .unwrap();
+        fs::write(
+            root.join("claude-work/history.jsonl"),
+            r#"{"sessionId":"work"}"#,
+        )
+        .unwrap();
+        let agent = |dir: &str| Agent {
+            kind: Kind::Claude,
+            config_dir: root.join(dir),
+            program: PathBuf::from("claude"),
+            resume_args: vec!["--resume".into()],
+        };
+        let agents = Agents::from([
+            ("claude".into(), agent("claude")),
+            ("claude-work".into(), agent("claude-work")),
+        ]);
+
+        let mut found = Vec::new();
+        discover(&agents, |session| {
+            found.push(session.key);
+            true
+        });
+        found.sort();
+        fs::remove_dir_all(&root).unwrap();
+
+        let key = |agent: &str, id: &str| (agent.to_owned(), id.to_owned());
+        assert_eq!(
+            found,
+            [
+                key("claude", "personal"),
+                key("claude", "unknown"),
+                key("claude-work", "work"),
+            ]
+        );
+    }
 
     #[test]
     fn reads_newest_match_across_buffer_boundaries() {
