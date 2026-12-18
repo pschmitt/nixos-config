@@ -206,6 +206,8 @@ in
       environment = {
         ENDURAIN_HOST = "https://${endurainHost}";
         BEHIND_PROXY = "true";
+        # Gadgetbridge (nightly) completes SSO through this app redirect
+        ALLOWED_REDIRECT_URIS = "nodomain.freeyourgadget.gadgetbridge.nightly://endurain/oauth/callback";
         TZ = config.time.timeZone;
 
         POSTGRES_DB = dbName;
