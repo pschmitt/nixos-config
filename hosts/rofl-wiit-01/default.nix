@@ -1,3 +1,4 @@
+{ lib, ... }:
 {
   imports = [
     ../../modules/disko/openstack-luks-btrfs.nix
@@ -5,6 +6,8 @@
     ../../profiles/features/work/vpn/openvpn.nix
     ../../profiles/specializations/server
     ../../services/autoupgrade-reboot.nix
+    ../../services/headless-browsers/browser-daemon.nix
+    ../../services/http
     ../../services/luks-ssh-unlock/push-client.nix
     ../../services/tpp-chatd.nix
 
@@ -19,6 +22,10 @@
   # The default push user (luks-ssh-unlock-push-<host>) is longer than the
   # 31 characters Linux allows; the controllers use the same name (fleet.nix).
   services.luks-ssh-unlock.activationScript.push.user = "luks-push-rofl-wiit-01";
+
+  # The shared browser-daemon module defaults to 10 sessions: this host also
+  # routes the WIIT VPN, so keep the browser load modest.
+  services.browser-daemon.maxSessions = lib.mkForce 5;
 
   hardware.disko.openstack.rootDiskId =
     (builtins.fromJSON (builtins.readFile ./tf-vars.json)).disks.root.id;

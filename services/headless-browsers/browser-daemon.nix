@@ -7,6 +7,7 @@ let
     "rofl-14"
     "rofl-15"
     "rofl-16"
+    "rofl-wiit-01"
     "lrz"
   ];
   # The names rofl-10's public vhosts (hosts/rofl-10/browserless-public.nix)

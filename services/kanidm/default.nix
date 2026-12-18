@@ -75,6 +75,7 @@ let
             "rofl-14"
             "rofl-15"
             "rofl-16"
+            "rofl-wiit-01"
           ];
         in
         map (domain: "https://${domain}/auth/oidc/callback") (
