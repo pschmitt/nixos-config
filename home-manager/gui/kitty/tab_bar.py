@@ -1,10 +1,11 @@
 """Powerline-round tab bar with a stable color per ssh host."""
 
 import colorsys
+import glob
 import json
 import os
 import re
-import subprocess
+import time
 import zlib
 
 from kitty.boss import get_boss
@@ -127,33 +128,69 @@ def resolve_color(value):
     return (g << 16) | (g << 8) | g
 
 
-_ALIASES = {}
+_SSH = {"aliases": {}, "built": 0.0, "tried": {}}
+
+
+def _ssh_config_files(path, seen):
+    """Yield ssh config files, following Include (first match order)."""
+    path = os.path.realpath(os.path.expanduser(path))
+    if path in seen or not os.path.isfile(path):
+        return
+    seen.add(path)
+    yield path
+    try:
+        with open(path) as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return
+    for line in lines:
+        parts = line.split(None, 1)
+        if len(parts) == 2 and parts[0].lower() == "include":
+            for pat in parts[1].split():
+                pat = os.path.expanduser(pat)
+                if not os.path.isabs(pat):
+                    pat = os.path.expanduser("~/.ssh/" + pat)
+                for inc in sorted(glob.glob(pat)):
+                    yield from _ssh_config_files(inc, seen)
+
+
+def ssh_aliases():
+    """Alias -> Hostname from the ssh config, read directly (never `ssh -G`,
+    which would run Match exec hooks from inside kitty). Rebuilt at most once
+    a minute."""
+    if time.time() - _SSH["built"] < 60:
+        return _SSH["aliases"]
+    aliases = {}
+    for path in _ssh_config_files("~/.ssh/config", set()):
+        try:
+            with open(path) as f:
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        names = []
+        for line in lines:
+            parts = line.strip().split(None, 1)
+            if len(parts) != 2:
+                continue
+            key, val = parts[0].lower(), parts[1].strip()
+            if key == "host":
+                names = [n for n in val.split() if not any(c in n for c in "*?!")]
+            elif key == "hostname" and "%" not in val:
+                for n in names:
+                    aliases.setdefault(n, val)
+    _SSH["aliases"], _SSH["built"] = aliases, time.time()
+    return aliases
 
 
 def canonical_host(host):
     """Resolve an ssh alias (``ssh k``) to its real hostname when that is a
-    host we know a prompt color for; cached, one ``ssh -G`` per alias."""
+    host we know a prompt color for."""
     if host.split(".")[0].lower() in prompt_colors():
         return host
-    if host not in _ALIASES:
-        real = None
-        try:
-            out = subprocess.run(
-                ["ssh", "-G", host],
-                capture_output=True,
-                text=True,
-                timeout=2,
-                stdin=subprocess.DEVNULL,
-            ).stdout
-            for line in out.splitlines():
-                if line.startswith("hostname "):
-                    real = line.split(None, 1)[1].strip()
-                    break
-        except (OSError, subprocess.SubprocessError):
-            pass
-        known = real and real.split(".")[0].lower() in prompt_colors()
-        _ALIASES[host] = real if known else host
-    return _ALIASES[host]
+    real = ssh_aliases().get(host)
+    if real and real.split(".")[0].lower() in prompt_colors():
+        return real
+    return host
 
 
 def host_color(host):
