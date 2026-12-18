@@ -19,13 +19,18 @@
     ./vpn.nix
   ];
 
-  # The default push user (luks-ssh-unlock-push-<host>) is longer than the
-  # 31 characters Linux allows; the controllers use the same name (fleet.nix).
-  services.luks-ssh-unlock.activationScript.push.user = "luks-push-rofl-wiit-01";
+  services = {
+    # The shared browser-daemon module defaults to 10 sessions: this host also
+    # routes the WIIT VPN, so keep the browser load modest.
+    browser-daemon = {
+      maxSessions = lib.mkForce 5;
+      nodeGroups = [ "cloud" ];
+    };
 
-  # The shared browser-daemon module defaults to 10 sessions: this host also
-  # routes the WIIT VPN, so keep the browser load modest.
-  services.browser-daemon.maxSessions = lib.mkForce 5;
+    # The default push user (luks-ssh-unlock-push-<host>) is longer than the
+    # 31 characters Linux allows; the controllers use the same name (fleet.nix).
+    luks-ssh-unlock.activationScript.push.user = "luks-push-rofl-wiit-01";
+  };
 
   hardware.disko.openstack.rootDiskId =
     (builtins.fromJSON (builtins.readFile ./tf-vars.json)).disks.root.id;
