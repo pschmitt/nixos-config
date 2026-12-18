@@ -60,6 +60,15 @@ tools or `browser_shared_command`: their answers are logged. Instead:
   or copy the file. The answer lists cookie names and the page's storage keys, so you
   can pick `storage_keys` (json) or `bearer_storage_key`.
 
+Cookies and bearer/access tokens that authorize requests are credentials. An
+OAuth access token may also authorize API calls, so treat it like an API token
+or password. `storage_keys` are names only: pass the key name to
+`bearer_storage_key` or `browser_export_auth`; never inspect or copy the value.
+`browser_fetch` attaches a selected bearer token to that request, while
+`browser_export_auth` writes auth material to its private temporary file. A
+separately issued API token shown by a page is also a credential; use
+`browser_secret_to_file` to save it without exposing it in the transcript.
+
 Both work on your own page or on a shared browser's tab (`browser`, `tab`,
 `daemon` from `browser_shared_nodes`, shared with control), on the sites their
 tool description lists. An exported session cookie is the account: if one
