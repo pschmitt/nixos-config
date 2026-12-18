@@ -18,7 +18,7 @@ FG_INACTIVE = 0xC4C4C5
 LEFT_CAP = ""
 RIGHT_CAP = ""
 MAX_TITLE = 25
-NEW_TAB_WIDTH = 5  # cells kept free at the right edge for kitty's "+" button
+NEW_TAB_WIDTH = 2  # cells kept free at the right edge for kitty's "+" button
 GLYPH_SSH = "\uf489"  # nf-oct-terminal
 GLYPH_DEFAULT = "\uf120"  # nf-fa-terminal, for titles without a leading glyph
 DIVIDER = False  # thin line between neighbouring inactive tabs
@@ -175,21 +175,13 @@ def fit(text, width):
 
 
 def draw_new_tab_button(screen, tab, extra_data):
-    """The pseudo-tab kitty appends for tab_bar_show_new_tab_button: pinned right."""
-    bg = DEFAULT_ACTIVE if tab.is_active else DEFAULT_INACTIVE
+    """The pseudo-tab kitty appends for tab_bar_show_new_tab_button: a bare "+"
+    in the very last column."""
     # kitty measures tabs in a layout pass first; only pad in the real one
     gap = 0 if extra_data.for_layout else screen.columns - NEW_TAB_WIDTH - screen.cursor.x
     screen.cursor.bg = as_rgb(BAR_BG)
-    if gap > 0:
-        screen.draw(" " * gap)
-    screen.cursor.fg = as_rgb(bg)
-    screen.draw(LEFT_CAP)
-    screen.cursor.bg = as_rgb(bg)
     screen.cursor.fg = as_rgb(FG_ACTIVE)
-    screen.draw(" + ")
-    screen.cursor.bg = as_rgb(BAR_BG)
-    screen.cursor.fg = as_rgb(bg)
-    screen.draw(RIGHT_CAP)
+    screen.draw(" " * max(gap, 0) + " +")
     screen.cursor.fg = 0
     screen.cursor.bg = 0
     return screen.cursor.x
@@ -249,7 +241,9 @@ def draw_tab(
     screen.cursor.fg = as_rgb(glyph_fg)
     screen.draw(glyph + " ")
     screen.cursor.fg = as_rgb(fg)
+    screen.cursor.bold = tab.is_active  # selected tab: bold title
     screen.draw(title)
+    screen.cursor.bold = False
     # pad up to the close button, which sits at the right edge of the card
     screen.draw(" " * max(right - side, 0))
     screen.cursor.fg = as_rgb(FG_INACTIVE if not tab.is_active else fg)
