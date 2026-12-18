@@ -16,7 +16,7 @@ mkdir -p "$target"
 merge_file() {
   local src="$1" dst="$2"
 
-  if [[ ! -e "$dst" ]]
+  if [[ ! -e "$dst" && ! -L "$dst" ]]
   then
     mkdir -p "$(dirname "$dst")"
     mv -n "$src" "$dst"
@@ -55,7 +55,7 @@ merge_tree() {
   while IFS= read -r -d '' rel
   do
     merge_file "$src/$rel" "$target/$rel"
-  done < <(cd "$src" && find . -type f -printf '%P\0')
+  done < <(cd "$src" && find . \( -type f -o -type l \) -printf '%P\0')
 
   find "$src" -depth -type d -empty -delete
   if [[ -e "$src" ]]
