@@ -66,6 +66,42 @@ in
       '';
     };
 
+    claudeModels = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "claude-opus-5-5" ];
+      description = ''
+        Upstream Claude models that Claude key credentials (`api-keys.claude`,
+        e.g. `claude setup-token` tokens) serve under their own name. A key
+        entry with a model list serves nothing else, and the OAuth model
+        aliases do not apply to keys; see `claudeKeyModels`.
+      '';
+    };
+
+    claudeKeyModels = lib.mkOption {
+      type = lib.types.listOf (lib.types.attrsOf lib.types.str);
+      readOnly = true;
+      default =
+        map (name: {
+          inherit name;
+          alias = name;
+        }) cfg.claudeModels
+        ++ lib.concatLists (
+          lib.mapAttrsToList (
+            pool: providers:
+            lib.optional (providers ? claude) {
+              name = providers.claude;
+              alias = pool;
+            }
+          ) cfg.modelPools
+        );
+      defaultText = lib.literalMD "`claudeModels` under their own name, plus the Claude route of every pool in `modelPools`";
+      description = ''
+        The `models` list for an `api-keys.claude` entry: `claudeModels`
+        plus every pool of `modelPools` that has a Claude route.
+      '';
+    };
+
     paidPools = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
