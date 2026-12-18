@@ -16,7 +16,7 @@ let
 in
 stdenvNoCC.mkDerivation {
   pname = "android-skills";
-  version = "1.0.27";
+  version = "1.0.28";
 
   src = androidSkillsSrc;
 
