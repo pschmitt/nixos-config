@@ -6,7 +6,8 @@
 #
 # ~/.config/tmux-harness/config.toml lists the agents from ../cli/agents.nix:
 # how the daemon tells variants apart (claude-work, claude-auto) and how they
-# look, for the Chat View and `tmux-harness pick`.
+# look, for the Chat View and `tmux-harness pick`, and the hosts whose agents
+# `tmux-harness pick` also lists (over ssh; the local host is skipped).
 {
   config,
   lib,
@@ -15,6 +16,13 @@
 }:
 let
   agents = import ../cli/agents.nix;
+  # Hosts running tmux-harnessd, reachable by these ssh names.
+  harnessHosts = [
+    "fnuc"
+    "rofl-wiit-01"
+    "gk4"
+    "ge2"
+  ];
   toml = pkgs.formats.toml { };
   agentConfig =
     a:
@@ -37,6 +45,7 @@ in
 
   xdg.configFile."tmux-harness/config.toml".source = toml.generate "tmux-harness-config.toml" {
     agents = map agentConfig agents;
+    hosts = map (name: { inherit name; }) harnessHosts;
   };
 
   systemd.user.services.tmux-harnessd = {
