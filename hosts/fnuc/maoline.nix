@@ -126,6 +126,19 @@ in
           push.token_file = config.sops.secrets."maoline/push-token".path;
           rule = [
             {
+              # The volume backup policy makes and expires backups every
+              # night at 23:00 UTC, as Oracle itself: drop those, but only
+              # around that time.
+              name = "oci auto-backups";
+              sources = [ "oci*" ];
+              kinds = [ "audit.event" ];
+              resources = [ "Auto-backup for *" ];
+              actors = [ "Oracle (no principal)" ];
+              hours = [ "22:45-01:00" ];
+              timezone = "UTC";
+              actions = [ { type = "ignore"; } ];
+            }
+            {
               name = "suspected compromise: hold the LUKS unlock";
               sources = [
                 "openstack*"
