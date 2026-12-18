@@ -76,15 +76,20 @@ in
       clipboard_control = "write-primary write-clipboard read-clipboard read-primary no-append";
 
       # Tab bar
-      # Drawn by kitty/tab_bar.py: round powerline tabs, the active ssh host
-      # tab in that host's dotfiles.promptColor.
+      # Drawn by kitty/tab_bar.py: equal-width, centered round tabs; the glyph
+      # of an ssh host tab uses that host's dotfiles.promptColor. The bar color
+      # must match BAR_BG in the script.
       tab_bar_edge = "top";
-      tab_bar_margin_width = 0.0;
-      tab_bar_margin_height = "0.0 0.0";
+      tab_bar_margin_width = 6.0;
+      tab_bar_margin_height = "4.0 4.0";
       tab_bar_style = "custom";
       tab_bar_align = "left";
-      tab_bar_background = "#242424";
-      tab_bar_margin_color = "#242424";
+      tab_bar_background = "#2E2E32";
+      tab_bar_margin_color = "#2E2E32";
+      # The script pins this "+" pseudo-tab to the right edge
+      tab_bar_show_new_tab_button = "yes";
+      active_tab_font_style = "normal";
+      inactive_tab_font_style = "normal";
     };
     keybindings = {
       "ctrl+page_up" = "next_tab";

@@ -7,17 +7,24 @@ import re
 import zlib
 
 from kitty.boss import get_boss
-from kitty.fast_data_types import Screen
+from kitty.fast_data_types import Screen, wcswidth
 from kitty.tab_bar import DrawData, ExtraData, TabBarData, as_rgb
 
-BAR_BG = 0x242424
-DEFAULT_ACTIVE = 0x454545
-DEFAULT_INACTIVE = 0x303030
-FG_ACTIVE = 0xFFFFFF
-FG_INACTIVE = 0xAAAAAA
+BAR_BG = 0x2E2E32
+DEFAULT_ACTIVE = 0x424246
+DEFAULT_INACTIVE = 0x2E2E32
+FG_ACTIVE = 0xECECEC
+FG_INACTIVE = 0xC4C4C5
 LEFT_CAP = ""
 RIGHT_CAP = ""
 MAX_TITLE = 25
+NEW_TAB_WIDTH = 5  # cells kept free at the right edge for kitty's "+" button
+GLYPH_SSH = "\uf489"  # nf-oct-terminal
+GLYPH_DEFAULT = "\uf120"  # nf-fa-terminal, for titles without a leading glyph
+DIVIDER = False  # thin line between neighbouring inactive tabs
+DIVIDER_FG = 0x3C3C40
+SHOW_CLOSE = False  # decorative: kitty has no clickable close button; middle-click closes
+GLYPH_COLOR_ACTIVE_ONLY = False  # True: inactive ssh tabs keep a neutral glyph
 
 # ssh options that consume the next argument
 SSH_ARG_OPTS = set("BbcDEeFIiJLlmOopQRSWw")
@@ -144,6 +151,50 @@ def title_host(title):
     return None
 
 
+def starts_with_glyph(title):
+    """True when the title already starts with a symbol/icon (non-ASCII)."""
+    return bool(title) and ord(title[0]) > 0x2000
+
+
+def tab_count(tab_id):
+    boss = get_boss()
+    tab = boss.tab_for_id(tab_id) if boss else None
+    try:
+        return max(len(tab.tab_manager_ref().tabs), 1)
+    except Exception:
+        return 1
+
+
+def fit(text, width):
+    """Truncate with an ellipsis and pad with spaces to exactly width cells."""
+    if wcswidth(text) > width:
+        while text and wcswidth(text) > width - 1:
+            text = text[:-1]
+        text += "\u2026"
+    return text + " " * (width - wcswidth(text))
+
+
+def draw_new_tab_button(screen, tab, extra_data):
+    """The pseudo-tab kitty appends for tab_bar_show_new_tab_button: pinned right."""
+    bg = DEFAULT_ACTIVE if tab.is_active else DEFAULT_INACTIVE
+    # kitty measures tabs in a layout pass first; only pad in the real one
+    gap = 0 if extra_data.for_layout else screen.columns - NEW_TAB_WIDTH - screen.cursor.x
+    screen.cursor.bg = as_rgb(BAR_BG)
+    if gap > 0:
+        screen.draw(" " * gap)
+    screen.cursor.fg = as_rgb(bg)
+    screen.draw(LEFT_CAP)
+    screen.cursor.bg = as_rgb(bg)
+    screen.cursor.fg = as_rgb(FG_ACTIVE)
+    screen.draw(" + ")
+    screen.cursor.bg = as_rgb(BAR_BG)
+    screen.cursor.fg = as_rgb(bg)
+    screen.draw(RIGHT_CAP)
+    screen.cursor.fg = 0
+    screen.cursor.bg = 0
+    return screen.cursor.x
+
+
 def draw_tab(
     draw_data: DrawData,
     screen: Screen,
@@ -154,33 +205,70 @@ def draw_tab(
     is_last: bool,
     extra_data: ExtraData,
 ) -> int:
+    boss = get_boss()
+    if tab.title == "+" and not (boss and boss.tab_for_id(tab.tab_id)):
+        return draw_new_tab_button(screen, tab, extra_data)
+
     host = title_host(tab.title) or tab_host(tab.tab_id)
+    bg = DEFAULT_ACTIVE if tab.is_active else DEFAULT_INACTIVE
+    fg = FG_ACTIVE if tab.is_active else FG_INACTIVE
+
+    # only the glyph carries the host color; the card stays neutral
+    glyph_fg = fg
     if host:
-        # only the active tab gets the host's prompt color
-        bg = host_color(host) if tab.is_active else DEFAULT_INACTIVE
-        title = f" {host}"  # nf-oct-terminal
+        glyph, title = GLYPH_SSH, host
+        if tab.is_active or not GLYPH_COLOR_ACTIVE_ONLY:
+            glyph_fg = host_color(host)
     else:
-        bg = DEFAULT_ACTIVE if tab.is_active else DEFAULT_INACTIVE
         title = tab.title
-    if host and tab.is_active:
-        fg = 0x1A1A1A if luminance(bg) > 0.55 else FG_ACTIVE
-    else:
-        fg = FG_ACTIVE if tab.is_active else FG_INACTIVE
-    if len(title) > MAX_TITLE:
-        title = title[: MAX_TITLE - 1] + "…"
+        if starts_with_glyph(title):
+            glyph, title = title[0], title[1:].lstrip()
+        else:
+            glyph = GLYPH_DEFAULT
+    # every tab gets an equal share of the bar; the "+" stays at the right edge
+    tabs = tab_count(tab.tab_id)
+    usable = max(screen.columns - NEW_TAB_WIDTH, tabs * 8)
+    slot = usable // tabs + (1 if index <= usable % tabs else 0)
+    inner = max(slot - 3, 1)  # minus the two caps and the gap to the next tab
+    side = 3  # same reserved width left and right keeps the title centered
+    room = max(inner - 2 * side, 1)
+
+    # "glyph title", centered; the title is cut to what is left after the glyph
+    title = fit(title, max(room - 2, 1)).rstrip()
+    content = 2 + wcswidth(title)
+    left = side + max((room - content) // 2, 0)
+    right = max(inner - left - content, 0)
+    close = " \u00d7 " if (tab.is_active and SHOW_CLOSE) else "   "
 
     screen.cursor.bg = as_rgb(BAR_BG)
     screen.cursor.fg = as_rgb(bg)
     screen.draw(LEFT_CAP)
     screen.cursor.bg = as_rgb(bg)
     screen.cursor.fg = as_rgb(fg)
-    screen.cursor.bold = tab.is_active
-    screen.draw(f" {title} ")
-    screen.cursor.bold = False
+    screen.draw(" " * left)
+    screen.cursor.fg = as_rgb(glyph_fg)
+    screen.draw(glyph + " ")
+    screen.cursor.fg = as_rgb(fg)
+    screen.draw(title)
+    # pad up to the close button, which sits at the right edge of the card
+    screen.draw(" " * max(right - side, 0))
+    screen.cursor.fg = as_rgb(FG_INACTIVE if not tab.is_active else fg)
+    screen.draw(close if right >= side else " " * right)
     screen.cursor.bg = as_rgb(BAR_BG)
     screen.cursor.fg = as_rgb(bg)
     screen.draw(RIGHT_CAP)
+    # thin divider between two neighbouring inactive tabs, plain gap otherwise
+    nxt = extra_data.next_tab
+    divided = (
+        DIVIDER
+        and not tab.is_active
+        and nxt is not None
+        and not nxt.is_active
+        and nxt.title != "+"
+    )
+    screen.cursor.bg = as_rgb(BAR_BG)
+    screen.cursor.fg = as_rgb(DIVIDER_FG)
+    screen.draw("\u2502" if divided else " ")
     screen.cursor.fg = 0
     screen.cursor.bg = 0
-    screen.draw(" ")
     return screen.cursor.x
