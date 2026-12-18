@@ -17,7 +17,6 @@ in
     ./ai.nix
     ./ai-launcher.nix
     ./android.nix
-    ./ccmux.nix
     ./cloud.nix
     ./codexbar.nix
     ./concord.nix
