@@ -83,6 +83,18 @@ in
       tools = [ "*" ];
     };
 
+    # OpenCode sends its session id in each MCP request's metadata, not in the
+    # server's environment. Concord only reads that metadata when
+    # CONCORD_AGENT_KIND=opencode (what `concord setup` writes); without it
+    # every start_work fails with "Concord cannot tell which session you are".
+    # Settings win over the shared programs.mcp.servers.concord entry, which
+    # must stay kind-less for the other harnesses.
+    opencode.settings.mcp.concord = {
+      type = "local";
+      command = [ concordMcp ];
+      environment.CONCORD_AGENT_KIND = "opencode";
+    };
+
     # Codex hooks are managed in modules/codex-managed-hooks.nix.
   };
 }
