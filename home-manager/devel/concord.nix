@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   ...
@@ -25,10 +26,24 @@ let
 in
 {
   # The patched package keeps its user-level state in $XDG_DATA_HOME/concord.
-  xdg.dataFile."concord/config.json".text = builtins.toJSON {
-    globalMode = true;
-    globalRegistrations = [ ];
-  };
+  # config.json must stay writable (`concord cloud login` records the machine
+  # link in it), so it is merged into rather than symlinked from the store.
+  home.activation.concordConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    file="${config.xdg.dataHome}/concord/config.json"
+    run mkdir -p "$(dirname "$file")"
+    if [ -L "$file" ]; then
+      current="$(cat "$file")"
+      run rm -f "$file"
+    elif [ -f "$file" ]; then
+      current="$(cat "$file")"
+    else
+      current='{}'
+    fi
+    merged="$(${lib.getExe pkgs.jq} '. + {globalMode: true} | .globalRegistrations //= []' <<<"$current")"
+    if [ -z "''${DRY_RUN:-}" ]; then
+      (umask 077; printf '%s\n' "$merged" >"$file")
+    fi
+  '';
 
   # COPILOT_HOME is ~/.config/copilot.
   xdg.configFile."copilot/hooks/concord.json".text = builtins.toJSON {
