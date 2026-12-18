@@ -20,6 +20,9 @@ elif [[ -n "$account" && "$account" == "${CLAUDE_STATUSLINE_WORK_EMAIL:-}" ]]; t
   account_label="WRK"
 elif [[ -n "$account" && "$account" == "${CLAUDE_STATUSLINE_PERSONAL_EMAIL:-}" ]]; then
   account_label="PRS"
+elif [[ -n "${CLAUDE_STATUSLINE_ACCOUNT:-}" ]]; then
+  # Set by the claude wrappers: a setup-token login has no oauthAccount.
+  account_label="$CLAUDE_STATUSLINE_ACCOUNT"
 else
   account_label="${account:-email unavailable}"
 fi

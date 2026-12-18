@@ -5,6 +5,7 @@
   ...
 }:
 let
+  claudeTokenFile = config.sops.secrets."claude/oauth-token/personal".path;
   codexModel = pkgs.writeShellApplication {
     name = "codex-model";
     runtimeInputs = [
@@ -28,8 +29,24 @@ let
     version = pkgs.llm-agents.claude-code.version;
     paths = [ pkgs.llm-agents.claude-code ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
+    # Fallback login: a long-lived `claude setup-token` token per account,
+    # from SOPS, used only while the config dir has no stored login, so a
+    # new or long-idle host works at once. The token is inference-only (no
+    # Remote Control, no claude.ai connectors); `claude auth login` on a
+    # host brings those back and takes precedence from then on.
+    # CLAUDE_OAUTH_TOKEN_FILE picks the account: personal by default,
+    # claude-work points it at the work token, and an empty value
+    # (claude-auto) keeps the token out.
     postBuild = ''
       wrapProgram "$out/bin/claude" \
+        --set-default CLAUDE_OAUTH_TOKEN_FILE ${lib.escapeShellArg claudeTokenFile} \
+        --set-default CLAUDE_STATUSLINE_ACCOUNT PRS \
+        --run ${lib.escapeShellArg ''
+          if [[ -z "''${CLAUDE_CODE_OAUTH_TOKEN:-}" && -n "''${CLAUDE_OAUTH_TOKEN_FILE:-}" && -r "$CLAUDE_OAUTH_TOKEN_FILE" &&
+            ! -e "''${CLAUDE_CONFIG_DIR:-''${XDG_CONFIG_HOME:-$HOME/.config}/claude}/.credentials.json" ]]; then
+            CLAUDE_CODE_OAUTH_TOKEN=$(<"$CLAUDE_OAUTH_TOKEN_FILE")
+            export CLAUDE_CODE_OAUTH_TOKEN
+          fi''} \
         --add-flags "--dangerously-skip-permissions --remote-control"
     '';
     meta.mainProgram = "claude";
@@ -568,6 +585,11 @@ in
         # GEC Slack workspace user token (xoxp-...), lets the Slack MCP server
         # read/post as Philipp's own Slack identity rather than a bot user.
         "slack/gec-chat/xoxp-token" = {
+          mode = "0600";
+          sopsFile = config.host.sopsDefaultFile;
+        };
+        # Personal `claude setup-token` token, read by the claude wrapper.
+        "claude/oauth-token/personal" = {
           mode = "0600";
           sopsFile = config.host.sopsDefaultFile;
         };

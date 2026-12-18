@@ -23,6 +23,11 @@ let
       # for Console/ant/WIF sign-ins) here: Claude Code refuses its file tools
       # anywhere in that store, which would include memory and transcripts.
       export CLAUDE_CONFIG_DIR="''${XDG_CONFIG_HOME:-$HOME/.config}/claude-work"
+      # The work `claude setup-token` token (see the claude wrapper in
+      # ../devel/ai.nix); a host without it falls back to the stored login.
+      export CLAUDE_OAUTH_TOKEN_FILE=${config.sops.secrets."claude/oauth-token/work".path}
+      export CLAUDE_STATUSLINE_ACCOUNT=WRK
+      unset CLAUDE_CODE_OAUTH_TOKEN
       export CLAUDE_CODE_SUBAGENT_MODEL="sonnet"
       export CLAUDE_CODE_SUBAGENT_MODEL_FORCE="1"
 
@@ -33,6 +38,11 @@ let
   };
 in
 {
+  sops.secrets."claude/oauth-token/work" = {
+    mode = "0600";
+    sopsFile = config.host.sopsDefaultFile;
+  };
+
   programs.zsh.shellAliases.clw = "claude-work";
 
   programs.resume.agents.claude-work = {
