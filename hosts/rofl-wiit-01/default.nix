@@ -12,6 +12,7 @@
     ./luks-data.nix
     ./prompt.nix
     ./routing.nix
+    ./syncthing.nix
     ./vpn.nix
   ];
 
