@@ -17,6 +17,17 @@ allowed sites is signed from the vault by the node's secret agent
 
 When it does not work:
 
+- **The request started before you armed it:** a passkey request that is
+  already pending is not answered by a later `browser_passkey`. Some flows
+  start it without a passkey button: Google's account chooser jumps straight to
+  `/challenge/pk` ("Verifying it's you…") when you pick the account, also in a
+  "Sign in with Google" popup. Arm before that click. If the page already
+  waits, start the step again (back to the account chooser) after arming.
+- **Check that the vault has the passkey before you try:** look up the account
+  with the rbw MCP's `search` (`url=https://accounts.google.com`). An entry per
+  account (`google.com (<account>)`) does not mean every account has one; on
+  2026-12-18 the account the Claude login used had none, and the sign-in had
+  to go to the user.
 - **The vault is locked:** the secret agent asks the user's phone first;
   the page waits up to five minutes.
 - **The site is not allowed:** the tool says so. Hand the sign-in to the user
