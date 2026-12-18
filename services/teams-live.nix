@@ -76,7 +76,11 @@ in
     "teams-live/opsgenie-support-key-url" = hostSecret;
     # All Quiet replaces OpsGenie on 2026-12-21 (teams-live switches by itself).
     "allquiet/teams-live/api-key" = hostSecret;
-    "browser-daemon/cluster-secret" = serviceSecret { };
+    # Its own copy: hosts that run a browser-daemon node declare the shared
+    # secret for the daemon with a different owner, group and mode.
+    "teams-live/browser-daemon-cluster-secret" = serviceSecret {
+      key = "browser-daemon/cluster-secret";
+    };
     "home-assistant/token" = serviceSecret { sopsFile = config.sops.defaultSopsFile; };
   };
 
@@ -102,7 +106,7 @@ in
           url = "https://browser.fnuc.nb.brkn.lol";
           profile = "ha-msteams";
           node_group = "cloud";
-          secret_file = secrets."browser-daemon/cluster-secret".path;
+          secret_file = secrets."teams-live/browser-daemon-cluster-secret".path;
         };
 
         gitlab = {

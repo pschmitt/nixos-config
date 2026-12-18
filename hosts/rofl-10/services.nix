@@ -55,7 +55,6 @@ in
     ../../services/stricknani.nix
     ../../services/tagesschau.nix
     ../../services/taskwarrior
-    ../../services/teams-live.nix
     ../../services/trek.nix
     ../../services/turris-ssh-tunnel.nix
     ../../services/vaultwarden.nix

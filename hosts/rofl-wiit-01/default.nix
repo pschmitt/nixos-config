@@ -10,6 +10,7 @@
     ../../services/headless-browsers/browser-daemon.nix
     ../../services/http
     ../../services/luks-ssh-unlock/push-client.nix
+    ../../services/teams-live.nix
     ../../services/tpp-chatd.nix
 
     ./hardware.nix
