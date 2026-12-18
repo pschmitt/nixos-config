@@ -1,5 +1,51 @@
 { lib, pkgs, ... }:
+let
+  # dotfiles.promptColor (and alias) of every host that sets one, for the
+  # per-host tab colors in tab_bar.py. Hosts declare it in prompt.nix or
+  # host.nix; skip modules that are functions (they need module args).
+  hostsDir = ../../hosts;
+  hostDotfiles =
+    host:
+    lib.findFirst (d: d ? promptColor) null (
+      map
+        (
+          f:
+          let
+            path = hostsDir + "/${host}/${f}";
+            mod = if builtins.pathExists path then import path else { };
+          in
+          if builtins.isFunction mod then { } else mod.dotfiles or { }
+        )
+        [
+          "prompt.nix"
+          "host.nix"
+        ]
+    );
+  hostColors = lib.foldl' (
+    acc: host:
+    let
+      d = hostDotfiles host;
+    in
+    if d == null then
+      acc
+    else
+      acc
+      // {
+        ${host} = d.promptColor;
+      }
+      // lib.optionalAttrs (d.promptHostAlias or null != null) {
+        ${d.promptHostAlias} = d.promptColor;
+      }
+  ) { } (builtins.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir hostsDir)));
+in
 {
+  xdg.configFile = {
+    "kitty/tab_bar.py".source = ./kitty/tab_bar.py;
+    "kitty/host-colors.json".source =
+      (pkgs.formats.json { }).generate "kitty-host-colors.json"
+        hostColors;
+  };
+
   programs.kitty = {
     enable = true;
     package = pkgs.master.kitty;
@@ -30,21 +76,15 @@
       clipboard_control = "write-primary write-clipboard read-clipboard read-primary no-append";
 
       # Tab bar
-      tab_bar_edge = "bottom";
+      # Drawn by kitty/tab_bar.py: round powerline tabs, the active ssh host
+      # tab in that host's dotfiles.promptColor.
+      tab_bar_edge = "top";
       tab_bar_margin_width = 0.0;
       tab_bar_margin_height = "0.0 0.0";
-      tab_bar_style = "separator";
+      tab_bar_style = "custom";
       tab_bar_align = "left";
-      tab_separator = ''""'';
-      tab_title_template = ''"{fmt.fg.red}{bell_symbol}{activity_symbol}{fmt.fg.tab} {index} {title} "'';
-      active_tab_foreground = "#A6A6A6";
-      active_tab_background = "#000000";
-      active_tab_font_style = "none";
-      inactive_tab_foreground = "#717171";
-      inactive_tab_background = "#2E2E2E";
-      inactive_tab_font_style = "normal";
-      tab_bar_background = "#2E2E2E";
-      tab_bar_margin_color = "#2E2E2E";
+      tab_bar_background = "#242424";
+      tab_bar_margin_color = "#242424";
     };
     keybindings = {
       "ctrl+page_up" = "next_tab";
