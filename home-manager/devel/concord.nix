@@ -61,12 +61,21 @@ in
   # since boot (the released tasks stay visible as `proposed`). An agent seen
   # after the boot, or a task updated since, is left alone, so it does not
   # matter that this runs at the first login rather than at boot.
+  # A machine linked to Concord Cloud keeps its claims there, and its CLI has
+  # no `release` (that is a local patch, pkgs/concord-mcp): nothing to do.
   systemd.user.services.concord-boot-cleanup = {
     Unit.Description = "Release Concord claims left behind by agents killed in the last reboot";
     Service = {
       Type = "oneshot";
       WorkingDirectory = "%h";
-      ExecStart = "${concord} release --stale-since-boot";
+      ExecStart = pkgs.writeShellScript "concord-boot-cleanup" ''
+        if ${concord} cloud status --json | ${lib.getExe pkgs.jq} -e '.linked == true' >/dev/null
+        then
+          echo "linked to Concord Cloud: claims live there, nothing to release locally"
+          exit 0
+        fi
+        exec ${concord} release --stale-since-boot
+      '';
     };
     Install.WantedBy = [ "default.target" ];
   };
