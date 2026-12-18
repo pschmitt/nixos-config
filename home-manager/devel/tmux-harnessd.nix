@@ -17,16 +17,12 @@
 }:
 let
   agents = import ../cli/agents.nix;
-  # Hosts running tmux-harnessd, reachable by these ssh names; aliases are the
-  # other names their kitty tabs ssh to (for `enter = "kitty"` below).
+  # Hosts running tmux-harnessd, reachable by these ssh names.
   harnessHosts = [
-    { name = "fnuc"; }
-    {
-      name = "rofl-wiit-01";
-      aliases = [ "rw1" ];
-    }
-    { name = "gk4"; }
-    { name = "ge2"; }
+    "fnuc"
+    "rofl-wiit-01"
+    "gk4"
+    "ge2"
   ];
   toml = pkgs.formats.toml { };
   agentConfig =
@@ -50,11 +46,11 @@ in
 
   xdg.configFile."tmux-harness/config.toml".source = toml.generate "tmux-harness-config.toml" {
     agents = map agentConfig agents;
-    # Enter on another host's session focuses the kitty tab that is ssh'd to
-    # it (only when the picker itself runs in kitty; `w` opens a local
-    # window instead).
+    # Enter on another host's session focuses the kitty window attached to
+    # that host's tmux (tagged by the hooks in ../cli/tmux/config/keys.conf;
+    # only when the picker itself runs in kitty; `w` opens a local window).
     pick.enter = "kitty";
-    hosts = harnessHosts;
+    hosts = map (name: { inherit name; }) harnessHosts;
   };
 
   systemd.user.services.tmux-harnessd = {
