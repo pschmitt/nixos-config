@@ -10,20 +10,12 @@ let
     "rofl-wiit-01"
     "lrz"
   ];
-  # The nodes with a public name on rofl-10; the others are mesh-only.
-  publicNodes = [
-    "fnuc"
-    "rofl-13"
-    "rofl-14"
-    "rofl-15"
-    "rofl-16"
-  ];
   # The names rofl-10's public vhosts (hosts/rofl-10/browserless-public.nix)
   # answer to: a browser sends them as Origin while the vhost rewrites Host.
   publicNames = [
     "browser.${config.domains.main}"
   ]
-  ++ map (h: "browser.${h}.${config.domains.main}") publicNodes
+  ++ map (h: "browser.${h}.${config.domains.main}") meshNodes
   ++ map (m: "browser.rofl-10.${m}") config.domains.mesh;
   # The SOCKS5 proxy every node offers the mesh (see socksProxy below).
   socksPort = 1080;

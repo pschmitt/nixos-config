@@ -77,18 +77,9 @@ let
             "rofl-16"
             "rofl-wiit-01"
           ];
-          # Only these have a public name; the others are mesh-only.
-          publicNodes = [
-            "fnuc"
-            "rofl-10"
-            "rofl-13"
-            "rofl-14"
-            "rofl-15"
-            "rofl-16"
-          ];
         in
         map (domain: "https://${domain}/auth/oidc/callback") (
-          map (node: "browser.${node}.${config.domains.main}") publicNodes
+          map (node: "browser.${node}.${config.domains.main}") nodes
           ++ lib.concatMap (mesh: map (node: "browser.${node}.${mesh}") nodes) config.domains.mesh
         );
       secret = "browser-daemon/oidc-client-secret";
