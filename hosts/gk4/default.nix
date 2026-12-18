@@ -5,6 +5,7 @@
     ../../services/adbhub-node.nix
     ../../services/luks-ssh-unlock/push-client.nix
     ../../services/nixos-installer-boot-entry.nix
+    ../../services/yow-bridge.nix
 
     ./audio.nix
     ./hardware-configuration.nix

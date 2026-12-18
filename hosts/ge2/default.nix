@@ -5,6 +5,7 @@
     ../../profiles/specializations/workstation
     ../../services/adbhub-node.nix
     ../../services/luks-ssh-unlock/push-client.nix
+    ../../services/yow-bridge.nix
 
     ./audio.nix
     ./boot.nix
@@ -22,7 +23,6 @@
     ./prompt.nix
     ./user-services.nix
     ./wacom.nix
-    ./yow-bridge.nix
     ./zsh.nix
   ];
 
