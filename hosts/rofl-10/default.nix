@@ -6,6 +6,7 @@
     ../../profiles/features/network/ha-sshfs.nix
     ../../profiles/features/network/roflnet.nix
     ../../profiles/specializations/server
+    ../../services/autoupgrade-reboot.nix
     ../../services/luks-ssh-unlock/push-client.nix
 
     ./browserless-public.nix
