@@ -7,7 +7,8 @@
 # ~/.config/tmux-harness/config.toml lists the agents from ../cli/agents.nix:
 # how the daemon tells variants apart (claude-work, claude-auto) and how they
 # look, for the Chat View and `tmux-harness pick`, and the hosts whose agents
-# `tmux-harness pick` also lists (over ssh; the local host is skipped).
+# `tmux-harness pick` also lists (over ssh; the local host is skipped), with
+# kitty focusing for them (tmux-harness docs/pick.md).
 {
   config,
   lib,
@@ -16,12 +17,16 @@
 }:
 let
   agents = import ../cli/agents.nix;
-  # Hosts running tmux-harnessd, reachable by these ssh names.
+  # Hosts running tmux-harnessd, reachable by these ssh names; aliases are the
+  # other names their kitty tabs ssh to (for `enter = "kitty"` below).
   harnessHosts = [
-    "fnuc"
-    "rofl-wiit-01"
-    "gk4"
-    "ge2"
+    { name = "fnuc"; }
+    {
+      name = "rofl-wiit-01";
+      aliases = [ "rw1" ];
+    }
+    { name = "gk4"; }
+    { name = "ge2"; }
   ];
   toml = pkgs.formats.toml { };
   agentConfig =
@@ -45,7 +50,11 @@ in
 
   xdg.configFile."tmux-harness/config.toml".source = toml.generate "tmux-harness-config.toml" {
     agents = map agentConfig agents;
-    hosts = map (name: { inherit name; }) harnessHosts;
+    # Enter on another host's session focuses the kitty tab that is ssh'd to
+    # it (only when the picker itself runs in kitty; `w` opens a local
+    # window instead).
+    pick.enter = "kitty";
+    hosts = harnessHosts;
   };
 
   systemd.user.services.tmux-harnessd = {
