@@ -1,10 +1,15 @@
-# Agent states for the tmux sidebar from Claude Code and Antigravity (agy).
-# Codex gets the same hooks in modules/codex-managed-hooks.nix.
+# Agent states for the tmux sidebar and tmux-harnessd from Claude Code and
+# Antigravity (agy). Codex gets the same hooks in
+# modules/codex-managed-hooks.nix.
 { lib, pkgs, ... }:
 let
   agentbar = {
     type = "command";
     command = "${lib.getExe pkgs.tmux-agentbar} hook";
+  };
+  harness = {
+    type = "command";
+    command = "${lib.getExe' pkgs.tmux-harness "tmux-harness"} hook";
   };
 in
 {
@@ -14,20 +19,38 @@ in
     # agy has no prompt or permission events: PreInvocation starts a turn (it
     # carries lastUserInput), Stop ends it. Tool events take a matcher group.
     antigravity-cli.hooks.tmux-agentbar = {
-      SessionStart = [ agentbar ];
-      PreInvocation = [ agentbar ];
-      PostInvocation = [ agentbar ];
-      Stop = [ agentbar ];
+      SessionStart = [
+        agentbar
+        harness
+      ];
+      PreInvocation = [
+        agentbar
+        harness
+      ];
+      PostInvocation = [
+        agentbar
+        harness
+      ];
+      Stop = [
+        agentbar
+        harness
+      ];
       PreToolUse = [
         {
           matcher = "";
-          hooks = [ agentbar ];
+          hooks = [
+            agentbar
+            harness
+          ];
         }
       ];
       PostToolUse = [
         {
           matcher = "";
-          hooks = [ agentbar ];
+          hooks = [
+            agentbar
+            harness
+          ];
         }
       ];
     };

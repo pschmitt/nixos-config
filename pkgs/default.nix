@@ -110,6 +110,7 @@ in
   slack-react = inputs.slack-react.packages.${pkgs.stdenv.hostPlatform.system}.slack-react;
   tdc = inputs.tdc.packages.${pkgs.stdenv.hostPlatform.system}.tdc;
   tmux-agentbar = inputs.tmux-agentbar.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  tmux-harness = inputs.tmux-harness.packages.${pkgs.stdenv.hostPlatform.system}.default;
   tmux-slay = inputs.tmux-slay.packages.${pkgs.stdenv.hostPlatform.system}.default;
   tsvtool = inputs.tsvtool.packages.${pkgs.stdenv.hostPlatform.system}.default;
   vodafone-station-cli =

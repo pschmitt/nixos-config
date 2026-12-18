@@ -34,10 +34,11 @@ in
   dotfiles = {
     sshClient = {
       disableMultiplexing = true;
+      # The Chat View reaches tmux-harnessd (home-manager/devel/tmux-harnessd.nix)
+      # through a forwarded Unix socket; the app finds tpp-chatd-*.sock.
       hosts."tpp-chatd" = ''
         Host fnuc fnuc.lan f gk4 gk4.lan k ge2 ge2.lan gec g r? r?? rofl*
-          LocalForward /data/data/dev.pschmitt.termux/files/usr/tmp/tpp-chatd-%n.sock 127.0.0.1:7502
-          LocalForward 7502 127.0.0.1:7502
+          LocalForward /data/data/dev.pschmitt.termux/files/usr/tmp/tpp-chatd-%n.sock /run/user/1000/tmux-harness/default.sock
           StreamLocalBindUnlink yes
           ExitOnForwardFailure no
       '';

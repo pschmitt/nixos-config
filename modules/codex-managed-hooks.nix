@@ -13,6 +13,8 @@ let
   aiMemory = pkgs.llm-agents.ai-memory;
   # Agent states for the tmux sidebar (see home-manager/devel/tmux-agentbar.nix)
   agentbarHook = "${lib.getExe pkgs.tmux-agentbar} hook";
+  # Agent states for tmux-harnessd (see home-manager/devel/tmux-harnessd.nix)
+  harnessHook = "${lib.getExe' pkgs.tmux-harness "tmux-harness"} hook";
   aiMemoryDataDir = "${config.mainUser.homeDirectory}/.local/share/ai-memory";
   aiMemoryServerUrl = "https://ai-memory.${config.domains.main}";
   aiMemoryHook =
@@ -27,6 +29,7 @@ let
       aiMemory
       pkgs.concord-mcp
       pkgs.tmux-agentbar
+      pkgs.tmux-harness
     ];
   };
 in
@@ -53,6 +56,11 @@ in
 
     [[hooks.SessionStart.hooks]]
     type = "command"
+    command = "${harnessHook}"
+    statusMessage = "tmux-harness: SessionStart"
+
+    [[hooks.SessionStart.hooks]]
+    type = "command"
     command = "${lib.getExe agentTmuxContextHook}"
     statusMessage = "Naming tmux window"
 
@@ -71,6 +79,11 @@ in
     type = "command"
     command = "${agentbarHook}"
     statusMessage = "tmux-agentbar: UserPromptSubmit"
+
+    [[hooks.UserPromptSubmit.hooks]]
+    type = "command"
+    command = "${harnessHook}"
+    statusMessage = "tmux-harness: UserPromptSubmit"
 
     [[hooks.PreToolUse]]
     matcher = "^Bash$"
@@ -108,6 +121,11 @@ in
     command = "${agentbarHook}"
     statusMessage = "tmux-agentbar: PostToolUse"
 
+    [[hooks.PostToolUse.hooks]]
+    type = "command"
+    command = "${harnessHook}"
+    statusMessage = "tmux-harness: PostToolUse"
+
     [[hooks.PreCompact]]
     [[hooks.PreCompact.hooks]]
     type = "command"
@@ -130,6 +148,11 @@ in
     command = "${agentbarHook}"
     statusMessage = "tmux-agentbar: Stop"
 
+    [[hooks.Stop.hooks]]
+    type = "command"
+    command = "${harnessHook}"
+    statusMessage = "tmux-harness: Stop"
+
     [[hooks.SessionEnd]]
     [[hooks.SessionEnd.hooks]]
     type = "command"
@@ -140,5 +163,10 @@ in
     type = "command"
     command = "${agentbarHook}"
     statusMessage = "tmux-agentbar: SessionEnd"
+
+    [[hooks.SessionEnd.hooks]]
+    type = "command"
+    command = "${harnessHook}"
+    statusMessage = "tmux-harness: SessionEnd"
   '';
 }

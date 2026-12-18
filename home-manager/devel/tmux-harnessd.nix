@@ -1,19 +1,18 @@
-# TermuxPP Chat View host daemon: streams Claude Code, Codex, Antigravity, and
-# OpenCode transcripts from local tmux panes over loopback HTTP/WS (tunneled over SSH).
+# tmux-harnessd: the agent daemon of the default tmux server. Serves the
+# TermuxPP Chat View on a Unix socket only
+# ($XDG_RUNTIME_DIR/tmux-harness/default.sock); the phone forwards it over SSH
+# (home-manager/termuxpp). Agent states come from `tmux-harness hook`
+# (./tmux-agentbar.nix, modules/codex-managed-hooks.nix).
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
 }:
-let
-  tppChatd = lib.getExe inputs.termuxpp.packages.${pkgs.stdenv.hostPlatform.system}.tpp-chatd;
-in
 {
-  systemd.user.services.tpp-chatd = {
+  systemd.user.services.tmux-harnessd = {
     Unit = {
-      Description = "TermuxPP Chat View host daemon";
+      Description = "tmux-harness agent daemon";
       After = [ "network.target" ];
     };
     Service = {
@@ -21,7 +20,7 @@ in
         "TMUX_TMPDIR=%t"
         "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin"
       ];
-      ExecStart = "${tppChatd} --listen 127.0.0.1:7502";
+      ExecStart = lib.getExe' pkgs.tmux-harness "tmux-harnessd";
       Restart = "on-failure";
       RestartSec = "5s";
     };

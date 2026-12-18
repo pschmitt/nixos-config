@@ -11,7 +11,7 @@
     ../../services/http
     ../../services/luks-ssh-unlock/push-client.nix
     ../../services/teams-live.nix
-    ../../services/tpp-chatd.nix
+    ../../services/tmux-harnessd.nix
 
     ./hardware.nix
     ./luks-data.nix

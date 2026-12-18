@@ -350,6 +350,14 @@
       };
     };
 
+    tmux-harness = {
+      url = "github:pschmitt/tmux-harness";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-utils.follows = "flake-utils";
+      };
+    };
+
     rworker = {
       url = "github:pschmitt/rworker";
       inputs = {
