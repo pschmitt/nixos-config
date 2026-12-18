@@ -860,10 +860,10 @@ in
           );
 
           sandbox_mode = "danger-full-access";
-          # The Nixpkgs CLI package does not include the complete package layout
-          # required by Codex's automatic daemon installer.
+          # daemon_auto_start stays at its default (on): TUIs attach to the
+          # shared app-server daemon, so tmux-harness can follow their threads
+          # and answer approvals.
           features = {
-            daemon_auto_start = false;
             remote_control = true;
           };
         };
