@@ -8,7 +8,6 @@ let
     "rofl-14"
     "rofl-15"
     "rofl-16"
-    "rofl-wiit-01"
   ];
   publicHost = host: "browser.${host}.${domain}";
   # Any browser-daemon: fnuc, or a rofl one while fnuc is down.
@@ -66,7 +65,6 @@ let
       "rofl-14" = 18083;
       "rofl-15" = 18084;
       "rofl-16" = 18085;
-      "rofl-wiit-01" = 18086;
     }
     .${host};
   hop = host: {
