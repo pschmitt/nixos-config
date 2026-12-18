@@ -192,22 +192,16 @@ in
           "ge2"
           "rofl-wiit-01"
         ];
-        agents = [
-          {
-            id = "claude-work";
-            label = "Claude Work";
-            command = "claude-work";
-            kind = "claude";
-            color = "#af87ff";
-          }
-          {
-            id = "claude-auto";
-            label = "Claude Auto";
-            command = "claude-auto";
-            kind = "claude";
-            color = "#005faf";
-          }
-        ];
+        # The agents a new conversation can start, from ../cli/agents.nix.
+        agents = map (a: {
+          inherit (a)
+            id
+            label
+            command
+            kind
+            ;
+          color = "#${a.color}";
+        }) (builtins.filter (a: a ? command && a ? kind && a ? color) (import ../cli/agents.nix));
       };
     };
     sidebar = {

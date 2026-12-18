@@ -1,7 +1,20 @@
-# Window icons for the status line, by pane_current_command (config/status.conf)
+# Window icons for the status line, by pane_current_command (config/status.conf).
+# The coding agents come first, from ../agents.nix; the programs follow.
+let
+  agents = import ../agents.nix;
+  agentIcons = map (
+    a:
+    {
+      commands = a.processes;
+      inherit (a) icon;
+    }
+    // (if a ? agent then { inherit (a) agent; } else { })
+    // (if a ? color then { inherit (a) color; } else { })
+  ) agents;
+in
 {
   default = "";
-  icons = [
+  icons = agentIcons ++ [
     {
       commands = [
         "vim"
@@ -27,51 +40,6 @@
         "subl"
       ];
       icon = "";
-    }
-    # Nerd Fonts codicons (3.5+): cod-claude, cod-openai, cod-copilot
-    # Colors match the provider badges of the resume picker
-    # (pkgs/resume/src/ui.rs); only the current window shows them. All
-    # Claude variants run as `claude`; the wrapper's pane @agent tells them
-    # apart.
-    {
-      commands = [ "claude" ];
-      agent = "claude-work";
-      icon = "";
-      color = "af87ff";
-    }
-    {
-      commands = [ "claude" ];
-      agent = "claude-auto";
-      icon = "";
-      color = "005faf";
-    }
-    {
-      commands = [ "claude" ];
-      icon = "";
-      color = "f5a582";
-    }
-    {
-      commands = [ "codex" ];
-      icon = "";
-      color = "48cdb9";
-    }
-    {
-      commands = [ "copilot" ];
-      icon = "";
-    }
-    {
-      commands = [ "agy" ];
-      icon = "󰊭";
-      color = "8bb5ff";
-    }
-    {
-      commands = [
-        "opencode"
-        "mimo"
-        "aider"
-        "gemini"
-      ];
-      icon = "󰚩";
     }
     {
       commands = [
