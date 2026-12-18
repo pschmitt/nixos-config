@@ -12,6 +12,7 @@ in
 
   imports = [
     ./ai-memory.nix
+    ./atuin-threads.nix
     ../../modules/home-manager/antigravity-hooks.nix
     ./ai.nix
     ./ai-launcher.nix
