@@ -177,6 +177,13 @@ in
       # The session and tmux window pickers open in the middle of the
       # terminal, above the keyboard while it is shown.
       picker-position = "terminal";
+      # Open the Chat View when the app starts, and connect to the agent
+      # hosts right away (one ssh session each) so it has something to show.
+      startup-view = "chat";
+      auto-ssh = [
+        "fnuc"
+        "rofl-wiit-01"
+      ];
       chat = {
         colors.accent = "#6E48AA";
         hosts = [
