@@ -12,6 +12,8 @@ let
   algs = [
     "ed25519"
     "rsa"
+    # Hybrid post-quantum key (OpenSSH >= 10.6): ~/.ssh/hm/id_mldsa44_ed25519
+    "mldsa44-ed25519"
   ];
   kinds = [
     "privkey"
@@ -37,7 +39,7 @@ let
     builtins.concatMap (
       alg:
       let
-        base = ".ssh/hm/id_${alg}";
+        base = ".ssh/hm/id_${lib.replaceStrings [ "-" ] [ "_" ] alg}";
       in
       [
         {

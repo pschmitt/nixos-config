@@ -54,6 +54,8 @@ let
       types = builtins.filter (t: builtins.hasAttr t keys) [
         "ed25519"
         "rsa"
+        # Hybrid post-quantum host key (OpenSSH >= 10.6)
+        "mldsa44-ed25519"
       ];
       mk = typ: {
         name = "${host}-${typ}";

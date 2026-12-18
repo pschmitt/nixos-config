@@ -266,10 +266,12 @@ let
       }
       (pubkeySecret target "host_keys" "ed25519")
       (pubkeySecret target "host_keys" "rsa")
+      (pubkeySecret target "host_keys" "mldsa44-ed25519")
     ]
     ++ lib.optionals target.hasInitrdCheck [
       (pubkeySecret target "initrd_host_keys" "ed25519")
       (pubkeySecret target "initrd_host_keys" "rsa")
+      (pubkeySecret target "initrd_host_keys" "mldsa44-ed25519")
     ]
     # The PiKVM password, for the dashboard, which runs as the main user.
     ++ lib.optional (!sharedConsoles && target ? pikvmPort) {
@@ -294,6 +296,7 @@ let
       [
         "ed25519"
         "rsa"
+        "mldsa44-ed25519"
       ]
     + "\n";
 

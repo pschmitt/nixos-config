@@ -17,6 +17,7 @@
     ./nginx-vhost.nix
     ./nix-host-overrides.nix
     ./nixos-config-symlink.nix
+    ./openssh-pq-host-key.nix
     ./options
     ./sops.nix
     ./sshfs.nix
