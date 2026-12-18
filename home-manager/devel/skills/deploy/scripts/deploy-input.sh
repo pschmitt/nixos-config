@@ -18,6 +18,8 @@ Options:
   --unit UNIT          After the switch, check that UNIT is active and that
   --grep TEXT          TEXT occurs in the files of the package UNIT runs (the
                        store path in its ExecStart). Both or neither.
+  --user               UNIT is a user service (systemctl --user) of the user
+                       the script runs as, or logs in as over SSH
   --repo DIR           nixos-config checkout (default: \$NIXOS_CONFIG or
                        ~/devel/private/pschmitt/nixos-config.git)
   --timeout SECONDS    Give up waiting for a host after this long (default: 3600)
@@ -165,12 +167,12 @@ upgrade() {
 # A wrapProgram wrapper can keep the program in a referenced package of the same
 # name (NAME-unwrapped-VERSION), so those references are searched too.
 verify() {
-  local host="$1" unit="$2" text="$3" check
+  local host="$1" unit="$2" text="$3" sc="$4" check
 
   # shellcheck disable=SC2016  # expanded on the host
-  check='p=$(systemctl show -P ExecStart '"$unit"' | grep -o "/nix/store/[^ ;]*" | head -1)
+  check='p=$('"$sc"' show -P ExecStart '"$unit"' | grep -o "/nix/store/[^ ;]*" | head -1)
     [ -n "$p" ] || exit 4
-    systemctl is-active --quiet '"$unit"' || exit 5
+    '"$sc"' is-active --quiet '"$unit"' || exit 5
     root=${p#/nix/store/}
     pkg=/nix/store/${root%%/*}
     text='"$(printf '%q' "$text")"'
@@ -207,7 +209,7 @@ verify() {
 }
 
 main() {
-  local message="" unit="" text="" timeout=3600 deploy=1 repo
+  local message="" unit="" text="" timeout=3600 deploy=1 sc=systemctl repo
   repo="${NIXOS_CONFIG:-$HOME/devel/private/pschmitt/nixos-config.git}"
 
   while [[ -n "${1:-}" ]]
@@ -228,6 +230,10 @@ main() {
       --grep)
         text="${2:?}"
         shift 2
+        ;;
+      --user)
+        sc="systemctl --user"
+        shift
         ;;
       --repo)
         repo="${2:?}"
@@ -281,7 +287,7 @@ main() {
     }
     if [[ -n "$unit" ]]
     then
-      verify "$host" "$unit" "$text" || rc=1
+      verify "$host" "$unit" "$text" "$sc" || rc=1
     fi
   done
   return "$rc"

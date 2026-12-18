@@ -125,8 +125,8 @@ It refuses to touch a `flake.lock` someone else has modified, bumps only that in
 (signed) and pushes, restarts the upgrade on each host (locally for the host you are on), waits
 for the oneshot to leave `activating`, checks `Finished NixOS Upgrade` and the new
 `/run/current-system`, and with `--unit`/`--grep` greps the unit's package for the new string
-(through `ExecStart`, so wrappers and service users do not fool it). It mentions a pending
-reboot instead of rebooting. Hosts run one after another, which respects the build-node rule
+(through `ExecStart`, so wrappers and service users do not fool it; `--user` for a user service
+such as maoline on fnuc). It mentions a pending reboot instead of rebooting. Hosts run one after another, which respects the build-node rule
 below; deploy unrelated client hosts in parallel with separate runs. Exit 3 means a host is still
 upgrading after `--timeout`: see the next section. It does not stop a stalled upgrade for you.
 
