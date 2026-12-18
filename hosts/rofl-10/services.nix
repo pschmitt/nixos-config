@@ -26,7 +26,6 @@ in
     ../../services/http/home-assistant.nix
     ../../services/http/adbhub.nix
     ../../services/http/maoline.nix
-    ../../services/http/paseo.nix
     ../../services/http/print-scan.nix
     ../../services/hermes.nix
     ../../services/http/static.nix

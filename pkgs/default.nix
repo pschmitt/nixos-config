@@ -147,7 +147,6 @@ in
   native-client = pkgs.callPackage ./native-client { };
   opsgenie-cli = pkgs.callPackage ./opsgenie-cli { };
   orbiscreen = pkgs.callPackage ./orbiscreen { };
-  paseo-mux = pkgs.callPackage ./paseo-mux { };
   playconsole-cli = pkgs.callPackage ./playconsole-cli { };
   # The client for ad-hoc build workers (github:pschmitt/rworker), built
   # with this nixpkgs; `.override` takes extraRuntimeInputs and
