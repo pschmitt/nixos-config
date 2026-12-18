@@ -201,6 +201,25 @@ let
     meta.mainProgram = "agy";
   };
 
+  # opencode reads the clipboard natively (opentui, Zig) and `dlopen`s
+  # `libwayland-client.so.0`. NixOS has no ld.so.cache and the library is not in
+  # the closure of the binary, so the load fails, the X11 fallback finds no
+  # `DISPLAY`, and ctrl-v ends with "clipboard read is not supported on this
+  # system". Provide the library and default `WAYLAND_DISPLAY` to the headless
+  # `ssh-clipboard` compositor so image pasting works over SSH.
+  opencodeWrapped = pkgs.symlinkJoin {
+    name = "opencode-wrapped";
+    inherit (pkgs.llm-agents.opencode) version;
+    paths = [ pkgs.llm-agents.opencode ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/opencode \
+        --suffix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ pkgs.wayland ]} \
+        --set-default WAYLAND_DISPLAY wayland-ssh-clipboard
+    '';
+    meta.mainProgram = "opencode";
+  };
+
   # Sends Signal messages through the signal-cli daemon of the Hermes gateway
   # (services/hermes.nix), which is reachable over the mesh only.
   signalMcp = pkgs.writers.writePython3Bin "signal-mcp" {
@@ -897,7 +916,7 @@ in
 
       opencode = {
         enable = true;
-        package = pkgs.llm-agents.opencode;
+        package = opencodeWrapped;
         skills = allSkills;
         context = builtins.readFile ./CONTEXT.md;
         web.enable = false;
