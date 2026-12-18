@@ -47,7 +47,9 @@ in
 {
   sops.secrets."browser-daemon/oidc-client-secret" = { };
   sops.secrets."browser-daemon/cluster-secret" = {
-    owner = "browser-daemon";
+    # The main user (agents, the CLI and the MCP) authenticates to the mesh
+    # with it; the daemon reads it through the group.
+    owner = lib.mkDefault config.mainUser.username;
     group = "browser-daemon";
     mode = "0440";
     # Read once at startup: a rotated secret needs the daemon restarted (its
