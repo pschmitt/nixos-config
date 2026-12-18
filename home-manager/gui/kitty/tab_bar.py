@@ -4,6 +4,7 @@ import colorsys
 import json
 import os
 import re
+import subprocess
 import zlib
 
 from kitty.boss import get_boss
@@ -126,6 +127,35 @@ def resolve_color(value):
     return (g << 16) | (g << 8) | g
 
 
+_ALIASES = {}
+
+
+def canonical_host(host):
+    """Resolve an ssh alias (``ssh k``) to its real hostname when that is a
+    host we know a prompt color for; cached, one ``ssh -G`` per alias."""
+    if host.split(".")[0].lower() in prompt_colors():
+        return host
+    if host not in _ALIASES:
+        real = None
+        try:
+            out = subprocess.run(
+                ["ssh", "-G", host],
+                capture_output=True,
+                text=True,
+                timeout=2,
+                stdin=subprocess.DEVNULL,
+            ).stdout
+            for line in out.splitlines():
+                if line.startswith("hostname "):
+                    real = line.split(None, 1)[1].strip()
+                    break
+        except (OSError, subprocess.SubprocessError):
+            pass
+        known = real and real.split(".")[0].lower() in prompt_colors()
+        _ALIASES[host] = real if known else host
+    return _ALIASES[host]
+
+
 def host_color(host):
     short = host.split(".")[0].lower()
     known = prompt_colors()
@@ -202,6 +232,8 @@ def draw_tab(
         return draw_new_tab_button(screen, tab, extra_data)
 
     host = title_host(tab.title) or tab_host(tab.tab_id)
+    if host:
+        host = canonical_host(host)
     bg = DEFAULT_ACTIVE if tab.is_active else DEFAULT_INACTIVE
     fg = FG_ACTIVE if tab.is_active else FG_INACTIVE
 
