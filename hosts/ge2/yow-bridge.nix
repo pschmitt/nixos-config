@@ -1,7 +1,11 @@
 { pkgs, ... }:
 {
   # Bluetooth and firmware bridge for the YourOwnWeigh scale server.
-  # The Withings Body+ uses Classic RFCOMM through BlueZ, which the workstation
-  # profile already enables. Run `yow-bridge` as the normal user, never as root.
+  # Run `yow-bridge` as the normal user, never as root.
   environment.systemPackages = [ pkgs.yow-bridge ];
+
+  # The WBS06 has a dual-mode radio, and BlueZ can pick Classic even after a BLE
+  # scan. The bridge selects LE explicitly, which needs the experimental D-Bus
+  # APIs (`Experimental = true` in /etc/bluetooth/main.conf).
+  hardware.bluetooth.settings.General.Experimental = true;
 }
