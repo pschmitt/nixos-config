@@ -1,5 +1,3 @@
-{
-  # The first session of an app start attaches to tmux on fnuc; later sessions
-  # are plain shells. p11 only: zf10 starts with a plain shell.
-  nixpp.settings.sessions.startup-command = "ssh::tmux f";
-}
+# p11's own Home Manager settings for TermuxPP. Its startup sessions come from
+# the shared bookmarks (home-manager/termuxpp).
+{ }

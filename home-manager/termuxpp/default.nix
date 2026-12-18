@@ -177,14 +177,27 @@ in
       # The session and tmux window pickers open in the middle of the
       # terminal, above the keyboard while it is shown.
       picker-position = "terminal";
-      # Open the Chat View when the app starts, and connect to the agent
-      # hosts right away (one ssh session each) so it has something to show.
+      # Open the Chat View when the app starts, and attach to tmux on the
+      # agent hosts right away (one session each) so it has something to
+      # show. The palette opens the other bookmarks.
       startup-view = "chat";
-      auto-ssh = [
-        "fnuc"
-        "rofl-wiit-01"
+      bookmarks = [
+        {
+          host = "fnuc";
+          command = "ssh::tmux fnuc";
+          autostart = true;
+        }
+        {
+          host = "rofl-wiit-01";
+          command = "ssh::tmux rofl-wiit-01";
+          autostart = true;
+        }
+        "gk4"
+        "ge2"
       ];
       chat = {
+        # Connecting a host from the Chat View attaches to its tmux too.
+        connect-command = "ssh::tmux {host}";
         colors.accent = "#6E48AA";
         hosts = [
           "fnuc"
