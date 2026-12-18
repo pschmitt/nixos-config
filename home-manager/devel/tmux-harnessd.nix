@@ -32,6 +32,9 @@ let
     // lib.optionalAttrs (a ? color) { color = "#${a.color}"; };
 in
 {
+  # tmux-harness: `hook` for the agents, `pick` for PREFIX-b (../cli/tmux).
+  home.packages = [ pkgs.tmux-harness ];
+
   xdg.configFile."tmux-harness/config.toml".source = toml.generate "tmux-harness-config.toml" {
     agents = map agentConfig agents;
   };
