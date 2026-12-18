@@ -5,6 +5,7 @@ let
     "ge2"
     "gk4"
     "lrz"
+    "rofl-wiit-01"
   ];
   allPeers = map (name: {
     inherit name;

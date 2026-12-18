@@ -4,6 +4,7 @@
     ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/features/network/roflnet.nix
     ../../profiles/features/work/vpn/openvpn.nix
+    ../../profiles/specializations/homelab-server/ssh-clipboard.nix
     ../../profiles/specializations/server
     ../../services/autoupgrade-reboot.nix
     ../../services/headless-browsers/browser-daemon.nix
