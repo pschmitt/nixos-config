@@ -22,6 +22,7 @@
     ./prompt.nix
     ./user-services.nix
     ./wacom.nix
+    ./yow-bridge.nix
     ./zsh.nix
   ];
 

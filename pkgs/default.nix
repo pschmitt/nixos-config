@@ -177,6 +177,8 @@ in
     ;
   withoutbg = pkgs.python3Packages.callPackage ./withoutbg { };
   yank-osc52 = pkgs.callPackage ./yank-osc52 { };
+  # Upstream pins bleak<3 and websockets<17, which the unstable set has moved past.
+  yow-bridge = stablePkgs.callPackage ./yow-bridge { };
 
   # oci pkgs
   inherit oci-consistent-device-naming;
