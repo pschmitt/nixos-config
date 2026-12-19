@@ -11,6 +11,13 @@ let
   nbInterface = config.services.netbird.clients.netbird-io.interface;
   vpnInterface = "ovpn-wiit";
 
+  # NetBird installs the routes it receives in a table of its own (0x1bd0)
+  # and looks the main table up first (suppress_prefixlength 0), so the WIIT
+  # VPN's pushed 10.0.0.0/8 shadows the home LAN. Send it to NetBird first.
+  netbirdTable = "7120";
+  homeLan = "10.5.0.0/22";
+  homeLanRule = "to ${homeLan} lookup ${netbirdTable} priority 100";
+
   masquerade = pkgs.writeText "wiit-masquerade.nft" ''
     table ip wiit-masquerade
     delete table ip wiit-masquerade
@@ -43,6 +50,20 @@ in
       RemainAfterExit = true;
       ExecStart = "${lib.getExe pkgs.nftables} -f ${masquerade}";
       ExecStop = "${lib.getExe pkgs.nftables} delete table ip wiit-masquerade";
+    };
+  };
+
+  systemd.services.netbird-home-lan-rule = {
+    description = "Route the home LAN through NetBird, not the WIIT VPN";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      # Replace instead of add so a restart does not stack duplicate rules
+      ExecStartPre = "-${pkgs.iproute2}/bin/ip rule del ${homeLanRule}";
+      ExecStart = "${pkgs.iproute2}/bin/ip rule add ${homeLanRule}";
+      ExecStop = "${pkgs.iproute2}/bin/ip rule del ${homeLanRule}";
     };
   };
 }
