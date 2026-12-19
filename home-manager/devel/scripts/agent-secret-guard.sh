@@ -26,8 +26,9 @@ re_env='(^|[;&|(])[[:space:]]*(env|printenv|export|declare[[:space:]]+-x|set)[[:
 re_rbw='rbw[[:space:]].*(--json|--raw)'
 re_jqpipe='\|[[:space:]]*(jq|python3?)[[:space:]]'
 re_redirect='>[[:space:]]*[^[:space:]&]'
-re_gitdiff="${start}git[[:space:]]+(-C[[:space:]]+[^[:space:]]+[[:space:]]+)?(diff|show|log[[:space:]]+-p|stash[[:space:]]+show)"
-re_sopspath='(sops|secrets|nixos-config-private|host_vars)'
+re_gitdiff="${start}git[[:space:]]+(-C[[:space:]]+[^[:space:]]+[[:space:]]+)?(diff|show|log[[:space:]]+([^|;&]*[[:space:]])?(-p|--patch|-u)([[:space:]]|\$)|stash[[:space:]]+show)"
+# Repos whose .gitattributes route *.sops.yaml through the decrypting textconv driver.
+re_sopspath='(sops|secrets|nixos-config-private|ansible-stuff|host_vars)'
 re_osl='openstack[[:space:]].*(list|show)[[:space:]].*--long'
 re_haapps="${start}ha[[:space:]]+(apps|addons)[[:space:]]+info"
 re_hacheck="${start}ha[[:space:]]+core[[:space:]]+check"
@@ -85,7 +86,7 @@ fi
 # Diffs of SOPS files go through the textconv driver and print plaintext.
 if [[ "$command" =~ $re_gitdiff ]] &&
   [[ "$command" != *--no-textconv* && "$command" != *--stat* && "$command" != *--name-only* && "$command" != *--name-status* && "$command" != *--numstat* && "$command" != *--shortstat* && "$command" != *--check* ]] &&
-  [[ "$command" =~ $re_sopspath || "$PWD" == *nixos-config-private* ]]
+  [[ "$command" =~ $re_sopspath || "$PWD" == *nixos-config-private* || "$PWD" == *ansible-stuff* ]]
 then
   deny "git diff/show on SOPS-backed paths decrypts via textconv. Add --no-textconv (or --stat/--name-only)."
 fi
