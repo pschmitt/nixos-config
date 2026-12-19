@@ -56,15 +56,21 @@ in
   ];
 
   system.nixosConfigSymlink.enable = true;
+
   programs.hrworks.enable = true;
 
-  # fnuc runs the Scan-button listener and holds the scanner's one connection:
-  # scan-pdf and scan-mail run there (a PDF comes back), scan-copy prints it here.
-  services.scansnap.remoteHost = lib.mkDefault "fnuc";
+  services = {
+    # Laptops run no Monit: healthchecks.io notices a backup that stopped.
+    restic.healthchecks.enable = true;
 
-  # fnuc switches the printer on for every job: print through its queue (over
-  # NetBird, so it also works away from home; jobs wait until fnuc is reached).
-  services.printing.homePrinter.server = lib.mkDefault "fnuc.${config.domains.netbird}";
+    # fnuc runs the Scan-button listener and holds the scanner's one connection:
+    # scan-pdf and scan-mail run there (a PDF comes back), scan-copy prints it here.
+    scansnap.remoteHost = lib.mkDefault "fnuc";
+
+    # fnuc switches the printer on for every job: print through its queue (over
+    # NetBird, so it also works away from home; jobs wait until fnuc is reached).
+    printing.homePrinter.server = lib.mkDefault "fnuc.${config.domains.netbird}";
+  };
 
   # Install the nixos-upgrade service on laptops, but don't schedule it —
   # unlike servers, laptops upgrade on demand (systemctl start

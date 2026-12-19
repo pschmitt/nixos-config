@@ -4,7 +4,22 @@
   pkgs,
   ...
 }:
+let
+  # healthchecks.io pings, only where Monit does not watch the backups (the
+  # laptops; servers have the "restic backup status" check).
+  ping =
+    suffix: message:
+    lib.optionalString config.services.restic.healthchecks.enable ''
+      ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST \
+        -H "Content-Type: text/plain" \
+        --data "${message} (nix restic-main)" \
+        "$HEALTHCHECK_URL${suffix}" || true
+    '';
+in
 {
+  options.services.restic.healthchecks.enable =
+    lib.mkEnableOption "healthchecks.io pings of the main backup (HEALTHCHECK_URL in restic/env)";
+
   config = lib.mkIf (!config.hardware.cattle) {
     sops.secrets = {
       "restic/env" = config.sops.mkHostSecret {
@@ -40,22 +55,14 @@
       initialize = true;
       createWrapper = true;
       exclude = [ "/var/lib/containers" ];
-      backupPrepareCommand = ''
-        ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST \
-          -H "Content-Type: text/plain" \
-          --data "Starting backup (nix restic-main)" \
-          "$HEALTHCHECK_URL/start"
-      '';
+      backupPrepareCommand = ping "/start" "Starting backup";
       backupCleanupCommand = ''
         # Check if the repo is locked
         # https://forum.restic.net/t/detecting-stale-locks/1889/8
         if ! ${pkgs.restic}/bin/restic list keys
         then
           echo "List keys failed, repo is probably locked." >&2
-          ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST \
-            -H "Content-Type: text/plain" \
-            --data "Backup failed: repo locked? (nix restic-main)" \
-            "$HEALTHCHECK_URL/fail"
+          ${ping "/fail" "Backup failed: repo locked?"}
           exit 1
         fi
 
@@ -66,10 +73,8 @@
             .[] | select(.time | startswith($today))
           ' >/dev/null
         then
-          ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST \
-            -H "Content-Type: text/plain" \
-            --data "Backup failed: no backup on $TODAY (nix restic-main)" \
-            "$HEALTHCHECK_URL/fail"
+          echo "No backup on $TODAY." >&2
+          ${ping "/fail" "Backup failed: no backup on $TODAY"}
           exit 1
         fi
 
@@ -77,10 +82,7 @@
         ${pkgs.coreutils}/bin/mkdir -p /var/lib/restic
         ${pkgs.coreutils}/bin/date +%s > /var/lib/restic/last-backup
 
-        ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST \
-          -H "Content-Type: text/plain" \
-          --data "Backup successful (nix restic-main)" \
-          "$HEALTHCHECK_URL"
+        ${ping "" "Backup successful"}
       '';
     };
   };

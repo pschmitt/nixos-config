@@ -7,6 +7,8 @@
 
 let
   cfg = config.services.restic-remote;
+  # One file per instance, written by each successful backup.
+  stampDir = "/var/lib/restic-remote/last-success";
 
   instanceOptions = _: {
     options = {
@@ -34,7 +36,7 @@ let
 
       environmentFile = lib.mkOption {
         type = lib.types.path;
-        description = "File containing secrets (env vars). Should include RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS credentials, and optionally HEALTHCHECK_URL.";
+        description = "File containing secrets (env vars). Should include RESTIC_REPOSITORY, RESTIC_PASSWORD and AWS credentials.";
       };
 
       repositoryFile = lib.mkOption {
@@ -67,6 +69,12 @@ let
         default = [ ];
         description = "Extra options to pass to restic";
       };
+
+      maxAge = lib.mkOption {
+        type = lib.types.str;
+        default = "48 hours";
+        description = "Monit alerts when the last successful backup is older than this (a Monit time, e.g. \"48 hours\").";
+      };
     };
   };
 in
@@ -92,130 +100,120 @@ in
       }) cfg.instances
     );
 
-    services.sshfs.mounts = lib.mapAttrs (name: instance: {
-      mountPoint = "/var/lib/restic-remote/mounts/${name}";
-      inherit (instance)
-        host
-        user
-        ;
-      deviceTimeout = "30s";
-      mountTimeout = "30s";
-      extraOptions = [
-        "IdentityFile=${instance.identityFile}"
-        "UserKnownHostsFile=/dev/null"
-        "ServerAliveInterval=10"
-        "BatchMode=yes"
-        "PasswordAuthentication=no"
-        # "StrictHostKeyChecking=no"
-      ];
-    }) cfg.instances;
-
     environment.systemPackages = [ pkgs.restic ];
 
-    services.restic.backups = lib.mapAttrs' (
-      name: instance:
-      let
-        mountDir = "/var/lib/restic-remote/mounts/${name}";
-        # Back up the mount directory itself (which contains the entire remote filesystem)
-        backupPaths = [ mountDir ];
-        # Translate remote excludes to mount-relative paths
-        excludePaths = map (p: "${mountDir}${p}") instance.exclude;
+    services = {
+      sshfs.mounts = lib.mapAttrs (name: instance: {
+        mountPoint = "/var/lib/restic-remote/mounts/${name}";
+        inherit (instance)
+          host
+          user
+          ;
+        deviceTimeout = "30s";
+        mountTimeout = "30s";
+        extraOptions = [
+          "IdentityFile=${instance.identityFile}"
+          "UserKnownHostsFile=/dev/null"
+          "ServerAliveInterval=10"
+          "BatchMode=yes"
+          "PasswordAuthentication=no"
+          # "StrictHostKeyChecking=no"
+        ];
+      }) cfg.instances;
 
-        healthcheckScript = suffix: ''
-          if [ -n "''${HEALTHCHECK_URL:-}" ]; then
-            ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST \
-              -H "Content-Type: text/plain" \
-              --data "restic-remote ${name}: backup ${suffix}" \
-              "$HEALTHCHECK_URL${suffix}" || true
-          fi
-        '';
-      in
-      lib.nameValuePair name (
-        {
-          inherit (instance)
-            pruneOpts
-            extraOptions
-            environmentFile
-            ;
-          paths = backupPaths;
-          exclude = excludePaths;
+      restic.backups = lib.mapAttrs' (
+        name: instance:
+        let
+          mountDir = "/var/lib/restic-remote/mounts/${name}";
+          # Back up the mount directory itself (which contains the entire remote filesystem)
+          backupPaths = [ mountDir ];
+          # Translate remote excludes to mount-relative paths
+          excludePaths = map (p: "${mountDir}${p}") instance.exclude;
 
-          extraBackupArgs = [
-            "--host"
-            instance.host
-          ];
+        in
+        lib.nameValuePair name (
+          {
+            inherit (instance)
+              pruneOpts
+              extraOptions
+              environmentFile
+              ;
+            paths = backupPaths;
+            exclude = excludePaths;
 
-          timerConfig = {
-            OnCalendar = instance.timer;
-            RandomizedDelaySec = "600";
-            Persistent = true;
-          };
+            extraBackupArgs = [
+              "--host"
+              instance.host
+            ];
 
-          backupPrepareCommand = ''
-            # Ensure mount directory exists
-            mkdir -p ${mountDir}
-
-            # Wait for mount to be ready (automount should handle this)
-            for i in {1..30}; do
-              if ${pkgs.util-linux}/bin/mountpoint -q ${mountDir}
-              then
-                echo "Mount ${mountDir} is ready"
-                break
-              fi
-              echo "Waiting for mount ${mountDir}... ($i/30)"
-              # Trigger automount by accessing the directory
-              ls ${mountDir} > /dev/null 2>&1 || true
-              sleep 2
-            done
-
-            if ! ${pkgs.util-linux}/bin/mountpoint -q ${mountDir}
-            then
-              echo "ERROR: Mount ${mountDir} is not available after 60 seconds"
-              ${healthcheckScript "/fail"}
-              exit 1
-            fi
-
-            ${healthcheckScript "/start"}
-          '';
-
-          backupCleanupCommand = healthcheckScript "";
-        }
-        // lib.optionalAttrs (instance.repositoryFile != null) {
-          inherit (instance) repositoryFile;
-        }
-      )
-    ) cfg.instances;
-
-    # Override the systemd service to add failure handling and create failure notification services
-    systemd.services = lib.mkMerge [
-      (lib.mapAttrs' (
-        name: _instance:
-        lib.nameValuePair "restic-backups-${name}" {
-          serviceConfig = {
-            TimeoutStartSec = "4h";
-          };
-          onFailure = [ "restic-backups-${name}-failure.service" ];
-        }
-      ) cfg.instances)
-      (lib.mkMerge (
-        lib.mapAttrsToList (name: instance: {
-          "restic-backups-${name}-failure" = {
-            description = "Healthcheck notification for failed ${name} backup";
-            serviceConfig = {
-              Type = "oneshot";
-              EnvironmentFile = instance.environmentFile;
+            timerConfig = {
+              OnCalendar = instance.timer;
+              RandomizedDelaySec = "600";
+              Persistent = true;
             };
-            script = ''
-              if [ -n "''${HEALTHCHECK_URL:-}" ]; then
-                ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST \
-                  -H "Content-Type: text/plain" \
-                  --data "restic-remote ${name}: backup failed" \
-                  "$HEALTHCHECK_URL/fail" || true
+
+            backupPrepareCommand = ''
+              # Ensure mount directory exists
+              mkdir -p ${mountDir}
+
+              # Wait for mount to be ready (automount should handle this)
+              for i in {1..30}; do
+                if ${pkgs.util-linux}/bin/mountpoint -q ${mountDir}
+                then
+                  echo "Mount ${mountDir} is ready"
+                  break
+                fi
+                echo "Waiting for mount ${mountDir}... ($i/30)"
+                # Trigger automount by accessing the directory
+                ls ${mountDir} > /dev/null 2>&1 || true
+                sleep 2
+              done
+
+              if ! ${pkgs.util-linux}/bin/mountpoint -q ${mountDir}
+              then
+                echo "ERROR: Mount ${mountDir} is not available after 60 seconds"
+                exit 1
               fi
             '';
-          };
-        }) cfg.instances
-      ))
-    ];
+
+            # Runs after failed runs too: only a success renews the stamp that
+            # the Monit check below watches.
+            backupCleanupCommand = ''
+              if [ "''${SERVICE_RESULT:-}" = success ]; then
+                ${pkgs.coreutils}/bin/date +%s > ${stampDir}/${name}
+              fi
+            '';
+          }
+          // lib.optionalAttrs (instance.repositoryFile != null) {
+            inherit (instance) repositoryFile;
+          }
+        )
+      ) cfg.instances;
+
+      # A failed run shows in the "systemd services" check; this one notices
+      # a backup that stopped succeeding or running at all.
+      monit.checks = lib.mapAttrs' (
+        name: instance:
+        lib.nameValuePair "restic-remote ${name}" {
+          type = "file";
+          path = "${stampDir}/${name}";
+          group = "backup";
+          conditions = ''
+            if does not exist then alert
+            if timestamp > ${instance.maxAge} then alert
+          '';
+        }
+      ) cfg.instances;
+    };
+
+    systemd.services = lib.mapAttrs' (
+      name: _instance:
+      lib.nameValuePair "restic-backups-${name}" {
+        serviceConfig.TimeoutStartSec = "4h";
+      }
+    ) cfg.instances;
+
+    systemd.tmpfiles.rules = [ "d ${stampDir} 0755 root root -" ];
+
   };
 }

@@ -21,8 +21,6 @@ in
     "rbw/personal/client-secret" = config.sops.mkHostSecret { };
     "rbw/vaultwarden/password" = config.sops.mkHostSecret { };
     "rbw/backup/passphrase" = config.sops.mkHostSecret { };
-    "rbw/backup/healthcheck-url" = config.sops.mkHostSecret { };
-    "rbw/mirror/healthcheck-url" = config.sops.mkHostSecret { };
   };
 
   services.rbw = {
@@ -53,7 +51,6 @@ in
       path = "/srv/bw-backup/data";
       retentionDays = 30;
       passphraseFile = secret "backup/passphrase";
-      healthcheckUrlFile = secret "backup/healthcheck-url";
       # The backup and the mirror both log into "personal": keep their
       # windows ([0,5m] and [10,15m] past the hour) apart, since bitwarden.com
       # rejects a TOTP code that was already used.
@@ -84,7 +81,6 @@ in
         ];
       };
       prune = true;
-      healthcheckUrlFile = secret "mirror/healthcheck-url";
       schedule = "0/6:10:00";
       randomizedDelaySec = "5m";
     };
