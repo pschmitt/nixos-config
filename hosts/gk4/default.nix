@@ -20,6 +20,9 @@
 
   dotfiles.desktop.browser.node.enable = true;
 
+  # The work VPN is always on at rofl-wiit-01: not needed here.
+  services.wiit-vpn.enable = false;
+
   home-manager.users.${config.mainUser.username} = {
     imports = [ ../../modules/home-manager/orbiscreen.nix ];
     programs.orbiscreen.enable = true;
