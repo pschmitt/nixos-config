@@ -973,12 +973,21 @@ in
       # OpenCode v2 plugin: the TUI part runs in the terminal that owns the
       # tmux pane (a server plugin runs in the shared service and cannot tell
       # which pane it serves).
-      "opencode/plugins/tmux-context/index.ts".source = ./scripts/opencode-tmux-context/index.ts;
-      "opencode/plugins/tmux-context/tui.ts".source =
-        pkgs.replaceVars ./scripts/opencode-tmux-context/tui.ts
-          {
+      #
+      # The plugin directory is linked as a whole, with real files inside:
+      # opencode skips a plugin entry file that is itself a symlink, but
+      # follows a symlinked plugin directory.
+      "opencode/plugins/tmux-context".source =
+        let
+          tui = pkgs.replaceVars ./scripts/opencode-tmux-context/tui.ts {
             hook = lib.getExe agentTmuxContextHook;
           };
+        in
+        pkgs.runCommandLocal "opencode-tmux-context-plugin" { } ''
+          mkdir -p $out
+          cp ${./scripts/opencode-tmux-context/index.ts} $out/index.ts
+          cp ${tui} $out/tui.ts
+        '';
     };
 
     home = {
