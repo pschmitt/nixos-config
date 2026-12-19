@@ -10,7 +10,7 @@
 
   sops.secrets."luks-ssh-unlock/rofl-10-identity" = {
     sopsFile = inputs.nixos-config-private.outPath + "/hosts/rofl-10/secrets.sops.yaml";
-    key = "luks-ssh-unlock-identity";
+    key = "luks-ssh-unlock-identity-pq";
     mode = "0400";
   };
 
