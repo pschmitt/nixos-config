@@ -518,6 +518,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
 <dialog id="viewer" aria-label="Vorschau">
   <div class="vh">
     <b id="v-title"></b>
+    <button type="button" class="btn small ghost" id="v-share" hidden>Teilen</button>
     <a class="btn small ghost" id="v-dl">Herunterladen</a>
     <button type="button" class="x" id="v-x" aria-label="Schließen">✕</button>
   </div>
@@ -756,16 +757,6 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   const KIND = { pdf: "down", mail: "mail", copy: "copy", print: "print" };
   const when = (t) => new Date(t).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const fileName = (e) => (e.name || "Scan " + new Date(e.at).toLocaleString("sv-SE").slice(0, 16).replace(":", "-")) + ".pdf";
-  // Save a file under its name (desktop), share it (phones).
-  async function handOut(file) {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: file.name }); } catch {}
-      return;
-    }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  }
   // A finished scan or print while the page is in the background: a badge on
   // the favicon and a count in the title until the user is back, and
   // optionally a notification.
@@ -824,29 +815,37 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   }
   $("#ask").addEventListener("click", (e) => { if (e.target === $("#ask")) $("#ask").close("no"); });
 
-  // Desktop: show a PDF or photo in a dialog instead of downloading it.
+  // Show PDFs with PDF.js so the preview works in mobile browsers too.
   const wide = matchMedia("(min-width: 1000px)");
-  let viewUrl = null;
+  let viewUrl = null, viewFile = null;
   function view(file) {
     if (viewUrl) URL.revokeObjectURL(viewUrl);
+    viewFile = file;
     viewUrl = URL.createObjectURL(file);
     const img = file.type.startsWith("image/");
     $("#v-imgbox").hidden = !img; $("#v-frame").hidden = img;
-    if (img) $("#v-img").src = viewUrl; else $("#v-frame").src = viewUrl;
+    if (img) $("#v-img").src = viewUrl;
+    else $("#v-frame").src = "/pdfjs/web/viewer.html?file=" + encodeURIComponent(viewUrl);
     $("#v-title").textContent = file.name;
     $("#v-dl").href = viewUrl; $("#v-dl").download = file.name;
+    $("#v-share").hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
     if (!$("#viewer").open) $("#viewer").showModal();
   }
   function unview() {
     if ($("#viewer").open) $("#viewer").close();
     $("#v-frame").src = "about:blank";
+    viewFile = null;
     if (viewUrl) { URL.revokeObjectURL(viewUrl); viewUrl = null; }
   }
   $("#v-x").addEventListener("click", unview);
+  $("#v-share").addEventListener("click", async () => {
+    if (!viewFile) return;
+    try { await navigator.share({ files: [viewFile], title: viewFile.name }); } catch {}
+  });
   $("#viewer").addEventListener("close", unview);
   $("#viewer").addEventListener("click", (e) => { if (e.target === $("#viewer")) unview(); });  // backdrop
-  wide.addEventListener("change", () => { if (!wide.matches) unview(); renderHist(); });
-  const showFile = (file) => (wide.matches ? view(file) : handOut(file));
+  wide.addEventListener("change", renderHist);
+  const showFile = (file) => view(file);
   const entryFile = (e) => e.blob ? new File([e.blob], fileName(e), { type: "application/pdf" })
     : e.files?.[0] ? new File([e.files[0].blob], e.files[0].name, { type: e.files[0].type }) : null;
 
@@ -902,7 +901,7 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     const opens = !!(e.blob || e.files || e.server);
     const th = e.thumb ? `<img src="${e.thumb}" alt="" loading="lazy">` : `<svg class="i k"><use href="#${KIND[e.kind] || "down"}"/></svg>`;
     const cloud = onServer ? `<svg class="i cl" aria-label="auf dem Server"><title>${e.server ? "Auf dem Server" : "Auch auf dem Server"}</title><use href="#cloud"/></svg>` : "";
-    return `<li data-id="${esc(e.id)}"${e.server ? ` data-srv="${esc(e.stored)}"` : ""}${opens ? ` class="opens" tabindex="0" role="button" title="${wide.matches ? "Ansehen" : navigator.canShare ? "Teilen" : "Öffnen"}"` : ""}><span class="th">${th}</span>
+    return `<li data-id="${esc(e.id)}"${e.server ? ` data-srv="${esc(e.stored)}"` : ""}${opens ? ` class="opens" tabindex="0" role="button" title="Ansehen"` : ""}><span class="th">${th}</span>
       <div class="m"><div class="t">${cloud}${esc(shortTitle(e))}</div><div class="d">${histDetail(e)}</div></div>
       ${action}${e.server ? "" : `<button type="button" data-a="del" aria-label="Löschen">✕</button>`}</li>`;
   }
@@ -968,27 +967,18 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     renderHist();
   });
 
-  // A finished scan: share it (phones) or open it.
+  // A finished scan opens in the viewer; sharing remains available there.
   async function offerPdf(job) {
     const a = $("#sh-a");
     a.href = job.download; a.hidden = false;
-    a.textContent = wide.matches ? "PDF ansehen" : navigator.canShare ? "PDF teilen / sichern" : "PDF öffnen";
+    a.textContent = "PDF ansehen";
     a.onclick = async (e) => {
-      if (wide.matches) {
-        e.preventDefault();
-        try { view(new File([await (await fetch(job.download)).blob()], (job.name || "Scan") + ".pdf", { type: "application/pdf" })); }
-        catch { location.href = job.download; }
-        return;
-      }
-      if (!navigator.canShare) return;
       e.preventDefault();
       try {
-        const blob = await (await fetch(job.download)).blob();
-        const name = (job.name || "Scan") + ".pdf";
-        const file = new File([blob], name, { type: "application/pdf" });
-        if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: name });
-        else location.href = job.download;
-      } catch (err) { if (err.name !== "AbortError") location.href = job.download; }
+        const response = await fetch(job.download);
+        if (!response.ok) throw new Error("PDF nicht verfügbar");
+        view(new File([await response.blob()], (job.name || "Scan") + ".pdf", { type: "application/pdf" }));
+      } catch { location.href = job.download; }
     };
   }
 
@@ -1064,11 +1054,9 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
     }
     return fileThumbs.get(f);
   }
-  // Preview: the dialog for photos, and for PDFs where the browser shows
-  // them inline (desktop); phones open PDFs in their own viewer.
+  // Preview photos and PDFs in the same dialog on phones and desktop.
   function preview(f) {
-    if (isImg(f) || wide.matches) return view(f);
-    const url = URL.createObjectURL(f); window.open(url, "_blank"); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    view(f);
   }
   function renderFiles() {
     $("#files").innerHTML = files.map((f, i) => {
@@ -1136,7 +1124,12 @@ footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 1
   let firstStatus = true;
   async function refresh() {
     let s;
-    try { s = await (await fetch("/api/status", { headers: H, cache: "no-store" })).json(); } catch { return; }
+    try {
+      const response = await fetch("/api/status", { headers: H, cache: "no-store" });
+      if (response.status === 401) { location.assign("/login"); return; }
+      if (!response.ok) return;
+      s = await response.json();
+    } catch { return; }
     const [sc, st] = SCANNER[s.scanner] || SCANNER.offline;
     $("#d-scan").className = "dot " + sc; $("#s-scan").textContent = st;
     const q = s.printer.queue || [];

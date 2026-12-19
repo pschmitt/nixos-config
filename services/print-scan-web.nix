@@ -5,13 +5,10 @@
 # switch the printer/scanner socket (a scan switches it on by itself).
 #
 # It runs as the main user, next to scan-listen: it uses that user's scanner
-# password and mail account, and pauses the listener while it scans. No
-# login: nginx lets in the home LAN and the VPNs only, like the CUPS queue.
-# Only the scans filed on the server (/api/inbox) need the Kanidm sign-in
-# (office-users), at /login.
+# password and mail account, and pauses the listener while it scans. Access
+# requires the app's Kanidm sign-in (office-users).
 # At home the public names resolve to the host (the router's DNS); elsewhere
-# they reach the load balancer, whose backends add the Kanidm gate
-# (services/http/print-scan.nix).
+# they reach the load balancer (services/http/print-scan.nix).
 {
   config,
   lib,
@@ -126,7 +123,15 @@ in
             config.services.printByMail.printer
             "--page"
             "${package}/share/print-scan-web/index.html"
+            "--oidc-issuer"
+            "https://id.${config.domains.main}/oauth2/openid/print-scan-web"
+            "--oidc-group"
+            cfg.kanidmGroup
           ]
+          ++ lib.concatMap (host: [
+            "--oidc-host"
+            host
+          ]) (cfg.hostNames ++ meshHosts)
           ++ lib.optionals config.services.printByMail.enable [
             "--mail-address"
             config.services.printByMail.address
@@ -154,39 +159,15 @@ in
       serverAliases = builtins.tail cfg.hostNames ++ meshHosts;
       enableACME = true;
       forceSSL = true;
-      sso = {
-        enable = true;
-        inherit (cfg) kanidmGroup;
-        displayName = "Drucken & Scannen";
-      };
       extraConfig = ''
         ${lib.concatMapStrings (net: "allow ${net};\n") cfg.allowFrom}
         deny all;
       '';
       locations = {
-        # The sign-in: Kanidm, then back to the page.
-        "= /login" = {
-          proxyPass = "http://127.0.0.1:${toString cfg.port}";
-          recommendedProxySettings = true;
-        };
-        # The scans filed on the server: a fetch gets a plain 401 instead of
-        # the redirect to Kanidm, and the backend gets the user.
-        "/api/inbox" = {
-          sso = false;
-          proxyPass = "http://127.0.0.1:${toString cfg.port}";
-          recommendedProxySettings = true;
-          extraConfig = ''
-            auth_request /internal/kanidm/auth;
-            auth_request_set $office_user $upstream_http_x_auth_request_preferred_username;
-            proxy_set_header X-Office-User $office_user;
-          '';
-        };
         "/" = {
-          sso = false;
           proxyPass = "http://127.0.0.1:${toString cfg.port}";
           recommendedProxySettings = true;
           extraConfig = ''
-            proxy_set_header X-Office-User "";
             client_max_body_size 60m;
             proxy_request_buffering on;
             # ?wait=1 scans wait for the socket, the scanner and OCR.

@@ -22,9 +22,11 @@ import base64
 import collections
 import shutil
 import json
+import mimetypes
 import os
 import signal
 import re
+import secrets
 import subprocess
 import tempfile
 import threading
@@ -34,8 +36,14 @@ import uuid
 from email import policy
 from email.parser import BytesParser
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlsplit
+
+import requests
+from authlib.integrations.requests_client import OAuth2Session
+from authlib.jose import JsonWebToken
+from authlib.oidc.core import CodeIDToken
 
 MAX_BODY = 60 * 1024 * 1024
 MAX_FILE = 25 * 1024 * 1024
@@ -444,6 +452,89 @@ self.addEventListener("notificationclick", (e) => {
 """
 
 
+class OfficeAuth:
+    """OIDC login state and short-lived, opaque server-side sessions."""
+
+    def __init__(self, issuer, hosts, group):
+        self.issuer = issuer.rstrip("/")
+        self.hosts = set(hosts)
+        self.group = group
+        self.lock = threading.Lock()
+        self.flows = {}
+        self.sessions = {}
+
+    def metadata(self):
+        response = requests.get(self.issuer + "/.well-known/openid-configuration", timeout=10)
+        response.raise_for_status()
+        metadata = response.json()
+        if metadata.get("issuer") != self.issuer:
+            raise ValueError("unexpected OIDC issuer")
+        return metadata
+
+    def client(self, redirect):
+        return OAuth2Session("print-scan-web", scope="openid profile email groups_name",
+                             redirect_uri=redirect, token_endpoint_auth_method="none",
+                             code_challenge_method="S256")
+
+    def login(self, host):
+        if host not in self.hosts:
+            raise ValueError("unknown host")
+        redirect = "https://" + host + "/auth/oidc/callback"
+        metadata = self.metadata()
+        state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
+        url, _ = self.client(redirect).create_authorization_url(
+            metadata["authorization_endpoint"], state=state, nonce=nonce, code_verifier=verifier)
+        now = time.time()
+        with self.lock:
+            self.flows = {k: v for k, v in self.flows.items() if v[0] > now}
+            if len(self.flows) >= 1000:
+                raise ValueError("too many pending logins")
+            self.flows[state] = (now + 600, nonce, verifier, redirect)
+        return state, url
+
+    def callback(self, host, state, cookie, code):
+        if not state or not cookie or not secrets.compare_digest(state, cookie) or not code:
+            raise ValueError("invalid login state")
+        with self.lock:
+            flow = self.flows.pop(state, None)
+        if not flow or flow[0] < time.time() or flow[3] != "https://" + host + "/auth/oidc/callback":
+            raise ValueError("expired login state")
+        metadata = self.metadata()
+        client = self.client(flow[3])
+        token = client.fetch_token(metadata["token_endpoint"], code=code, code_verifier=flow[2], timeout=10)
+        keys = requests.get(metadata["jwks_uri"], timeout=10)
+        keys.raise_for_status()
+        claims = JsonWebToken(["ES256", "RS256"]).decode(
+            token["id_token"], keys.json(), claims_cls=CodeIDToken,
+            claims_options={"iss": {"essential": True, "value": self.issuer},
+                            "aud": {"essential": True, "value": "print-scan-web"}},
+            claims_params={"nonce": flow[1], "client_id": "print-scan-web", "access_token": token["access_token"]})
+        claims.validate()
+        response = client.get(metadata["userinfo_endpoint"], timeout=10)
+        response.raise_for_status()
+        user = response.json()
+        groups = user.get("groups")
+        if user.get("sub") != claims.get("sub") or not isinstance(groups, list) or self.group not in groups:
+            raise ValueError("not a member of the office group")
+        name = user.get("preferred_username")
+        if not isinstance(name, str) or not name:
+            raise ValueError("missing username")
+        session = secrets.token_urlsafe(32)
+        now = time.time()
+        with self.lock:
+            self.sessions = {k: v for k, v in self.sessions.items() if v[0] > now}
+            self.sessions[session] = (now + 8 * 3600, name)
+        return session
+
+    def user(self, session):
+        with self.lock:
+            entry = self.sessions.get(session)
+            if not entry or entry[0] <= time.time():
+                self.sessions.pop(session, None)
+                return ""
+            return entry[1]
+
+
 def keep_pdf(pdf, inbox, name):
     """Also file a downloaded scan in the inbox on this host."""
     try:
@@ -675,9 +766,54 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def office_user(self):
-        # Set by nginx only after the Kanidm check (office-users); nginx
-        # blanks it on every other path, so a client cannot send its own.
-        return (self.headers.get("X-Office-User") or "").strip()
+        return self.server.auth.user(self.cookie("__Host-office-session"))
+
+    def cookie(self, name):
+        try:
+            cookies = SimpleCookie(self.headers.get("Cookie", ""))
+            return cookies[name].value if name in cookies else ""
+        except Exception:
+            return ""
+
+    def redirect(self, location, cookie=None):
+        self.send_response(HTTPStatus.FOUND)
+        self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def auth_request(self, path):
+        host = self.headers.get("Host", "").lower()
+        if host not in self.server.auth.hosts:
+            self.fail(HTTPStatus.BAD_REQUEST, "Unbekannter Host")
+            return False
+        if path == "/login":
+            try:
+                state, url = self.server.auth.login(host)
+                self.redirect(url, f"__Host-office-flow={state}; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Lax")
+            except Exception as error:
+                log(f"OIDC login failed ({type(error).__name__})", "error")
+                self.fail(HTTPStatus.BAD_GATEWAY, "Anmeldung derzeit nicht verfügbar")
+            return False
+        if path == "/auth/oidc/callback":
+            params = parse_qs(urlsplit(self.path).query)
+            try:
+                session = self.server.auth.callback(host, params.get("state", [""])[0],
+                                                    self.cookie("__Host-office-flow"), params.get("code", [""])[0])
+                self.redirect("/", f"__Host-office-session={session}; Path=/; Max-Age=28800; Secure; HttpOnly; SameSite=Lax")
+            except Exception as error:
+                log(f"OIDC callback failed ({type(error).__name__})", "error")
+                self.fail(HTTPStatus.FORBIDDEN, "Anmeldung fehlgeschlagen")
+            return False
+        if path in ASSETS or path in ("/sw.js", "/healthz") or self.office_user():
+            return True
+        if path.startswith("/api/"):
+            self.fail(HTTPStatus.UNAUTHORIZED, "Nur nach der Anmeldung")
+        else:
+            self.redirect("/login")
+        return False
 
     def fail(self, status, message):
         self.send(status, {"error": message})
@@ -687,9 +823,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if not self.auth_request(path):
+            return
         if path == "/":
             self.send(HTTPStatus.OK, self.server.page, "text/html; charset=utf-8",
-                      {"Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'self' blob:; object-src 'self' blob:; worker-src 'self'"})
+                      {"Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'self' blob:; object-src 'self' blob:; worker-src 'self'"})
         elif path in ASSETS:
             try:
                 with open(os.path.join(self.server.assets, path.lstrip("/")), "rb") as f:
@@ -697,6 +835,18 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 return self.fail(HTTPStatus.NOT_FOUND, "Nicht gefunden")
             self.send(HTTPStatus.OK, data, ASSETS[path], {"Cache-Control": "max-age=86400"})
+        elif path.startswith("/pdfjs/"):
+            root = os.path.realpath(os.path.join(self.server.assets, "pdfjs"))
+            filename = os.path.realpath(os.path.join(root, path.removeprefix("/pdfjs/")))
+            if not filename.startswith(root + os.sep):
+                return self.fail(HTTPStatus.NOT_FOUND, "Nicht gefunden")
+            try:
+                with open(filename, "rb") as f:
+                    data = f.read()
+            except OSError:
+                return self.fail(HTTPStatus.NOT_FOUND, "Nicht gefunden")
+            ctype = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+            self.send(HTTPStatus.OK, data, ctype, {"Cache-Control": "max-age=86400"})
         elif path == "/sw.js":
             # Only so phones can show notifications (they need a service worker).
             self.send(HTTPStatus.OK, SERVICE_WORKER, "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"})
@@ -719,12 +869,6 @@ class Handler(BaseHTTPRequestHandler):
         elif path.startswith("/api/jobs/"):
             job = JOBS.get(path.rsplit("/", 1)[-1])
             self.send(HTTPStatus.OK, public(job)) if job else self.fail(HTTPStatus.NOT_FOUND, "Unbekannter Auftrag")
-        elif path == "/login":
-            # nginx sends the Kanidm sign-in through here; back to the page.
-            self.send_response(HTTPStatus.FOUND)
-            self.send_header("Location", "/#history")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
         elif path.startswith("/api/inbox") and not self.office_user():
             self.fail(HTTPStatus.UNAUTHORIZED, "Nur nach der Anmeldung")
         elif path == "/api/inbox":
@@ -777,6 +921,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
+        if not self.auth_request(path):
+            self.close_connection = True
+            return
         if not self.same_origin():
             return self.fail(HTTPStatus.FORBIDDEN, "Verboten")
         raw = self.body()
@@ -908,6 +1055,9 @@ def main():
     parser.add_argument("--inbox", default=os.environ.get("SCAN_INBOX") or os.path.expanduser("~/Documents/Incoming/local"),
                         help="where scans are also filed (keep); empty: never")
     parser.add_argument("--power-switch", default="", help="the printer/scanner socket's switch entity")
+    parser.add_argument("--oidc-issuer", required=True, help="OIDC issuer URL")
+    parser.add_argument("--oidc-host", action="append", required=True, help="allowed public hostname")
+    parser.add_argument("--oidc-group", default="office-users", help="required group")
     args = parser.parse_args()
 
     host, port = args.listen.rsplit(":", 1)
@@ -916,6 +1066,7 @@ def main():
     server.printer = args.printer
     server.mail_address = args.mail_address
     server.soffice = args.soffice
+    server.auth = OfficeAuth(args.oidc_issuer, args.oidc_host, args.oidc_group)
     global POWER, STATUS, INBOX
     INBOX = args.inbox
     POWER = Power(args.ha_url, args.ha_token_file, args.power_switch)

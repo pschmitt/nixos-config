@@ -1,8 +1,7 @@
 # Public entry for print-scan-web (the page on fnuc, services/print-scan-web.nix):
 # print./scan./office.<main domain> through the load balancer, behind the
-# Kanidm gate (office-users), passed on to fnuc over the mesh. At home the
-# router resolves the same names to fnuc itself, where the LAN and the VPNs
-# need no login. Identical on every load-balancer backend.
+# app's own Kanidm login, passed on to fnuc over the mesh. At home the
+# router resolves the same names to fnuc itself.
 { config, lib, ... }:
 let
   backendPort = config.services.lb-backend.port;
@@ -17,11 +16,6 @@ let
   upstreamName = "print.fnuc.${config.domains.netbird}";
 
   vhost = {
-    sso = {
-      enable = true;
-      kanidmGroup = "office-users";
-      displayName = "Drucken & Scannen";
-    };
     locations."/" = {
       proxyPass = "https://print_scan_mesh";
       recommendedProxySettings = false;
