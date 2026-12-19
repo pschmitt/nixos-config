@@ -1,13 +1,13 @@
 # Second AdGuard Home for the LAN, next to the one on the router. The router's
 # dnsmasq asks both (they filter alike, so it does not matter which answers),
-# and keeps filtering when the router's instance is down. Only the router
-# talks to it; its own upstreams are encrypted (DoH).
+# and keeps filtering when the router's instance is down. Reachable from the
+# home LAN only; its own upstreams are encrypted (DoH).
 # Keep the blocklists and rewrites in step with the router's
 # (ansible-stuff: roles/openwrt_adguardhome, host_vars/turris.yaml).
 { config, lib, ... }:
 let
   dnsPort = 15353;
-  inherit (config.networking.homeLan) gateway;
+  inherit (config.networking.homeLan) cidr gateway;
   # The page answers at home without a login (services/print-scan-web.nix):
   # at home these names point at this host, by its DHCP name on the router.
   printScanRewrites = lib.concatMap (name: [
@@ -77,13 +77,14 @@ in
             }
           ];
       user_rules = [ "|git.wiit.one^$dnstype=AAAA,dnsrewrite=NOERROR;;" ] ++ printScanRewrites;
-      # Queries come from the router only, so per-client logs say nothing.
+      # Queries come from the router's dnsmasq, so per-client logs say nothing.
       querylog.enabled = false;
     };
   };
 
-  # Only the router may ask (from the LAN bridge).
-  networking.firewall.extraInputRules = lib.mkIf (gateway != null) ''
-    iifname "hass-br0" ip saddr ${gateway} meta l4proto { tcp, udp } th dport ${toString dnsPort} accept
+  # The router asks from its own LAN address, not the gateway address, so
+  # let in the home LAN (from the LAN bridge).
+  networking.firewall.extraInputRules = lib.mkIf (cidr != null) ''
+    iifname "hass-br0" ip saddr ${cidr} meta l4proto { tcp, udp } th dport ${toString dnsPort} accept
   '';
 }
