@@ -55,6 +55,9 @@ init_configured_ids() {
 
   for device in "${!USB_DEVICES[@]}"
   do
+    # CONFIGURED_IDS is read by scan_host in kvm-usb-lib.sh, which the Nix
+    # wrapper concatenates in front of this file
+    # shellcheck disable=SC2034
     CONFIGURED_IDS["${USB_DEVICES[$device]}"]=1
   done
 }
