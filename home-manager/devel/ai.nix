@@ -988,6 +988,22 @@ in
           cp ${./scripts/opencode-tmux-context/index.ts} $out/index.ts
           cp ${tui} $out/tui.ts
         '';
+      # Folds the generated compaction summary into a clickable row (TUI only).
+      # Published npm package, unpacked as a local plugin directory: its
+      # package.json `exports` ("./tui") is what OpenCode loads. The host
+      # resolves @opencode/plugin, @opentui/* and solid-js at runtime.
+      "opencode/plugins/compaction-fold".source =
+        let
+          version = "0.1.2";
+          src = pkgs.fetchurl {
+            url = "https://registry.npmjs.org/@madsoftwaredev/opencode-compaction-fold/-/opencode-compaction-fold-${version}.tgz";
+            hash = "sha512-DzKAjBOcvjJrhVqDDY+Hax/sj4c0xWbymSdFoYH76wU0BY825lE16LGwIm8D31VUKCeFh51AuBdE7+l0j1XZXA==";
+          };
+        in
+        pkgs.runCommandLocal "opencode-compaction-fold-plugin-${version}" { } ''
+          mkdir -p $out
+          tar -xzf ${src} --strip-components=1 -C $out
+        '';
     };
 
     home = {
