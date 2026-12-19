@@ -81,7 +81,7 @@ in
       # must match BAR_BG in the script.
       tab_bar_edge = "top";
       tab_bar_margin_width = 6.0;
-      tab_bar_margin_height = "4.0 4.0";
+      tab_bar_margin_height = "3.0 0.0";
       tab_bar_style = "custom";
       tab_bar_align = "left";
       tab_bar_background = "#2E2E32";
@@ -102,7 +102,14 @@ in
       # Undo an accidental tab merge: move the focused window of a split into
       # its own tab again (the tab bar reappears with two tabs).
       "kitty_mod+alt+d" = "detach_window new-tab";
-    };
+    }
+    # ctrl+1..9 jump to that tab (ctrl+0 stays the font size reset)
+    // lib.listToAttrs (
+      map (n: {
+        name = "ctrl+${toString n}";
+        value = "goto_tab ${toString n}";
+      }) (lib.range 1 9)
+    );
     extraConfig = ''
       mouse_map ctrl+left release ungrabbed mouse_handle_click link
 
