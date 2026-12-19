@@ -182,6 +182,30 @@ let
         hash = "sha256-pKFibhco6q60BYYVOnS+4nEQ7g5y5v98nXuCmbhkVHU=";
       };
     };
+    print-scan-web =
+      let
+        hosts =
+          map (name: "${name}.${config.domains.main}") [
+            "print"
+            "scan"
+            "office"
+          ]
+          ++ map (mesh: "print.fnuc.${mesh}") config.domains.mesh;
+      in
+      {
+        displayName = "Drucken & Scannen";
+        landing = "https://${builtins.head hosts}";
+        callback = "/auth/oidc/callback";
+        extraRedirects = map (host: "https://${host}/auth/oidc/callback") (builtins.tail hosts);
+        public = true;
+        pkce = true;
+        groupScope = "groups_name";
+        accessGroup = "office-users";
+        icon = {
+          url = "https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/8afd3d5a56d6e254d46444c28c9fb8ed3e0def40/docs/assets/favicon.png";
+          hash = "sha256-l5qXk0Ive85ATT5Du8V33aCxGXbgifZIkWiG99HHiY4=";
+        };
+      };
     paperless = {
       displayName = "Paperless-ngx";
       landing = "https://paperless.${config.domains.main}";
