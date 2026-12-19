@@ -5,8 +5,11 @@
 # switch the printer/scanner socket (a scan switches it on by itself).
 #
 # It runs as the main user, next to scan-listen: it uses that user's scanner
-# password and mail account, and pauses the listener while it scans. Access
-# requires the app's Kanidm sign-in (office-users).
+# password and mail account, and pauses the listener while it scans. No
+# login at home and over the VPNs (nginx lets in nothing else); only the scans
+# filed on the server (/api/inbox) need the app's Kanidm sign-in
+# (office-users). Requests from the load balancer (X-Office-Public) need it
+# for everything.
 # At home the public names resolve to the host (the router's DNS); elsewhere
 # they reach the load balancer (services/http/print-scan.nix).
 {

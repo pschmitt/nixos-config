@@ -97,9 +97,12 @@ class AuthTests(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
 
-        def request(method, path, host="office.example"):
+        def request(method, path, host="office.example", public=True):
+            headers = {"Host": host, "X-Office-User": "person"}
+            if public:
+                headers["X-Office-Public"] = "1"
             conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
-            conn.request(method, path, headers={"Host": host, "X-Office-User": "person"})
+            conn.request(method, path, headers=headers)
             response = conn.getresponse()
             status, location = response.status, response.getheader("Location")
             response.read()
@@ -110,6 +113,13 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(request("GET", "/api/inbox")[0], 401)
         self.assertEqual(request("POST", "/api/scan/pdf")[0], 401)
         self.assertEqual(request("GET", "/", "attacker.example")[0], 400)
+
+        # At home and over the VPNs: no login, except for the filed scans.
+        self.assertEqual(request("GET", "/api", public=False)[0], 200)
+        self.assertEqual(request("GET", "/api/log", public=False)[0], 200)
+        self.assertEqual(request("GET", "/api/inbox", public=False)[0], 401)
+        self.assertEqual(request("GET", "/api/inbox/file?name=x.pdf", public=False)[0], 401)
+        self.assertEqual(request("GET", "/api/inbox/thumb?name=x.pdf", public=False)[0], 401)
 
 
 if __name__ == "__main__":

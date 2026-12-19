@@ -807,7 +807,11 @@ class Handler(BaseHTTPRequestHandler):
                 log(f"OIDC callback failed ({type(error).__name__})", "error")
                 self.fail(HTTPStatus.FORBIDDEN, "Anmeldung fehlgeschlagen")
             return False
-        if path in ASSETS or path in ("/sw.js", "/healthz") or self.office_user():
+        # At home and over the VPNs (nginx lets in nothing else) the page needs
+        # no login; only the scans filed on the server (/api/inbox) do. The
+        # public gateways mark what they pass on (X-Office-Public, set there,
+        # so the internet cannot drop it): that needs the login for everything.
+        if not self.headers.get("X-Office-Public") or path in ASSETS or path in ("/sw.js", "/healthz") or self.office_user():
             return True
         if path.startswith("/api/"):
             self.fail(HTTPStatus.UNAUTHORIZED, "Nur nach der Anmeldung")
