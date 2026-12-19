@@ -254,7 +254,10 @@ write_pdf() {
   if [[ "$ocr" -eq 1 ]]
   then
     plain="$(mktemp "${work}/plain-XXXXXX.pdf")"
-    img2pdf --pagesize A4 --output "$plain" "${pages[@]}" || return 1
+    # This feeder's raw sides are upside down. Start upright even on pages
+    # too sparse for OCR orientation detection; OCR can still correct a
+    # confidently detected page that was inserted the other way around.
+    img2pdf --rotation 180 --pagesize A4 --output "$plain" "${pages[@]}" || return 1
     info "Running OCR (${SCAN_OCR_LANGUAGES}) ..."
     # Upside-down text pages score about 14 in tesseract's orientation
     # check, right at ocrmypdf's default threshold (14), and were left
@@ -264,7 +267,7 @@ write_pdf() {
       -l "$SCAN_OCR_LANGUAGES" "$plain" "$result" || return 1
     rm -f "$plain"
   else
-    img2pdf --pagesize A4 --output "$result" "${pages[@]}" || return 1
+    img2pdf --rotation 180 --pagesize A4 --output "$result" "${pages[@]}" || return 1
   fi
   # mktemp makes it 0600; a sync client copies that mode, and Nextcloud (another
   # user) could then not read the file. Same mode as a new file of the umask.
