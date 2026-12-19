@@ -14,11 +14,14 @@ let
     text = builtins.readFile ./tr-approve-login.sh;
   };
 
-  # Home Assistant's SSH key (hass-fnuc in modules/main-user.nix).
-  hassKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKtJvOe/V+obZ1lS2L/qUAUVDUSFapVKin07BUZSHAU7";
+  # Home Assistant's SSH keys (hass-fnuc in modules/main-user.nix).
+  hassKeys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKtJvOe/V+obZ1lS2L/qUAUVDUSFapVKin07BUZSHAU7"
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEzJnF25HIzLBn4HfBrfHbeOlQ5Ik02JuDiZe2Y98suB"
+  ];
 in
 {
-  nixpp.sshd.extraAuthorizedKeys = [
-    ''command="${tr-approve-login}/bin/tr-approve-login",restrict ${hassKey}''
-  ];
+  nixpp.sshd.extraAuthorizedKeys = map (
+    key: ''command="${tr-approve-login}/bin/tr-approve-login",restrict ${key}''
+  ) hassKeys;
 }
