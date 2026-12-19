@@ -60,8 +60,8 @@ in
   programs.hrworks.enable = true;
 
   services = {
-    # Laptops run no Monit: healthchecks.io notices a backup that stopped.
-    restic.healthchecks.enable = true;
+    # Laptops run no Monit: a Monarch check-in notices a backup that stopped.
+    restic.checkin.enable = true;
 
     # fnuc runs the Scan-button listener and holds the scanner's one connection:
     # scan-pdf and scan-mail run there (a PDF comes back), scan-copy prints it here.

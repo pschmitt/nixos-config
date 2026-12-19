@@ -5,20 +5,23 @@
   ...
 }:
 let
-  # healthchecks.io pings, only where Monit does not watch the backups (the
-  # laptops; servers have the "restic backup status" check).
+  inherit (config.services.restic) checkin;
+  # Monarch check-in pings (healthchecks.io-style URL), only where Monit does
+  # not watch the backups (the laptops; servers have the "restic backup
+  # status" check).
   ping =
     suffix: message:
-    lib.optionalString config.services.restic.healthchecks.enable ''
+    lib.optionalString checkin.enable ''
       ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST \
         -H "Content-Type: text/plain" \
         --data "${message} (nix restic-main)" \
-        "$HEALTHCHECK_URL${suffix}" || true
+        "$(${pkgs.coreutils}/bin/cat ${config.sops.secrets."restic/checkin-url".path})${suffix}" || true
     '';
 in
 {
-  options.services.restic.healthchecks.enable =
-    lib.mkEnableOption "healthchecks.io pings of the main backup (HEALTHCHECK_URL in restic/env)";
+  options.services.restic.checkin.enable = lib.mkEnableOption ''
+    Monarch check-in pings of the main backup (its URL in the host secret
+    restic/checkin-url; create it with `monarchctl checkin create`)'';
 
   config = lib.mkIf (!config.hardware.cattle) {
     sops.secrets = {
@@ -28,6 +31,7 @@ in
       };
       "restic/repository" = config.sops.mkHostSecret {
       };
+      "restic/checkin-url" = lib.mkIf checkin.enable (config.sops.mkHostSecret { });
     };
 
     environment.systemPackages = [ pkgs.restic ];
