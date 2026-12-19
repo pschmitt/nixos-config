@@ -27,8 +27,21 @@ in
 
     checkInterval = lib.mkOption {
       type = lib.types.int;
-      default = 10;
-      description = "Seconds between passthrough checks.";
+      default = 300;
+      description = ''
+        Safety interval in seconds: a full passthrough check (one `virsh
+        dumpxml`, one scan of the host USB devices) runs at least this often.
+        The watchdog does not poll: it sleeps until udev reports a USB device
+        change or libvirt reports a lifecycle event of the domain (started,
+        resumed, restored, ...), debounces a burst of events into one wakeup
+        and then compares a fingerprint of the host USB state (read from
+        sysfs, no process is spawned) with the one of the last check that
+        found everything in sync; only a change triggers a full check. This
+        interval is the net for what the events could miss, such as a device
+        detached behind the watchdog's back. While a device could not be
+        attached, or after the watchdog attached or detached something, it
+        checks again after 30 or 5 seconds instead.
+      '';
     };
 
     devices = lib.mkOption {

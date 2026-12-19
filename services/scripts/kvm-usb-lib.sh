@@ -4,6 +4,13 @@
 # MANUFACTURERS, USB_DEVICES and VIRSH_DOMAIN are injected by the Nix
 # wrapper — do not define them here.
 
+# Root of the sysfs tree; overridable so the tests can use a fake one.
+SYSFS_ROOT="${KVM_USB_SYSFS:-/sys}"
+
+# When non-empty, scan_host only records host devices whose vendor:product
+# is a key of this array (the watchdog fills it, the replug tool scans all).
+declare -A CONFIGURED_IDS=()
+
 # NOTE: The type of the hostdev node changes depending on whether one or
 # multiple devices are attached (object vs array). yq has no if-then-else
 # for this, so we use the conditional-update trick instead:
@@ -38,22 +45,102 @@ attached_addresses() {
             '.[] | select(.vendor == $vendor and .product == $product).address'
 }
 
-# Prints one "bus:device" line per host device matching vendor:product and,
-# when given, the manufacturer string (to tell apart devices that share a
-# vendor:product, such as two FT232-based gadgets).
-host_addresses() {
-    local vendor="$1" model="$2" manufacturer="${3:-}" dev
+# Reads the first line of a file into the variable named by $1 using bash
+# builtins only (no fork). Returns 1 if the file is missing or empty.
+read_sysfs() {
+    local -n _read_out="$1"
+    _read_out=""
+    [[ -r "$2" ]] || return 1
+    IFS= read -r _read_out <"$2" || [[ -n "$_read_out" ]]
+}
 
-    for dev in /sys/bus/usb/devices/*; do
-        [[ -r "$dev/idVendor" ]] || continue
-        [[ "$(<"$dev/idVendor")" == "$vendor" ]] || continue
-        [[ "$(<"$dev/idProduct")" == "$model" ]] || continue
-        if [[ -n "$manufacturer" ]]; then
-            [[ -r "$dev/manufacturer" ]] || continue
-            [[ "$(<"$dev/manufacturer")" == "$manufacturer" ]] || continue
+# One sysfs scan, builtins only: fills the parallel arrays HOST_VID,
+# HOST_PID, HOST_MAN (manufacturer, may be empty) and HOST_ADDR ("bus:dev").
+scan_host() {
+    local dev vid pid man bus num
+
+    HOST_VID=()
+    HOST_PID=()
+    HOST_MAN=()
+    HOST_ADDR=()
+
+    for dev in "$SYSFS_ROOT"/bus/usb/devices/*; do
+        read_sysfs vid "$dev/idVendor" || continue
+        read_sysfs pid "$dev/idProduct" || continue
+        if [[ ${#CONFIGURED_IDS[@]} -gt 0 && -z "${CONFIGURED_IDS[$vid:$pid]+x}" ]]; then
+            continue
         fi
-        echo "$(<"$dev/busnum"):$(<"$dev/devnum")"
+        read_sysfs bus "$dev/busnum" || continue
+        read_sysfs num "$dev/devnum" || continue
+        man=""
+        read_sysfs man "$dev/manufacturer" || true
+
+        HOST_VID+=("$vid")
+        HOST_PID+=("$pid")
+        HOST_MAN+=("$man")
+        HOST_ADDR+=("$bus:$num")
     done
+}
+
+# Prints one "bus:device" line per scanned host device (see scan_host)
+# matching vendor:product and, when given, the manufacturer string (to tell
+# apart devices that share a vendor:product, such as two FT232-based
+# gadgets).
+host_addresses_cached() {
+    local vendor="$1" model="$2" manufacturer="${3:-}" i
+
+    for i in "${!HOST_VID[@]}"; do
+        [[ "${HOST_VID[i]}" == "$vendor" ]] || continue
+        [[ "${HOST_PID[i]}" == "$model" ]] || continue
+        if [[ -n "$manufacturer" ]]; then
+            [[ "${HOST_MAN[i]}" == "$manufacturer" ]] || continue
+        fi
+        echo "${HOST_ADDR[i]}"
+    done
+}
+
+# Same, with a fresh scan.
+host_addresses() {
+    scan_host
+    host_addresses_cached "$@"
+}
+
+# Prints "vendor product bus:device" (vendor and product as libvirt writes
+# them, 0x....; "-" when no address is recorded) per USB hostdev of the
+# domain. One dumpxml, one yq and one jq for all devices. Fails (non-zero)
+# when the XML cannot be read, so the caller can leave everything alone.
+attached_table() {
+    local domain="$1"
+    virsh dumpxml --domain "$domain" |
+        yq --input-format xml --output-format json |
+        jq -er '[
+            .domain.devices |
+            if (.hostdev | type == "array") then .hostdev[] else .hostdev end |
+            select(.["+@type"] == "usb").source |
+            "\(.vendor["+@id"]) \(.product["+@id"]) " + (
+                if .address then
+                    "\(.address["+@bus"] | tonumber):\(.address["+@device"] | tonumber)"
+                else "-" end
+            )
+        ] | join("\n")'
+}
+
+# Prints the bus:device column of the attached_table rows ($1) for
+# vendor:product ($2, $3).
+table_addresses() {
+    local table="$1" want_vendor="0x$2" want_product="0x$3" vendor product addr
+
+    while read -r vendor product addr; do
+        if [[ "$vendor" == "$want_vendor" && "$product" == "$want_product" ]]; then
+            echo "$addr"
+        fi
+    done <<<"$table"
+    return 0
+}
+
+# Succeeds when the line $1 is in the newline separated list $2.
+line_in_list() {
+    [[ $'\n'"$2"$'\n' == *$'\n'"$1"$'\n'* ]]
 }
 
 # libvirt pins a hostdev to the bus/device address it had when it was
@@ -68,7 +155,7 @@ attachment_state() {
     while IFS= read -r addr; do
         # No recorded address: nothing to compare, trust libvirt
         [[ "$addr" == "-" ]] && return 0
-        grep -qxF "$addr" <<<"$host" && return 0
+        line_in_list "$addr" "$host" && return 0
     done <<<"$attached"
 
     return 2
@@ -97,7 +184,7 @@ stale_addresses() {
 
     while IFS= read -r addr; do
         [[ "$addr" == "-" ]] && continue
-        grep -qxF "$addr" <<<"$host" && continue
+        line_in_list "$addr" "$host" && continue
         echo "$addr"
     done <<<"$attached"
 }

@@ -20,9 +20,12 @@ let
   ensurePassthrough = pkgs.writeShellApplication {
     name = "kvm-usb-ensure-passthrough";
     runtimeInputs = [
+      pkgs.coreutils
       pkgs.gnugrep
       pkgs.jq
       pkgs.libvirt
+      # udevadm
+      pkgs.systemd
       pkgs.yq-go
     ];
     excludeShellChecks = [
