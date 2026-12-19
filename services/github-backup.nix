@@ -45,7 +45,7 @@ in
 
   virtualisation.oci-containers.containers.github-backup = {
     autoStart = true;
-    image = "ghcr.io/pschmitt/github-backup:latest@sha256:1db5da306b5339c7247bd6f20a72a56762fc142382ade9efd7bb38a8ddf24a63";
+    image = "ghcr.io/pschmitt/github-backup:latest@sha256:195926557f5b077e4d5b4a97834647e6033e37a2388916d2b133e6c5b2863022";
     pull = "always";
     environmentFiles = [
       config.sops.secrets."github-backup/env".path
