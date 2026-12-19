@@ -123,6 +123,8 @@ main() {
   mkdir -p "$inbox"
   work="$(mktemp -d)"
   trap cleanup EXIT
+  # The physical Scan button always starts in color.
+  mode=color
   set_scan_args "$work"
 
   info "Listening for the Scan button: PDFs go to ${bold}${inbox}${reset} (Ctrl+C quits)"

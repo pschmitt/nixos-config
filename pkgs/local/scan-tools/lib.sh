@@ -215,7 +215,13 @@ set_scan_args() {
 # the blank ones. Every scan lands in a timestamped directory: one JPEG per
 # page side.
 load_pages() {
-  mapfile -t pages < <(find "$1" -type f -name '*.jpg' | sort)
+  # scansnap names the sides pageNNN_front/back.jpg. A plain sort puts
+  # "back" before "front"; sort by sheet number, then front before back.
+  mapfile -t pages < <(
+    find "$1" -type f -name '*.jpg' -printf '%f\t%p\n' |
+      LC_ALL=C sort -t _ -k1,1V -k2,2r |
+      cut -f2-
+  )
   if [[ "${#pages[@]}" -eq 0 ]]
   then
     err "nothing was scanned"

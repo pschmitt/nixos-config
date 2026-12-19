@@ -111,7 +111,8 @@ let
     ocrmypdf
     scan-drop-blank
     scansnack
-    (tesseract.override { enableLanguages = ocrLanguages; })
+    # OCRmyPDF's --rotate-pages needs the separate orientation model.
+    (tesseract.override { enableLanguages = ocrLanguages ++ [ "osd" ]; })
   ];
 
   scan-pdf = command "scan-pdf" "Scan the ScanSnap iX500 feeder into one PDF" (
