@@ -6,10 +6,10 @@
 #
 # It runs as the main user, next to scan-listen: it uses that user's scanner
 # password and mail account, and pauses the listener while it scans. No
-# login at home and over the VPNs (nginx lets in nothing else); only the scans
-# filed on the server (/api/inbox) need the app's Kanidm sign-in
-# (office-users). Requests from the load balancer (X-Office-Public) need it
-# for everything.
+# login on the home LAN (anonymousFrom: nginx tells the app with
+# X-Office-Anonymous), except for the scans filed on the server (/api/inbox).
+# Everyone else (the VPNs, and the load balancer, which comes in over the
+# mesh) needs the app's Kanidm sign-in (office-users) for everything.
 # At home the public names resolve to the host (the router's DNS); elsewhere
 # they reach the load balancer (services/http/print-scan.nix).
 {
@@ -68,7 +68,14 @@ in
     kanidmGroup = lib.mkOption {
       type = lib.types.str;
       default = "office-users";
-      description = "Kanidm group whose members may see the scans filed on the server.";
+      description = "Kanidm group whose members may use the page (and see the scans filed on the server).";
+    };
+
+    anonymousFrom = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = lib.optional (config.networking.homeLan.cidr != null) config.networking.homeLan.cidr;
+      defaultText = lib.literalExpression "[ config.networking.homeLan.cidr ]";
+      description = "Client networks that may print and scan without signing in (not the scans filed on the server).";
     };
 
     allowFrom = lib.mkOption {
@@ -158,6 +165,14 @@ in
       };
     };
 
+    # Set by nginx from the client address, never passed on from the client.
+    services.nginx.appendHttpConfig = ''
+      geo $print_scan_anonymous {
+        default "";
+        ${lib.concatMapStrings (net: "${net} 1;\n") cfg.anonymousFrom}
+      }
+    '';
+
     services.nginx.virtualHosts.${builtins.head cfg.hostNames} = {
       serverAliases = builtins.tail cfg.hostNames ++ meshHosts;
       enableACME = true;
@@ -171,6 +186,7 @@ in
           proxyPass = "http://127.0.0.1:${toString cfg.port}";
           recommendedProxySettings = true;
           extraConfig = ''
+            proxy_set_header X-Office-Anonymous $print_scan_anonymous;
             client_max_body_size 60m;
             proxy_request_buffering on;
             # ?wait=1 scans wait for the socket, the scanner and OCR.

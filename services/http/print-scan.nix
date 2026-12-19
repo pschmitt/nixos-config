@@ -1,8 +1,8 @@
 # Public entry for print-scan-web (the page on fnuc, services/print-scan-web.nix):
 # print./scan./office.<main domain> through the load balancer, behind the
 # app's own Kanidm login, passed on to fnuc over the mesh. At home the
-# router resolves the same names to fnuc itself, where the LAN and the VPNs
-# need no login (only for the scans filed on the server).
+# router resolves the same names to fnuc itself, where the LAN needs no
+# login (only for the scans filed on the server).
 { config, lib, ... }:
 let
   backendPort = config.services.lb-backend.port;
@@ -25,8 +25,6 @@ let
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
-        # From the internet: the app asks for the login for everything.
-        proxy_set_header X-Office-Public 1;
         proxy_ssl_server_name on;
         proxy_ssl_name ${upstreamName};
         proxy_connect_timeout 3s;
