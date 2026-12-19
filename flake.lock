@@ -11,11 +11,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797639977,
-        "narHash": "sha256-syCr0KFP1FM7c3UaqvEZRh3ThE8RBb6N65LE2f41+IU=",
+        "lastModified": 1797640168,
+        "narHash": "sha256-l3rninh8IsYmr1zo2g/InP1AJddULD/EQSUmkV/OpQs=",
         "owner": "pschmitt",
         "repo": "adbhub",
-        "rev": "42f4840015fd0b51d814e2d2cabc5b675d63580d",
+        "rev": "e26cc9e45079ef56534189c2fe48f231950a0f52",
         "type": "github"
       },
       "original": {
