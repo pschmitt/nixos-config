@@ -62,9 +62,13 @@ say "upgrade result=$result kernel=$kernel ($kver)"
 [[ $kernel == pending ]] || { say "no new kernel, no reboot needed"; exit 0; }
 ((done_ts > 0)) || { say "cannot read upgrade completion time, no reboot"; exit 1; }
 
-# Fresh signed baseline: the controller's push receiver logs it per target, and
-# the checksum file sits under INITRD_CHECKSUM_DIR/<SSH_HOSTNAME>/. A baseline
-# pushed during activation (shortly before the unit went inactive) counts.
+# Fresh signed baseline: the checksum, its signature and meta.json sit under
+# INITRD_CHECKSUM_DIR/<SSH_HOSTNAME>/initrd-checksum/ on the controller. It is
+# fresh when it is newer than the upgrade (a baseline pushed during activation,
+# shortly before the unit went inactive, counts), signed, and its meta.json
+# names the generation the target boots next.
+boot_gen=$(on_host 'readlink /nix/var/nix/profiles/system | sed -n "s/^system-\([0-9]*\)-link$/\1/p"') || boot_gen=
+[[ $boot_gen =~ ^[0-9]+$ ]] || { say "cannot read the target's boot generation, no reboot"; exit 1; }
 env_file=/etc/luks-ssh-unlock/$host.env
 since=$((done_ts - 900))
 fresh=
@@ -76,20 +80,20 @@ for _ in $(seq 1 45); do
     [ -n "$dir" ] && [ -n "$name" ] || { echo "noenv"; exit 0; }
     m=$(sudo -n stat -c %Y "$dir/$name/initrd-checksum/checksum" 2>/dev/null || echo 0)
     sig=$(sudo -n test -s "$dir/$name/initrd-checksum/checksum.sig" && echo sig || echo nosig)
-    rx=$(journalctl -t "luks-ssh-unlock-push-'"$host"'" --since "@'"$since"'" -q --no-pager -g "Received signed initrd baseline" | wc -l)
-    echo "$m $sig $rx"') || check=unreachable
+    gen=$(sudo -n jq -r ".generation // 0" "$dir/$name/initrd-checksum/meta.json" 2>/dev/null || echo 0)
+    echo "$m $sig $gen"') || check=unreachable
   case $check in
     noenv) say "controller has no $env_file; pass --controller, no reboot"; exit 1 ;;
     unreachable) ;;
     *)
-      read -r mtime sig rx <<<"$check"
-      if ((mtime >= since)) && [[ $sig == sig ]] && ((rx > 0)); then fresh=$mtime; break; fi
+      read -r mtime sig gen <<<"$check"
+      if ((mtime >= since)) && [[ $sig == sig ]] && [[ $gen == "$boot_gen" ]]; then fresh=$mtime; break; fi
       ;;
   esac
   sleep 20
 done
 [[ -n $fresh ]] || { say "no fresh signed initrd baseline on the controller, NOT rebooting"; exit 1; }
-say "fresh signed baseline at $(date -d "@$fresh" +%T); rebooting"
+say "fresh signed baseline for generation $boot_gen at $(date -d "@$fresh" +%T); rebooting"
 
 on_host 'sudo -n systemctl reboot' >/dev/null 2>&1 || true
 sleep 60

@@ -45,10 +45,12 @@ done; wait
 `--controller` defaults to the local host; pass the host that runs
 `luks-ssh-unlock-<host>.service` when you are elsewhere. The script reads
 `SSH_HOSTNAME` and `INITRD_CHECKSUM_DIR` from that controller's
-`/etc/luks-ssh-unlock/<host>.env`, and takes the push receiver's `Received
-signed initrd baseline` journal line (tag `luks-ssh-unlock-push-<host>`)
-plus a present `checksum.sig` newer than the upgrade as the gate. It leaves
-the host running and exits non-zero when anything is missing. Read every
+`/etc/luks-ssh-unlock/<host>.env`. Its gate is the stored baseline in
+`<INITRD_CHECKSUM_DIR>/<SSH_HOSTNAME>/initrd-checksum/`: a `checksum` newer
+than the upgrade, a non-empty `checksum.sig`, and a `meta.json` whose
+`generation` is the one the target boots next (`/nix/var/nix/profiles/system`).
+The receiver logs no reliable per-target line, so do not gate on the journal.
+It leaves the host running and exits non-zero when anything is missing. Read every
 `back:` line: it lists failed units, which the script does not fix.
 
 Units that commonly fail only because of boot ordering when several hosts
