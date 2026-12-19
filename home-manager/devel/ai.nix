@@ -958,10 +958,22 @@ in
       };
     };
 
-    xdg.configFile."claude/keybindings.json".source = ./claude-keybindings.json;
-    xdg.configFile."opencode/plugins/tmux-context.js".source =
-      pkgs.replaceVars ./scripts/opencode-tmux-context.js
-        { hook = lib.getExe agentTmuxContextHook; };
+    xdg.configFile = {
+      "claude/keybindings.json".source = ./claude-keybindings.json;
+      # Codex starts its shared app-server daemon from this pinned executable
+      # (daemon_auto_start). Left to Codex, the pin names whatever store path
+      # was current when it was set, which the garbage collector later
+      # removes: then every `codex` start fails with "daemon executable not
+      # found". Managed here, it follows the installed package on each
+      # switch and keeps it alive.
+      "codex/packages/standalone/current/codex" = {
+        source = "${config.programs.codex.package}/bin/codex";
+        force = true;
+      };
+      "opencode/plugins/tmux-context.js".source = pkgs.replaceVars ./scripts/opencode-tmux-context.js {
+        hook = lib.getExe agentTmuxContextHook;
+      };
+    };
 
     home = {
       # Concord reports usage telemetry (IP and country) unless told not to.
