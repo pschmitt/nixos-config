@@ -49,6 +49,7 @@ Use this file as lightweight shared context for AI tooling in this repository.
 
 - Keep secret values out of tool-call arguments, output, transcripts and chat: pass them by file, stdin or environment, and mask them when diffing or listing. Filter private Nix modules to the needed option (`rg -A`) instead of printing whole files.
 - The `agent-secret-guard` and `agent-secret-scan` hooks enforce the Bash cases; if a command is blocked, use the suggested safe form and do not work around the hook.
+- When suggesting a command for the user to run with `!`, give its non-printing form (`vault login … -no-print`, `--output none`, redirect to a 0600 file): the hooks do not see `!` commands, and their output lands in the transcript.
 - Never read a cookie or token through a browser tool, and never type a password, token or TOTP code with `browser_type`, `browser_fill_form` or `browser_run_code_unsafe`; use `browser-login`.
 - After a leak is contained, propose an update to the relevant skill, `CONTEXT.md`, `AGENTS.md` or hook so it cannot recur.
 
