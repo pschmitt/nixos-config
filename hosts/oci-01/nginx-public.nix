@@ -3,7 +3,6 @@ let
   mainDomain = config.domains.main;
   mailHost = "mail.${mainDomain}";
   mailAlias = "mail.pschmitt.dev";
-  healthchecksHost = "hc.${mainDomain}";
   publicListen = [
     {
       addr = "0.0.0.0";
@@ -59,8 +58,6 @@ let
 
   brknHosts = [
     mainDomain
-    healthchecksHost
-    "healthchecks.${mainDomain}"
     "oci-yum.${mainDomain}"
     "traefik.${mainDomain}"
   ];
@@ -158,12 +155,6 @@ in
       "print.${mainDomain}".listen = lib.mkForce publicListen;
       "pschmitt.dev".listen = lib.mkForce publicListen;
       "schmitt.co".listen = lib.mkForce publicListen;
-
-      "${healthchecksHost}" = {
-        listen = lib.mkForce publicListen;
-        useACMEHost = "oci-01-brkn-lol";
-        forceSSL = true;
-      };
 
       "${mailHost}" = publicProxy {
         cert = "oci-01-mail";

@@ -1,6 +1,5 @@
 {
   imports = [
-    ../../services/healthchecks.nix
     ../../services/http/home-assistant.nix
     ../../services/http/adbhub.nix
     ../../services/http/maoline.nix
