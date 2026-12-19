@@ -7,6 +7,8 @@
 }:
 
 let
+  cfg = config.services.wiit-vpn;
+
   wiitOvpnConfig = pkgs.fetchurl {
     url = "https://vpn.wiit.one/wiit.ovpn";
     sha256 = "sha256-HsUD8scOdJZSbT1GUTMftrrEodQo34VcqqC78WaAl50=";
@@ -26,7 +28,33 @@ let
     dev-type tun
     auth-user-pass ${wiitAuthUserPass}
     setenv UV_IP4_TABLE FRA
+
+    # Pushed routes go into a table of our own (see routeTable below)
+    script-security 2
+    route-noexec
+    setenv WIIT_VPN_ROUTE_TABLE ${toString cfg.routeTable}
+    route-up ${lib.getExe wiitRouteUp}
   '';
+
+  wiitRouteUp = pkgs.writeShellApplication {
+    name = "wiit-vpn-route-up";
+    runtimeInputs = [ pkgs.iproute2 ];
+    text = builtins.readFile ./scripts/wiit-vpn-route-up.sh;
+  };
+
+  # One policy rule per address family, sending everything to the VPN's
+  # table at rulePriority; ip rule has no replace, so delete first.
+  ipRules =
+    action:
+    lib.concatMapStringsSep "\n"
+      (
+        family:
+        "${pkgs.iproute2}/bin/ip ${family} rule ${action} lookup ${toString cfg.routeTable} priority ${toString cfg.rulePriority}"
+      )
+      [
+        "-4"
+        "-6"
+      ];
 
   # WIIT: the VPN login is the local part of the work address.
   wiitUsername = lib.head (lib.splitString "@" config.mainUser.email.work);
@@ -49,14 +77,38 @@ in
 {
   imports = [ inputs.update-systemd-resolved.nixosModules.update-systemd-resolved ];
 
-  options.services.wiit-vpn.enable = lib.mkOption {
-    type = lib.types.bool;
-    default = true;
-    description = ''
-      Whether to provision the WIIT work VPN (OpenVPN unit `openvpn-wiit`,
-      started by hand unless a host enables autoStart). Hosts that do not need
-      it (laptops, since rofl-wiit-01 keeps it always on) turn it off.
-    '';
+  options.services.wiit-vpn = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Whether to provision the WIIT work VPN (OpenVPN unit `openvpn-wiit`,
+        started by hand unless a host enables autoStart). Hosts that do not need
+        it (laptops, since rofl-wiit-01 keeps it always on) turn it off.
+      '';
+    };
+
+    routeTable = lib.mkOption {
+      type = lib.types.ints.between 1 4294967295;
+      default = 7300;
+      description = ''
+        Routing table the routes pushed by the VPN are installed into, instead
+        of the main table. The VPN pushes broad private ranges (10.0.0.0/8,
+        172.16.0.0/12, 192.168.0.0/16); in the main table they shadow the
+        more specific routes of NetBird and Tailscale, whose policy rules
+        consult the main table before their own.
+      '';
+    };
+
+    rulePriority = lib.mkOption {
+      type = lib.types.ints.between 1 32765;
+      default = 5300;
+      description = ''
+        Priority of the policy rule that looks up {option}`routeTable`. The
+        default sits after NetBird (110) and Tailscale (5270) and before the
+        main table (32766): overlay routes win over the VPN's.
+      '';
+    };
   };
 
   config = lib.mkIf config.services.wiit-vpn.enable {
@@ -75,7 +127,24 @@ in
       "openvpn/wiit/totp" = { };
     };
 
+    # Pulled in by openvpn-wiit; stays up when the VPN restarts.
+    systemd.services.wiit-vpn-route-rules = {
+      description = "Policy rules for the WIIT VPN routing table";
+      before = [ "openvpn-wiit.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      script = ''
+        { ${ipRules "del"}; } 2>/dev/null || true
+        ${ipRules "add"}
+      '';
+      preStop = "{ ${ipRules "del"}; } || true";
+    };
+
     systemd.services.openvpn-wiit = {
+      wants = [ "wiit-vpn-route-rules.service" ];
+      after = [ "wiit-vpn-route-rules.service" ];
       path = with pkgs; [
         oath-toolkit
         shadow.su
