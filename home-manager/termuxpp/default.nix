@@ -199,6 +199,8 @@ in
         # Connecting a host from the Chat View attaches to its tmux too.
         connect-command = "ssh::tmux {host}";
         colors.accent = "#6E48AA";
+        # Prose size in sp (11..28, default 16).
+        font-size = 18;
         hosts = [
           "fnuc"
           "gk4"
