@@ -187,6 +187,14 @@ fn resume(session: &Session, agents: &Agents) -> Result<()> {
     if switch_live(session, agents) {
         return Ok(());
     }
+    if let Some(atuin_id) = &session.remote {
+        // Recorded on another host: atuin writes the transcript out locally
+        // and starts the agent in the right place.
+        Err(Command::new("atuin")
+            .args(["threads", "resume", atuin_id])
+            .exec())
+        .context("launch atuin")?;
+    }
     if !session.cwd.is_dir() {
         bail!(
             "original working directory no longer exists: {}",

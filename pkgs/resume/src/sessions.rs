@@ -73,6 +73,8 @@ pub struct Session {
     pub source: PathBuf,
     pub concord_id: String,
     pub summary: Option<String>,
+    /// Atuin thread id of a conversation recorded on another host.
+    pub remote: Option<String>,
 }
 
 impl Session {
@@ -103,6 +105,7 @@ impl Session {
             source,
             concord_id,
             summary: None,
+            remote: None,
         }
     }
 
@@ -349,6 +352,18 @@ pub fn discover(agents: &Agents, mut emit: impl FnMut(Session) -> bool) {
             })
         }));
     }
+    let local: Vec<String> = candidates
+        .iter()
+        .filter_map(|candidate| match candidate {
+            Candidate::Transcript { path, .. } => path.file_name()?.to_str().map(str::to_owned),
+            Candidate::Summary(session) => Some(session.key.1.clone()),
+        })
+        .collect();
+    candidates.extend(
+        atuin_threads(agents, &local)
+            .into_iter()
+            .map(Candidate::Summary),
+    );
     candidates.sort_by(|a, b| b.stamp().total_cmp(&a.stamp()));
     for candidate in candidates {
         let session = match candidate {
@@ -366,6 +381,60 @@ pub fn discover(agents: &Agents, mut emit: impl FnMut(Session) -> bool) {
             break;
         }
     }
+}
+
+/// Conversations atuin synced from other hosts, minus those already on disk.
+/// Best effort: no atuin, no daemon or no threads simply yields nothing.
+fn atuin_threads(agents: &Agents, local: &[String]) -> Vec<Session> {
+    let Ok(output) = Command::new("atuin")
+        .args(["threads", "list", "--exclude-subagents", "--style", "json"])
+        .stderr(std::process::Stdio::null())
+        .output()
+    else {
+        return Vec::new();
+    };
+    let Ok(Value::Array(threads)) = serde_json::from_slice::<Value>(&output.stdout) else {
+        return Vec::new();
+    };
+    threads
+        .iter()
+        .filter_map(|thread| {
+            let kind = match field(thread, "harness") {
+                "claude-code" => Kind::Claude,
+                "codex" => Kind::Codex,
+                "antigravity" => Kind::Agy,
+                _ => return None,
+            };
+            let id = field(thread, "session_id");
+            let atuin_id = field(thread, "atuin_id");
+            if id.is_empty() || atuin_id.is_empty() || local.iter().any(|name| name.contains(id)) {
+                return None;
+            }
+            let name = agents
+                .iter()
+                .find(|(_, agent)| agent.kind == kind)
+                .map(|(name, _)| name)?;
+            let stamp = DateTime::parse_from_rfc3339(field(thread, "updated_at"))
+                .ok()?
+                .timestamp() as f64;
+            let title = ["title", "preview"]
+                .into_iter()
+                .map(|key| field(thread, key))
+                .find(|value| !value.is_empty())
+                .unwrap_or_default();
+            let mut session = Session::new(
+                stamp,
+                name,
+                kind,
+                id.into(),
+                field(thread, "cwd").into(),
+                plain(title),
+                PathBuf::new(),
+            );
+            session.remote = Some(atuin_id.into());
+            Some(session)
+        })
+        .collect()
 }
 
 fn transcript_record(
