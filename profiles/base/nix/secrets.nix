@@ -23,6 +23,7 @@ in
         owner = config.mainUser.username;
       };
       "ssh/nix-remote-builder/privkey" = { };
+      "ssh/nix-remote-builder/mldsa44-ed25519/privkey" = { };
     };
     templates = {
       nix-cache-netrc.content = lib.concatMapStringsSep "\n" (host: ''
