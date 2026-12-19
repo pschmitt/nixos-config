@@ -47,17 +47,29 @@ let
 
   # One policy rule per address family, sending everything to the VPN's
   # table at rulePriority; ip rule has no replace, so delete first.
+  # Before it, at a lower priority, one rule per bypass prefix sends that
+  # prefix to the main table.
+  familyOf = prefix: if lib.hasInfix ":" prefix then "-6" else "-4";
   ipRules =
     action:
-    lib.concatMapStringsSep "\n"
-      (
-        family:
-        "${pkgs.iproute2}/bin/ip ${family} rule ${action} lookup ${toString cfg.routeTable} priority ${toString cfg.rulePriority}"
-      )
-      [
-        "-4"
-        "-6"
-      ];
+    lib.concatStringsSep "\n" (
+      map (
+        prefix:
+        "${pkgs.iproute2}/bin/ip ${familyOf prefix} rule ${action} to ${prefix} lookup main priority ${
+          toString (cfg.rulePriority - 1)
+        }"
+      ) cfg.bypassPrefixes
+      ++
+        map
+          (
+            family:
+            "${pkgs.iproute2}/bin/ip ${family} rule ${action} lookup ${toString cfg.routeTable} priority ${toString cfg.rulePriority}"
+          )
+          [
+            "-4"
+            "-6"
+          ]
+    );
 
   # WIIT: the VPN login is the local part of the work address.
   wiitUsername = lib.head (lib.splitString "@" config.mainUser.email.work);
@@ -110,6 +122,18 @@ in
         Priority of the policy rule that looks up {option}`routeTable`. The
         default sits after NetBird (110) and Tailscale (5270) and before the
         main table (32766): overlay routes win over the VPN's.
+      '';
+    };
+
+    bypassPrefixes = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "2001:db8:1::/64" ];
+      description = ''
+        Prefixes that never go through the VPN, even when a pushed route
+        covers them: they are looked up in the main table just before
+        {option}`routeTable`. For a host whose own network, or that of its
+        neighbours, lies inside a range the VPN pushes.
       '';
     };
   };
