@@ -10,6 +10,7 @@
     ../../services/scansnap.nix
 
     ./adbhub.nix
+    ./adguardhome.nix
     ./authorized-keys.nix
     ./backups.nix
     ./browser-daemon.nix
