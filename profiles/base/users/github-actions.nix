@@ -17,10 +17,9 @@
       "wheel"
     ];
     openssh.authorizedKeys.keys = config.mainUser.authorizedKeys ++ [
-      # Github Actions
+      # Github Actions (secret SSH_PRIVATE_KEY)
       # https://github.com/pschmitt/nixos-config/settings/secrets/actions
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN6Luwh05e39m7lx9CDyZNicRpHYerLx8fXMwn3o5xHW github-actions@nixos-config"
-      # Rotated key (the runner's OpenSSH has no ML-DSA, so plain ed25519)
+      # Plain ed25519: the runner's OpenSSH (9.6) has no ML-DSA.
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINZr4BB/JM9xxVJyjXt3PgoVuEllP/HWmSFETi0Az4hv github-actions@nixos-config-2026-12"
     ];
   };
