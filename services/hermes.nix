@@ -496,13 +496,8 @@ in
       # credential doesn't also carry Nix distributed-build trust. Authorized
       # on rofl-13/rofl-14 for the dedicated hermes account (see
       # profiles/base/users/hermes.nix), and on fnuc for its dedicated hermes
-      # account from that same shared user module.
-      "ssh/hermes/privateKey" = {
-        sopsFile = rofl10SecretsFile;
-        owner = config.services.hermes-agent.user;
-        group = config.services.hermes-agent.group;
-        mode = "0400";
-      };
+      # account from that same shared user module. Hybrid post-quantum key
+      # (ssh-mldsa44-ed25519); the old ed25519 key is gone.
       "ssh/hermes/mldsa44-ed25519/privateKey" = {
         sopsFile = rofl10SecretsFile;
         owner = config.services.hermes-agent.user;
@@ -1030,7 +1025,6 @@ in
   programs.ssh.extraConfig = ''
     Match User ${config.services.hermes-agent.user}
       IdentityFile ${config.sops.secrets."ssh/hermes/mldsa44-ed25519/privateKey".path}
-      IdentityFile ${config.sops.secrets."ssh/hermes/privateKey".path}
       IdentitiesOnly yes
   '';
 }
