@@ -8,7 +8,7 @@
         hostName = "rofl-13.${config.domains.main}";
         protocol = "ssh-ng";
         sshUser = "nix-remote-builder";
-        sshKey = config.sops.secrets."ssh/nix-remote-builder/privkey".path;
+        sshKey = config.sops.secrets."ssh/nix-remote-builder/mldsa44-ed25519/privkey".path;
         # NOTE we rely on the public keys being setup by programs.ssh.knownHosts
         # ssh rofl-13.${config.domains.main} base64 -w0 /etc/ssh/ssh_host_ed25519_key.pub
         # publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUwvbStwRCtUc1NISnhTSFVIb3ltSHZxZXZGcnFPbWZBQmo3QWMxaFMzVFEgcm9vdEByb2ZsLTAzCg==";
@@ -29,7 +29,7 @@
         hostName = "rofl-14.${config.domains.main}";
         protocol = "ssh-ng";
         sshUser = "nix-remote-builder";
-        sshKey = config.sops.secrets."ssh/nix-remote-builder/privkey".path;
+        sshKey = config.sops.secrets."ssh/nix-remote-builder/mldsa44-ed25519/privkey".path;
         # NOTE we rely on the public keys being setup by programs.ssh.knownHosts
         # ssh rofl-13.${config.domains.main} base64 -w0 /etc/ssh/ssh_host_ed25519_key.pub
         # publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUwvbStwRCtUc1NISnhTSFVIb3ltSHZxZXZGcnFPbWZBQmo3QWMxaFMzVFEgcm9vdEByb2ZsLTAzCg==";
@@ -50,7 +50,7 @@
         hostName = "rofl-15.${config.domains.main}";
         protocol = "ssh-ng";
         sshUser = "nix-remote-builder";
-        sshKey = config.sops.secrets."ssh/nix-remote-builder/privkey".path;
+        sshKey = config.sops.secrets."ssh/nix-remote-builder/mldsa44-ed25519/privkey".path;
         # NOTE we rely on the public keys being setup by programs.ssh.knownHosts
         systems = [
           "aarch64-linux"
@@ -69,7 +69,7 @@
         hostName = "rofl-16.${config.domains.main}";
         protocol = "ssh-ng";
         sshUser = "nix-remote-builder";
-        sshKey = config.sops.secrets."ssh/nix-remote-builder/privkey".path;
+        sshKey = config.sops.secrets."ssh/nix-remote-builder/mldsa44-ed25519/privkey".path;
         # NOTE we rely on the public keys being setup by programs.ssh.knownHosts
         systems = [
           "aarch64-linux"
