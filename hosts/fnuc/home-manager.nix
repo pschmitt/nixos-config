@@ -2,7 +2,6 @@
 {
   imports = [
     ../../profiles/specializations/server/interactive/browser.nix
-    ../../services/moshi-hook.nix
   ];
 
   home-manager.users.${config.mainUser.username} = _: {
