@@ -33,6 +33,9 @@ re_haapps="${start}ha[[:space:]]+(apps|addons)[[:space:]]+info"
 re_hacheck="${start}ha[[:space:]]+core[[:space:]]+check"
 re_ansible='(ansible-playbook|just[[:space:]]+(wrt|openwrt))[^|]*--diff'
 re_trim='\|[[:space:]]*(tail|head|grep)'
+# OpenCode's server returns resolved provider options (API keys) on these.
+re_opencode='opencode[[:space:]].*/(api/)?(provider|config)([/?[:space:]"'"'"']|$)'
+re_ocapi='(curl|wget|xh|http)[[:space:]].*/(api/provider|config/providers)([/?[:space:]"'"'"']|$)'
 # Text filters over decrypted SOPS output keep multi-line values (private keys).
 re_sopsfilter="${start}sops[[:space:]]+(-d|--decrypt|decrypt)[[:space:]][^|]*\\|[[:space:]]*(sed|grep|egrep|rg|awk|head|tail|cut|less|cat)([[:space:]]|$)"
 # zsh MULTIOS: "cmd 2>&1 >/dev/null | x" pipes stdout too (it goes to both).
@@ -106,6 +109,10 @@ fi
 if [[ "$command" =~ $re_hacheck ]]
 then
   deny "'ha core check' expands the resolved config. Use 'zsh -lc \"zhj hass::check-config\"'."
+fi
+if [[ "$command" =~ $re_opencode || "$command" =~ $re_ocapi ]]
+then
+  deny "OpenCode's /api/provider, /config and /config/providers return resolved provider options incl. API keys. For models use 'opencode models' or GET /api/model."
 fi
 if [[ "$command" =~ $re_ansible ]] && [[ ! "$command" =~ $re_trim ]]
 then
