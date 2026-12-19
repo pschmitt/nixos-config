@@ -503,6 +503,12 @@ in
         group = config.services.hermes-agent.group;
         mode = "0400";
       };
+      "ssh/hermes/mldsa44-ed25519/privateKey" = {
+        sopsFile = rofl10SecretsFile;
+        owner = config.services.hermes-agent.user;
+        group = config.services.hermes-agent.group;
+        mode = "0400";
+      };
       # OpenAI-compatible API server (loopback only), used by Stricknani's link imports.
       "hermes/apiServer/key" = config.sops.mkHostSecret {
         owner = config.services.hermes-agent.user;
@@ -1023,6 +1029,7 @@ in
   # otherwise fully managed by the service itself.
   programs.ssh.extraConfig = ''
     Match User ${config.services.hermes-agent.user}
+      IdentityFile ${config.sops.secrets."ssh/hermes/mldsa44-ed25519/privateKey".path}
       IdentityFile ${config.sops.secrets."ssh/hermes/privateKey".path}
       IdentitiesOnly yes
   '';
