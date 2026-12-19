@@ -38,7 +38,10 @@ let
 
   wiitRouteUp = pkgs.writeShellApplication {
     name = "wiit-vpn-route-up";
-    runtimeInputs = [ pkgs.iproute2 ];
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.iproute2
+    ];
     text = builtins.readFile ./scripts/wiit-vpn-route-up.sh;
   };
 
