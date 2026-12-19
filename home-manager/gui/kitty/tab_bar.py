@@ -5,6 +5,7 @@ import glob
 import json
 import os
 import re
+import socket
 import time
 import zlib
 
@@ -86,6 +87,9 @@ def prompt_colors():
     except (OSError, ValueError):
         pass
     return _MAP["data"]
+
+
+LOCAL_HOST = socket.gethostname().split(".")[0].lower()
 
 
 def luminance(c):
@@ -286,6 +290,9 @@ def draw_tab(
             glyph, title = title[0], title[1:].lstrip()
         else:
             glyph = GLYPH_DEFAULT
+        # local tab: color the glyph with this machine's own prompt color
+        if tab.is_active or not GLYPH_COLOR_ACTIVE_ONLY:
+            glyph_fg = host_color(LOCAL_HOST)
     # every tab gets an equal share of the bar; the "+" stays at the right edge
     tabs = tab_count(tab.tab_id)
     usable = max(screen.columns - NEW_TAB_WIDTH, tabs * 8)
