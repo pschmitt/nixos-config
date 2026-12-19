@@ -532,6 +532,7 @@ in
               "browser-daemon-users"
               "maoline-users"
               "media"
+              "office-users"
               "rworker-users"
             ]
             (_: {
