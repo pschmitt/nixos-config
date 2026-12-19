@@ -99,6 +99,9 @@ in
       "ctrl+minus" = "change_font_size all -1.0";
       "ctrl+0" = "change_font_size all 0";
       "kitty_mod+p>y" = "kitten hints --type hyperlink";
+      # Undo an accidental tab merge: move the focused window of a split into
+      # its own tab again (the tab bar reappears with two tabs).
+      "kitty_mod+alt+d" = "detach_window new-tab";
     };
     extraConfig = ''
       mouse_map ctrl+left release ungrabbed mouse_handle_click link
