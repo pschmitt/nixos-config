@@ -1,7 +1,7 @@
-# Claude Code hooks that tell tmux-agentbar (the tmux sidebar, see
-# home-manager/cli/tmux), tmux-harnessd (./tmux-harnessd.nix) and Zellij
+# Claude Code hooks that tell tmux-harnessd (./tmux-harnessd.nix) and Zellij
 # (home-manager/cli/zellij) what each agent pane is doing; each hook does
-# nothing outside its multiplexer. Merged into
+# nothing outside its multiplexer. The tmux sidebar (tmux-agentbar) shows the
+# states tmux-harnessd writes (@harness_state). Merged into
 # the claude-code settings by ./tmux-agentbar.nix; the claude-work wrapper
 # inherits those settings' hooks.
 #
@@ -17,10 +17,6 @@ let
     command = harness;
   };
   shared = [
-    {
-      type = "command";
-      command = "${lib.getExe pkgs.tmux-agentbar} hook";
-    }
     harnessOnly
     {
       type = "command";

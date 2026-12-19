@@ -1,12 +1,8 @@
-# Agent states for the tmux sidebar and tmux-harnessd from Claude Code and
+# Agent states for tmux-harnessd (shown by the tmux sidebar too) from Claude Code and
 # Antigravity (agy). Codex gets the same hooks in
 # modules/codex-managed-hooks.nix.
 { lib, pkgs, ... }:
 let
-  agentbar = {
-    type = "command";
-    command = "${lib.getExe pkgs.tmux-agentbar} hook";
-  };
   harness = {
     type = "command";
     command = "${lib.getExe' pkgs.tmux-harness "tmux-harness"} hook";
@@ -20,26 +16,21 @@ in
     # carries lastUserInput), Stop ends it. Tool events take a matcher group.
     antigravity-cli.hooks.tmux-agentbar = {
       SessionStart = [
-        agentbar
         harness
       ];
       PreInvocation = [
-        agentbar
         harness
       ];
       PostInvocation = [
-        agentbar
         harness
       ];
       Stop = [
-        agentbar
         harness
       ];
       PreToolUse = [
         {
           matcher = "";
           hooks = [
-            agentbar
             harness
           ];
         }
@@ -48,7 +39,6 @@ in
         {
           matcher = "";
           hooks = [
-            agentbar
             harness
           ];
         }
