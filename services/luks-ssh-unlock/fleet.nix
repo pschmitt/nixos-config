@@ -6,12 +6,8 @@
 }:
 
 let
-  # rofl-10's dedicated unlock identity (see the
+  # rofl-10's dedicated post-quantum (mldsa44-ed25519) unlock identity (see the
   # services.luks-ssh-unlock-fleet.selfKeyPath override in hosts/rofl-10).
-  unlockerPubkey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOcHlgZc+nNUPw2rg90jjov7mvNL8CMbeHgvMygtDJAq rofl-10-luks-ssh-unlock";
-
-  # Post-quantum (mldsa44-ed25519) replacement for the identity above. Both
-  # are authorized until the clients have switched over.
   unlockerPubkeyPq = "ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTkAAAVAG6KxyvxzSjELu1PRi4opcsp5nGaalg18RMv+e+O0VdYLhC9HjE4fvnXFQdCyuwyIiQZ12yPfSSeTFiW9dsjz/3HNnOjnnafD3rJjP839lsWv3n50LIVf5jCxUed++m2FhCD9/PBaA/VWvNrwPYO6bCG78btO5DhM/+Ql4bnFgRgJKekLCnvS8kEfc6neszmiam27iua1o+RbRI6C53s/lpY+4PhG2N2yGsIAlQu5mit7tA7PEC9Q5hGdZGENxOrFKtVcZQBAHXE37Xd/H+p7NGxloyWOVOsXj1GCUxiyeQjGe4AwwFM7DaQmDOfeGdmEhrSW/REK3RdDeTj0YWHWY7Bl6zkVV3BF9cssTmxpTqbKQKdd8mV6fQUnt0fbKFhK7EbybV+phIfXPB6Dn1iGp20+5z7AoInyZTImTCFbRvajfkPvy7ik0JRb2sOCGqT7SMj3/3glk4ynwCCLH8v6Sy0rO0slmWZhMj6ra+x5+fNMwQqw98Izu1ucYD4aav3R/rR/TlUWPXO5o5xE9dQjd24UZF275hCFie2XqC8cFkrfEhZ9XqM0JqKd0vlf3LxSTpH6ab7zh9oEwZCnsGZviQYE/I13OkbHyaykLWNG7+LJYhHWuNBq1mSyv7jQq5/G3mZdVTG00N5iH3wgce/pBNrgG4H8uuOLXeRGYlqIC3WvSYFkZHEpSJik927eqETeaYhrs7GhRMutEG9EqPHue39QQB1Js5QzPZo6QPeO6hsm0hIYmpOYFatlGrC+VVBVvR1VhM32Tk+2gI5TQMYgTu/sbfAdvomDwnb0Nxm8zA0tAI4sFINwtPfjKTmq88tSJ2R0R9dY1Z/RUdDvhd+o4a96GkN3TO+Sfl5GS4tuDzP3KYS04kMAeKp2Sd/Cf1G8IsCyxPQjrklTlbqsXZoi0xNxAERzeLhcdn1IakhSYEi5KHVEVlTIX0wcISAMs8Rg38NJQIxF72UuLeyq4TzFsjycQ57WPWfYY+XAbKYyq4MUHgd96E9nholjds3sjH/Rk96/CR8Dy9LgOr7sLiesITJoq0H8Q0UsAlC8kIUVgiSa6BEdordiA6C7aZcZK3vIt6FPDJnUb7qTK5Io2+TlgnR8M9DjQm9GOzVhz9hG2iWnDxLRv98L0nMZnOqmPhnsyO4qut2h07tSv4ncpVx9zwBUTZiCmH76DjF5BhTkied1bbyVmGkxqBjwIthSHM4rbxPrWPgoFQlbGlCecEOGcOI0Ac8el7nui5dH5mGKT8ktEC1OZAUJAb4wcmXhkuw/0hTZnulhE1HIDCxbHC/VpPZlhfd1FOUBJ/gKWH2iH7iAF07vdzvwGh3MqgpP/pvGlNUQjLf2TKMw6Jd2VcxqynOMHR+jSOHiQHsM+u+jap6llGMNQag0OQKg56vgwVvcZJ7RyaNTK0EDwkV6P6IsJOGj1+HhgpM4p8yr3MIuZZ3W4gX8ZQrTe47bUtlNtKgNZhW5qmirSdn0fYn5j8fKWoAT5oAQfrgqJtVA1LSP+J5JM8BBrHA1yu7yQh6sKLBwyFZHl/7NKzG00EKk1P+wEwbUIG9fiemQBryyTF8d2jK/9EtQ698JagpU2rv0FUur5OAygQzOHNKR9bJKZX01njy7Y9YCWbU2/zAEtULH+EofvV4gXPuYCFabQXamyQPbk5IJpclznxJagV60pIzdu2l0bXcH40rLP9ctkpOTi0+wf9NZF5eWMZMEpOdD7eBbpAXCAC7M7kOYe4DtZFZ6VvrZlSzaCabW+64m+K83DwK75R+5cpIozizM87kOImm0 rofl-10-luks-ssh-unlock-pq";
 
   # The PiKVM's self-signed certificate (CN=localhost), pinned by its SHA-256.
@@ -419,14 +415,8 @@ in
     # Fleet-internal trust: the unlocker identity is authorized as root on
     # every fleet member, both in the booted system (healthchecks, initrd
     # checksum fetch) and in the initrd SSH server (the actual unlock).
-    users.users.root.openssh.authorizedKeys.keys = lib.mkAfter [
-      unlockerPubkey
-      unlockerPubkeyPq
-    ];
-    boot.initrd.network.ssh.authorizedKeys = lib.mkAfter [
-      unlockerPubkey
-      unlockerPubkeyPq
-    ];
+    users.users.root.openssh.authorizedKeys.keys = lib.mkAfter [ unlockerPubkeyPq ];
+    boot.initrd.network.ssh.authorizedKeys = lib.mkAfter [ unlockerPubkeyPq ];
 
     # SOPS secrets: LUKS passphrase and SSH host pubkeys from each target
     # host's own private files.
