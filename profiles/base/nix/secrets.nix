@@ -22,7 +22,6 @@ in
       "nix/github_token" = {
         owner = config.mainUser.username;
       };
-      "ssh/nix-remote-builder/privkey" = { };
       "ssh/nix-remote-builder/mldsa44-ed25519/privkey" = { };
     };
     templates = {

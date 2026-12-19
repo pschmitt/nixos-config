@@ -492,7 +492,7 @@ in
         mode = "0400";
       };
       # Hermes' own identity for reaching its playwright-mcp targets, kept
-      # separate from ssh/nix-remote-builder/privkey so a leaked Hermes
+      # separate from ssh/nix-remote-builder/mldsa44-ed25519/privkey so a leaked Hermes
       # credential doesn't also carry Nix distributed-build trust. Authorized
       # on rofl-13/rofl-14 for the dedicated hermes account (see
       # profiles/base/users/hermes.nix), and on fnuc for its dedicated hermes
