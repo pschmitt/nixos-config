@@ -25,8 +25,10 @@
   `rworker` skill); use a
   shared remote build host (see the private `brkn-infra` skill) only for quick
   one-offs. Either way: rsync the working tree(s) to
-  `~/build/<project>` (`rworker sync` does this; exclude `.git/`, and remove any stale `.git` there so
-  the path flake sees untracked files), then run `nix` over SSH with
+  `~/build/<project>` (`rworker sync` or the `nix` skill's
+  `scripts/remote-sync.sh` do this; by hand, exclude `.git/` and
+  `.terraform/`: the private `tofu/` holds gigabytes of providers. Remove any
+  stale `.git` there so the path flake sees untracked files), then run `nix` over SSH with
   `--override-input nixos-config-private path:<remote private checkout>`
   for uncommitted private changes. If a lock-file update runs remotely, copy
   `flake.lock` back afterwards and check for concurrent changes first.
