@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  options,
   pkgs,
   ...
 }:
@@ -64,44 +65,48 @@ in
   config = lib.mkMerge [
     { sops.mkHostSecret = attrs: { sopsFile = config.sops.hostSopsFile; } // attrs; }
 
-    (lib.mkIf cfg.enable {
-      assertions = [
-        {
-          assertion = !config.sops.useSystemdActivation;
-          message = "sops.pqHostKey only supports sops-nix activation scripts";
+    # Configurations without sops-nix (the ISOs, the rworkers, nested
+    # evaluations) have no sops.age to set.
+    (lib.optionalAttrs (options.sops ? age) (
+      lib.mkIf cfg.enable {
+        assertions = [
+          {
+            assertion = !config.sops.useSystemdActivation;
+            message = "sops.pqHostKey only supports sops-nix activation scripts";
+          }
+        ];
+
+        sops = {
+          age.keyFile = cfg.keyFile;
+          secrets.${secretName} = config.sops.mkHostSecret { };
+        };
+
+        system.activationScripts = {
+          # sops-install-secrets fails if age.keyFile is missing. Until the
+          # first activation has decrypted the PQ key (through the SSH host
+          # key), give it an empty one.
+          sops-pq-key-init = lib.stringAfter [ ] ''
+            if [[ ! -e ${escapedKeyFile} ]]; then
+              mkdir -p -m 0700 "$(dirname ${escapedKeyFile})"
+              (umask 077; : > ${escapedKeyFile})
+            fi
+          '';
+
+          setupSecrets.deps = [ "sops-pq-key-init" ];
+
+          sops-pq-key-sync = lib.stringAfter [ "setupSecrets" ] ''
+            src=${lib.escapeShellArg config.sops.secrets.${secretName}.path}
+            if [[ -s "$src" ]] && ! ${pkgs.diffutils}/bin/cmp -s "$src" ${escapedKeyFile}; then
+              echo "installing post-quantum sops age key..."
+              install -m 0600 "$src" ${escapedKeyFile}.tmp
+              mv -f ${escapedKeyFile}.tmp ${escapedKeyFile}
+            fi
+          '';
         }
-      ];
-
-      sops = {
-        age.keyFile = cfg.keyFile;
-        secrets.${secretName} = config.sops.mkHostSecret { };
-      };
-
-      system.activationScripts = {
-        # sops-install-secrets fails if age.keyFile is missing. Until the
-        # first activation has decrypted the PQ key (through the SSH host
-        # key), give it an empty one.
-        sops-pq-key-init = lib.stringAfter [ ] ''
-          if [[ ! -e ${escapedKeyFile} ]]; then
-            mkdir -p -m 0700 "$(dirname ${escapedKeyFile})"
-            (umask 077; : > ${escapedKeyFile})
-          fi
-        '';
-
-        setupSecrets.deps = [ "sops-pq-key-init" ];
-
-        sops-pq-key-sync = lib.stringAfter [ "setupSecrets" ] ''
-          src=${lib.escapeShellArg config.sops.secrets.${secretName}.path}
-          if [[ -s "$src" ]] && ! ${pkgs.diffutils}/bin/cmp -s "$src" ${escapedKeyFile}; then
-            echo "installing post-quantum sops age key..."
-            install -m 0600 "$src" ${escapedKeyFile}.tmp
-            mv -f ${escapedKeyFile}.tmp ${escapedKeyFile}
-          fi
-        '';
+        // lib.optionalAttrs (lib.any (s: s.neededForUsers) (lib.attrValues config.sops.secrets)) {
+          setupSecretsForUsers.deps = [ "sops-pq-key-init" ];
+        };
       }
-      // lib.optionalAttrs (lib.any (s: s.neededForUsers) (lib.attrValues config.sops.secrets)) {
-        setupSecretsForUsers.deps = [ "sops-pq-key-init" ];
-      };
-    })
+    ))
   ];
 }
