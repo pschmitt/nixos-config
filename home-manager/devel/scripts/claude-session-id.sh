@@ -136,7 +136,7 @@ main() {
   if [[ -n "$only" || -n "$drop" ]]
   then
     mcp_config="$(filtered_mcp_config "$only" "$drop")" || return 1
-    set -- --strict-mcp-config --mcp-config "$mcp_config" "$@"
+    set -- --strict-mcp-config "--mcp-config=$mcp_config" "$@"
   fi
 
   tag_tmux_pane "$@"
