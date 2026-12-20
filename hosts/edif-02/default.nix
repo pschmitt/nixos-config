@@ -1,5 +1,6 @@
 # EDGE inference guest (one A100 40GB). Not a rofl-style cloud VM: the site's
-# network has no inbound path and only an egress proxy. It is installed in
+# network has no inbound path. wiit-edge-002 has a direct uplink now (no
+# egress proxy), so the guest joins NetBird. It is installed in
 # place on an OpenStack guest with a LUKS btrfs root; the unlock controller
 # in the private repository drives the initrd SSH unlock.
 { lib, modulesPath, ... }:
@@ -8,6 +9,7 @@
     "${modulesPath}/virtualisation/openstack-config.nix"
     ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/base
+    ../../profiles/features/network/netbird.nix
     ../../services/autoupgrade.nix
     # A new NVIDIA driver under the running module leaves the GPUs unusable
     # (CDI fails, vLLM stops) until a reboot: reboot after upgrades, but only
@@ -22,8 +24,11 @@
   # The image module leaves the name to the metadata service; pin it.
   networking.hostName = lib.mkForce "edif-02";
 
-  # Shares wiit-edge-002's egress proxy with edif-01 (02:00): a fixed slot
-  # three hours later, no random delay.
+  # A pet on WIIT's OpenStack: a non-ephemeral NetBird peer.
+  services.netbird.setupKeyName = "optimist-pets";
+
+  # Shares wiit-edge-002's uplink with edif-01 (02:00): a fixed slot three
+  # hours later, no random delay.
   system.autoUpgrade = {
     dates = "05:00";
     randomizedDelaySec = "0";

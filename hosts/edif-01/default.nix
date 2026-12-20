@@ -1,12 +1,15 @@
 # EDGE inference guest (dual A100). Not a rofl-style cloud VM: the site's
-# network has no inbound path and only an egress proxy. It is installed on
-# the existing OpenStack guest (see tofu/edge-inference in the private repo).
+# network has no inbound path. wiit-edge-002 has a direct uplink now (no
+# egress proxy), so the guest joins NetBird; the Rancher route (openstack-vm-
+# proxy) stays as a fallback. It is installed on the existing OpenStack guest
+# (see tofu/edge-inference in the private repo).
 { lib, modulesPath, ... }:
 {
   imports = [
     "${modulesPath}/virtualisation/openstack-config.nix"
     ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/base
+    ../../profiles/features/network/netbird.nix
     ../../services/autoupgrade.nix
     # A new NVIDIA driver under the running module leaves the GPUs unusable
     # (CDI fails, vLLM stops) until a reboot: reboot after upgrades, but only
@@ -20,9 +23,12 @@
   # The image module leaves the name to the metadata service; pin it.
   networking.hostName = lib.mkForce "edif-01";
 
-  # edif-01 and edif-02 share wiit-edge-002's egress proxy (a vLLM image
-  # is ~26 GB): fixed slots three hours apart, no random delay. edif-02 05:00,
-  # edif-03 (own proxy) 03:30.
+  # A pet on WIIT's OpenStack: a non-ephemeral NetBird peer.
+  services.netbird.setupKeyName = "optimist-pets";
+
+  # edif-01 and edif-02 share wiit-edge-002's uplink (a vLLM image is
+  # ~26 GB): fixed slots three hours apart, no random delay. edif-02 05:00,
+  # edif-03 (own site, egress proxy) 03:30.
   system.autoUpgrade = {
     dates = "02:00";
     randomizedDelaySec = "0";

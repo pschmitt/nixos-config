@@ -1,7 +1,7 @@
 # Local LLM inference guest for the EDGE sites: vLLM in podman on NVIDIA GPUs,
-# the weights fetched through the site's egress proxy onto a data volume, a
-# reverse SSH tunnel that publishes the API (and Monit) on a receiver host,
-# and a Monit that Monarch pulls through that tunnel.
+# the weights fetched (through the site's egress proxy, if it has one) onto a
+# data volume, a reverse SSH tunnel that publishes the API (and Monit) on a
+# receiver host, and a Monit that Monarch pulls through that tunnel.
 #
 # Site topology (egress proxy, gateway quirks, receiver) is not part of this
 # module: the host sets the options below from the private repository.
@@ -43,6 +43,9 @@ let
     restartUnit = "${unit}.service";
     conditions = "if status != 0 for 3 cycles then alert";
   };
+
+  nc = lib.getExe' pkgs.netcat-openbsd "nc";
+  viaProxy = cfg.egressProxy != null;
 
   vllmImage = {
     imageName = "docker.io/vllm/vllm-openai";
@@ -136,12 +139,14 @@ in
     };
 
     egressProxy = mkOption {
-      type = types.str;
+      type = types.nullOr types.str;
+      default = null;
       example = "proxy.example:3128";
       description = ''
         host:port of the HTTP proxy that carries HTTPS for nix, podman and
-        Hugging Face, and CONNECT to the tunnel receiver. The site's shared
-        network has no direct egress.
+        Hugging Face, and CONNECT to the tunnel receiver, on sites whose
+        shared network has no direct egress. null: the guest has a direct
+        uplink.
       '';
     };
 
@@ -214,18 +219,18 @@ in
   config = lib.mkIf cfg.enable {
     networking = {
       useNetworkd = true;
-      proxy = {
+      proxy = lib.mkIf viaProxy {
         default = "http://${cfg.egressProxy}";
         noProxy = "127.0.0.1,localhost";
       };
     };
 
-    # The guest's only way out is the egress proxy. The unlock controllers
-    # (NetBird names) are reached through it too, so the reboot gate can
-    # confirm that a controller collected the new initrd baseline.
-    programs.ssh.extraConfig = ''
+    # Behind an egress proxy, that is the guest's only way out. The unlock
+    # controllers (NetBird names) are reached through it too, so the reboot
+    # gate can confirm that a controller collected the new initrd baseline.
+    programs.ssh.extraConfig = lib.mkIf viaProxy ''
       Host *.${config.domains.netbird}
-        ProxyCommand ${lib.getExe' pkgs.netcat-openbsd "nc"} -X connect -x ${cfg.egressProxy} %h %p
+        ProxyCommand ${nc} -X connect -x ${cfg.egressProxy} %h %p
     '';
 
     nixpkgs.config.allowUnfree = true;
@@ -407,7 +412,9 @@ in
           StrictHostKeyChecking yes
           UserKnownHostsFile ${etcDir}/known-hosts
           IdentitiesOnly yes
-          ProxyCommand ${lib.getExe' pkgs.netcat-openbsd "nc"} -X connect -x ${cfg.egressProxy} %h %p
+      ''
+      + lib.optionalString viaProxy ''
+        ProxyCommand ${nc} -X connect -x ${cfg.egressProxy} %h %p
       '';
     }
     // lib.optionalAttrs cfg.runtimeFiles.declarative {
