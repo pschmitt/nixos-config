@@ -8,7 +8,8 @@
 # PermissionRequest holds the approval open for tmux-harnessd, so the phone can
 # answer it; without an answer the hook exits silently after 540 s and the TUI
 # dialog decides. PreToolUse and the failure events only feed tmux-harnessd:
-# they withdraw a request that was answered in the TUI.
+# they withdraw a request that was answered in the TUI. PreCompact and
+# PostCompact tell it when a compaction starts and ends.
 { lib, pkgs }:
 let
   harness = "${lib.getExe' pkgs.tmux-harness "tmux-harness"} hook";
@@ -32,9 +33,13 @@ lib.genAttrs [
   "Stop"
   "SessionEnd"
 ] (_: [ { hooks = shared; } ])
-// lib.genAttrs [ "PreToolUse" "PostToolUseFailure" "StopFailure" ] (_: [
-  { hooks = [ harnessOnly ]; }
-])
+// lib.genAttrs [
+  "PreToolUse"
+  "PostToolUseFailure"
+  "StopFailure"
+  "PreCompact"
+  "PostCompact"
+] (_: [ { hooks = [ harnessOnly ]; } ])
 // {
   PermissionRequest = [
     {
