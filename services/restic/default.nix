@@ -1,21 +1,22 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
 }:
 let
   inherit (config.services.restic) checkin;
-  # Monarch check-in pings (healthchecks.io-style URL), only where Monit does
-  # not watch the backups (the laptops; servers have the "restic backup
-  # status" check).
+  monarchPing = lib.getExe inputs.monarch.packages.${pkgs.stdenv.hostPlatform.system}.monarch-ping;
+  # Monarch check-in pings, only where Monit does not watch the backups (the
+  # laptops; servers have the "restic backup status" check). The result
+  # ping also uploads the host's platform (OS, kernel, memory) to Monarch.
   ping =
-    suffix: message:
+    args: message:
     lib.optionalString checkin.enable ''
-      ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST \
-        -H "Content-Type: text/plain" \
-        --data "${message} (nix restic-main)" \
-        "$(${pkgs.coreutils}/bin/cat ${config.sops.secrets."restic/checkin-url".path})${suffix}" || true
+      echo "${message} (nix restic-main)" | ${monarchPing} \
+        --url-file ${config.sops.secrets."restic/checkin-url".path} \
+        ${args} --body-file - || true
     '';
 in
 {
@@ -59,14 +60,13 @@ in
       initialize = true;
       createWrapper = true;
       exclude = [ "/var/lib/containers" ];
-      backupPrepareCommand = ping "/start" "Starting backup";
       backupCleanupCommand = ''
         # Check if the repo is locked
         # https://forum.restic.net/t/detecting-stale-locks/1889/8
         if ! ${pkgs.restic}/bin/restic list keys
         then
           echo "List keys failed, repo is probably locked." >&2
-          ${ping "/fail" "Backup failed: repo locked?"}
+          ${ping "--fail" "Backup failed: repo locked?"}
           exit 1
         fi
 
@@ -78,7 +78,7 @@ in
           ' >/dev/null
         then
           echo "No backup on $TODAY." >&2
-          ${ping "/fail" "Backup failed: no backup on $TODAY"}
+          ${ping "--fail" "Backup failed: no backup on $TODAY"}
           exit 1
         fi
 
@@ -86,7 +86,7 @@ in
         ${pkgs.coreutils}/bin/mkdir -p /var/lib/restic
         ${pkgs.coreutils}/bin/date +%s > /var/lib/restic/last-backup
 
-        ${ping "" "Backup successful"}
+        ${ping "--meta" "Backup successful"}
       '';
     };
   };
