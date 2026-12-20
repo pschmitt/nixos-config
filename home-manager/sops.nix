@@ -1,11 +1,20 @@
 {
   config,
+  hostname,
   inputs,
   lib,
   pkgs,
   ...
 }:
 let
+  # Post-quantum age identity (age1pq1...) of this user on this host, if it
+  # has one: the public half is a recipient in the private .sops.yaml.
+  pqKeyFile = "${config.xdg.configHome}/sops/age/keys.txt";
+  hasPqKey = builtins.pathExists (
+    inputs.nixos-config-private.outPath
+    + "/secrets/age-recipients/users/${config.mainUser.username}@${hostname}.pub"
+  );
+
   # DIRTYFIX for ssh keys transferred via nixos-anywhere's --extra-files option
   # All files are owned by root, which makes sops-nix unhappy
   fixSshOwnership = pkgs.writeShellScript "hm-fix-ssh-ownership" ''
@@ -34,6 +43,7 @@ in
     defaultSopsFile = config.host.sopsDefaultFile;
     age = {
       generateKey = false;
+      keyFile = lib.mkIf hasPqKey pqKeyFile;
       sshKeyPaths = [ "${config.mainUser.homeDirectory}/.ssh/id_ed25519" ];
     };
   };
