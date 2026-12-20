@@ -23,8 +23,8 @@
   # The image module leaves the name to the metadata service; pin it.
   networking.hostName = lib.mkForce "edif-01";
 
-  # A pet on WIIT's OpenStack: a non-ephemeral NetBird peer.
-  services.netbird.setupKeyName = "optimist-pets";
+  # Non-ephemeral NetBird peer in the wiit-edge group (plus servers, cloud).
+  services.netbird.setupKeyName = "wiit-edge";
 
   # edif-01 and edif-02 share wiit-edge-002's uplink (a vLLM image is
   # ~26 GB): fixed slots three hours apart, no random delay. edif-02 05:00,
@@ -65,8 +65,29 @@
 
   services.edgeInference = {
     enable = true;
+    # Trial of Muse Glimmer 1.5 (dense 30B, BF16 ~60 GB, sharded over both
+    # A100s); edif-02/03 keep serving Qwen3.8. No vLLM release carries the
+    # model yet: serve vLLM's branch image until one does (min 0.36.0).
+    # https://recipes.vllm.ai/meta-models/Muse-Glimmer-1.5-30B
+    # The image is built from zixi-qi/vllm@07131eeac9.
+    image = "docker.io/vllm/vllm-openai:muse-glimmer-15@sha256:fe4b7680937b391c393e30c72324cb7cf16e1c2e8955d1989d52c5aee1aaa92f";
+    model = {
+      name = "meta-models/Muse-Glimmer-1.5-30B";
+      revision = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa";
+    };
+    toolCallParser = "muse_glimmer";
+    reasoningParser = "muse_glimmer";
+    # The MTP default belongs to Qwen. Glimmer's DFlash drafter (+5.5 GB)
+    # would eat most of the KV cache left next to the weights.
+    speculativeConfig = null;
     # Two A100s have room for the vision encoder next to the 128K cache.
     maxImagesPerPrompt = 4;
+    extraArgs = [
+      "--generation-config"
+      "auto"
+      "--gpu-memory-utilization"
+      "0.95"
+    ];
   };
 
   # Pinned per host: bumping it changes stateful service defaults.

@@ -24,8 +24,8 @@
   # The image module leaves the name to the metadata service; pin it.
   networking.hostName = lib.mkForce "edif-02";
 
-  # A pet on WIIT's OpenStack: a non-ephemeral NetBird peer.
-  services.netbird.setupKeyName = "optimist-pets";
+  # Non-ephemeral NetBird peer in the wiit-edge group (plus servers, cloud).
+  services.netbird.setupKeyName = "wiit-edge";
 
   # Shares wiit-edge-002's uplink with edif-01 (02:00): a fixed slot three
   # hours later, no random delay.

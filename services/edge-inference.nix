@@ -65,6 +65,28 @@ in
       pulling it from the registry through the egress proxy
     '';
 
+    image = mkOption {
+      type = types.str;
+      # Pin the digest; the tag only names the stored image.
+      default = "${vllmImage.imageName}@${vllmImage.imageDigest}";
+      description = ''
+        vLLM container image, pulled from the registry. Ignored with
+        `bakeVllmImage`, which always ships the default image.
+      '';
+    };
+
+    toolCallParser = mkOption {
+      type = types.str;
+      default = "qwen3_coder";
+      description = "vLLM --tool-call-parser for the served model.";
+    };
+
+    reasoningParser = mkOption {
+      type = types.str;
+      default = "qwen3";
+      description = "vLLM --reasoning-parser for the served model.";
+    };
+
     model = {
       name = mkOption {
         type = types.str;
@@ -278,9 +300,9 @@ in
             })
             "--enable-auto-tool-choice"
             "--tool-call-parser"
-            "qwen3_coder"
+            cfg.toolCallParser
             "--reasoning-parser"
-            "qwen3"
+            cfg.reasoningParser
           ]
           ++ lib.optionals (cfg.speculativeConfig != null) [
             "--speculative-config"
@@ -296,10 +318,7 @@ in
               pull = "never";
             }
           else
-            {
-              # Pin the digest; the tag only names the stored image.
-              image = "${vllmImage.imageName}@${vllmImage.imageDigest}";
-            }
+            { inherit (cfg) image; }
         );
       };
     };
