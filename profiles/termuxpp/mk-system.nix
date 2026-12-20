@@ -45,6 +45,25 @@ inputs.termuxpp.lib.nixppSystem {
       }
     )
     (
+      { lib, ... }:
+      let
+        edge = import (inputs.nixos-config-private.outPath + "/lib/edge-openstack-sites.nix") {
+          inherit lib;
+        };
+      in
+      {
+        # The edge sites' OpenStack APIs resolve to their NetBird addresses, as on the other hosts. The
+        # home router routes those over NetBird, so they work from the home network; elsewhere they don't.
+        environment.etc.hosts.text = ''
+          127.0.0.1 localhost
+          ::1 localhost
+        ''
+        + lib.concatStrings (
+          lib.mapAttrsToList (ip: names: "${ip} ${lib.concatStringsSep " " names}\n") edge.hosts
+        );
+      }
+    )
+    (
       { config, ... }:
       {
         networking.hostName = hostname;
