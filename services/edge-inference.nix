@@ -212,11 +212,6 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    # A new NVIDIA driver under the running module leaves the GPUs unusable
-    # (CDI fails, vLLM stops) until a reboot. allowReboot compares the kernel
-    # modules too; the LUKS root is unlocked remotely by the edif controller.
-    system.autoUpgrade.allowReboot = lib.mkForce true;
-
     networking = {
       useNetworkd = true;
       proxy = {
@@ -224,6 +219,14 @@ in
         noProxy = "127.0.0.1,localhost";
       };
     };
+
+    # The guest's only way out is the egress proxy. The unlock controllers
+    # (NetBird names) are reached through it too, so the reboot gate can
+    # confirm that a controller collected the new initrd baseline.
+    programs.ssh.extraConfig = ''
+      Host *.${config.domains.netbird}
+        ProxyCommand ${lib.getExe' pkgs.netcat-openbsd "nc"} -X connect -x ${cfg.egressProxy} %h %p
+    '';
 
     nixpkgs.config.allowUnfree = true;
     services.xserver.videoDrivers = [ "nvidia" ];

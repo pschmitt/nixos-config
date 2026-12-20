@@ -9,9 +9,14 @@
     ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/base
     ../../services/autoupgrade.nix
+    # A new NVIDIA driver under the running module leaves the GPUs unusable
+    # (CDI fails, vLLM stops) until a reboot: reboot after upgrades, but only
+    # once the unlock controller has collected the new initrd baseline.
+    ../../services/autoupgrade-reboot.nix
     ../../services/edge-inference.nix
     ../../services/edge-inference/single-a100-40gb.nix
     ../../services/initrd-luks-ssh-unlock.nix
+    ../../services/luks-ssh-unlock/push-client.nix
   ];
 
   # The image module leaves the name to the metadata service; pin it.
