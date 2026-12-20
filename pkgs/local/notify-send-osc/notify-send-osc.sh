@@ -13,21 +13,30 @@ Options (same as libnotify's notify-send):
   -u, --urgency=LEVEL         low, normal, critical
   -t, --expire-time=TIME      Timeout in milliseconds; 0 = never expire
   -a, --app-name=APP_NAME     Name of the application
-  -i, --icon=ICON             Icon name (file paths are ignored)
+  -i, --icon=ICON             Icon name, or an image file (PNG, JPEG, GIF)
   -c, --category=TYPE[,TYPE…] Notification category
   -e, --transient             Accepted; terminals do not persist anyway
   -h, --hint=TYPE:NAME:VALUE  Extra data; see below
   -p, --print-id              Print the notification ID
   -r, --replace-id=REPLACE_ID ID of the notification to replace
-  -w, --wait                  Accepted; returns immediately
-  -A, --action=[NAME=]Text    Add a button (clicks are not reported)
+  -w, --wait                  Wait for the notification to be closed
+  -A, --action=[NAME=]Text    Add a button; prints NAME when it is
+                              pressed. The action "default" is a tap
+                              on the notification instead
   -?, --help                  Show this help
   -v, --version               Print version information
 
 Hints understood: string:x-canonical-private-synchronous (replaces
 the previous notification of the same group), string:sound-name,
-boolean:suppress-sound, string:image-path (as icon name). Others are
-accepted and ignored.
+boolean:suppress-sound, string:image-path (icon name or file),
+string:desktop-entry (application icon). Others are accepted and
+ignored.
+
+With actions or --wait, the terminal reports the tap, the pressed
+button and the closing back (a=report, c=1), and notify-send waits for
+them like libnotify's does. tmux does not pass these reports on, so
+inside tmux (and in terminals that do not answer an OSC 99 query)
+notify-send shows the buttons and returns at once.
 
 The notification goes to stderr when it is a terminal, else to
 /dev/tty; without a terminal it is dropped and the exit status is
@@ -121,6 +130,77 @@ tmux_wrap() {
   printf '%sPtmux;%s%s' "$esc" "${1//$esc/$esc$esc}" "$st"
 }
 
+# Most bytes of an icon file sent as data (the terminal's limit).
+MAX_ICON_BYTES=1048576
+
+# Whether the terminal answers an OSC 99 query (p=?) with report
+# support, within a second. Terminals without OSC 99 stay silent, and
+# waiting for their reports would block forever.
+terminal_reports() {
+  local saved reply="" bs=$'\\'
+  saved="$(stty -g </dev/tty)" || return 1
+  stty -icanon -echo min 0 time 10 </dev/tty
+  printf '\e]99;i=nso-probe:p=?;\e%s' "$bs" >/dev/tty
+  IFS= read -r -d "$bs" -t 1 reply </dev/tty || true
+  stty "$saved" </dev/tty
+  [[ "$reply" == *$'\e]99;i=nso-probe:p=?;'* && "$reply" == *report* ]]
+}
+
+# Read the terminal's reports about notification $1 from /dev/tty until
+# it closes, and print the chosen action: the name of the pressed
+# button (the remaining arguments, in order) or "default" for a tap
+# when $2 is 1. Other input that arrives meanwhile is dropped.
+wait_for_reports() {
+  local wire_id="$1" has_default="$2"
+  shift 2
+  local -a names=("$@")
+  local saved chunk meta payload chosen="" timeout=""
+
+  saved="$(stty -g </dev/tty)" || return 0
+  # shellcheck disable=SC2064 # restore exactly this state
+  trap "stty '$saved' </dev/tty; exit 130" INT TERM
+  stty -icanon -echo min 1 time 0 </dev/tty
+
+  # Reports end with ST (ESC \\): read up to each backslash.
+  local bs=$'\\'
+  while IFS= read -r -d "$bs" ${timeout:+-t "$timeout"} chunk </dev/tty
+  do
+    if [[ "$chunk" != *$'\e]99;'* ]]
+    then
+      continue
+    fi
+    chunk="${chunk##*$'\e]99;'}"
+    chunk="${chunk%$'\e'}"
+    meta="${chunk%%;*}"
+    payload="${chunk#*;}"
+    if [[ ":${meta}:" != *":i=${wire_id}:"* ]]
+    then
+      continue
+    fi
+    if [[ ":${meta}:" == *":p=close:"* ]]
+    then
+      break
+    fi
+    if [[ "$payload" =~ ^[0-9]+$ ]] \
+      && [[ "$payload" -ge 1 && "$payload" -le "${#names[@]}" ]]
+    then
+      chosen="${names[payload - 1]}"
+    elif [[ -z "$payload" && "$has_default" -eq 1 ]]
+    then
+      chosen="default"
+    fi
+    # The close report follows the activation right away.
+    timeout=2
+  done
+
+  stty "$saved" </dev/tty
+  trap - INT TERM
+  if [[ -n "$chosen" ]]
+  then
+    printf '%s\n' "$chosen"
+  fi
+}
+
 main() {
   local app_name="notify-send"
   local urgency_name="normal"
@@ -133,7 +213,11 @@ main() {
   local sound=""
   local summary=""
   local body=""
+  local app_icon=""
+  local wait=0
+  local has_default=0
   local -a buttons=()
+  local -a action_names=()
   local arg value
 
   while [[ "$#" -gt 0 ]]
@@ -217,16 +301,29 @@ main() {
               icon="${value#*:*:}"
             fi
             ;;
+          string:desktop-entry:*)
+            app_icon="${value#*:*:}"
+            ;;
         esac
         ;;
       -A|--action)
-        # [NAME=]Text: the terminal shows Text.
-        buttons+=("${value#*=}")
+        # [NAME=]Text: the terminal shows Text; "default" is the tap.
+        local action_name="${value%%=*}"
+        if [[ "$action_name" == "default" ]]
+        then
+          has_default=1
+        else
+          action_names+=("$action_name")
+          buttons+=("${value#*=}")
+        fi
         ;;
       -p|--print-id)
         print_id=1
         ;;
-      -e|--transient|-w|--wait)
+      -w|--wait)
+        wait=1
+        ;;
+      -e|--transient)
         ;;
       -?*)
         printf 'Unknown option %s\n' "$1" >&2
@@ -314,73 +411,144 @@ main() {
     fd=""
   fi
 
-  if [[ -n "$fd" ]]
+  if [[ -z "$fd" ]]
   then
-    # The first chunk carries the metadata and the title; d=0 marks
-    # that buttons or a body follow, and the last chunk completes the
-    # notification (d defaults to 1).
-    local more=""
-    if [[ -n "$body" || "${#buttons[@]}" -gt 0 ]]
+    if [[ "$print_id" -eq 1 ]]
     then
-      more=":d=0"
+      printf '%s\n' "$id"
     fi
-    local meta
-    meta="i=${wire_id}${more}:e=1:u=${urgency}:f=$(b64 "$app_name")"
-    if [[ "$expire_time" -ge 0 ]]
-    then
-      meta+=":w=${expire_time}"
-    fi
-    if [[ -n "$icon" && "$icon" != */* ]]
-    then
-      meta+=":n=$(b64 "$icon")"
-    fi
-    if [[ -n "$category" ]]
-    then
-      local type
-      local -a types
-      IFS=, read -r -a types <<<"$category"
-      for type in "${types[@]}"
-      do
-        meta+=":t=$(b64 "$type")"
-      done
-    fi
-    if [[ -n "$sound" ]]
-    then
-      meta+=":s=$(b64 "$sound")"
-    fi
-
-    local seq
-    seq=$'\e]99;'"${meta}"';'"$(b64 "$summary")"$'\e\\'
-    if [[ "${#buttons[@]}" -gt 0 ]]
-    then
-      # Buttons are separated by U+2028 (LINE SEPARATOR).
-      local joined="" button sep=$'\xe2\x80\xa8'
-      for button in "${buttons[@]}"
-      do
-        joined+="${joined:+$sep}${button}"
-      done
-      local chunk_more=":d=0"
-      if [[ -z "$body" ]]
-      then
-        chunk_more=""
-      fi
-      seq+=$'\e]99;'"i=${wire_id}${chunk_more}:e=1:p=buttons;$(b64 "$joined")"$'\e\\'
-    fi
-    if [[ -n "$body" ]]
-    then
-      seq+=$'\e]99;'"i=${wire_id}:e=1:p=body;$(b64 "$body")"$'\e\\'
-    fi
-
-    if is_tmux_pane "$dev"
-    then
-      seq="$(tmux_wrap "$seq")"
-    fi
-    printf '%s' "$seq" >&"$fd" || true
+    return 0
   fi
+
+  local in_tmux=0
+  if is_tmux_pane "$dev"
+  then
+    in_tmux=1
+  fi
+  # Ask for reports only when they can be read: tmux drops them, and
+  # unread they would end up as typed input.
+  local listen=0
+  if [[ ( "$wait" -eq 1 || "$has_default" -eq 1 || "${#buttons[@]}" -gt 0 ) \
+    && "$in_tmux" -eq 0 && -n "$dev" ]] && terminal_reports
+  then
+    listen=1
+  fi
+
+  local meta
+  meta="i=${wire_id}:e=1:u=${urgency}:f=$(b64 "$app_name")"
+  if [[ "$expire_time" -ge 0 ]]
+  then
+    meta+=":w=${expire_time}"
+  fi
+  # A file is sent as icon data; anything else is an icon name.
+  local icon_data=""
+  if [[ -n "$icon" && "$icon" == */* ]]
+  then
+    icon="${icon/#\~/$HOME}"
+    # Terminals take PNG, JPEG and GIF: render SVG icons to PNG.
+    local png=""
+    if [[ "${icon,,}" == *.svg || "${icon,,}" == *.svgz ]] && [[ -r "$icon" ]]
+    then
+      png="$(mktemp)"
+      if rsvg-convert -w 256 -h 256 --keep-aspect-ratio -f png \
+        -o "$png" "$icon" 2>/dev/null
+      then
+        icon="$png"
+      fi
+    fi
+    if [[ -f "$icon" && -r "$icon" ]] \
+      && [[ "$(stat -L -c %s "$icon")" -le "$MAX_ICON_BYTES" ]]
+    then
+      icon_data="$(base64 -w0 <"$icon")"
+      # The terminal caches the data under g, keyed by its content.
+      meta+=":g=nso-$(sha256sum <"$icon" | cut -c1-32)"
+    fi
+    if [[ -n "$png" ]]
+    then
+      rm -f "$png"
+    fi
+  elif [[ -n "$icon" ]]
+  then
+    meta+=":n=$(b64 "$icon")"
+  fi
+  if [[ -n "$app_icon" ]]
+  then
+    meta+=":N=$(b64 "$app_icon")"
+  fi
+  if [[ -n "$category" ]]
+  then
+    local type
+    local -a types
+    IFS=, read -r -a types <<<"$category"
+    for type in "${types[@]}"
+    do
+      meta+=":t=$(b64 "$type")"
+    done
+  fi
+  if [[ -n "$sound" ]]
+  then
+    meta+=":s=$(b64 "$sound")"
+  fi
+  if [[ "$listen" -eq 1 ]]
+  then
+    meta+=":a=focus,report:c=1"
+  fi
+
+  # Chunks after the title: TYPE and base64 payload. Every chunk but
+  # the last has d=0, so the terminal shows the notification once.
+  local -a chunk_types=() chunk_payloads=()
+  local offset
+  for (( offset = 0; offset < ${#icon_data}; offset += 4096 ))
+  do
+    chunk_types+=(icon)
+    chunk_payloads+=("${icon_data:offset:4096}")
+  done
+  if [[ "${#buttons[@]}" -gt 0 ]]
+  then
+    # Buttons are separated by U+2028 (LINE SEPARATOR).
+    local joined="" button sep=$'\xe2\x80\xa8'
+    for button in "${buttons[@]}"
+    do
+      joined+="${joined:+$sep}${button}"
+    done
+    chunk_types+=(buttons)
+    chunk_payloads+=("$(b64 "$joined")")
+  fi
+  if [[ -n "$body" ]]
+  then
+    chunk_types+=(body)
+    chunk_payloads+=("$(b64 "$body")")
+  fi
+
+  local seq more="" i
+  if [[ "${#chunk_types[@]}" -gt 0 ]]
+  then
+    more=":d=0"
+  fi
+  seq=$'\e]99;'"${meta}${more}"';'"$(b64 "$summary")"$'\e\\'
+  for i in "${!chunk_types[@]}"
+  do
+    more=":d=0"
+    if [[ "$i" -eq $(( ${#chunk_types[@]} - 1 )) ]]
+    then
+      more=""
+    fi
+    seq+=$'\e]99;'"i=${wire_id}${more}:e=1:p=${chunk_types[i]};${chunk_payloads[i]}"$'\e\\'
+  done
+
+  if [[ "$in_tmux" -eq 1 ]]
+  then
+    seq="$(tmux_wrap "$seq")"
+  fi
+  printf '%s' "$seq" >&"$fd" || true
 
   if [[ "$print_id" -eq 1 ]]
   then
     printf '%s\n' "$id"
+  fi
+  if [[ "$listen" -eq 1 ]]
+  then
+    wait_for_reports "$wire_id" "$has_default" "${action_names[@]}"
   fi
   return 0
 }

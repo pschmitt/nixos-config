@@ -7,11 +7,15 @@
 {
   lib,
   coreutils,
+  librsvg,
   writeShellApplication,
 }:
 writeShellApplication {
   name = "notify-send";
-  runtimeInputs = [ coreutils ];
+  runtimeInputs = [
+    coreutils
+    librsvg
+  ];
   text = builtins.readFile ./notify-send-osc.sh;
   meta = {
     description = "notify-send that renders OSC 99 (kitty) terminal notifications";
