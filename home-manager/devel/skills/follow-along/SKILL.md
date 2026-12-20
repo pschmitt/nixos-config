@@ -9,40 +9,31 @@ The user should not have to ask where to look. When work runs in the
 background for more than a few minutes, put its live log in a pane right
 below the agent's pane, and tell the user it is there.
 
-## Lifecycle: one pane per agent
+## Lifecycle: one panel per agent
 
-Each agent owns at most one follow pane, tagged with the tmux pane option
-`@follow_owner` set to its own `$TMUX_PANE`. Reuse it; never stack splits.
+Each agent owns at most one follow pane, a *panel*: tagged with the tmux
+pane option `@follow_owner` (its own `$TMUX_PANE`), so the TermuxPP Chat
+View shows it too (a floating button that opens the live log). Open, reuse
+and close it with `tmux-harness panel`, never with your own `split-window`:
 
-1. **Find yours** before opening one:
-
-   ```sh
-   follow=$(tmux list-panes -t "$TMUX_PANE" -F '#{pane_id} #{@follow_owner}' |
-     awk -v me="$TMUX_PANE" '$2 == me { print $1; exit }')
-   ```
-
-2. **Reuse** it for the next piece of work, replacing what runs there:
-   `tmux respawn-pane -k -t "$follow" "CMD; echo '[log ended]'; read -r _"`
-   and rename it (`tmux select-pane -t "$follow" -T 'follow: WHAT'`).
-3. **Otherwise open** one below the agent's own pane (never the focused
-   pane) and keep the focus where it is (`-d`), then tag it:
+1. **Open or reuse** it for a piece of work:
 
    ```sh
-   follow=$(tmux split-window -v -d -l 35% -t "$TMUX_PANE" -P -F '#{pane_id}' \
-     "CMD; echo '[log ended]'; read -r _")
-   tmux set-option -p -t "$follow" @follow_owner "$TMUX_PANE"
-   tmux select-pane -t "$follow" -T 'follow: WHAT'
+   tmux-harness panel open --title 'WHAT' -- CMD
    ```
 
-4. **Close** it when the task it followed is done and verified (the
+   It splits below your pane without taking the focus, or, when you
+   already have a panel, replaces what runs there. The pane stays after
+   the command ends (`remain-on-exit`), so the last lines and the exit
+   status stay visible until you reuse or close it; no `read` tail needed.
+2. **Close** it when the task it followed is done and verified (the
    conversation's work, not every single job inside it):
-   `tmux kill-pane -t "$follow"`. Close only your own pane, never one whose
-   `@follow_owner` is another agent's.
+   `tmux-harness panel close`. It only ever closes your own panel.
 
-- If the user closes the pane, do not reopen it for the same work.
-- Only for work that runs for minutes; a 30-second command gets no pane.
-- The trailing `read` keeps the last lines readable after the log ends,
-  until the agent reuses or closes the pane.
+- If the user closes the panel, do not reopen it for the same work.
+- Only for work that runs for minutes; a 30-second command gets no panel.
+- `CMD` runs through the shell: quote it as one argument when it has
+  pipes or `&&` (`-- 'nix build -L .#x 2>&1 | tee LOG'`).
 - Outside tmux (`$TMUX_PANE` empty), say so and give the command to run
   instead.
 
@@ -67,6 +58,6 @@ the pane title.
 
 ## Tell the user
 
-In the reply, say that the log runs in the pane below and what it shows,
-for example: "The build log runs in the pane below (rworker job
-`job-5e0KOqBQ`)."
+In the reply, say that the log runs in the panel below (in the Chat View: the
+floating terminal button) and what it shows, for example: "The build log runs
+in the panel below (rworker job `job-5e0KOqBQ`)."
