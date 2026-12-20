@@ -44,6 +44,7 @@ in
     ../../services/open-parcels.nix
     ../../services/opentodo.nix
     ../../services/paperless-ngx.nix
+    ../../services/peek.nix
     ../../services/pinchflat.nix
     ../../services/podsync.nix
     ../../services/poor-tools.nix
