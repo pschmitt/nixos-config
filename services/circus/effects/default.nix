@@ -72,6 +72,10 @@ in
         "http://127.0.0.1:${toString circusCfg.settings.server.port}/nix-cache/"
       ];
       extra-trusted-public-keys = [ circusCfg.settings.signing.public_key ];
+      # Stock Circus replaces a path's narinfo (and its NAR URL) when another
+      # build uploads the same output, and the old URL then 404s. Re-check
+      # cached hits after 10 minutes instead of trusting them for 30 days.
+      narinfo-cache-positive-ttl = 600;
     };
 
     sops.secrets = {

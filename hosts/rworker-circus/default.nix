@@ -184,6 +184,10 @@ in
     # Outputs often reach the S3 cache after a first lookup missed them
     # (declaroid's APKs can only come from there): never trust a cached miss.
     narinfo-cache-negative-ttl = 0;
+    # Stock Circus replaces a path's narinfo (and its NAR URL) when another
+    # build uploads the same output, and the old URL then 404s. Re-check
+    # cached hits after 10 minutes instead of trusting them for 30 days.
+    narinfo-cache-positive-ttl = 600;
     # NixOS container tests need a UID range in the sandbox (and /dev/net).
     experimental-features = [
       "auto-allocate-uids"
