@@ -47,6 +47,12 @@ in
           subtitle = "Paketannahme bei Schmitt";
           footer = "Bitte klingeln, wir geben Pakete gern heraus.";
         };
+        # Seeed OpenDisplay 4.26" mono kit: /display/opendisplay.png.
+        displays.opendisplay = {
+          width = 800;
+          height = 480;
+          depth = 1;
+        };
         auth = {
           issuer_url = "https://id.${config.domains.main}/oauth2/openid/postamt";
           client_id = "postamt";
@@ -81,7 +87,7 @@ in
           proxy_read_timeout 1h;
         '';
         # The door display: the Kindle and Home Assistant, at home only.
-        "~ ^/display(\\.(png|svg|json))?$" = proxy ''
+        "~ ^/display(/[a-z0-9-]+)?(\\.(png|svg|json))?$" = proxy ''
           ${lib.concatMapStrings (net: "allow ${net};\n") homeLan}
           deny all;
         '';
