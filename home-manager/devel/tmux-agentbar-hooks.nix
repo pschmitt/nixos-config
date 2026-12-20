@@ -9,7 +9,9 @@
 # answer it; without an answer the hook exits silently after 540 s and the TUI
 # dialog decides. PreToolUse and the failure events only feed tmux-harnessd:
 # they withdraw a request that was answered in the TUI. PreCompact and
-# PostCompact tell it when a compaction starts and ends.
+# PostCompact tell it when a compaction starts and ends; the others give it
+# denials, interrupts, MCP questions and model switches without reading the
+# screen.
 { lib, pkgs }:
 let
   harness = "${lib.getExe' pkgs.tmux-harness "tmux-harness"} hook";
@@ -39,6 +41,11 @@ lib.genAttrs [
   "StopFailure"
   "PreCompact"
   "PostCompact"
+  "PermissionDenied"
+  "Interrupt"
+  "Elicitation"
+  "ElicitationResult"
+  "PostModelSwitch"
 ] (_: [ { hooks = [ harnessOnly ]; } ])
 // {
   PermissionRequest = [
