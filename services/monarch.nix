@@ -10,6 +10,7 @@ let
   checkinHosts = [
     "ge2"
     "gk4"
+    "x13"
   ];
   port = 8090;
 in
@@ -25,6 +26,7 @@ in
     # check-in tokens, shared with the hosts' restic/checkin-url
     "monarch/checkins/gk4-restic" = config.sops.mkHostSecret { };
     "monarch/checkins/ge2-restic" = config.sops.mkHostSecret { };
+    "monarch/checkins/x13-restic" = config.sops.mkHostSecret { };
     # shared: monit agents report with it (profiles/specializations/server/monit.nix)
     "monarch/collector/password" = { };
     # shared: monarchctl on the workstations and home servers uses it

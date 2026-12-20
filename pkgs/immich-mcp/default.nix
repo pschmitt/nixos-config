@@ -18,8 +18,10 @@ buildDotnetModule rec {
 
   projectFile = "ImmichMCP/ImmichMCP.csproj";
   nugetDeps = ./deps.json;
-  dotnet-sdk = dotnetCorePackages.sdk_10_0;
-  dotnet-runtime = dotnetCorePackages.sdk_10_0.aspnetcore;
+  # Binary SDK and runtime: the source-built (VMR) .NET 10 fails on
+  # aarch64-linux, and the binaries spare the long source build.
+  dotnet-sdk = dotnetCorePackages.sdk_10_0-bin;
+  dotnet-runtime = dotnetCorePackages.aspnetcore_10_0-bin;
   executables = [ "ImmichMCP" ];
 
   meta = {

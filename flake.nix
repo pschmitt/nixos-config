@@ -307,7 +307,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    hyprland.url = "github:hyprwm/Hyprland";
+    # Held at the last rev before the managers/ namespace refactor (#1317
+    # pulled it in): hypr-dynamic-cursors does not build against it yet.
+    # Unpin once VirtCode/hypr-dynamic-cursors has caught up.
+    hyprland.url = "github:hyprwm/Hyprland/fe1b3ca5803e0a393ef05638a81f6d7716f2cc1a";
     hyprgrass = {
       url = "github:horriblename/hyprgrass";
       inputs.hyprland.follows = "hyprland";
