@@ -674,6 +674,9 @@ in
         # HTTP, NetBird Cloud). Clients sign in with OAuth and the user picks
         # read-only or read/write there (Claude Code: /mcp -> netbird).
         netbird.url = "https://api.netbird.io/api/mcp";
+        # Peek parcel tracker (rofl-10). OAuth with dynamic client registration,
+        # signed in through Kanidm (Claude Code: /mcp -> peek -> Authenticate).
+        peek.url = "https://peek.${domainName}/mcp";
         # Google Workspace MCP (Gmail, incl. send).
         google-workspace = mcpWorkspace {
           version = "2.3.0";
