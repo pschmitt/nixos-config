@@ -312,7 +312,8 @@
     # Unpin once VirtCode/hypr-dynamic-cursors has caught up.
     hyprland.url = "github:hyprwm/Hyprland/fe1b3ca5803e0a393ef05638a81f6d7716f2cc1a";
     hyprgrass = {
-      url = "github:horriblename/hyprgrass";
+      # Held with hyprland (see above): newer revs need the refactored headers.
+      url = "github:horriblename/hyprgrass/ea826d73c1c3e00e8332e11d90da10afbecdefbb";
       inputs.hyprland.follows = "hyprland";
     };
     hypr-dynamic-cursors = {
