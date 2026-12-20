@@ -216,7 +216,8 @@ in
         API_EXTERNAL_URL = "${origin}/auth/v1";
         GOTRUE_DB_DRIVER = "postgres";
         GOTRUE_SITE_URL = origin;
-        GOTRUE_URI_ALLOW_LIST = "${origin}/**";
+        # The web origin, and the iPhone/Android apps' sign-in return.
+        GOTRUE_URI_ALLOW_LIST = "${origin}/**,peekdeliverytracker://auth-callback";
         GOTRUE_DISABLE_SIGNUP = "false";
         GOTRUE_JWT_ADMIN_ROLES = "service_role";
         GOTRUE_JWT_AUD = "authenticated";
