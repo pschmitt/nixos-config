@@ -129,6 +129,16 @@
       };
     };
 
+    # postamt.brkn.lol on fnuc (hosts/fnuc/postamt.nix): follows the main branch.
+    postamt = {
+      url = "github:pschmitt/postamt";
+      inputs = {
+        # Keep the application's pinned nixpkgs so deployment reuses its Circus-built package.
+        flake-utils.follows = "flake-utils";
+        pre-commit-hooks.follows = "pre-commit-hooks";
+      };
+    };
+
     # Production Stricknani (wolle.anika.blue): follows the main branch.
     stricknani = {
       url = "github:pschmitt/stricknani";

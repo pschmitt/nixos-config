@@ -219,6 +219,29 @@ let
           hash = "sha256-l5qXk0Ive85ATT5Du8V33aCxGXbgifZIkWiG99HHiY4=";
         };
       };
+    # postamt on fnuc (hosts/fnuc/postamt.nix): publicly through the load
+    # balancer and on fnuc's mesh names. At home it needs no sign-in.
+    postamt =
+      let
+        hosts = [
+          "postamt.${config.domains.main}"
+        ]
+        ++ map (mesh: "postamt.fnuc.${mesh}") config.domains.mesh;
+      in
+      {
+        displayName = "Postamt";
+        landing = "https://${builtins.head hosts}";
+        callback = "/auth/oidc/callback";
+        extraRedirects = map (host: "https://${host}/auth/oidc/callback") (builtins.tail hosts);
+        public = true;
+        pkce = true;
+        groupScope = "groups_name";
+        accessGroup = "postamt-users";
+        icon = {
+          url = "https://raw.githubusercontent.com/pschmitt/postamt/b4cdc0d19a221bf512e3780f96f8ba7b1e9b22ad/web/icons/icon-192.png";
+          hash = "sha256-T8fKiNHKC9FECEahUXPeZqU1IJ8ccC5gtGPL19Aq1A8=";
+        };
+      };
     paperless = {
       displayName = "Paperless-ngx";
       landing = "https://paperless.${config.domains.main}";
@@ -530,6 +553,8 @@ in
             # print-scan-web from outside: the household.
             "office-users"
             "peek-users"
+            # postamt from outside (at home it needs no sign-in).
+            "postamt-users"
             "rworker-users"
             "stricknani-users"
             "trek-users"

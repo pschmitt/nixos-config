@@ -8,12 +8,13 @@
 let
   dnsPort = 15353;
   inherit (config.networking.homeLan) cidr gateway;
-  # The page answers at home without a login (services/print-scan-web.nix):
+  # The pages answer at home without a login (services/print-scan-web.nix,
+  # hosts/fnuc/postamt.nix):
   # at home these names point at this host, by its DHCP name on the router.
-  printScanRewrites = lib.concatMap (name: [
+  lanRewrites = lib.concatMap (name: [
     "||${name}^$dnstype=A,dnsrewrite=NOERROR;CNAME;${config.networking.hostName}.lan"
     "||${name}^$dnstype=AAAA,dnsrewrite=NOERROR;;"
-  ]) config.services.printScanWeb.hostNames;
+  ]) (config.services.printScanWeb.hostNames ++ [ "postamt.${config.domains.main}" ]);
 in
 {
   services.adguardhome = {
@@ -76,7 +77,7 @@ in
               url = "https://adguardteam.github.io/HostlistsRegistry/assets/filter_34.txt";
             }
           ];
-      user_rules = [ "|git.wiit.one^$dnstype=AAAA,dnsrewrite=NOERROR;;" ] ++ printScanRewrites;
+      user_rules = [ "|git.wiit.one^$dnstype=AAAA,dnsrewrite=NOERROR;;" ] ++ lanRewrites;
       # Queries come from the router's dnsmasq, so per-client logs say nothing.
       querylog.enabled = false;
     };

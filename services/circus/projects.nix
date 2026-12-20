@@ -216,6 +216,7 @@ in
     nyetbox.jobsets.x86_64 = checks;
     obs-cli.jobsets.x86_64 = packages;
     poor-tools.jobsets.x86_64 = packages;
+    postamt.jobsets.x86_64 = hydra;
     printlabel.jobsets.x86_64 = packages;
     pschmitt-dev = {
       repository = "pschmitt/pschmitt.dev";
