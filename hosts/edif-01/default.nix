@@ -80,7 +80,11 @@
     # The MTP default belongs to Qwen. Glimmer's DFlash drafter (+5.5 GB)
     # would eat most of the KV cache left next to the weights.
     speculativeConfig = null;
-    # Two A100s have room for the vision encoder next to the 128K cache.
+    # Native context is 1M; the KV cache holds ~870K tokens, so 256K leaves
+    # room for three full-length requests at once (main agent + subagents).
+    # Keep in step with glimmerContext in the private hm/cli-proxy-api.nix.
+    maxModelLen = 262144;
+    # Two A100s have room for the vision encoder next to the KV cache.
     maxImagesPerPrompt = 4;
     extraArgs = [
       "--generation-config"
