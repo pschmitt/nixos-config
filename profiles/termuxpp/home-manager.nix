@@ -22,6 +22,8 @@
       imports = [
         ../../home-manager/home.nix
         inputs.nixos-config-private.homeManagerModules.console
+        # clouds.yaml from the credsync bundle, like the kubeconfigs.
+        inputs.nixos-config-private.homeManagerModules.openstackClouds
         (inputs.nixos-config-private.outPath + "/hm/termuxpp-builders.nix")
         (inputs.nixos-config-private.outPath + "/hm/termuxpp-cache.nix")
         (inputs.nixos-config-private.outPath + "/modules/main-user.nix")

@@ -24,6 +24,9 @@ let
       home.pkgs.ansible
     ];
     assert builtins.elem home.pkgs.jc c.home.packages;
+    # The kubeconfigs and clouds.yaml come from the credsync bundles.
+    assert c.programs.credsync.jobs ? kubeconfig-sync;
+    assert c.programs.credsync.jobs ? openstack-clouds;
     assert c.nixpp.androidBridge.enable;
     assert c.nixpp.lifecycle.enable;
     assert c.programs.home-manager.enable;
