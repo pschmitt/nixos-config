@@ -37,7 +37,7 @@ let
   # renovate: datasource=docker depName=postgrest/postgrest
   postgrestVersion = "v14.18";
   # renovate: datasource=docker depName=kong/kong
-  kongVersion = "3.9.3";
+  kongVersion = "3.9.5";
 
   ph = config.sops.placeholder;
   secret = name: ph."peek/${name}";
