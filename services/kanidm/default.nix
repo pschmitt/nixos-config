@@ -182,6 +182,19 @@ let
         hash = "sha256-pKFibhco6q60BYYVOnS+4nEQ7g5y5v98nXuCmbhkVHU=";
       };
     };
+    # Peek: Supabase Auth registers Kanidm as custom:kanidm (services/peek.nix).
+    peek = {
+      displayName = "Peek";
+      landing = "https://peek.${config.domains.main}";
+      callback = "/auth/v1/callback";
+      accessGroup = "peek-users";
+      secret = "peek/oidc-client-secret";
+      pkce = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/plhery/peek-delivery-tracker/bc434557639cc5ea8b024fa37ab0e7f85074e9ad/public/icons/icon-192.png";
+        hash = "sha256-NPEJspcixFeK2EdIy+p3wrXr0My/6pDKCuKe3NW3XrI=";
+      };
+    };
     print-scan-web =
       let
         hosts =
@@ -516,6 +529,7 @@ in
             "nextcloud-users"
             # print-scan-web from outside: the household.
             "office-users"
+            "peek-users"
             "rworker-users"
             "stricknani-users"
             "trek-users"

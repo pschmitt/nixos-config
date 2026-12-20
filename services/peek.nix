@@ -1,9 +1,11 @@
 # Peek parcel tracker (github.com/plhery/peek-delivery-tracker) with the
 # minimal Supabase stack it needs, after upstream's compose.supabase.yaml:
 # Postgres, Auth (GoTrue), PostgREST and a Kong gateway. Browsers reach the
-# gateway on the same origin under /auth/v1/ and /rest/v1/.
+# gateway on the same origin under /auth/v1/ and /rest/v1/. Sign-in is
+# Kanidm only (OIDC, group peek-users); lookups without an account are off.
 {
   config,
+  lib,
   pkgs,
   ...
 }:
@@ -112,30 +114,44 @@ let
   };
 
   restartAll = map unit containerNames;
+
+  oidcProvider = "custom:kanidm";
+  oidcClientId = "peek";
+  oidcProviderScript = pkgs.writeShellApplication {
+    name = "peek-oidc-provider";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+    ];
+    text = builtins.readFile ./scripts/peek-oidc-provider.sh;
+  };
 in
 {
-  systemd.tmpfiles.rules = [
-    "d ${dataDir} 0750 root root - -"
-    "d ${dataDir}/static-archive 0750 10001 10001 - -"
-  ];
 
   sops = {
-    secrets = builtins.listToAttrs (
-      map
-        (name: {
-          name = "peek/${name}";
-          value = config.sops.mkHostSecret { restartUnits = restartAll; };
-        })
-        [
-          "postgres-password"
-          "jwt-secret"
-          "supabase-publishable-key"
-          "supabase-service-role-key"
-          "vapid-public-key"
-          "vapid-private-key"
-          "counting-key"
-        ]
-    );
+    secrets =
+      builtins.listToAttrs (
+        map
+          (name: {
+            name = "peek/${name}";
+            value = config.sops.mkHostSecret { restartUnits = restartAll; };
+          })
+          [
+            "postgres-password"
+            "jwt-secret"
+            "supabase-publishable-key"
+            "supabase-service-role-key"
+            "vapid-public-key"
+            "vapid-private-key"
+            "counting-key"
+          ]
+      )
+      // {
+        "peek/oidc-client-secret" = config.sops.mkHostSecret {
+          restartUnits = [ "peek-oidc-provider.service" ];
+        };
+      };
 
     templates = {
       "peek/db.env".content = ''
@@ -196,7 +212,8 @@ in
       environment = {
         GOTRUE_API_HOST = "0.0.0.0";
         GOTRUE_API_PORT = "9999";
-        API_EXTERNAL_URL = origin;
+        # Custom OIDC providers derive their callback from it.
+        API_EXTERNAL_URL = "${origin}/auth/v1";
         GOTRUE_DB_DRIVER = "postgres";
         GOTRUE_SITE_URL = origin;
         GOTRUE_URI_ALLOW_LIST = "${origin}/**";
@@ -205,13 +222,12 @@ in
         GOTRUE_JWT_AUD = "authenticated";
         GOTRUE_JWT_DEFAULT_GROUP_NAME = "authenticated";
         GOTRUE_JWT_EXP = "3600";
-        GOTRUE_EXTERNAL_EMAIL_ENABLED = "true";
-        GOTRUE_MAILER_AUTOCONFIRM = "false";
-        GOTRUE_MAILER_URLPATHS_CONFIRMATION = "/auth/v1/verify";
-        GOTRUE_MAILER_URLPATHS_RECOVERY = "/auth/v1/verify";
-        GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE = "/auth/v1/verify";
-        GOTRUE_MAILER_TEMPLATES_MAGIC_LINK = "${origin}/auth-emails/magic-link.html";
-        GOTRUE_MAILER_TEMPLATES_CONFIRMATION = "${origin}/auth-emails/magic-link.html";
+        # OIDC (Kanidm) only: no email/password, phone or anonymous accounts.
+        GOTRUE_EXTERNAL_EMAIL_ENABLED = "false";
+        GOTRUE_EXTERNAL_PHONE_ENABLED = "false";
+        GOTRUE_SMS_AUTOCONFIRM = "false";
+        GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED = "false";
+        GOTRUE_SECURITY_MANUAL_LINKING_ENABLED = "false";
       };
       environmentFiles = [ config.sops.templates."peek/auth.env".path ];
       networks = [ networkName ];
@@ -259,7 +275,15 @@ in
         CANONICAL_ORIGIN = origin;
         AUTH_GOOGLE_ENABLED = "false";
         AUTH_APPLE_ENABLED = "false";
-        AUTH_EMAIL_OTP_ENABLED = "true";
+        AUTH_EMAIL_OTP_ENABLED = "false";
+        AUTH_OIDC_PROVIDER = oidcProvider;
+        AUTH_OIDC_NAME = "Kanidm";
+        # Private instance: no lookups or carrier detection without an account.
+        PUBLIC_LOOKUPS_PER_DAY = "0";
+        PUBLIC_LOOKUPS_NETWORK_PER_DAY = "0";
+        PUBLIC_LOOKUPS_GLOBAL_PER_DAY = "0";
+        PUBLIC_DETECTIONS_PER_DAY = "0";
+        PUBLIC_DETECTIONS_GLOBAL_PER_DAY = "0";
         MIGRATE_ON_START = "true";
       };
       environmentFiles = [ config.sops.templates."peek/app.env".path ];
@@ -270,23 +294,54 @@ in
     };
   };
 
-  systemd.services."${backend}-peek-db".preStart = ''
-    ${runtimeBin} network inspect ${networkName} >/dev/null 2>&1 \
-      || ${runtimeBin} network create ${networkName}
-  '';
-
-  services.nginx.virtualHosts.${host} = {
-    sso.displayName = "Peek";
-    locations = {
-      "/auth/v1/".proxyPass = "http://127.0.0.1:${toString gatewayPort}";
-      "/rest/v1/".proxyPass = "http://127.0.0.1:${toString gatewayPort}";
+  systemd = {
+    tmpfiles.rules = [
+      "d ${dataDir} 0750 root root - -"
+      "d ${dataDir}/static-archive 0750 10001 10001 - -"
+    ];
+    services."${backend}-peek-db".preStart = ''
+      ${runtimeBin} network inspect ${networkName} >/dev/null 2>&1 \
+        || ${runtimeBin} network create ${networkName}
+    '';
+    services.peek-oidc-provider = {
+      description = "Register Kanidm as Peek's OIDC provider";
+      wantedBy = [ "multi-user.target" ];
+      requires = [ (unit "peek-gateway") ];
+      after = [
+        (unit "peek-gateway")
+        (unit "peek-auth")
+      ];
+      restartTriggers = [ oidcProviderScript ];
+      environment = {
+        GATEWAY_URL = "http://127.0.0.1:${toString gatewayPort}";
+        IDENTIFIER = oidcProvider;
+        PROVIDER_NAME = "Kanidm";
+        ISSUER = "${config.services.kanidm.server.settings.origin}/oauth2/openid/${oidcClientId}";
+        CLIENT_ID = oidcClientId;
+        SERVICE_ROLE_KEY_FILE = "%d/service-role-key";
+        CLIENT_SECRET_FILE = "%d/client-secret";
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        DynamicUser = true;
+        LoadCredential = [
+          "service-role-key:${config.sops.secrets."peek/supabase-service-role-key".path}"
+          "client-secret:${config.sops.secrets."peek/oidc-client-secret".path}"
+        ];
+        ExecStart = lib.getExe oidcProviderScript;
+      };
     };
+  };
+
+  services.nginx.virtualHosts.${host}.locations = {
+    "/auth/v1/".proxyPass = "http://127.0.0.1:${toString gatewayPort}";
+    "/rest/v1/".proxyPass = "http://127.0.0.1:${toString gatewayPort}";
   };
 
   services.containerServices.services.peek = {
     inherit port;
     hosts = [ host ];
-    auth.enable = true;
     monitoring = {
       path = "/health/live";
       expectedHttpStatusCode = 200;
