@@ -358,7 +358,7 @@ main() {
     return 2
   fi
 
-  if [[ -n "$1" ]]
+  if [[ -n "${1:-}" ]]
   then
     printf 'Unexpected extra argument: %s\n' "$1" >&2
     usage >&2
