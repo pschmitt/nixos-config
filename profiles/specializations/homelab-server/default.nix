@@ -31,6 +31,10 @@
     ./ssh-clipboard.nix
   ];
 
+  home-manager.users.${config.mainUser.username}.imports = [
+    ../../../home-manager/services/notify-send-osc.nix
+  ];
+
   # Always-on servers must never power themselves off.
   home-manager.users.${config.mainUser.username}.programs.zsh.yupngo.enable = false;
 

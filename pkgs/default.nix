@@ -70,6 +70,7 @@ in
   inherit screencast-state;
   inherit ha-tts soundboard;
   xcp = pkgs.callPackage ./local/xcp { };
+  notify-send-osc = pkgs.callPackage ./local/notify-send-osc { };
   zebra = pkgs.callPackage ./local/zebra { };
   zhj = pkgs.callPackage ./local/zhj { };
   systemctl-service-exec = pkgs.callPackage ./local/systemctl-service-exec { };
