@@ -53,10 +53,17 @@ let
   };
   # New interactive sessions get an explicit --session-id, which puts the
   # ID in the command line (fallback for tmux-agents)
+  # Also trims MCP servers per session (--light, --mcp-only, --mcp-drop).
   claudeSessionId = pkgs.writeShellApplication {
     name = "claude";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+    ];
     text = ''
       CLAUDE_BIN=${lib.getExe claudeCodeYolo}
+      # Servers kept by --light: coordination, shell history, secrets.
+      : "''${CLAUDE_MCP_LIGHT_SERVERS:=concord,atuin,rbw}"
     ''
     + builtins.readFile ./scripts/claude-session-id.sh;
   };
@@ -746,6 +753,9 @@ in
     programs = {
       zsh.shellAliases = {
         cl = "claude";
+        # Only a few MCP servers (see claudeSessionId), to save context.
+        claude-light = "claude --light";
+        claude-work-light = "claude-work --light";
         cx = "codex";
         cxt = "codex-terra";
         cxs = "codex-sol";
