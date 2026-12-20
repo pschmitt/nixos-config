@@ -239,6 +239,10 @@ a restartable state"), and re-instantiating the drvs alone does not help.
 - The real result of the build (often a genuine failure) appears only
   after the restart.
 
+**`nar/<hex>.nar.zst` does not exist in binary cache `http://127.0.0.1:3000/nix-cache` although Circus has the path.** A daemon
+cached a narinfo that Circus replaced on re-upload (not a GC). See
+[references/stale-narinfo.md](references/stale-narinfo.md).
+
 ### Keep this current
 
 When you find a new Circus quirk, add it under "Known quirks" with
