@@ -35,13 +35,23 @@ in
     sshClient = {
       disableMultiplexing = true;
       # The Chat View reaches tmux-harnessd (home-manager/devel/tmux-harnessd.nix)
-      # through a forwarded Unix socket; the app finds tpp-chatd-*.sock.
-      hosts."tpp-chatd" = ''
-        Host fnuc fnuc.lan f gk4 gk4.lan k ge2 ge2.lan gec g r? r?? rofl*
-          LocalForward /data/data/dev.pschmitt.termux/files/usr/tmp/tpp-chatd-%n.sock /run/user/1000/tmux-harness/default.sock
-          StreamLocalBindUnlink yes
-          ExitOnForwardFailure no
-      '';
+      # through a forwarded Unix socket; the app finds tpp-chatd-*.sock. One
+      # socket per host whatever alias was typed (`ssh f` must not make the
+      # app see a host "f" next to "fnuc").
+      hosts."tpp-chatd" =
+        let
+          forward = name: aliases: ''
+            Host ${aliases}
+              LocalForward /data/data/dev.pschmitt.termux/files/usr/tmp/tpp-chatd-${name}.sock /run/user/1000/tmux-harness/default.sock
+              StreamLocalBindUnlink yes
+              ExitOnForwardFailure no
+          '';
+        in
+        forward "fnuc" "fnuc fnuc.lan f"
+        + forward "gk4" "gk4 gk4.lan k"
+        + forward "ge2" "ge2 ge2.lan gec g"
+        + forward "rofl-wiit-01" "rofl-wiit-01 rw1"
+        + forward "%n" "r? r?? rofl* !rw1 !rofl-wiit-01";
     };
     zsh.nixShell.default = true;
   };
