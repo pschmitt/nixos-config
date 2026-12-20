@@ -9,7 +9,10 @@
 
 let
   cfg = config.sops.pqHostKey;
+  userCfg = config.sops.pqUserKey;
+  user = config.mainUser.username;
   secretName = "age/host_key/privkey";
+  userSecretName = "users/${user}/age/privkey";
   escapedKeyFile = lib.escapeShellArg cfg.keyFile;
 in
 {
@@ -60,6 +63,32 @@ in
         description = "Where the host's PQ age identity is kept.";
       };
     };
+
+    pqUserKey = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = builtins.pathExists (
+          inputs.nixos-config-private.outPath
+          + "/secrets/age-recipients/users/${user}@${config.networking.hostName}.pub"
+        );
+        defaultText = lib.literalExpression ''
+          pathExists "''${nixos-config-private}/secrets/age-recipients/users/''${user}@''${hostName}.pub"
+        '';
+        description = ''
+          Install the main user's post-quantum age identity for this host,
+          `users/<user>/age/privkey` of the host sops file, like the SSH
+          client keys. The system decrypts it, so Home Manager can decrypt
+          with it without having to provision it first.
+        '';
+      };
+
+      path = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        internal = true;
+        description = "Path of the decrypted user PQ age identity, if installed (set by the module).";
+      };
+    };
   };
 
   config = lib.mkMerge [
@@ -67,6 +96,18 @@ in
 
     # Configurations without sops-nix (the ISOs, the rworkers, nested
     # evaluations) have no sops.age to set.
+    (lib.optionalAttrs (options.sops ? age) (
+      lib.mkIf userCfg.enable {
+        sops = {
+          secrets.${userSecretName} = config.sops.mkHostSecret {
+            owner = user;
+            mode = "0400";
+          };
+          pqUserKey.path = config.sops.secrets.${userSecretName}.path;
+        };
+      }
+    ))
+
     (lib.optionalAttrs (options.sops ? age) (
       lib.mkIf cfg.enable {
         assertions = [

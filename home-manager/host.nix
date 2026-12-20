@@ -45,6 +45,12 @@
       description = "Whether this host has a touchscreen.";
     };
 
+    sopsAgeKeyFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "The user's post-quantum age identity, decrypted by the system (sops.pqUserKey).";
+    };
+
     provisionSshKeys = lib.mkOption {
       type = lib.types.bool;
       default = false;

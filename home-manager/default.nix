@@ -69,6 +69,7 @@ in
       host = {
         sopsFile = config.sops.hostSopsFile;
         sopsDefaultFile = config.sops.defaultSopsFile;
+        sopsAgeKeyFile = config.sops.pqUserKey.path;
         highDpi = config.hardware.highDpi;
         nvidiaPrimeOffload = config.hardware.nvidia.prime.offload.enable;
         iioSensor = config.hardware.sensor.iio.enable;
