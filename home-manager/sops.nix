@@ -1,6 +1,5 @@
 {
   config,
-  hostname,
   inputs,
   lib,
   pkgs,
@@ -8,15 +7,10 @@
 }:
 let
   # Post-quantum age identity (age1pq1...) of this user on this host, if it
-  # has one: the public half is a recipient in the private .sops.yaml. On
-  # NixOS the system decrypts it (host.sopsAgeKeyFile) and it is linked to
-  # the path the sops CLI reads; elsewhere (TermuxPP) it is a local file.
-  pqKeyFile = "${config.xdg.configHome}/sops/age/keys.txt";
+  # has one (sops.pqUserKey): the system decrypts it, Home Manager decrypts
+  # with it and links it to the path the sops CLI reads. The TermuxPP phones
+  # do this in profiles/termuxpp/sops-age.nix.
   systemPqKeyFile = config.host.sopsAgeKeyFile;
-  hasPqKey = builtins.pathExists (
-    inputs.nixos-config-private.outPath
-    + "/secrets/age-recipients/users/${config.mainUser.username}@${hostname}.pub"
-  );
 
   # DIRTYFIX for ssh keys transferred via nixos-anywhere's --extra-files option
   # All files are owned by root, which makes sops-nix unhappy
@@ -46,7 +40,7 @@ in
     defaultSopsFile = config.host.sopsDefaultFile;
     age = {
       generateKey = false;
-      keyFile = if systemPqKeyFile != null then systemPqKeyFile else lib.mkIf hasPqKey pqKeyFile;
+      keyFile = lib.mkIf (systemPqKeyFile != null) systemPqKeyFile;
       sshKeyPaths = [ "${config.mainUser.homeDirectory}/.ssh/id_ed25519" ];
     };
   };

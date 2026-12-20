@@ -33,6 +33,7 @@ inputs.termuxpp.lib.nixppSystem {
     ../../modules/main-user.nix
     (inputs.nixos-config-private.outPath + "/modules/main-user.nix")
     ./home-manager.nix
+    ./sops-age.nix
     ./ssh-client.nix
     inputs.termuxpp.nixppModules.adb-reverse-tunnel
     inputs.termuxpp.nixppModules.sshd
