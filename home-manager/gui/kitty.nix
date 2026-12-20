@@ -41,6 +41,7 @@ in
 {
   xdg.configFile = {
     "kitty/tab_bar.py".source = ./kitty/tab_bar.py;
+    "kitty/goto_tab_toggle.py".source = ./kitty/goto_tab_toggle.py;
     "kitty/host-colors.json".source =
       (pkgs.formats.json { }).generate "kitty-host-colors.json"
         hostColors;
@@ -103,11 +104,12 @@ in
       # its own tab again (the tab bar reappears with two tabs).
       "kitty_mod+alt+d" = "detach_window new-tab";
     }
-    # ctrl+1..9 jump to that tab (ctrl+0 stays the font size reset)
+    # ctrl+1..9 jump to that tab, pressing it again on that tab goes back to
+    # the previously active one (ctrl+0 stays the font size reset)
     // lib.listToAttrs (
       map (n: {
         name = "ctrl+${toString n}";
-        value = "goto_tab ${toString n}";
+        value = "kitten goto_tab_toggle.py ${toString n}";
       }) (lib.range 1 9)
     );
     extraConfig = ''
