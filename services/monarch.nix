@@ -1,11 +1,16 @@
 {
   config,
   inputs,
+  lib,
   pkgs,
   ...
 }:
 let
   domain = "monarch.${config.domains.main}";
+  checkinHosts = [
+    "ge2"
+    "gk4"
+  ];
   port = 8090;
 in
 {
@@ -17,6 +22,9 @@ in
     "monarch/admin/email" = config.sops.mkHostSecret { };
     "monarch/oidc/client-secret" = config.sops.mkHostSecret { };
     "monarch/homeassistant/password" = config.sops.mkHostSecret { };
+    # check-in tokens, shared with the hosts' restic/checkin-url
+    "monarch/checkins/gk4-restic" = config.sops.mkHostSecret { };
+    "monarch/checkins/ge2-restic" = config.sops.mkHostSecret { };
     # shared: monit agents report with it (profiles/specializations/server/monit.nix)
     "monarch/collector/password" = { };
     # shared: monarchctl on the workstations and home servers uses it
@@ -53,6 +61,20 @@ in
       enable = true;
       inherit domain;
     };
+    # Declared check-ins (docs/rules.md in the monarch repo). The laptops
+    # run no Monit; their restic backups check in with monarch-ping
+    # (services/restic). Policy stays open: Monit agents may report any
+    # service.
+    rules = lib.concatMap (host: [
+      ''check checkin "restic backup" on ${host}''
+      "  every 2 days grace 1 day"
+      ''with token file "/run/credentials/monarch.service/checkin-${host}-restic"''
+    ]) checkinHosts;
+    rulesCredentials = lib.genAttrs' checkinHosts (
+      host:
+      lib.nameValuePair "checkin-${host}-restic"
+        config.sops.secrets."monarch/checkins/${host}-restic".path
+    );
     ensureUsers = [
       {
         # Home Assistant (mmonit integration, Monarch mode); the API token it
