@@ -140,7 +140,7 @@
 
 ## Concord workspace
 - This repository is the designated primary Concord workspace for all public and private NixOS configuration work:
-  - Workspace ID: `ws_L2hvbWUvcHNjaG1pdHQvZGV2ZWwvcHJpdmF0ZS9wc2NobWl0dC9uaXhvcy1jb25maWcuZ2l0`
+  - Workspace ID: `github.com/pschmitt/nixos-config`
   - Repo root: `/home/pschmitt/devel/private/pschmitt/nixos-config.git`
 - When working on private configuration, secrets, or tofu changes from the private checkout, coordinate under this workspace id so tasks, active claims, and file overlap warnings remain visible across both checkouts.
 

@@ -107,6 +107,18 @@ user also requests deployment.
   the GraphQL `HeadRefForcePushedEvent` timeline for each push's
   before and after commits.
 
+### Tracing a red evaluation to its root causes
+
+Most red tiles are `dependency_failed` fallout. List the builds of the
+commit whose status is not `succeeded`, `pending`, `running`, `cancelled`
+or `dependency_failed` (join `builds` to `evaluations` on
+`commit_hash LIKE '<sha>%'`): that leaves the few real roots. For a
+`cached_failure` root, find the last `failed` row with the same
+`drv_path` and read its `log_path` (`sudo tail -c 4000`, strip ANSI).
+Feed SQL from a scratch file (`scp` it, `psql -f`) rather than quoting
+it through `ssh`. Evaluations superseded by a newer push show their
+builds as `cancelled`; judge the newest commit only.
+
 ### Known quirks
 
 **A PR shows only `circus / android` (no homelab, cloud, workstations,
@@ -202,6 +214,19 @@ evaluates the same `.drv`. Seen on 2026-12-09 with `rworker-boot`.
   from the **newest** evaluation (`circusctl builds restart <build-id>`).
   If you restart an older build, a newer evaluation supersedes it, and the
   build is cancelled after a few seconds ("superseded by evaluation …").
+
+**Every workstation fails after a flake.lock update, on a Hyprland
+plugin (`hypr-dynamic-cursors`, `hyprgrass`: missing
+`hyprland/src/...hpp`, undeclared `g_p...` globals).** The plugins follow
+our `hyprland` input, and Hyprland main renames internals often, faster
+than the plugins catch up. Seen on 2026-12-20 (managers/ namespace
+refactor). This is a flake-input problem, not a Circus one.
+- Check: diff `.nodes.hyprland.locked.rev` and each plugin's rev between
+  the last green flake.lock and the current one; GitHub's compare view
+  shows the refactor.
+- Fix: pin `hyprland` (and every plugin that moved with it) to the last
+  revs that built, by rev in the input URL with an unpin note, and relock
+  on a build host. A plugin's old rev is then usually still cached.
 
 ### Keep this current
 
