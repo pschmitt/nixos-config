@@ -228,6 +228,17 @@ refactor). This is a flake-input problem, not a Circus one.
   revs that built, by rev in the input URL with an unpin note, and relock
   on a build host. A plugin's old rev is then usually still cached.
 
+**Builds are `aborted` with "drv is no longer in the store".** Nix GC on
+the Circus server removed the `.drv` between evaluation and dispatch
+(seen on 2026-12-18 with declaroid: evaluated at 16:38, dispatched the
+next morning). `circusctl builds restart` refuses aborted builds ("not in
+a restartable state"), and re-instantiating the drvs alone does not help.
+- Fix: restart the whole evaluation through the API, which circusctl
+  does not expose: `POST /evaluations/<evaluation-id>/restart`, with the
+  Bearer header fed to curl on stdin (`--header @-`).
+- The real result of the build (often a genuine failure) appears only
+  after the restart.
+
 ### Keep this current
 
 When you find a new Circus quirk, add it under "Known quirks" with
