@@ -267,6 +267,9 @@ in
 
     virtualisation = {
       podman.enable = true;
+      # Pulled images live on the model volume next to the weights, so a
+      # reinstall (which replaces the root disk) keeps the ~26 GB vLLM image.
+      containers.storage.settings.storage.graphroot = "${stateDir}/containers/storage";
       # One stream through the egress proxy reaches about 4 MB/s and stalls
       # when its ktunnel reconnects; parallel layer copies reach about 30 MB/s.
       containers.containersConf.settings.engine.image_parallel_copies = 6;
@@ -326,6 +329,8 @@ in
     fileSystems.${stateDir} = {
       device = "/dev/disk/by-label/edge-inference";
       fsType = "ext4";
+      # Grow with the volume (systemd-growfs at mount).
+      autoResize = true;
       options = [
         "nofail"
         "x-systemd.device-timeout=10s"
@@ -481,6 +486,10 @@ in
             RestartSec = "10s";
           };
         };
+
+        # The image store is on the volume too: never let podman create an
+        # empty one on the root disk under an unmounted mount point.
+        podman.unitConfig.RequiresMountsFor = stateDir;
 
         podman-edge-inference = {
           requires = [ "edge-inference-weights.service" ];
