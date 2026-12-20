@@ -165,7 +165,8 @@ in
     for socket in "''${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)"/* "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/tmux-$(id -u)"/*
     do
       [[ -S "$socket" ]] || continue
-      run ${lib.getExe pkgs.tmux} -S "$socket" source-file ${lib.escapeShellArg "${config.xdg.configHome}/tmux/tmux.conf"} 2>/dev/null || true
+      # A server that does not answer (a hung test server) must not hold up the activation
+      run ${lib.getExe' pkgs.coreutils "timeout"} 10 ${lib.getExe pkgs.tmux} -S "$socket" source-file ${lib.escapeShellArg "${config.xdg.configHome}/tmux/tmux.conf"} 2>/dev/null || true
     done
   '';
 
