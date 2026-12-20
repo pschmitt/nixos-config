@@ -413,9 +413,7 @@ in
           UserKnownHostsFile ${etcDir}/known-hosts
           IdentitiesOnly yes
       ''
-      + lib.optionalString viaProxy ''
-        ProxyCommand ${nc} -X connect -x ${cfg.egressProxy} %h %p
-      '';
+      + lib.optionalString viaProxy "  ProxyCommand ${nc} -X connect -x ${cfg.egressProxy} %h %p\n";
     }
     // lib.optionalAttrs cfg.runtimeFiles.declarative {
       "edge-inference/tunnel.env".text = ''
