@@ -935,6 +935,16 @@ in
           configDir = "${config.home.homeDirectory}/.gemini/antigravity-cli";
           resumeArgs = [ "--conversation" ];
         };
+        opencode = {
+          package =
+            if config.services.ssh-clipboard.headlessWayland then opencodeWrapped else pkgs.llm-agents.opencode;
+          executable = "opencode";
+          kind = "opencode";
+          # The directory holding opencode.db (its data dir, cf.
+          # `opencode debug paths`).
+          configDir = "${config.xdg.dataHome}/opencode";
+          resumeArgs = [ "--session" ];
+        };
       };
 
       opencode = {

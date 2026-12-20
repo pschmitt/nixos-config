@@ -79,6 +79,7 @@
     processes = [ "opencode" ];
     command = "opencode";
     icon = "󰚩";
+    color = "e2e8f0";
   }
   {
     id = "other";

@@ -27,6 +27,7 @@ pub enum Kind {
     Agy,
     Claude,
     Codex,
+    Opencode,
 }
 
 impl Kind {
@@ -35,6 +36,7 @@ impl Kind {
             Self::Agy => "antigravity",
             Self::Claude => "claude-code",
             Self::Codex => "codex",
+            Self::Opencode => "opencode",
         }
     }
 }
@@ -129,8 +131,12 @@ impl Session {
     }
 
     fn transcript(&self) -> Option<PathBuf> {
-        if self.kind != Kind::Agy {
-            return Some(self.source.clone());
+        match self.kind {
+            Kind::Claude | Kind::Codex => return Some(self.source.clone()),
+            // Messages live in the database at `source`; preview and search
+            // read them from there instead of a transcript file.
+            Kind::Opencode => return None,
+            Kind::Agy => {}
         }
         let id = Uuid::parse_str(&self.key.1).ok()?;
         let logs = self
@@ -240,6 +246,190 @@ fn antigravity(agent: &str, db: &Path) -> rusqlite::Result<Vec<Session>> {
         .collect())
 }
 
+/// OpenCode's schema: `true` picks the v2 tables (`session_v2`,
+/// `session_message`, `session_part`), `false` the legacy ones (`session`,
+/// `message`, `part`), `None` when neither exists.
+fn opencode_schema(connection: &Connection) -> Option<bool> {
+    let has = |table: &str| {
+        connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master \
+                 WHERE type = 'table' AND name = ?1)",
+                rusqlite::params![table],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap_or(0)
+            > 0
+    };
+    if has("session_v2") {
+        Some(true)
+    } else if has("session") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn opencode(agent: &str, db: &Path) -> rusqlite::Result<Vec<Session>> {
+    let connection = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let Some(v2) = opencode_schema(&connection) else {
+        return Ok(Vec::new());
+    };
+    let table = if v2 { "session_v2" } else { "session" };
+    let rows = {
+        let mut statement = connection.prepare(&format!(
+            "SELECT id, COALESCE(title, ''), directory, time_updated FROM {table} \
+             WHERE parent_id IS NULL AND time_archived IS NULL \
+             ORDER BY time_updated DESC"
+        ))?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+            ))
+        })?;
+        rows.filter_map(Result::ok).collect::<Vec<_>>()
+    };
+    let mut sessions = Vec::new();
+    for (id, title, cwd, updated) in rows {
+        let stamp = updated as f64 / 1000.0;
+        if stamp <= 0.0 || cwd.is_empty() {
+            continue;
+        }
+        let title = if title.is_empty() {
+            opencode_first_user(&connection, v2, &id).unwrap_or_default()
+        } else {
+            title
+        };
+        sessions.push(Session::new(
+            stamp,
+            agent,
+            Kind::Opencode,
+            id,
+            cwd.into(),
+            plain(&title),
+            db.into(),
+        ));
+    }
+    Ok(sessions)
+}
+
+struct OpencodeRow {
+    role: Role,
+    id: String,
+    data: String,
+}
+
+/// User/assistant message rows of one OpenCode session, oldest or newest
+/// first (capped: a session can hold thousands of tool-step messages).
+fn opencode_rows(
+    connection: &Connection,
+    v2: bool,
+    session_id: &str,
+    desc: bool,
+    limit: i64,
+) -> Vec<OpencodeRow> {
+    let direction = if desc { "DESC" } else { "ASC" };
+    let sql = if v2 {
+        format!(
+            "SELECT id, type, data FROM session_message \
+             WHERE session_id = ?1 AND type IN ('user', 'assistant') \
+             ORDER BY seq {direction} LIMIT ?2"
+        )
+    } else {
+        format!(
+            "SELECT id, json_extract(data, '$.role'), data FROM message \
+             WHERE session_id = ?1 \
+             AND json_extract(data, '$.role') IN ('user', 'assistant') \
+             ORDER BY time_created {direction}, id {direction} LIMIT ?2"
+        )
+    };
+    let Ok(mut statement) = connection.prepare(&sql) else {
+        return Vec::new();
+    };
+    let rows = statement.query_map(rusqlite::params![session_id, limit], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+        ))
+    });
+    let Ok(rows) = rows else {
+        return Vec::new();
+    };
+    rows.filter_map(Result::ok)
+        .filter_map(|(id, role, data)| {
+            let role = match role.as_str() {
+                "user" => Role::User,
+                "assistant" => Role::Assistant,
+                _ => return None,
+            };
+            Some(OpencodeRow { role, id, data })
+        })
+        .collect()
+}
+
+/// The readable text of one message: user text sits on the v2 message row,
+/// everything else is in the text parts.
+fn opencode_text(connection: &Connection, v2: bool, row: &OpencodeRow) -> Option<String> {
+    if v2 && row.role == Role::User {
+        let value: Value = serde_json::from_str(&row.data).ok()?;
+        return value["text"].as_str().map(str::to_owned);
+    }
+    let sql = if v2 {
+        "SELECT data FROM session_part \
+         WHERE message_id = ?1 AND type = 'text' ORDER BY ordinal"
+    } else {
+        "SELECT data FROM part \
+         WHERE message_id = ?1 AND json_extract(data, '$.type') = 'text' ORDER BY id"
+    };
+    let mut statement = connection.prepare(sql).ok()?;
+    let parts = statement
+        .query_map(rusqlite::params![row.id], |r| r.get::<_, String>(0))
+        .ok()?;
+    let texts: Vec<String> = parts
+        .filter_map(Result::ok)
+        .filter_map(|data| serde_json::from_str::<Value>(&data).ok())
+        .filter_map(|value| value["text"].as_str().map(str::to_owned))
+        .collect();
+    (!texts.is_empty()).then(|| texts.join("\n"))
+}
+
+fn opencode_messages(
+    connection: &Connection,
+    v2: bool,
+    session_id: &str,
+    desc: bool,
+    limit: i64,
+) -> Vec<Message> {
+    opencode_rows(connection, v2, session_id, desc, limit)
+        .iter()
+        .filter_map(|row| {
+            let text = opencode_text(connection, v2, row)?;
+            let text = text.trim();
+            if text.is_empty() || excluded(text) {
+                return None;
+            }
+            Some(Message {
+                role: row.role,
+                text: text
+                    .chars()
+                    .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+                    .collect(),
+            })
+        })
+        .collect()
+}
+
+fn opencode_first_user(connection: &Connection, v2: bool, session_id: &str) -> Option<String> {
+    opencode_messages(connection, v2, session_id, false, 100)
+        .into_iter()
+        .find(|message| message.role == Role::User)
+        .map(|message| message.text)
+}
+
 enum Candidate<'a> {
     Transcript {
         stamp: f64,
@@ -342,6 +532,16 @@ pub fn discover(agents: &Agents, mut emit: impl FnMut(Session) -> bool) {
                 }
                 continue;
             }
+            Kind::Opencode => {
+                let db = agent.config_dir.join("opencode.db");
+                if db.is_file() {
+                    match opencode(name, &db) {
+                        Ok(rows) => candidates.extend(rows.into_iter().map(Candidate::Summary)),
+                        Err(error) => eprintln!("resume: {error}"),
+                    }
+                }
+                continue;
+            }
         };
         candidates.extend(paths(&agent.config_dir, pattern).filter_map(|path| {
             Some(Candidate::Transcript {
@@ -403,6 +603,7 @@ fn atuin_threads(agents: &Agents, local: &[String]) -> Vec<Session> {
                 "claude-code" => Kind::Claude,
                 "codex" => Kind::Codex,
                 "antigravity" => Kind::Agy,
+                "opencode" => Kind::Opencode,
                 _ => return None,
             };
             let id = field(thread, "session_id");
@@ -555,7 +756,9 @@ pub fn active_sessions(agents: &Agents) -> Active {
             continue;
         }
         match agent.kind {
-            Kind::Agy => {}
+            // OpenCode TUIs run against the shared background service and
+            // carry no per-session lock or flag to spot here.
+            Kind::Agy | Kind::Opencode => {}
             Kind::Claude => {
                 for path in paths(&agent.config_dir, "sessions/*.json") {
                     let Some((id, pid)) = (|| {
@@ -753,6 +956,8 @@ fn extract(kind: Kind, record: &Value) -> Option<Message> {
             };
             (role, &record["content"])
         }
+        // OpenCode messages come from its database, not a transcript file.
+        Kind::Opencode => return None,
     };
     let role = match role {
         "user" => Role::User,
@@ -781,7 +986,71 @@ fn extract(kind: Kind, record: &Value) -> Option<Message> {
     })
 }
 
+fn opencode_preview(session: &Session) -> Vec<Message> {
+    let Ok(connection) =
+        Connection::open_with_flags(&session.source, OpenFlags::SQLITE_OPEN_READ_ONLY)
+    else {
+        return Vec::new();
+    };
+    let Some(v2) = opencode_schema(&connection) else {
+        return Vec::new();
+    };
+    let mut messages = opencode_messages(&connection, v2, &session.key.1, false, 200);
+    for message in &mut messages {
+        let start = message
+            .text
+            .char_indices()
+            .rev()
+            .nth(2_999)
+            .map_or(0, |(start, _)| start);
+        message.text.drain(..start);
+    }
+    let latest_user = messages
+        .iter()
+        .rev()
+        .find(|message| message.role == Role::User)
+        .map(|message| message.text.clone());
+    let skip = messages.len().saturating_sub(5);
+    let mut tail: Vec<Message> = messages.into_iter().skip(skip).collect();
+    if let Some(text) = latest_user
+        && !tail
+            .iter()
+            .any(|message| message.role == Role::User && message.text == text)
+    {
+        tail.insert(
+            0,
+            Message {
+                role: Role::User,
+                text,
+            },
+        );
+    }
+    tail
+}
+
+fn excerpt(role: Role, text: &str, pattern: &Regex) -> Option<Message> {
+    let found = pattern.find(text)?;
+    let start = text[..found.start()]
+        .char_indices()
+        .rev()
+        .nth(49)
+        .map_or(0, |(start, _)| start);
+    let end = text[found.end()..]
+        .char_indices()
+        .nth(89)
+        .map_or(text.len(), |(end, _)| found.end() + end);
+    let prefix = if start == 0 { "" } else { "…" };
+    let suffix = if end == text.len() { "" } else { "…" };
+    Some(Message {
+        role,
+        text: format!("{prefix}{}{suffix}", &text[start..end]),
+    })
+}
+
 pub fn preview(session: &Session) -> Vec<Message> {
+    if session.kind == Kind::Opencode {
+        return opencode_preview(session);
+    }
     const TAIL: u64 = 4 * 1024 * 1024;
     let items = (|| {
         let mut file = File::open(session.transcript()?).ok()?;
@@ -845,6 +1114,26 @@ pub fn search_body(
     prefilter: Option<&regex::bytes::Regex>,
     cancelled: impl Fn() -> bool,
 ) -> Option<Message> {
+    if session.kind == Kind::Opencode {
+        let connection =
+            Connection::open_with_flags(&session.source, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+        let v2 = opencode_schema(&connection)?;
+        for row in opencode_rows(&connection, v2, &session.key.1, true, 5000) {
+            if cancelled() {
+                return None;
+            }
+            let Some(text) = opencode_text(&connection, v2, &row) else {
+                continue;
+            };
+            if excluded(text.trim()) {
+                continue;
+            }
+            if let Some(hit) = excerpt(row.role, &plain(&text), pattern) {
+                return Some(hit);
+            }
+        }
+        return None;
+    }
     let file = File::open(session.transcript()?).ok()?;
     find_from_end(&file, cancelled, |raw| {
         if !may_contain_message(raw, session.kind)
@@ -855,23 +1144,7 @@ pub fn search_body(
             return None;
         }
         let message = extract(session.kind, &serde_json::from_slice(raw).ok()?)?;
-        let text = plain(&message.text);
-        let found = pattern.find(&text)?;
-        let start = text[..found.start()]
-            .char_indices()
-            .rev()
-            .nth(49)
-            .map_or(0, |(start, _)| start);
-        let end = text[found.end()..]
-            .char_indices()
-            .nth(89)
-            .map_or(text.len(), |(end, _)| found.end() + end);
-        let prefix = if start == 0 { "" } else { "…" };
-        let suffix = if end == text.len() { "" } else { "…" };
-        Some(Message {
-            role: message.role,
-            text: format!("{prefix}{}{suffix}", &text[start..end]),
-        })
+        excerpt(message.role, &plain(&message.text), pattern)
     })
 }
 
@@ -881,6 +1154,7 @@ fn may_contain_message(raw: &[u8], kind: Kind) -> bool {
         Kind::Codex => contains(b"\"message\"") && contains(b"\"response_item\""),
         Kind::Claude => contains(b"\"user\"") || contains(b"\"assistant\""),
         Kind::Agy => contains(b"\"USER_INPUT\"") || contains(b"\"PLANNER_RESPONSE\""),
+        Kind::Opencode => false,
     }
 }
 
@@ -1016,5 +1290,183 @@ mod tests {
         );
         assert_eq!(found.as_deref(), Some(newer.as_str()));
         assert_eq!(find_from_end(&file, || true, |_| Some(())), None);
+    }
+
+    #[test]
+    fn discovers_opencode_sessions_from_the_v2_database() {
+        let root = env::temp_dir().join(format!("resume-opencode-v2-{}", std::process::id()));
+        let data = root.join("data");
+        let work = root.join("work");
+        fs::create_dir_all(&data).unwrap();
+        fs::create_dir_all(&work).unwrap();
+        let connection = Connection::open(data.join("opencode.db")).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, \
+                 directory TEXT NOT NULL, title TEXT, time_updated INTEGER NOT NULL, \
+                 time_archived INTEGER); \
+                 CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, \
+                 type TEXT NOT NULL, seq INTEGER NOT NULL, data TEXT NOT NULL); \
+                 CREATE TABLE session_part (message_id TEXT NOT NULL, session_id TEXT NOT NULL, \
+                 ordinal INTEGER NOT NULL, type TEXT NOT NULL, data TEXT NOT NULL);",
+            )
+            .unwrap();
+        let insert_session =
+            |id: &str, parent: Option<&str>, title: Option<&str>, archived: bool| {
+                connection
+                    .execute(
+                        "INSERT INTO session_v2 VALUES (?1, ?2, ?3, ?4, 1700000000000, ?5)",
+                        rusqlite::params![
+                            id,
+                            parent,
+                            work.to_str().unwrap(),
+                            title,
+                            archived.then_some(1700000001000_i64)
+                        ],
+                    )
+                    .unwrap();
+            };
+        insert_session("ses_alpha", None, Some("Alpha work"), false);
+        insert_session("ses_child", Some("ses_alpha"), Some("Child"), false);
+        insert_session("ses_old", None, Some("Archived"), true);
+        insert_session("ses_beta", None, None, false);
+        let insert_message = |id: &str, session: &str, kind: &str, seq: i64, data: &str| {
+            connection
+                .execute(
+                    "INSERT INTO session_message VALUES (?1, ?2, ?3, ?4, ?5)",
+                    rusqlite::params![id, session, kind, seq, data],
+                )
+                .unwrap();
+        };
+        insert_message(
+            "msg1",
+            "ses_alpha",
+            "user",
+            1,
+            r#"{"text":"first question"}"#,
+        );
+        insert_message("msg2", "ses_alpha", "assistant", 2, "{}");
+        insert_message(
+            "msg3",
+            "ses_alpha",
+            "user",
+            3,
+            r#"{"text":"a needle appears"}"#,
+        );
+        insert_message("msg4", "ses_beta", "user", 1, r#"{"text":"beta opens"}"#);
+        for (ordinal, text) in [(0, "part one"), (1, "part two")] {
+            connection
+                .execute(
+                    "INSERT INTO session_part VALUES ('msg2', 'ses_alpha', ?1, 'text', ?2)",
+                    rusqlite::params![ordinal, format!(r#"{{"type":"text","text":"{text}"}}"#)],
+                )
+                .unwrap();
+        }
+        drop(connection);
+
+        let agents = Agents::from([(
+            "opencode".into(),
+            Agent {
+                kind: Kind::Opencode,
+                config_dir: data,
+                program: PathBuf::from("opencode"),
+                resume_args: vec!["--session".into()],
+            },
+        )]);
+        let mut found = Vec::new();
+        discover(&agents, |session| {
+            if session.remote.is_none() {
+                found.push(session);
+            }
+            true
+        });
+        let mut got: Vec<_> = found
+            .iter()
+            .map(|session| (session.key.1.clone(), session.label().to_owned()))
+            .collect();
+        got.sort();
+        assert_eq!(
+            got,
+            [
+                ("ses_alpha".to_owned(), "Alpha work".to_owned()),
+                ("ses_beta".to_owned(), "beta opens".to_owned()),
+            ]
+        );
+
+        let alpha = found.iter().find(|s| s.key.1 == "ses_alpha").unwrap();
+        let texts: Vec<_> = preview(alpha).iter().map(|m| m.text.clone()).collect();
+        assert_eq!(
+            texts,
+            ["first question", "part one\npart two", "a needle appears"]
+        );
+        let pattern = Regex::new("needle").unwrap();
+        let hit = search_body(alpha, &pattern, None, || false).unwrap();
+        assert!(hit.text.contains("needle"));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn discovers_opencode_sessions_from_a_legacy_database() {
+        let root = env::temp_dir().join(format!("resume-opencode-legacy-{}", std::process::id()));
+        let data = root.join("data");
+        let work = root.join("work");
+        fs::create_dir_all(&data).unwrap();
+        fs::create_dir_all(&work).unwrap();
+        let connection = Connection::open(data.join("opencode.db")).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE session (id TEXT PRIMARY KEY, parent_id TEXT, \
+                 directory TEXT NOT NULL, title TEXT NOT NULL, \
+                 time_updated INTEGER NOT NULL, time_archived INTEGER); \
+                 CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, \
+                 time_created INTEGER NOT NULL, data TEXT NOT NULL); \
+                 CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT NOT NULL, \
+                 session_id TEXT NOT NULL, data TEXT NOT NULL);",
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO session VALUES ('ses_legacy', NULL, ?1, 'Legacy work', \
+                 1700000000000, NULL)",
+                rusqlite::params![work.to_str().unwrap()],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO message VALUES ('msg_u', 'ses_legacy', 1700000000000, \
+                 '{\"role\":\"user\"}')",
+                [],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO part VALUES ('part_1', 'msg_u', 'ses_legacy', \
+                 '{\"type\":\"text\",\"text\":\"legacy prompt\"}')",
+                [],
+            )
+            .unwrap();
+        drop(connection);
+
+        let agents = Agents::from([(
+            "opencode".into(),
+            Agent {
+                kind: Kind::Opencode,
+                config_dir: data,
+                program: PathBuf::from("opencode"),
+                resume_args: vec!["--session".into()],
+            },
+        )]);
+        let mut found = Vec::new();
+        discover(&agents, |session| {
+            if session.remote.is_none() {
+                found.push(session);
+            }
+            true
+        });
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].label(), "Legacy work");
+        let texts: Vec<_> = preview(&found[0]).iter().map(|m| m.text.clone()).collect();
+        assert_eq!(texts, ["legacy prompt"]);
+        fs::remove_dir_all(&root).unwrap();
     }
 }

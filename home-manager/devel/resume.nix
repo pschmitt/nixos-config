@@ -46,6 +46,7 @@ in
               "claude"
               "codex"
               "agy"
+              "opencode"
             ];
           };
           configDir = lib.mkOption {

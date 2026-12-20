@@ -1207,6 +1207,7 @@ fn provider(kind: Kind, agent: &str) -> (&'static str, Color) {
         Kind::Agy => ("󰊭", Color::Rgb(139, 181, 255)),
         Kind::Claude => ("\u{ec82}", Color::Rgb(245, 165, 130)),
         Kind::Codex => ("\u{ec81}", Color::Rgb(72, 205, 185)),
+        Kind::Opencode => ("\u{f06a9}", Color::Rgb(226, 232, 240)),
     }
 }
 

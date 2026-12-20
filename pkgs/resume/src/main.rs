@@ -72,8 +72,10 @@ fn main() -> Result<()> {
         cwd: args.cwd,
     };
     let selection = args.selection.unwrap_or_default();
+    // OpenCode IDs (ses_...) are not hex, but they are IDs, not search terms.
     let search_term = !selection.is_empty()
         && !selection.contains(':')
+        && !selection.starts_with("ses_")
         && !selection
             .bytes()
             .all(|byte| byte.is_ascii_hexdigit() || byte == b'-');
