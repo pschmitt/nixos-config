@@ -11,13 +11,11 @@
 }:
 let
   cfg = config.services.tailscale.lanBypass;
-  mullvad = config.services.mullvad-vpn;
 
   script = pkgs.writeShellApplication {
     name = "tailscale-lan-bypass";
     runtimeInputs = [
       pkgs.coreutils
-      pkgs.gnugrep
       pkgs.iproute2
     ];
     text = builtins.readFile ./scripts/tailscale-lan-bypass.sh;
@@ -39,18 +37,8 @@ in
       default = 100;
       description = ''
         Rule priority. Must be lower than tailscaled's (5270) and Mullvad's
-        (110) rules.
-      '';
-    };
-
-    leaveToMullvad = lib.mkOption {
-      type = lib.types.bool;
-      default = mullvad.enable;
-      defaultText = lib.literalExpression "config.services.mullvad-vpn.enable";
-      description = ''
-        Do not bypass while Mullvad is connected: its firewall blocks the LAN
-        unless local network sharing is on, so the Tailscale route is kept as
-        a fallback.
+        (110) rules. While Mullvad is connected its firewall blocks the LAN
+        unless local network sharing is on, with or without this rule.
       '';
     };
   };
@@ -60,7 +48,6 @@ in
       {
         type = "basic";
         source = pkgs.writeShellScript "tailscale-lan-bypass-dispatch" ''
-          ${lib.optionalString cfg.leaveToMullvad "export MULLVAD_BIN=${lib.getExe' mullvad.package "mullvad"}"}
           exec ${lib.getExe script} ${toString cfg.priority} ${lib.escapeShellArgs cfg.subnets}
         '';
       }
