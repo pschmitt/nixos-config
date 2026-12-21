@@ -50,6 +50,7 @@ in
     inputs.circus-extras.nixosModules.default
     ./agent.nix
     ./artifact-bridge
+    ./cache-sync.nix
     ./consumer-builds
     ./effects
     ./worker-policy.nix
