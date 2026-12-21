@@ -420,6 +420,10 @@ in
   imports = [
     inputs.hermes-agent.nixosModules.default
     ../modules/hermes-routing.nix
+    (import ./hermes-importer.nix {
+      routing = profileSettings "stricknani";
+      inherit browserMcp;
+    })
   ];
 
   security.sudo.extraRules = [
