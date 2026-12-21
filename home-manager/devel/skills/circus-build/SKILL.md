@@ -241,7 +241,7 @@ a restartable state"), and re-instantiating the drvs alone does not help.
 
 **`nar/<hex>.nar.zst` does not exist in binary cache `http://127.0.0.1:3000/nix-cache` although Circus has the path.** A daemon
 cached a narinfo that Circus replaced on re-upload (not a GC). See
-[references/stale-narinfo.md](references/stale-narinfo.md).
+[references/stale-narinfo.md](references/stale-narinfo.md) (also: effects stuck waiting for a GCed artifact).
 
 ### Keep this current
 

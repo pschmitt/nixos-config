@@ -16,3 +16,18 @@ heals within 10 minutes.
   table (only local lookup cache).
 - The `cache.rofl-10`/`cache.rofl-16` "does not exist" warnings next
   to it are fallbacks and harmless.
+
+## Effect waits forever: "Waiting for the artifact in the Circus cache"
+
+- Cause: an agent-built output is uploaded by the agent and marked handled,
+  so the queue-runner never pushes it to S3. It lives only in the Circus
+  server's store, which GC clears after a day. Later evaluations reuse the
+  build, so nothing rebuilds it, and Circus answers 404 for its narinfo.
+- Prevention: since circus-extras 9fa90a9 the effects runner realises every
+  pending artifact under a GC root in `/var/lib/circus-effects/gcroots`,
+  substituting it when it is gone.
+- Check: `nix-store -r --dry-run OUT` on the server; "don't know how to
+  build" means no cache has it (seen with the ISOs on 2026-12-21).
+- Fix: rebuild it on the server, e.g. a detached `systemd-run nix build
+  --out-link ... 'github:pschmitt/nixos-config/<sha>#circusJobs.images.<job>'`;
+  the runner then roots and publishes it.
