@@ -40,6 +40,55 @@ let
   upstreamKey = config.sops.secrets."cli-proxy-api/hermes-client-key".path;
   haToken = config.sops.secrets."alles/haToken/abergmann".path;
   mailPassword = config.sops.secrets."hermes/mail/anika-password".path;
+  # Signal: the shared signal-cli account stays on the host. Each gateway
+  # gets a filtered view through hermes-signal-relay (main: everyone but
+  # Anika; household: only Anika and the allowed groups, replies only to
+  # them). The guest Signal platform stays off until the cutover, which
+  # also points the main gateway at its relay and drops its anika route.
+  signalEnabled = false;
+  signalDaemonPort = 8712;
+  signalMainRelayPort = 8713;
+  signalRelayPort = 8715;
+  signalSecret = secret: config.sops.secrets."hermes/signal/${secret}".path;
+  signalRelay = pkgs.writers.writePython3Bin "hermes-signal-relay" {
+    libraries = [ pkgs.python3Packages.aiohttp ];
+  } (builtins.readFile ./scripts/hermes-signal-relay.py);
+  signalProxy = pkgs.writers.writePython3Bin "hermes-signal-attachment-proxy" {
+    libraries = [ pkgs.python3Packages.aiohttp ];
+  } (builtins.readFile ./scripts/hermes-signal-attachment-proxy.py);
+  relayService = role: extraCredentials: {
+    after = [ "signal-cli-daemon.service" ];
+    environment = {
+      SIGNAL_RELAY_ROLE = role;
+      SIGNAL_UPSTREAM = "http://127.0.0.1:${toString signalDaemonPort}";
+    };
+    serviceConfig = {
+      ExecStart = lib.getExe signalRelay;
+      LoadCredential = [
+        "account:${signalSecret "account"}"
+        "allowed-users:${signalSecret "allowed-users"}"
+        "household-user:${signalSecret "anika-user-id"}"
+        "group-allowed-users:${signalSecret "group-allowed-users"}"
+      ]
+      ++ extraCredentials;
+      Restart = "on-failure";
+      DynamicUser = true;
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+      RestrictAddressFamilies = [
+        "AF_UNIX"
+        "AF_INET"
+        "AF_INET6"
+      ];
+      IPAddressDeny = "any";
+      IPAddressAllow = [
+        "localhost"
+        guestAddress
+      ];
+    };
+  };
   restrictedSettings = lib.recursiveUpdate settings {
     providers.cli-proxy-api.base_url = "http://${hostAddress}:${toString modelProxyPort}/v1";
     fallback_providers = [ ];
@@ -78,6 +127,7 @@ let
   hostPorts = lib.concatMapStringsSep ", " toString [
     modelProxyPort
     haPort
+    signalRelayPort
     465
     993
   ];
@@ -110,6 +160,17 @@ in
           FreeBind = true;
         };
       };
+      hermes-signal-relay-main = {
+        wantedBy = [ "sockets.target" ];
+        socketConfig.ListenStream = "127.0.0.1:${toString signalMainRelayPort}";
+      };
+      hermes-signal-relay-household = {
+        wantedBy = [ "sockets.target" ];
+        socketConfig = {
+          ListenStream = "${hostAddress}:${toString signalRelayPort}";
+          FreeBind = true;
+        };
+      };
     };
     services = {
       "container@${name}" = {
@@ -133,8 +194,21 @@ in
             printf 'API_SERVER_KEY=%s\nHERMES_CLI_PROXY_API_KEY=%s\n' "$gateway_key" "$profile_key" > "$tmp/gateway.env"
             printf 'API_SERVER_KEY=%s\nHERMES_CLI_PROXY_API_KEY=%s\nHASS_URL=http://${hostAddress}:${toString haPort}\nHASS_TOKEN=%s\n' \
               "$profile_key" "$profile_key" "$ha_token" > "$tmp/profile.env"
+            ${lib.optionalString signalEnabled ''
+              signal_user="$(${pkgs.coreutils}/bin/cat ${signalSecret "anika-user-id"})"
+              {
+                printf 'SIGNAL_HTTP_URL=http://127.0.0.1:${toString signalDaemonPort}\n'
+                printf 'SIGNAL_ACCOUNT=%s\n' "$(${pkgs.coreutils}/bin/cat ${signalSecret "account"})"
+                printf 'SIGNAL_ALLOWED_USERS=%s\n' "$signal_user"
+                printf 'SIGNAL_GROUP_ALLOWED_USERS=%s\n' "$(${pkgs.coreutils}/bin/cat ${signalSecret "group-allowed-users"})"
+                printf 'SIGNAL_REQUIRE_MENTION=true\n'
+                printf 'HERMES_ANIKA_SIGNAL_USER_ID=%s\n' "$signal_user"
+              } >> "$tmp/gateway.env"
+              printf 'SIGNAL_HOME_CHANNEL=%s\n' "$signal_user" >> "$tmp/profile.env"
+            ''}
+            printf '%s\n' "$profile_key" > "$tmp/signal-relay-key"
             ${pkgs.coreutils}/bin/install -m 0400 ${mailPassword} "$tmp/mail-password"
-            for file in gateway.env profile.env mail-password
+            for file in gateway.env profile.env mail-password signal-relay-key
             do
               ${pkgs.coreutils}/bin/chmod 0444 "$tmp/$file"
               ${pkgs.coreutils}/bin/mv -f "$tmp/$file" ${secretDir}/"$file"
@@ -142,6 +216,8 @@ in
           )
         '';
       };
+      hermes-signal-relay-main = relayService "main" [ ];
+      hermes-signal-relay-household = relayService "household" [ "household-key:${householdKey}" ];
       hermes-household-api = apiProxy.service;
       hermes-household-ha = haProxy.service;
       hermes-household-smtp = smtpProxy.service;
@@ -224,6 +300,7 @@ in
       "/root/household-gateway.env".hostPath = "${secretDir}/gateway.env";
       "/root/household-profile.env".hostPath = "${secretDir}/profile.env";
       "/root/household-mail-password".hostPath = "${secretDir}/mail-password";
+      "/root/household-signal-relay-key".hostPath = "${secretDir}/signal-relay-key";
     };
     config = {
       imports = [ inputs.hermes-agent.nixosModules.default ];
@@ -267,7 +344,44 @@ in
             agent.system_prompt = "";
             plugins.enabled = [ ];
             platform_toolsets.api_server = [ "no_mcp" ];
+          }
+          // lib.optionalAttrs signalEnabled {
+            # Same Signal behaviour as the main gateway (services/hermes.nix).
+            display.platforms.signal.interim_assistant_messages = true;
+            profile_routes = [
+              {
+                name = "anika-signal";
+                platform = "signal";
+                profile = "anika";
+                user_id = "\${HERMES_ANIKA_SIGNAL_USER_ID}";
+              }
+            ];
           };
+        };
+      };
+
+      # The gateway's Signal adapter talks to 127.0.0.1:${toString signalDaemonPort} as if
+      # it were signal-cli. This proxy forwards to the household relay and
+      # turns outgoing file paths into data URIs, since signal-cli on the host
+      # cannot read guest paths. It shares the gateway's private /tmp.
+      systemd.services.hermes-signal-proxy = {
+        wantedBy = [ "multi-user.target" ];
+        before = [ "hermes-agent.service" ];
+        unitConfig.JoinsNamespaceOf = "hermes-agent.service";
+        environment = {
+          SIGNAL_RELAY_URL = "http://${hostAddress}:${toString signalRelayPort}";
+          SIGNAL_MEDIA_DIRS = "${stateDir}:/tmp";
+        };
+        serviceConfig = {
+          ExecStart = lib.getExe signalProxy;
+          LoadCredential = [ "relay-key:/root/household-signal-relay-key" ];
+          User = "hermes";
+          Group = "hermes";
+          Restart = "on-failure";
+          PrivateTmp = true;
+          NoNewPrivileges = true;
+          ProtectSystem = "strict";
+          CapabilityBoundingSet = "";
         };
       };
       # The upstream module manages the gateway home. Install the named profile
