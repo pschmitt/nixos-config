@@ -70,7 +70,7 @@
     # model yet: serve vLLM's branch image until one does (min 0.36.0).
     # https://recipes.vllm.ai/meta-models/Muse-Glimmer-1.5-30B
     # The image is built from zixi-qi/vllm@07131eeac9.
-    image = "docker.io/vllm/vllm-openai:muse-glimmer-15@sha256:fe4b7680937b391c393e30c72324cb7cf16e1c2e8955d1989d52c5aee1aaa92f";
+    image = "docker.io/vllm/vllm-openai:muse-glimmer-15@sha256:7c2f42c2f79cecbca77046bd57f0c61c43295b1d7d48cf63148d7b190f49940f";
     model = {
       name = "meta-models/Muse-Glimmer-1.5-30B";
       revision = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa";
