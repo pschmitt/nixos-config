@@ -516,6 +516,7 @@ in
             lib.genAttrs
               [
                 "dawarich-users"
+                "grimmory-users"
                 "media"
                 "mealie-users"
                 "nextcloud-users"
@@ -600,6 +601,7 @@ in
             [
               "adbhub-users"
               "browser-daemon-users"
+              "grimmory-users"
               "maoline-users"
               "media"
               "rworker-users"
