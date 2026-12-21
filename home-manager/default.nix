@@ -61,6 +61,7 @@ in
       # home config.
       inherit (config) mainUser domains;
       networking.homeLan = config.networking.homeLan;
+      programs.networkLocation.changeStamp = config.networking.location.changeStamp;
       dotfiles = {
         inherit (config.dotfiles) promptColor promptHostAlias;
         inherit (config.dotfiles) desktop;

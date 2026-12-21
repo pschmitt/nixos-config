@@ -47,6 +47,7 @@ in
   custom-keymaps = pkgs.callPackage ./local/custom-keymaps { };
   codexbar = pkgs.callPackage ./local/codexbar { };
   ms-teams = pkgs.callPackage ./local/ms-teams { inherit inputs; };
+  network-location = pkgs.callPackage ./local/network-location { };
   mullvad-expiration = pkgs.callPackage ./local/mullvad-expiration { };
   inherit osd;
   fzf-preview = pkgs.callPackage ./local/fzf-preview { };

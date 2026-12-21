@@ -33,6 +33,8 @@
       # System facts beyond what termuxpp's integration passes down (user,
       # check level, sops file).
       host.sopsFile = config.sops.defaultSopsFile;
+      # No NixOS bridge here: the home LAN facts come from the private lib.
+      networking.homeLan = inputs.nixos-config-private.lib.network.homeLan;
 
       # Start Shizuku (self-updates, permission grants) with root after boot;
       # without Shizuku or root the boot script only logs why it gave up.

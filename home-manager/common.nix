@@ -6,6 +6,7 @@
   imports = [
     ../modules/dotfiles.nix
     ../modules/domains.nix
+    ../modules/home-lan.nix
     ../modules/main-user.nix
     ./host.nix
 
@@ -15,6 +16,7 @@
     ./cli/bat.nix
     ./cli/fd.nix
     ./cli/git.nix
+    ./cli/network-location
     ./cli/nvim
     ./cli/ripgrep.nix
     ./cli/ssh-tools.nix

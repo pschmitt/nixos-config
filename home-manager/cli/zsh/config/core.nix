@@ -39,10 +39,6 @@
       DOMAINS[main]="$DOMAIN"
       DOMAINS[netbird]="${config.domains.netbird}"
       DOMAINS[tailscale]="${config.domains.tailscale}"
-      if [[ -z "''${NETWORK_LOCATION:-}" && -r "${config.xdg.cacheHome}/network-location.txt" ]]
-      then
-        NETWORK_LOCATION="$(<"${config.xdg.cacheHome}/network-location.txt")"
-      fi
       export XDG_DATA_DIRS="$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
       [[ -d "${config.xdg.cacheHome}/zsh" ]] || mkdir -p -- "${config.xdg.cacheHome}/zsh"
       export ZSH_CACHE_DIR="${config.xdg.cacheHome}/zsh"

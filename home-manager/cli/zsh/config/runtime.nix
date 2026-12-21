@@ -197,7 +197,7 @@ in
         zsh::source-local-plugins
         (( $+functions[wayland::export-display] )) && wayland::export-display &>/dev/null
         [[ -z "$SSH_TTY" ]] && (( $+functions[tmux::source-environment] )) && tmux::source-environment
-        (( $+functions[network-location::from-file] )) && NO_LOCATION_UPDATE=1 network-location::from-file
+        (( $+functions[network-location::refresh] )) && network-location::refresh
       }
 
       TRAPUSR1() {
@@ -206,7 +206,7 @@ in
       }
 
       TRAPUSR2() {
-        (( $+functions[network-location::from-file] )) && network-location::from-file
+        (( $+functions[network-location::refresh] )) && network-location::refresh
       }
     '')
   ];

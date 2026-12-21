@@ -14,6 +14,7 @@
     ./ktunnel.nix
     ./main-user.nix
     ./monit-checks.nix
+    ./network-location.nix
     ./nginx-vhost.nix
     ./nix-host-overrides.nix
     ./nixos-config-symlink.nix
