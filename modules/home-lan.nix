@@ -11,7 +11,10 @@ in
 {
   options.networking.homeLan = {
     cidr = nullStr // {
-      description = "Home LAN prefix (CIDR).";
+      description = "Home LAN IPv4 prefix (CIDR).";
+    };
+    cidr6 = nullStr // {
+      description = "Home LAN IPv6 prefix (CIDR).";
     };
     gateway = nullStr // {
       description = "Home LAN router address.";
