@@ -14,9 +14,15 @@
 
   users.users."${config.mainUser.username}".extraGroups = [ "networkmanager" ];
 
-  services.netbird.setupKeyName = "laptop";
+  services = {
+    netbird.setupKeyName = "laptop";
 
-  services.tailscale.extraSetFlags = [
-    "--accept-routes"
-  ];
+    tailscale = {
+      extraSetFlags = [
+        "--accept-routes"
+      ];
+      # Accepted subnet routes must not hijack the LAN we are attached to.
+      lanBypass.enable = true;
+    };
+  };
 }

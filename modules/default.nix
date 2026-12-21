@@ -23,6 +23,7 @@
     ./sshfs.nix
     ./stalwart.nix
     ./syncthing
+    ./tailscale-lan-bypass.nix
     ./teams-live.nix
     ./theme.nix
   ];
