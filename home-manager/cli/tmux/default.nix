@@ -55,14 +55,14 @@ let
   windowIcon = mkWindowIcon false;
   windowIconCurrent = mkWindowIcon true;
 
-  # The agent state of the window's active pane (@agb_state, from the
-  # tmux-agentbar hooks) as a colored glyph, with a leading space; nothing
+  # The agent state of the window's active pane (@harness_state, which
+  # tmux-harnessd writes) as a colored glyph, with a leading space; nothing
   # while idle
   agentState =
     lib.foldr
       (
         entry: rest:
-        "#{?#{==:#{@agb_state},${entry.state}}, #[fg=##${entry.color}]${entry.glyph}#[default],${rest}}"
+        "#{?#{==:#{@harness_state},${entry.state}}, #[fg=##${entry.color}]${entry.glyph}#[default],${rest}}"
       )
       ""
       [

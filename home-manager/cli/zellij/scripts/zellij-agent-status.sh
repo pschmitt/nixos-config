@@ -1,6 +1,6 @@
 # Claude Code/Codex hook: report the agent's state to Zellij with OSC 7501
 # (program status), so zellij-agentbar shows working, done, needs
-# you or error. The zellij counterpart of `tmux-agentbar hook`; does
+# you or error. The zellij counterpart of `tmux-harness hook`; does
 # nothing outside Zellij. Reads the hook JSON on stdin.
 
 [[ -n "${ZELLIJ:-}" ]] || exit 0
