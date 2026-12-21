@@ -255,6 +255,10 @@ let
       displayName = "Paperless-ngx";
       landing = "https://paperless.${config.domains.main}";
       callback = "/accounts/oidc/kanidm/login/callback/";
+      # Paperless (allauth) builds the callback from the request host.
+      extraRedirects = [
+        "https://paperless.rofl-10.${config.domains.main}/accounts/oidc/kanidm/login/callback/"
+      ];
       secret = "paperless-ngx/oidc-client-secret";
       pkce = false;
       icon = {
@@ -345,6 +349,9 @@ let
       landing = "https://c.${config.domains.main}";
       accessGroup = "nextcloud-users";
       callback = "/apps/user_oidc/code";
+      # user_oidc builds the callback from the request host. The
+      # *.rofl-10 aliases have no certificate, so they cannot sign in anyway.
+      extraRedirects = [ "https://nextcloud.${config.domains.main}/apps/user_oidc/code" ];
       secret = "nextcloud/oidc-client-secret";
       pkce = true;
       groupScope = "groups_name";
