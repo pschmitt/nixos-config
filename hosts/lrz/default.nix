@@ -1,6 +1,7 @@
 {
   imports = [
     ../../profiles/features/network/fnuc-nix-cache.nix
+    ../../profiles/features/secure-boot.nix
     ../../services/headless-browsers/browser-daemon.nix
     ../../profiles/specializations/homelab-server
 

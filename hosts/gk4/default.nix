@@ -1,6 +1,7 @@
 { config, ... }:
 {
   imports = [
+    ../../profiles/features/secure-boot.nix
     ../../profiles/specializations/workstation
     ../../services/adbhub-node.nix
     ../../services/luks-ssh-unlock/push-client.nix
