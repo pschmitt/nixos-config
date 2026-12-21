@@ -2,6 +2,7 @@
   imports = [
     ../../profiles/features/label-printer.nix
     ../../profiles/features/network/ha-sshfs.nix
+    ../../profiles/features/secure-boot.nix
     ../../services/headless-browsers/browser-daemon.nix
     ../../profiles/specializations/homelab-server
     ../../services/codex-ha-bridge.nix

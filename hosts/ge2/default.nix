@@ -1,6 +1,7 @@
 { config, ... }:
 {
   imports = [
+    ../../profiles/features/secure-boot.nix
     ../../profiles/features/work/elgato-stream-deck.nix
     ../../profiles/specializations/workstation
     ../../services/adbhub-node.nix
