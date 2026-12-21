@@ -325,6 +325,20 @@ let
         cron = hermesProfiles.anika.platform_toolsets.api_server;
       };
     };
+    # Cheap profile: whatever modelRouting.profiles.edge routes to (the edge
+    # inference models), a few harmless tools, no shell, mail or house access.
+    edge = profileSettings "edge" // {
+      agent.system_prompt = "";
+      plugins.enabled = [ ];
+      platform_toolsets.api_server = [
+        "web"
+        "memory"
+        "skills"
+        "todo"
+        "clarify"
+        "session_search"
+      ];
+    };
   };
   hermesProfileFiles = lib.mapAttrs (
     name: settings: (pkgs.formats.yaml { }).generate "hermes-profile-${name}.yaml" settings
@@ -514,6 +528,7 @@ in
       # only opens its own /p/<name>/ route, never the full main Hermes.
       "hermes/apiServer/stricknaniKey" = config.sops.mkHostSecret { mode = "0400"; };
       "hermes/apiServer/anikaKey" = config.sops.mkHostSecret { mode = "0400"; };
+      "hermes/apiServer/edgeKey" = config.sops.mkHostSecret { mode = "0400"; };
       # Mailbox passwords of hermes@ (main) and hermes-anika@ (Stalwart;
       # listed in mail-sources.json), read by the mail MCP server.
       "hermes/mail/main-password" = config.sops.mkHostSecret {
@@ -541,6 +556,15 @@ in
         content = ''
           API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/stricknaniKey"}
           ${(profileRouting "stricknani").environment}
+        '';
+        owner = config.services.hermes-agent.user;
+        mode = "0400";
+        restartUnits = [ "hermes-agent.service" ];
+      };
+      "hermes/profile-edge.env" = {
+        content = ''
+          API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/edgeKey"}
+          ${(profileRouting "edge").environment}
         '';
         owner = config.services.hermes-agent.user;
         mode = "0400";
