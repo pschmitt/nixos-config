@@ -84,8 +84,10 @@
     # room for three full-length requests at once (main agent + subagents).
     # Keep in step with glimmerContext in the private hm/cli-proxy-api.nix.
     maxModelLen = 262144;
-    # Two A100s have room for the vision encoder next to the KV cache.
-    maxImagesPerPrompt = 4;
+    # Two A100s have room for the vision encoder next to the KV cache. The
+    # encoder is profiled with one image and its cache is ~0.05 GiB, so the
+    # limit costs next to nothing; chat sessions with screenshots hit 4 fast.
+    maxImagesPerPrompt = 16;
     extraArgs = [
       "--generation-config"
       "auto"
