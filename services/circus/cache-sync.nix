@@ -35,6 +35,9 @@ in
         UMask = "0077";
         TimeoutStartSec = "6h";
         Nice = 10;
+        # The first run peaked at 33 GB, mostly page cache from reading NARs;
+        # reclaim it instead of crowding out the evaluator.
+        MemoryHigh = "4G";
         ExecStart = lib.escapeShellArgs [
           (lib.getExe' config.services.circus-extras.package "circus-cache-sync")
           "--psql"
