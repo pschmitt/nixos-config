@@ -19,10 +19,14 @@ heals within 10 minutes.
 
 ## Effect waits forever: "Waiting for the artifact in the Circus cache"
 
-- Cause: an agent-built output is uploaded by the agent and marked handled,
-  so the queue-runner never pushes it to S3. It lives only in the Circus
-  server's store, which GC clears after a day. Later evaluations reuse the
-  build, so nothing rebuilds it, and Circus answers 404 for its narinfo.
+- Cause: after every build (also a reused one) the queue-runner records
+  the output closure from the server's store and overwrites rows that
+  pointed at S3 with the local route `nar/<hash>.nar?hash=<store hash>`.
+  Circus serves those only while the path is in rofl-15's store; GC
+  clears it within a day, then the narinfo is 404 and reused builds never
+  upload it again.
+- Prevention: `circus-cache-sync` (timer, every 2 h on rofl-15) pushes
+  recent local-route paths to Niks3, unpinned (Niks3 keeps them 5 days).
 - Prevention: since circus-extras 9fa90a9 the effects runner realises every
   pending artifact under a GC root in `/var/lib/circus-effects/gcroots`,
   substituting it when it is gone.
