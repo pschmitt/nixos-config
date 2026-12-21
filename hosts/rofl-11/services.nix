@@ -1,7 +1,6 @@
 {
   imports = [
     ../../modules/container-services.nix
-    ../../services/audiobookshelf.nix
     ../../services/grimmory.nix
     ../../services/http/sso-bypass.nix
     ../../services/http

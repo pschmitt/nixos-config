@@ -2,8 +2,14 @@
 let
   mainDomain = config.domains.main;
   hostName = "grimmory.${mainDomain}";
-  # Common misspelling; redirected so OIDC only needs one callback.
-  redirectHost = "grimory.${mainDomain}";
+  # The misspelling and the old Audiobookshelf names, redirected so OIDC
+  # only needs one callback.
+  redirectHosts = map (name: "${name}.${mainDomain}") [
+    "grimory"
+    "books"
+    "audiobooks"
+  ];
+  mainUser = config.mainUser.username;
 
   port = 6060;
   cfg = config.services.grimmory;
@@ -19,9 +25,11 @@ in
     "d ${stateDir} 0750 ${cfg.user} ${cfg.group} - -"
     "d ${stateDir}/bookdrop 0750 ${cfg.user} ${cfg.group} - -"
     "d ${stateDir}/db-backups 0750 mysql mysql - -"
+    # Owned by the main user, who also runs Shelfmark, like the ebooks.
+    "d ${audiobooksDir} 2775 ${mainUser} ${config.users.users.${mainUser}.group} - -"
   ]
-  # The libraries are shared with Audiobookshelf and the arr stack; grant
-  # write access (uploads) by ACL instead of taking over owner and group.
+  # The libraries are shared with the arr stack; grant write access
+  # (uploads) by ACL instead of taking over owner and group.
   ++ map (dir: "A+ ${dir} - - - - user:${cfg.user}:rwx,default:user:${cfg.user}:rwx") [
     booksDir
     audiobooksDir
@@ -60,7 +68,8 @@ in
       location = "${stateDir}/db-backups";
     };
 
-    nginx.virtualHosts.${redirectHost} = {
+    nginx.virtualHosts.${builtins.head redirectHosts} = {
+      serverAliases = builtins.tail redirectHosts;
       enableACME = true;
       forceSSL = true;
       globalRedirect = hostName;

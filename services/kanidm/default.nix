@@ -40,34 +40,6 @@ let
         hash = "sha256-6bomrUI0RyCM8ZsSOBSoy0uQvo4JUow0WffDyGv8L1I=";
       };
     };
-    audiobookshelf = {
-      displayName = "Audiobookshelf";
-      landing = "https://abs.${config.domains.main}";
-      accessGroup = "media";
-      # ABS is served under /audiobookshelf/ (its router base path).
-      callback = "/audiobookshelf/auth/openid/callback";
-      # ABS builds its redirect URIs from the request host, so each alias in
-      # services/audiobookshelf.nix needs its own callback. The app
-      # (Android/iOS) signs in through the mobile-redirect and its scheme.
-      extraRedirects =
-        let
-          base = host: "https://${host}.${config.domains.main}/audiobookshelf/auth/openid";
-          aliases = [
-            "audiobookshelf"
-            "books"
-          ];
-        in
-        map (host: "${base host}/callback") aliases
-        ++ map (host: "${base host}/mobile-redirect") ([ "abs" ] ++ aliases)
-        ++ [ "audiobookshelf://oauth" ];
-      secret = "kanidm/audiobookshelf-client-secret";
-      pkce = true;
-      groupScope = "groups_name";
-      icon = {
-        url = "https://raw.githubusercontent.com/advplyr/audiobookshelf/v2.38.0/client/static/icon192.png";
-        hash = "sha256-+E8xQ09ODEtFJyKVdPDJR6RDQx2UQDzXTOQXtWa2pvM=";
-      };
-    };
     browser-daemon = {
       displayName = "Browser Daemon";
       landing = "https://browser.${config.domains.main}";
@@ -477,13 +449,12 @@ in
 
   sops.secrets = {
     "adbhub/oidc-client-secret" = config.sops.mkHostSecret { };
-    # Secrets of apps on other hosts: copies of what the app reads (monarch,
-    # audiobookshelf) or the app's own value (silo). Circus' is the shared one.
+    # Secrets of apps on other hosts: copies of what the app reads (monarch)
+    # or the app's own value (silo). Circus' is the shared one.
     "browser-daemon/oidc-client-secret" = { };
     "circus/oidc-client-secret" = { };
     "forgejo/oidc-client-secret" = config.sops.mkHostSecret { };
     "immich/oidc-client-secret" = config.sops.mkHostSecret { };
-    "kanidm/audiobookshelf-client-secret" = config.sops.mkHostSecret { };
     "kanidm/endurain-client-secret" = config.sops.mkHostSecret { };
     "kanidm/jellyfin-client-secret" = config.sops.mkHostSecret { };
     "kanidm/monarch-client-secret" = config.sops.mkHostSecret { };
@@ -576,7 +547,7 @@ in
             "grimmory-users"
             "hermes-access"
             "maoline-users"
-            # Media services for the household: Audiobookshelf, Seerr.
+            # Media services for the household: Seerr.
             "media"
             "mealie-users"
             "monarch-admin"
