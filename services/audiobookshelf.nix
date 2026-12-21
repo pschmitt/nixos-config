@@ -23,6 +23,10 @@ in
     "d /mnt/data/audiobooks 2775 ${absUser} ${absGroup} - -"
     "Z /mnt/data/audiobooks 2775 ${absUser} ${absGroup} - -"
     "d ${stateDir} 0750 ${absUser} ${absGroup} - -"
+    # The ebook library belongs to the arr stack (Shelfmark writes there), so
+    # grant ABS write access by ACL instead of taking over owner and group.
+    # Without it, uploads fail with UPLOAD_FOLDER_NOT_WRITABLE.
+    "A+ /mnt/data/books - - - - user:${absUser}:rwx,default:user:${absUser}:rwx"
   ];
 
   # The module only accepts a StateDirectory-relative dataDir. It is not
