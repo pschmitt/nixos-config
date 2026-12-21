@@ -266,6 +266,20 @@ let
         hash = "sha256-l5qXk0Ive85ATT5Du8V33aCxGXbgifZIkWiG99HHiY4=";
       };
     };
+    # Grimmory (rofl-11): a public client, its frontend does the PKCE flow.
+    # The OIDC settings live in Grimmory's database (admin UI).
+    grimmory = {
+      displayName = "Grimmory";
+      landing = "https://grimmory.${config.domains.main}";
+      accessGroup = "grimmory-users";
+      callback = "/oauth2-callback";
+      public = true;
+      pkce = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/grimmory-tools/grimmory/v3.5.1/frontend/public/icons/icon-192x192.png";
+        hash = "sha256-SUaP1Lzdv6HjTl72CGs3N4WbJkALUvXQRzx51QU8UuU=";
+      };
+    };
     hermes = {
       displayName = "Hermes";
       landing = "https://hermes.${config.domains.main}";
@@ -558,6 +572,7 @@ in
             "browser-daemon-users"
             "circus-admin"
             "dawarich-users"
+            "grimmory-users"
             "hermes-access"
             "maoline-users"
             # Media services for the household: Audiobookshelf, Seerr.
@@ -585,6 +600,7 @@ in
             [
               "adbhub-users"
               "browser-daemon-users"
+              "grimmory-users"
               "maoline-users"
               "media"
               "rworker-users"

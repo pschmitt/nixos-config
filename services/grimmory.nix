@@ -1,0 +1,78 @@
+{ config, ... }:
+let
+  mainDomain = config.domains.main;
+  hostName = "grimmory.${mainDomain}";
+  # Common misspelling; redirected so OIDC only needs one callback.
+  redirectHost = "grimory.${mainDomain}";
+
+  port = 6060;
+  cfg = config.services.grimmory;
+  # On the data disk, covered by the /mnt/data/srv restic backup.
+  stateDir = "/mnt/data/srv/grimmory";
+  booksDir = "/mnt/data/books";
+in
+{
+  sops.secrets."grimmory/db-password" = config.sops.mkHostSecret { };
+
+  systemd.tmpfiles.rules = [
+    "d ${stateDir} 0750 ${cfg.user} ${cfg.group} - -"
+    "d ${stateDir}/bookdrop 0750 ${cfg.user} ${cfg.group} - -"
+    "d ${stateDir}/db-backups 0750 mysql mysql - -"
+    # The ebook library belongs to the arr stack (shared with Audiobookshelf);
+    # grant write access by ACL instead of taking over owner and group.
+    "A+ ${booksDir} - - - - user:${cfg.user}:rwx,default:user:${cfg.user}:rwx"
+  ];
+
+  services = {
+    grimmory = {
+      enable = true;
+      host = "127.0.0.1";
+      inherit port stateDir booksDir;
+      bookdropDir = "${stateDir}/bookdrop";
+      domain = hostName;
+      database.passwordFile = config.sops.secrets."grimmory/db-password".path;
+      nginx = {
+        enable = true;
+        virtualHost = {
+          enableACME = true;
+          forceSSL = true;
+          # Book uploads.
+          extraConfig = "client_max_body_size 2G;";
+        };
+      };
+    };
+
+    # MariaDB lives on the root disk; a daily dump lands on the data disk
+    # for the restic backup.
+    mysqlBackup = {
+      enable = true;
+      databases = [ cfg.database.name ];
+      location = "${stateDir}/db-backups";
+    };
+
+    nginx.virtualHosts.${redirectHost} = {
+      enableACME = true;
+      forceSSL = true;
+      globalRedirect = hostName;
+    };
+
+    monit.checks.grimmory = {
+      type = "host";
+      address = "127.0.0.1";
+      group = "services";
+      restartUnit = "grimmory.service";
+      conditions = ''
+        if failed
+          port ${toString port}
+          protocol http
+          request "/login"
+          with timeout 15 seconds
+          for 3 cycles
+        then restart
+        if 3 restarts within 15 cycles then alert
+      '';
+    };
+  };
+
+  systemd.services.grimmory.unitConfig.RequiresMountsFor = [ "/mnt/data" ];
+}
