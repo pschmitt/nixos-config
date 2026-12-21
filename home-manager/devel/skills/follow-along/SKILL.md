@@ -9,9 +9,14 @@ The user should not have to ask where to look. When work runs in the
 background for more than a few minutes, put its live log in a pane right
 below the agent's pane, and tell the user it is there.
 
-## Lifecycle: one panel per agent
+**Open the panel in the same step that starts the work**, not afterwards and
+not only when asked: the `rworker start`, the background build, the
+`nixpp upgrade`, the deploy. Agents forget this mid-task; `tmux-harness hook`
+reminds you once per turn when you start such work without a panel.
 
-Each agent owns at most one follow pane, a *panel*: tagged with the tmux
+## Lifecycle: one panel per kind
+
+Each agent owns at most one follow pane of each kind, a *panel*: tagged with the tmux
 pane option `@follow_owner` (its own `$TMUX_PANE`), so the TermuxPP Chat
 View shows it too (a floating button that opens the live log). Open, reuse
 and close it with `tmux-harness panel`, never with your own `split-window`:
@@ -37,7 +42,24 @@ and close it with `tmux-harness panel`, never with your own `split-window`:
 - Outside tmux (`$TMUX_PANE` empty), say so and give the command to run
   instead.
 
-## What to run in it
+## Other kinds
+
+Besides a log, a panel can show something the phone draws natively (the
+pane shows the same on the laptop). Each kind is one panel of its own,
+reused like the log panel:
+
+| Kind | Command | Use it for |
+|---|---|---|
+| progress | `tmux-harness panel progress --title T --steps 'Build' 'Push' 'Deploy' 'Verify'`, then `panel progress next` (or `set N [--label X]`), finally `panel progress done` | multi-step work: the user sees "Step 3 of 4" and the time left instead of scrolling a log |
+| diff | `tmux-harness panel diff [--title T] [-- GIT-DIFF-ARGS]` | a change you want the user to look at before you commit it |
+| file | `tmux-harness panel file PATH[:LINE] [--title T]` | the place in a file you are talking about |
+| image | `tmux-harness panel image PATH [--title T]` | a screenshot or rendered picture |
+
+`panel close --kind K` closes one kind, `--kind all` every panel of yours.
+For a deploy or a long build, a progress panel plus the log panel is a good
+pair: the steps at a glance, the log for detail.
+
+## What to run in a log panel
 
 Follow the log of the work itself, in its own tool's live mode:
 
