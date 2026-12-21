@@ -563,6 +563,16 @@ in
           mode = "0600";
           sopsFile = config.host.sopsDefaultFile;
         };
+        # Tailscale OAuth client (trust credential, scope "all") for the
+        # tailscale-mcp admin server.
+        "tailscale/mcp/client-id" = {
+          mode = "0600";
+          sopsFile = config.host.sopsDefaultFile;
+        };
+        "tailscale/mcp/client-secret" = {
+          mode = "0600";
+          sopsFile = config.host.sopsDefaultFile;
+        };
         "opentodo/mcp/token" = {
           mode = "0600";
           sopsFile = config.host.sopsDefaultFile;
@@ -731,6 +741,14 @@ in
         # Bound to the configured client (home-manager/devel/rworker.nix).
         rworker.command = lib.getExe config.programs.rworker.mcp.finalPackage;
         outlook.command = lib.getExe msoutlookMcp;
+        # Full Tailscale v2 admin API (read/write), like the NetBird MCP.
+        tailscale = {
+          command = lib.getExe pkgs.tailscale-mcp;
+          env = {
+            TAILSCALE_OAUTH_CLIENT_ID.file = config.sops.secrets."tailscale/mcp/client-id".path;
+            TAILSCALE_OAUTH_CLIENT_SECRET.file = config.sops.secrets."tailscale/mcp/client-secret".path;
+          };
+        };
         todoist = {
           command = lib.getExe pkgs.todoist-mcp;
           env.TODOIST_API_KEY.file = config.sops.secrets."todoist/api_token".path;
