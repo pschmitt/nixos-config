@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 let
   mainDomain = config.domains.main;
   hostName = "grimmory.${mainDomain}";
@@ -40,8 +40,14 @@ in
         virtualHost = {
           enableACME = true;
           forceSSL = true;
-          # Book uploads.
-          extraConfig = "client_max_body_size 2G;";
+          extraConfig = ''
+            # Book uploads.
+            client_max_body_size 2G;
+            # Kobo sync responses carry large headers.
+            proxy_buffer_size 128k;
+            proxy_buffers 4 256k;
+            proxy_busy_buffers_size 256k;
+          '';
         };
       };
     };
@@ -78,5 +84,13 @@ in
     };
   };
 
-  systemd.services.grimmory.unitConfig.RequiresMountsFor = [ "/mnt/data" ];
+  systemd.services.grimmory = {
+    unitConfig.RequiresMountsFor = [ "/mnt/data" ];
+    # Grimmory looks these up in PATH (KEPUB conversion for Kobo sync,
+    # audiobook probing); the nixpkgs wrapper does not provide them.
+    path = [
+      pkgs.ffmpeg-headless
+      pkgs.kepubify
+    ];
+  };
 }
