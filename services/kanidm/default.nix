@@ -46,11 +46,20 @@ let
       accessGroup = "media";
       # ABS is served under /audiobookshelf/ (its router base path).
       callback = "/audiobookshelf/auth/openid/callback";
-      # The app (Android/iOS) signs in through its own redirects.
-      extraRedirects = [
-        "https://abs.${config.domains.main}/audiobookshelf/auth/openid/mobile-redirect"
-        "audiobookshelf://oauth"
-      ];
+      # ABS builds its redirect URIs from the request host, so each alias in
+      # services/audiobookshelf.nix needs its own callback. The app
+      # (Android/iOS) signs in through the mobile-redirect and its scheme.
+      extraRedirects =
+        let
+          base = host: "https://${host}.${config.domains.main}/audiobookshelf/auth/openid";
+          aliases = [
+            "audiobookshelf"
+            "books"
+          ];
+        in
+        map (host: "${base host}/callback") aliases
+        ++ map (host: "${base host}/mobile-redirect") ([ "abs" ] ++ aliases)
+        ++ [ "audiobookshelf://oauth" ];
       secret = "kanidm/audiobookshelf-client-secret";
       pkce = true;
       groupScope = "groups_name";
