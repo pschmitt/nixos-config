@@ -19,6 +19,10 @@ let
   modelPort = config.services.cli-proxy-api.settings.server.port;
   modelProxyPort = 8317;
   browserPort = 3001;
+  nameservers = [
+    "1.1.1.1"
+    "9.9.9.9"
+  ];
   secretDir = "/run/hermes-importer-secret";
   secretFile = "${secretDir}/env";
   secretMount = "/root/hermes-importer.env";
@@ -129,6 +133,9 @@ in
     autoStart = true;
     privateNetwork = true;
     privateUsers = "pick";
+    # NixOS mounts the host daemon socket even for guests with nix.enable =
+    # false. Mask the socket itself after the read-only directory bind mount.
+    extraFlags = [ "--inaccessible=/nix/var/nix/daemon-socket/socket" ];
     inherit hostAddress;
     localAddress = guestAddress;
     bindMounts.${secretMount}.hostPath = secretFile;
@@ -142,13 +149,16 @@ in
       nix.enable = false;
       networking = {
         defaultGateway = hostAddress;
-        nameservers = [
-          "1.1.1.1"
-          "9.9.9.9"
-        ];
+        inherit nameservers;
+        resolvconf.enable = false;
         enableIPv6 = false;
         firewall.allowedTCPPorts = [ guestApiPort ];
       };
+      # nixos-container copies the host resolv.conf at startup. Its stub
+      # resolver and search domains are unusable in this private network.
+      environment.etc."resolv.conf".text = lib.concatMapStrings (
+        server: "nameserver ${server}\n"
+      ) nameservers;
       services = {
         resolved.enable = false;
         hermes-agent = {
@@ -209,6 +219,10 @@ in
           ProtectHome = lib.mkForce true;
           MemoryMax = "2G";
           CapabilityBoundingSet = "";
+          InaccessiblePaths = [
+            "/nix/var/nix/daemon-socket"
+            "/nix/var/nix/db"
+          ];
           RestrictAddressFamilies = [
             "AF_UNIX"
             "AF_INET"
@@ -216,6 +230,10 @@ in
           ];
         };
       };
+      systemd.services.browser-daemon.serviceConfig.InaccessiblePaths = [
+        "/nix/var/nix/daemon-socket"
+        "/nix/var/nix/db"
+      ];
 
     };
   };
