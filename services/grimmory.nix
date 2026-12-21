@@ -10,6 +10,7 @@ let
   # On the data disk, covered by the /mnt/data/srv restic backup.
   stateDir = "/mnt/data/srv/grimmory";
   booksDir = "/mnt/data/books";
+  audiobooksDir = "/mnt/data/audiobooks";
 in
 {
   sops.secrets."grimmory/db-password" = config.sops.mkHostSecret { };
@@ -18,9 +19,12 @@ in
     "d ${stateDir} 0750 ${cfg.user} ${cfg.group} - -"
     "d ${stateDir}/bookdrop 0750 ${cfg.user} ${cfg.group} - -"
     "d ${stateDir}/db-backups 0750 mysql mysql - -"
-    # The ebook library belongs to the arr stack (shared with Audiobookshelf);
-    # grant write access by ACL instead of taking over owner and group.
-    "A+ ${booksDir} - - - - user:${cfg.user}:rwx,default:user:${cfg.user}:rwx"
+  ]
+  # The libraries are shared with Audiobookshelf and the arr stack; grant
+  # write access (uploads) by ACL instead of taking over owner and group.
+  ++ map (dir: "A+ ${dir} - - - - user:${cfg.user}:rwx,default:user:${cfg.user}:rwx") [
+    booksDir
+    audiobooksDir
   ];
 
   services = {
