@@ -146,10 +146,9 @@ let
         "*"
       ];
     };
-    # Only for Stricknani's link imports (platform_toolsets.api_server): the same
-    # tools, but throwaway browsers only. No --allow-profile and no
-    # --allow-export, so an untrusted pattern page can never reach a logged-in
-    # profile (Outlook, Google). Stricknani's prompt asks for a rofl-* node first.
+    # Throwaway browsing in the main assistant, without access to the saved
+    # profiles or cookie export. Stricknani has its own independent browser
+    # daemon in hermes-importer.nix.
     browser-daemon-import = browserDaemonMcp { outputDir = "browser-import"; };
   };
 
@@ -278,15 +277,6 @@ let
   # borrows the main profile's model credentials (read-only fallback to the
   # global auth.json pool). Written over on every start.
   hermesProfiles = {
-    # Stricknani's link imports read untrusted pages: no built-in tools and no
-    # other MCP servers, only the throwaway-browser-only browser-daemon MCP.
-    stricknani = profileSettings "stricknani" // {
-      agent.system_prompt = "";
-      plugins.enabled = [ ];
-      mcp_servers.browser-daemon-import = browserMcps.browser-daemon-import;
-      platform_toolsets.api_server = [ "browser-daemon-import" ];
-      known_plugin_toolsets.api_server = [ "homeassistant" ];
-    };
     # Anika in the alles app: the house and everyday helpers, no shell, code,
     # GitHub, n8n or logged-in browsers.
     anika = profileSettings "anika" // {
@@ -358,6 +348,15 @@ let
       yq -i 'del(.platform_toolsets.api_server) | del(.known_plugin_toolsets.api_server)' "$config"
       profiles="${config.services.hermes-agent.stateDir}/.hermes/profiles"
       install -d -m 0750 "$profiles"
+      # Stricknani now runs in its own container. Move its old home out of the
+      # multiplexer discovery tree before startup, keeping its state for rollback.
+      if [[ -d "$profiles/stricknani" ]]
+      then
+        retired="${config.services.hermes-agent.stateDir}/.hermes/retired-profiles"
+        install -d -m 0700 "$retired"
+        backup="$(mktemp -d "$retired/stricknani.XXXXXX")"
+        mv -T "$profiles/stricknani" "$backup"
+      fi
       ${lib.concatStrings (
         lib.mapAttrsToList (name: file: ''
           # Managed Hermes homes require these directories before startup.
@@ -522,14 +521,14 @@ in
         group = config.services.hermes-agent.group;
         mode = "0400";
       };
-      # OpenAI-compatible API server (loopback only), used by Stricknani's link imports.
+      # OpenAI-compatible API server (loopback only), used by alles.
       "hermes/apiServer/key" = config.sops.mkHostSecret {
         owner = config.services.hermes-agent.user;
         group = config.services.hermes-agent.group;
         mode = "0400";
       };
-      # One API key per restricted profile (hermesProfiles): a profile's key
-      # only opens its own /p/<name>/ route, never the full main Hermes.
+      # Separate API key for the isolated importer and one per restricted
+      # profile. A restricted profile's key only opens its own /p/<name>/ route.
       "hermes/apiServer/stricknaniKey" = config.sops.mkHostSecret { mode = "0400"; };
       "hermes/apiServer/anikaKey" = config.sops.mkHostSecret { mode = "0400"; };
       "hermes/apiServer/edgeKey" = config.sops.mkHostSecret { mode = "0400"; };
@@ -556,15 +555,6 @@ in
     };
     templates = {
       # Each profile reads its own .env (copied into the profile at start).
-      "hermes/profile-stricknani.env" = {
-        content = ''
-          API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/stricknaniKey"}
-          ${(profileRouting "stricknani").environment}
-        '';
-        owner = config.services.hermes-agent.user;
-        mode = "0400";
-        restartUnits = [ "hermes-agent.service" ];
-      };
       "hermes/profile-edge.env" = {
         content = ''
           API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/edgeKey"}
@@ -708,7 +698,7 @@ in
           }
         ];
         # The API server's default route has every tool (alles). Restricted
-        # callers (Stricknani's untrusted imports, Anika's alles chat) use the
+        # callers (Anika's alles chat and edge) use the
         # profiles in hermesProfiles under /p/<name>/v1.
         tool_loop_guardrails = {
           hard_stop_enabled = true;

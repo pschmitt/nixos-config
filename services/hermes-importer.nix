@@ -1,4 +1,4 @@
-# Stage the Stricknani importer in a separate NixOS container. Its browser is
+# Run the Stricknani importer in a separate NixOS container. Its browser is
 # local to the container, with no membership in the authenticated browser mesh.
 { routing, browserMcp }:
 {
