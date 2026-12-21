@@ -200,7 +200,7 @@ let
   # hermes-scans-inbox copies the ones newer than 4 hours into scansInbox,
   # and the MCP server offers the newest of those.
   scansSource = "${config.services.syncthing.managed.folders.documents.dir}/Incoming/local";
-  scansInbox = "${config.services.hermes-agent.stateDir}/scans-inbox";
+  scansInbox = "/var/lib/hermes-scans-inbox";
   scansMaxAgeHours = 4;
   hermesScansInbox = pkgs.writeShellApplication {
     name = "hermes-scans-inbox";
@@ -422,6 +422,10 @@ in
     (import ./hermes-importer.nix {
       routing = profileSettings "stricknani";
       inherit browserMcp;
+    })
+    (import ./hermes-household.nix {
+      settings = hermesProfiles.anika;
+      inherit hermesHaPlugin scansInbox;
     })
   ];
 
@@ -932,11 +936,15 @@ in
             scansSource
             scansInbox
             (toString (scansMaxAgeHours * 60))
-            config.services.hermes-agent.user
           ];
+          User = config.services.syncthing.user;
+          Group = "hermes-scans";
           PrivateTmp = true;
           ProtectHome = true;
           NoNewPrivileges = true;
+          ProtectSystem = "strict";
+          StateDirectory = "hermes-scans-inbox";
+          StateDirectoryMode = "2750";
         };
       };
       hermes-ops = {
@@ -989,6 +997,7 @@ in
     };
 
     tmpfiles.rules = [
+      "d ${scansInbox} 2750 ${config.services.syncthing.user} hermes-scans - -"
       "d ${hermesOpsDir} 0700 ${config.services.hermes-agent.user} ${config.services.hermes-agent.group} - -"
       # Hermes' left-core migration only checks for plugins/homeassistant, but
       # the module links extraPlugins as plugins/nix-managed-<name>. Without
@@ -1015,8 +1024,12 @@ in
     linger = true;
     # Its `nixos-rebuild dry-build` fetches the private flake input with the
     # system GitHub token (profiles/base/nix/secrets.nix).
-    extraGroups = [ "nix-access-tokens" ];
+    extraGroups = [
+      "nix-access-tokens"
+      "hermes-scans"
+    ];
   };
+  users.groups.hermes-scans.gid = 2902;
 
   # signal-cli-daemon above binds 0.0.0.0 so Home Assistant can reach it over
   # the mesh, relying on tailscale0/nb-netbird-io being in

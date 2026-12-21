@@ -3,22 +3,20 @@
 # Hermes' scans inbox, and drop copies that are too old or whose scan is gone.
 # Hermes itself cannot read Documents; this is all it gets of it.
 #
-# usage: hermes-scans-inbox SOURCE_DIR INBOX_DIR MAX_AGE_MINUTES OWNER
+# usage: hermes-scans-inbox SOURCE_DIR INBOX_DIR MAX_AGE_MINUTES
 
 usage() {
-  echo "usage: ${0##*/} SOURCE_DIR INBOX_DIR MAX_AGE_MINUTES OWNER"
+  echo "usage: ${0##*/} SOURCE_DIR INBOX_DIR MAX_AGE_MINUTES"
 }
 
 main() {
-  if [[ "$#" -ne 4 ]]
+  if [[ "$#" -ne 3 ]]
   then
     usage >&2
     return 2
   fi
-  local src="$1" inbox="$2" max_minutes="$3" owner="$4"
-  local f name copy
-
-  install -d -m 0750 -o "$owner" -g "$owner" "$inbox"
+  local src="$1" inbox="$2" max_minutes="$3"
+  local f name copy tmp
 
   while IFS= read -r -d '' f
   do
@@ -29,10 +27,14 @@ main() {
     then
       continue
     fi
-    cp --preserve=timestamps "$f" "${inbox}/.${name}.tmp"
-    chown "${owner}:${owner}" "${inbox}/.${name}.tmp"
-    chmod 0640 "${inbox}/.${name}.tmp"
-    mv -f "${inbox}/.${name}.tmp" "$copy"
+    tmp=$(mktemp "${inbox}/.${name}.XXXXXX")
+    if ! cp --no-dereference --preserve=timestamps "$f" "$tmp" || [[ -L "$tmp" ]]
+    then
+      rm -f -- "$tmp"
+      continue
+    fi
+    chmod 0640 "$tmp"
+    mv -fT -- "$tmp" "$copy"
   done < <(find "$src" -maxdepth 1 -type f -name 'scan-*.pdf' -mmin "-${max_minutes}" -print0)
 
   while IFS= read -r -d '' copy
