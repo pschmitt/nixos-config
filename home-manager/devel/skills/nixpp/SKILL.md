@@ -99,7 +99,8 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      A second concurrent upgrade is refused. In your
      own checks, `pgrep -f "nixpp upgrade"` in the same `ssh` command matches
      its own shell; use `pgrep -f "[n]ixpp upgrade"` in a command that does
-     not contain the words otherwise.
+     not contain the words otherwise; a guard plus the start always does
+     (no phone starts), so send that script on stdin: `ssh HOST 'bash -s' < x.sh`.
    - Never build on the phone or the workstation: no plain `--build` without
      `--rworker` unless remote builders are configured (`--max-jobs 0`).
    - **"Existing file ... would be clobbered":** Home Manager found an
