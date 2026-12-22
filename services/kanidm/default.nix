@@ -5,6 +5,8 @@
   ...
 }:
 let
+  # How long a sign-in lasts: 5 days.
+  sessionSeconds = 5 * 24 * 60 * 60;
   clients = {
     # adbhub on fnuc: on its mesh names (adb.fnuc.<mesh>) and publicly as
     # adb.<main domain> through the load balancer.
@@ -505,6 +507,53 @@ in
         restartUnits = [ "kanidm.service" ];
       };
     };
+
+  # Provisioning has no account policy options, so set how long a sign-in
+  # lasts here. The shortest value of a person's groups wins and the builtin
+  # idm_all_accounts carries one (24 hours), so it is changed there. It
+  # reaches the replica through replication.
+  systemd.services.kanidm-session-policy = {
+    description = "Set the Kanidm session length";
+    after = [ "kanidm.service" ];
+    requires = [ "kanidm.service" ];
+    partOf = [ "kanidm.service" ];
+    wantedBy = [
+      "kanidm.service"
+      "multi-user.target"
+    ];
+    environment = {
+      HOME = "/run/kanidm-session-policy";
+      # This server, not the load balancer: the recovered password has not
+      # reached the replica yet.
+      KANIDM_URL = config.services.kanidm.provision.instanceUrl;
+      # Its certificate is for the public name, not localhost.
+      KANIDM_ACCEPT_INVALID_CERTS = "true";
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      User = "kanidm";
+      Group = "kanidm";
+      RuntimeDirectory = "kanidm-session-policy";
+      RuntimeDirectoryMode = "0700";
+      ExecStart = lib.getExe (
+        pkgs.writeShellApplication {
+          name = "kanidm-session-policy";
+          runtimeInputs = [
+            config.services.kanidm.package
+            pkgs.jq
+          ];
+          text = ''
+            KANIDM_PASSWORD="$(kanidmd scripting recover-account -c /etc/kanidm/server.toml idm_admin | jq -er .output)"
+            export KANIDM_PASSWORD
+            kanidm login -D idm_admin >/dev/null
+            kanidm group account-policy auth-expiry idm_all_accounts ${toString sessionSeconds} -D idm_admin
+            rm -rf "$HOME/.cache"
+          '';
+        }
+      );
+    };
+  };
 
   # Authelia's old address: old bookmarks and links land on Kanidm.
   services.nginx.virtualHosts."auth.${config.domains.main}" = {

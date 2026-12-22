@@ -170,7 +170,8 @@ in
         name = "__Secure-kanidm_sso";
         domain = ".${config.domains.main}";
         secretFile = secret "proxy-cookie-secret";
-        expire = "12h";
+        # As long as the Kanidm session itself (sessionSeconds in ./default.nix).
+        expire = "120h";
       };
       extraConfig = {
         code-challenge-method = "S256";
