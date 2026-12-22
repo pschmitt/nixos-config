@@ -155,6 +155,8 @@ let
         (lib.getExe browserMcp)
         "--output-dir"
         "${config.services.hermes-agent.stateDir}/playwright-mcp/${outputDir}"
+        "--secret-file"
+        browserTokenFile
       ]
       ++ extraArgs;
       env.AI_AGENT = "hermes";
@@ -175,13 +177,7 @@ let
     };
     # Throwaway browsing, without access to the saved profiles or cookie
     # export.
-    browser-daemon-import = browserDaemonMcp {
-      outputDir = "browser-import";
-      extraArgs = [
-        "--secret-file"
-        browserTokenFile
-      ];
-    };
+    browser-daemon-import = browserDaemonMcp { outputDir = "browser-import"; };
   };
 
   # Send and read mail in a profile's own mailbox: Hermes' email platform
