@@ -130,6 +130,8 @@ in
         Environment = [
           "TMUX_TMPDIR=%t"
           "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin"
+          # It asks `claude` for its models, which depend on the account.
+          "CLAUDE_CONFIG_DIR=${config.xdg.configHome}/claude"
         ];
         ExecStart = lib.getExe' pkgs.tmux-harness "tmux-harnessd";
         Restart = "on-failure";
