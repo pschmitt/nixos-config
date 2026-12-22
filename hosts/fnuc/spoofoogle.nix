@@ -13,8 +13,9 @@
 # /home/spoof/patch-cast.py (again after update.sh) and restart
 # mini-device-manager. The patch also lets the speakers launch the Music
 # Assistant and Sendspin cast apps: it answers their app lookup (which must be
-# protobuf, they refuse JSON with NOT_FOUND) and lets them reach GitHub Pages,
-# which hosts both apps.
+# protobuf, they refuse JSON with NOT_FOUND), lets them reach GitHub Pages, which
+# hosts both apps, and serves the Shaka Player library (the Sendspin app quits
+# without it).
 _:
 let
   name = "spoofoogle";
