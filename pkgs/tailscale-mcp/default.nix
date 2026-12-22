@@ -10,11 +10,11 @@
 # dependencies), so there is nothing to build.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "tailscale-mcp";
-  version = "0.29.1";
+  version = "0.29.2";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/@yawlabs/tailscale-mcp/-/tailscale-mcp-${finalAttrs.version}.tgz";
-    hash = "sha256-ye/LZXkw+pWZSNmFZr+HX2UwvOD6681WbqzENDa7y0c=";
+    hash = "sha256-MY/UTY6RCnDshfkn9aPeujRhGzgWbEyCKFiW6XsqKqM=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
