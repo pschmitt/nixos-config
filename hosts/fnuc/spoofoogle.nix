@@ -11,9 +11,10 @@
 # app/cache_cast_receiver.py as "spoof", copy app/cast_receiver_cache into each
 # runtime/device_bootstrap/<id>/ (new speakers too), then run
 # /home/spoof/patch-cast.py (again after update.sh) and restart
-# mini-device-manager. The patch also lets the speakers reach GitHub Pages for
-# the Music Assistant cast app, but they still refuse to launch it, so it is
-# turned off per player in Music Assistant.
+# mini-device-manager. The patch also lets the speakers launch the Music
+# Assistant and Sendspin cast apps: it answers their app lookup (which must be
+# protobuf, they refuse JSON with NOT_FOUND) and lets them reach GitHub Pages,
+# which hosts both apps.
 _:
 let
   name = "spoofoogle";
