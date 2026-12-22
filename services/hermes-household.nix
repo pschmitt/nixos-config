@@ -5,6 +5,8 @@
   settings,
   hermesHaPlugin,
   scansInbox,
+  signalCliPort,
+  signalMainRelayPort,
 }:
 {
   config,
@@ -43,11 +45,10 @@ let
   # Signal: the shared signal-cli account stays on the host. Each gateway
   # gets a filtered view through hermes-signal-relay (main: everyone but
   # Anika; household: only Anika and the allowed groups, replies only to
-  # them). The guest Signal platform stays off until the cutover, which
-  # also points the main gateway at its relay and drops its anika route.
-  signalEnabled = false;
-  signalDaemonPort = 8712;
-  signalMainRelayPort = 8713;
+  # them). signalEnabled = false takes the household gateway off Signal
+  # (the main gateway then no longer answers Anika either).
+  signalEnabled = true;
+  signalDaemonPort = signalCliPort;
   signalRelayPort = 8715;
   signalSecret = secret: config.sops.secrets."hermes/signal/${secret}".path;
   signalRelay = pkgs.writers.writePython3Bin "hermes-signal-relay" {
@@ -173,6 +174,9 @@ in
       };
     };
     services = {
+      # alles writes Anika's chat uploads here (services/alles.nix); its unit
+      # only allows the module's own upload directory by default.
+      alles.serviceConfig.ReadWritePaths = [ uploadDir ];
       "container@${name}" = {
         requires = [ "nftables.service" ];
         after = [

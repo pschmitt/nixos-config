@@ -47,7 +47,7 @@ in
     );
     # Same value as Hermes's API server key (services/hermes.nix).
     "alles/hermesApiKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/key"; });
-    # The restricted `anika` Hermes profile's key (services/hermes.nix).
+    # Anika's household Hermes profile key (services/hermes-household.nix).
     "alles/hermesAnikaKey" = config.sops.mkHostSecret (owned // { key = "hermes/apiServer/anikaKey"; });
     # Shared Home Assistant and Todoist tokens (default SOPS file).
     "alles/homeAssistantToken" = owned // {
@@ -100,8 +100,9 @@ in
         token_file = secret "alles/todoistToken";
         groceries_project_id_file = secret "alles/groceriesProjectId";
       };
-      # The main Hermes (every tool), and the restricted `anika` profile
-      # (services/hermes.nix). The users file maps each user to one.
+      # The main Hermes (every tool), and Anika's own household gateway
+      # (services/hermes-household.nix; its API on 127.0.0.1:8644 and its own
+      # upload directory). The users file maps each user to one.
       hermes = {
         hermes = {
           base_url = "http://127.0.0.1:8642/v1";
@@ -111,10 +112,10 @@ in
           briefing = true;
         };
         anika = {
-          base_url = "http://127.0.0.1:8642/p/anika/v1";
+          base_url = "http://127.0.0.1:8644/p/anika/v1";
           api_key_file = secret "alles/hermesAnikaKey";
           model = "hermes-agent";
-          attachment_directory = "/var/lib/alles-hermes-uploads";
+          attachment_directory = "/var/lib/alles-hermes-anika-uploads";
           briefing = true;
         };
       };
