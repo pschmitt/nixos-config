@@ -21,7 +21,8 @@ FG_INACTIVE = 0xC4C4C5
 LEFT_CAP = ""
 RIGHT_CAP = ""
 MAX_TITLE = 25
-NEW_TAB_WIDTH = 2  # cells kept free at the right edge for kitty's "+" button
+NEW_TAB_WIDTH = 2  # cells at the right edge for kitty's "+" button
+NEW_TAB_GLYPH = "\uff0b"  # fullwidth plus: two cells wide, centered in them
 GLYPH_SSH = "\uf489"  # nf-oct-terminal
 GLYPH_DEFAULT = "\uf120"  # nf-fa-terminal, for titles without a leading glyph
 DIVIDER = False  # thin line between neighbouring inactive tabs
@@ -247,12 +248,12 @@ def fit(text, width):
 
 def draw_new_tab_button(screen, tab, extra_data):
     """The pseudo-tab kitty appends for tab_bar_show_new_tab_button: a bare "+"
-    in the very last column."""
+    centered in the last two cells."""
     # kitty measures tabs in a layout pass first; only pad in the real one
     gap = 0 if extra_data.for_layout else screen.columns - NEW_TAB_WIDTH - screen.cursor.x
     screen.cursor.bg = as_rgb(BAR_BG)
     screen.cursor.fg = as_rgb(FG_ACTIVE)
-    screen.draw(" " * max(gap, 0) + " +")
+    screen.draw(" " * max(gap, 0) + NEW_TAB_GLYPH)
     screen.cursor.fg = 0
     screen.cursor.bg = 0
     return screen.cursor.x
@@ -294,8 +295,9 @@ def draw_tab(
         if tab.is_active or not GLYPH_COLOR_ACTIVE_ONLY:
             glyph_fg = host_color(LOCAL_HOST)
     # every tab gets an equal share of the bar; the "+" stays at the right edge
+    # and replaces the last tab's trailing gap (hence the extra cell)
     tabs = tab_count(tab.tab_id)
-    usable = max(screen.columns - NEW_TAB_WIDTH, tabs * 8)
+    usable = max(screen.columns - NEW_TAB_WIDTH + 1, tabs * 8)
     slot = usable // tabs + (1 if index <= usable % tabs else 0)
     inner = max(slot - 3, 1)  # minus the two caps and the gap to the next tab
     side = 3  # same reserved width left and right keeps the title centered
@@ -334,11 +336,11 @@ def draw_tab(
         and not tab.is_active
         and nxt is not None
         and not nxt.is_active
-        and nxt.title != "+"
     )
-    screen.cursor.bg = as_rgb(BAR_BG)
-    screen.cursor.fg = as_rgb(DIVIDER_FG)
-    screen.draw("\u2502" if divided else " ")
+    if nxt is None or nxt.title != "+":
+        screen.cursor.bg = as_rgb(BAR_BG)
+        screen.cursor.fg = as_rgb(DIVIDER_FG)
+        screen.draw("\u2502" if divided else " ")
     screen.cursor.fg = 0
     screen.cursor.bg = 0
     return screen.cursor.x
