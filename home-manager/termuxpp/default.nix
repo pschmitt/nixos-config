@@ -230,18 +230,19 @@ in
       };
     };
     sidebar = {
-      # The current session and active tmux window as a filled accent pill.
+      # What a swipe from each edge opens, for the terminal and the Chat View:
+      # list, rail, classic, off (or conversations in the Chat View).
+      terminal = {
+        left = "list";
+        right = "off";
+      };
+      chat = {
+        left = "list";
+        right = "off";
+      };
+      # The current session and active tmux window as a filled accent pill in
+      # the pickers.
       style = "rounded";
-      right = {
-        enabled = true;
-        show-chat-button = true;
-      };
-      left = {
-        show-sessions = true;
-        show-tmux-windows = false;
-        show-new-session = true;
-        show-keyboard-button = false;
-      };
     };
     keyboard = {
       back-key = "back";
