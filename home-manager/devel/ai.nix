@@ -213,6 +213,10 @@ let
   #
   # AGY_CLI_OSC7501: agy reports working/blocked/done (OSC 7501) only to
   # terminals that answer its query, which tmux does not; tmux-harnessd reads it.
+  #
+  # ANTIGRAVITY_SERVER_CSRF_TOKEN: the token of the server inside each window, new
+  # for every start. With it tmux-harnessd reads questions and permission requests
+  # from that server and answers them there, instead of through the screen.
   antigravityCli = pkgs.symlinkJoin {
     name = "antigravity-cli-wrapped";
     paths = [ pkgs.llm-agents.antigravity-cli ];
@@ -224,7 +228,8 @@ let
         --unset SSH_TTY \
         --unset SSH_CONNECTION \
         --set-default WAYLAND_DISPLAY wayland-ssh-clipboard \
-        --set-default AGY_CLI_OSC7501 on
+        --set-default AGY_CLI_OSC7501 on \
+        --run 'ANTIGRAVITY_SERVER_CSRF_TOKEN=$(${pkgs.coreutils}/bin/head -c 24 /dev/urandom | ${pkgs.coreutils}/bin/base64 -w0); export ANTIGRAVITY_SERVER_CSRF_TOKEN'
     '';
     meta.mainProgram = "agy";
   };
