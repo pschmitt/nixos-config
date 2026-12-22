@@ -29,9 +29,6 @@ let
     '';
   };
   signalCliPort = 8712;
-  # The main gateway's filtered view of the shared Signal account
-  # (hermes-signal-relay, hermes-household.nix): everyone but Anika.
-  signalMainRelayPort = 8713;
   hermesApiPort = 8642;
   signalCliDataDir = "${config.services.hermes-agent.stateDir}/.signal-cli";
   gpgHome = "${config.services.hermes-agent.stateDir}/.gnupg";
@@ -333,11 +330,9 @@ let
       ];
     };
   };
-  # Profiles the main gateway serves. Anika's profile runs in its own
-  # container (hermes-household.nix), which takes hermesProfiles.anika.
   hermesProfileFiles = lib.mapAttrs (
     name: settings: (pkgs.formats.yaml { }).generate "hermes-profile-${name}.yaml" settings
-  ) (lib.removeAttrs hermesProfiles [ "anika" ]);
+  ) hermesProfiles;
 
   hermesPruneRetiredMcp = pkgs.writeShellApplication {
     name = "hermes-prune-retired-mcp";
@@ -353,19 +348,15 @@ let
       yq -i 'del(.platform_toolsets.api_server) | del(.known_plugin_toolsets.api_server)' "$config"
       profiles="${config.services.hermes-agent.stateDir}/.hermes/profiles"
       install -d -m 0750 "$profiles"
-      # Stricknani and Anika now run in their own containers. Move their old
-      # homes out of the multiplexer discovery tree before startup, keeping
-      # their state for rollback.
-      for retired_profile in stricknani anika
-      do
-        if [[ -d "$profiles/$retired_profile" ]]
-        then
-          retired="${config.services.hermes-agent.stateDir}/.hermes/retired-profiles"
-          install -d -m 0700 "$retired"
-          backup="$(mktemp -d "$retired/$retired_profile.XXXXXX")"
-          mv -T "$profiles/$retired_profile" "$backup"
-        fi
-      done
+      # Stricknani now runs in its own container. Move its old home out of the
+      # multiplexer discovery tree before startup, keeping its state for rollback.
+      if [[ -d "$profiles/stricknani" ]]
+      then
+        retired="${config.services.hermes-agent.stateDir}/.hermes/retired-profiles"
+        install -d -m 0700 "$retired"
+        backup="$(mktemp -d "$retired/stricknani.XXXXXX")"
+        mv -T "$profiles/stricknani" "$backup"
+      fi
       ${lib.concatStrings (
         lib.mapAttrsToList (name: file: ''
           # Managed Hermes homes require these directories before startup.
@@ -431,15 +422,6 @@ in
     (import ./hermes-importer.nix {
       routing = profileSettings "stricknani";
       inherit browserMcp;
-    })
-    (import ./hermes-household.nix {
-      settings = hermesProfiles.anika;
-      inherit
-        hermesHaPlugin
-        scansInbox
-        signalCliPort
-        signalMainRelayPort
-        ;
     })
   ];
 
@@ -582,6 +564,18 @@ in
         mode = "0400";
         restartUnits = [ "hermes-agent.service" ];
       };
+      "hermes/profile-anika.env" = {
+        content = ''
+          API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/anikaKey"}
+          HASS_URL=https://ha.${config.domains.main}
+          HASS_TOKEN=${config.sops.placeholder."alles/haToken/abergmann"}
+          SIGNAL_HOME_CHANNEL=${config.sops.placeholder."hermes/signal/anika-user-id"}
+          ${(profileRouting "anika").environment}
+        '';
+        owner = config.services.hermes-agent.user;
+        mode = "0400";
+        restartUnits = [ "hermes-agent.service" ];
+      };
       "hermes/mcp.env" = {
         content = ''
           MCP_N8N_API_KEY=${config.sops.placeholder."n8n/mcp/token"}
@@ -599,13 +593,14 @@ in
           GH_PSCHMITT_TOKEN=${config.sops.placeholder."hermes/github/pschmitt/token"}
           GH_TOKEN=${config.sops.placeholder."hermes/github/gh-brkn-lol/token"}
           IMMICH_API_KEY=${config.sops.placeholder."immich/immich-face-to-album/apiKey"}
-          SIGNAL_HTTP_URL=http://127.0.0.1:${toString signalMainRelayPort}
+          SIGNAL_HTTP_URL=http://127.0.0.1:${toString signalCliPort}
           API_SERVER_ENABLED=true
           API_SERVER_HOST=127.0.0.1
           API_SERVER_PORT=${toString hermesApiPort}
           API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/key"}
           SIGNAL_ACCOUNT=${config.sops.placeholder."hermes/signal/account"}
           SIGNAL_ALLOWED_USERS=${config.sops.placeholder."hermes/signal/allowed-users"}
+          HERMES_ANIKA_SIGNAL_USER_ID=${config.sops.placeholder."hermes/signal/anika-user-id"}
           # Group chats: restricted to the one allowed group (see
           # hermes/signal/group-allowed-users), and only respond when
           # actually @-mentioned so it doesn't talk over every message
@@ -694,9 +689,14 @@ in
         # never deletes a key that was removed here, so a former prompt would
         # otherwise linger.
         agent.system_prompt = "";
-        # Explicitly empty for the same reason: Anika's Signal messages now
-        # reach her own gateway (hermes-household.nix), never this one.
-        profile_routes = [ ];
+        profile_routes = [
+          {
+            name = "anika-signal";
+            platform = "signal";
+            profile = "anika";
+            user_id = "\${HERMES_ANIKA_SIGNAL_USER_ID}";
+          }
+        ];
         # The API server's default route has every tool (alles). Restricted
         # callers (Anika's alles chat and edge) use the
         # profiles in hermesProfiles under /p/<name>/v1.
