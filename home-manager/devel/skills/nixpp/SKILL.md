@@ -73,22 +73,14 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      not guarantee a native ARM builder (termuxpp `docs/en/nixpp-cli.md`). Nix
      caches what `github:…/main` resolves to for about an hour (`--rworker`
      upgrades refresh it); pass
-     `--flake github:pschmitt/nixos-config/<sha>` for an exact commit.
-     `<sha>` must be the full 40-character hash (`git rev-parse`): the
-     `github:` fetcher takes a short one for a branch name and fails with
-     `HTTP error 422` from `api.github.com/.../commits/<short>`.
+     `--flake github:pschmitt/nixos-config/<sha>` (full hash) for an exact commit.
    - **Built elsewhere (an rworker, by hand):** push the closure with
      `niks3 push` (worker tokens cannot move the `gh-main-*` pins), then on the
      phone copy it with `nix --refresh copy --from <cache store>`, using the
      store, credentials and keys from `/etc/nixpp/upgrade.json`, and run
-     `nixpp prepare PATH` and `nixpp switch NAME`. Without `--refresh` a
-     cached "not in cache" answer makes Nix report that no substituter can
-     build the path.
+     `nixpp prepare PATH` and `nixpp switch NAME`.
    - `--rworker` on several phones at once works, one lease each. Never while
-     the controller host (`lease.controller`) is deployed: its switch ends
-     leases (exit status 255, "Broken pipe") and refuses new ones ("the runner
-     lease ended"). Check Concord for its `deploy:<host>` claim and wait until
-     no `switch-to-configuration` runs.
+     the controller host is being deployed.
    - To upgrade the phones from here, start each in the background:
      `ssh HOST 'nohup nixpp upgrade --rworker --flake github:pschmitt/nixos-config/<sha> >/dev/null 2>&1 < /dev/null &'`.
      nixpp logs every upgrade and rebuild to `~/.local/state/nixpp/upgrade.log`
@@ -96,29 +88,20 @@ cat /etc/nixpp/upgrade.json   # flake, host and cache the upgrade uses
      poll `pgrep -c -f "[n]ixpp upgrad"`); `nixpp logs` prints the
      log, `nixpp logs -f` follows it until the upgrade ends (`ok system
      switched` or an error); `rworker logs -f` shows the worker's build.
-     A second concurrent upgrade is refused. In your
-     own checks, `pgrep -f "nixpp upgrade"` in the same `ssh` command matches
-     its own shell; use `pgrep -f "[n]ixpp upgrade"` in a command that does
-     not contain the words otherwise; a guard plus the start always does
-     (no phone starts), so send that script on stdin: `ssh HOST 'bash -s' < x.sh`.
+     A second concurrent upgrade is refused. Checking for a running upgrade
+     over SSH matches its own command line: read the gotchas first.
    - Never build on the phone or the workstation: no plain `--build` without
      `--rworker` unless remote builders are configured (`--max-jobs 0`).
-   - **"Existing file ... would be clobbered":** Home Manager found an
-     unmanaged file where it wants a link. Run `nixpp recover` (the failed
-     activation leaves a journal and blocks the next switch), then repeat the
-     command with `--backup` (or `--backup=EXT`): the file moves to
-     `<file>.nixpp.bak`, nothing is deleted. Works on `upgrade`, `fetch latest`,
-     `rebuild` and `switch`. Do not move files by hand.
+   - **"Existing file ... would be clobbered":** `nixpp recover`, then repeat
+     with `--backup`; never move files by hand (details in the gotchas).
 4. Verify with `nixpp status`: a new current generation with today's date.
-   Release the device claim afterwards. A shared SSH connection
-   (`ControlMaster`) opened before the switch stays in the old system (its
-   `/etc`, `authorized_keys`, PATH) as long as it is used: run
-   `ssh -O exit HOST` after the switch, and poll with `-o ControlPath=none`.
+   Release the device claim afterwards, and close any shared SSH connection
+   (`ssh -O exit HOST`) opened before the switch.
 
-A switch that sits on "check" for minutes is the thorough runtime check (about
-4 minutes on mp4's slow eMMC; `system.thoroughCheck = true` in a host's
-`system.nix`; termuxpp `docs/en/nix-activation.md`). The native nixpp only
-picks up the setting from the next switch on.
+Before starting or checking upgrades from here, read
+[references/gotchas.md](references/gotchas.md): SSH self-matches, stale
+`ControlMaster` connections, short hashes, leases cut by a controller deploy,
+clobbered files and the slow "check" step.
 
 The nightly job (`termuxpp-nightly-update`, Wi-Fi and charging only; see
 nixos-config `docs/termuxpp/README.md`) runs `nixpp upgrade --rworker` through
