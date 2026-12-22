@@ -6,14 +6,14 @@
 
 python3.pkgs.buildPythonApplication rec {
   pname = "yow-bridge";
-  version = "0.5.0";
+  version = "0.6.1";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "TomAnthony";
     repo = "YourOwnWeigh";
     tag = "v${version}";
-    hash = "sha256-yN45ceAajoT8Z0J76eVINZZrt9EM0Nfv6rvSSHAlvwo=";
+    hash = "sha256-7Y9aRHc1rxzHHVXzDuQ1jAMxsuWUbN3Z1YnPteqhPXw=";
   };
 
   sourceRoot = "${src.name}/bridge";
