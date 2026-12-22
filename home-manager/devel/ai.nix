@@ -794,6 +794,8 @@ in
         settings = {
           skipDangerousModePermissionPrompt = true;
           theme = "dark";
+          # Alias: follows the newest Sonnet (5.6 once it ships) without pinning an ID.
+          model = "sonnet";
           env = {
             CLAUDE_CODE_SUBAGENT_MODEL = "sonnet";
             CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "1";
