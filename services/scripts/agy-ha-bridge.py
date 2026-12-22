@@ -60,7 +60,9 @@ def bucket_label(bucket_id: str, group: str, window: str) -> tuple[str, str]:
 
 def fetch_usage() -> dict:
     proc = subprocess.run(
-        [AGY_BIN, "usage", "--json"],
+        # agy names its log by the second and truncates it: without this, a poll
+        # could wipe the log of an agy window that started in the same second
+        [AGY_BIN, "--log-file", os.devnull, "usage", "--json"],
         capture_output=True,
         text=True,
         timeout=120,
