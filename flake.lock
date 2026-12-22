@@ -33,11 +33,11 @@
       },
       "locked": {
         "host": "git.wiit.one",
-        "lastModified": 1796606513,
-        "narHash": "sha256-HPz9buHYCeo81M2kKmw5AfIqSwkJgmYH7SEHD24tIo8=",
+        "lastModified": 1797814331,
+        "narHash": "sha256-+JDXLcdJuwvmUtfHrXBVrzZSBT9OEi2QGdpQ++Y+eJI=",
         "owner": "kubernetes",
         "repo": "agent-skills",
-        "rev": "f7ee942e348382b3da5058b62c90519c51919fad",
+        "rev": "0d007c89b86f698e9c8f0968186c27c062d541ed",
         "type": "gitlab"
       },
       "original": {
@@ -1099,11 +1099,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796620489,
-        "narHash": "sha256-EV+6R64q2LOX5uokntM0aaSw0r256cEydv63H9lacGk=",
+        "lastModified": 1797757439,
+        "narHash": "sha256-ZqAzwYsuWwgEOl4w3OdyT7E502Jt/Jl3IYLbZdWXMns=",
         "owner": "pschmitt",
         "repo": "homeassistant-hrworks",
-        "rev": "fd152ab64a9a568d14f2ed6f034466ec9b35c686",
+        "rev": "d58207eba3dfd81cd38d226a59a2e1c00b99bd95",
         "type": "github"
       },
       "original": {
@@ -2071,11 +2071,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797939383,
-        "narHash": "sha256-CDh4AIJmoTmRPpOKz8CWOS0Dv+tk7hG5TilH3BjpX2E=",
+        "lastModified": 1797957185,
+        "narHash": "sha256-MY6HZbQHh+lS50P0wnRwv3R59fKetx/W7owG0WQalyM=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "2f93cfcf5491cf6d916db7cb99870a6a614dbe44",
+        "rev": "c42b2671d44ab82c8e17068dcf92f6f78812ff78",
         "type": "github"
       },
       "original": {
@@ -2223,11 +2223,11 @@
     },
     "nixpkgs-cluster-operator": {
       "locked": {
-        "lastModified": 1796087880,
-        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
         "type": "github"
       },
       "original": {
@@ -3353,11 +3353,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797786027,
-        "narHash": "sha256-fAJXLyJ/ijmYHe9esNUvQLTnob752TeF8WAioW1nQl0=",
+        "lastModified": 1797957172,
+        "narHash": "sha256-quXq+DU35YjR3jh5CobS4EL7Z7aDijBFXkWEwbUaEuE=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "6ff07d59d0d71409aa78c896cd321c0921f3f6ce",
+        "rev": "e652ba7ab2531b05234038a7cc90fb727036553c",
         "type": "github"
       },
       "original": {
@@ -3400,11 +3400,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797930594,
-        "narHash": "sha256-yNBZTZt1XIHxIpGSiBCgq4wa2WeE5tqd86RE5wHOUgA=",
+        "lastModified": 1797957183,
+        "narHash": "sha256-C2gYPJuuH19cu06MKj75JOcAT67dovnwYponNP4OsEY=",
         "owner": "pschmitt",
         "repo": "tmux-harness",
-        "rev": "b420724fb9e6c5ce3acf69d2ade31a68550c8097",
+        "rev": "c23083c37f77ee5b435cb9da0548ea15d3457628",
         "type": "github"
       },
       "original": {

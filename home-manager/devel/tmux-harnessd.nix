@@ -62,9 +62,31 @@ let
     // lib.optionalAttrs (a ? agent) { pane-agent = a.agent; }
     // lib.optionalAttrs (a ? command) { inherit (a) command; }
     // lib.optionalAttrs (a ? color) { color = "#${a.color}"; }
+    // lib.optionalAttrs (cfg.models ? ${a.id}) { models = cfg.models.${a.id}; }
     // usageOf a.id;
 in
 {
+  options.programs.tmux-harness.models = lib.mkOption {
+    type = lib.types.attrsOf (
+      lib.types.listOf (
+        lib.types.submodule {
+          options = {
+            id = lib.mkOption {
+              type = lib.types.str;
+              description = "What the agent's --model takes.";
+            };
+            label = lib.mkOption {
+              type = lib.types.str;
+              description = "Shown in the Chat View.";
+            };
+          };
+        }
+      )
+    );
+    default = { };
+    description = "Models per agent id for wrappers that do not run their kind's usual ones (claude-auto).";
+  };
+
   options.programs.tmux-harness.usage = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule {
