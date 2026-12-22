@@ -97,12 +97,39 @@ let
   # (`browser_use`); a throwaway browser on the node with the most room is the
   # default. It starts the Playwright MCP through browser-mcp, which tells the
   # node which agent connects (AI_AGENT=hermes below) and from which machine.
-  # Authentication: browser-daemon takes the cluster secret when this user can
-  # read one (it cannot) and otherwise the bd_auth token the node's dashboard
-  # hands out on the mesh, so nothing is configured here.
+  # Authentication: a node answers only to the cluster secret or a token
+  # derived from it. Hermes gets such a token (browserToken below), never the
+  # secret: a token cannot fill in logins, start runs or manage nodes.
   # Not passed: --allow-secret, --allow-passkey, --ask-human-cmd and --rbw
   # (they need an rbw vault and the user's secret agent, which this service
   # user does not have).
+  browserTokenFile = "/run/hermes-browser/token";
+  # Runs as root before each start of the gateway. Tokens last 30 days and the
+  # MCP reads the file once, so the unit's RuntimeMaxSec stays below that.
+  browserToken = pkgs.writeShellApplication {
+    name = "hermes-browser-token";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+    ];
+    text = ''
+      group="$1"
+      install -d -m 0750 -o root -g "$group" ${dirOf browserTokenFile}
+      umask 077
+      tmp="$(mktemp ${browserTokenFile}.XXXXXX)"
+      trap 'rm -f "$tmp"' EXIT
+      # The secret goes to curl on stdin, never on the command line.
+      printf 'header = "X-Browser-Cluster-Secret: %s"\n' \
+        "$(< ${config.sops.secrets."browser-daemon/cluster-secret".path})" |
+        curl --fail --silent --show-error --max-time 10 --retry 3 --retry-connrefused --config - \
+          ${browserNode "rofl-14"}/api/auth/token |
+        jq -erj .token > "$tmp"
+      chown "root:$group" "$tmp"
+      chmod 0440 "$tmp"
+      mv -f "$tmp" ${browserTokenFile}
+    '';
+  };
   browserNode = host: "https://browser.${host}.${config.domains.netbird}";
   browserMcp = pkgs.writeShellApplication {
     name = "browser-mcp";
@@ -146,10 +173,15 @@ let
         "*"
       ];
     };
-    # Throwaway browsing in the main assistant, without access to the saved
-    # profiles or cookie export. Stricknani has its own independent browser
-    # daemon in hermes-importer.nix.
-    browser-daemon-import = browserDaemonMcp { outputDir = "browser-import"; };
+    # Throwaway browsing, without access to the saved profiles or cookie
+    # export.
+    browser-daemon-import = browserDaemonMcp {
+      outputDir = "browser-import";
+      extraArgs = [
+        "--secret-file"
+        browserTokenFile
+      ];
+    };
   };
 
   # Send and read mail in a profile's own mailbox: Hermes' email platform
@@ -277,6 +309,33 @@ let
   # borrows the main profile's model credentials (read-only fallback to the
   # global auth.json pool). Written over on every start.
   hermesProfiles = {
+    # Stricknani's link imports read untrusted pages, so a page may try to
+    # steer the model. It gets no built-in tools and only the listed browser
+    # tools, in a throwaway browser. Never add browser_run_code_unsafe (runs
+    # code in the Playwright process, as this user) or browser_file_upload.
+    stricknani = profileSettings "stricknani" // {
+      agent.system_prompt = "";
+      plugins.enabled = [ ];
+      mcp_servers.browser-daemon-import = browserMcps.browser-daemon-import // {
+        tools = {
+          include = [
+            "browser_click"
+            "browser_close"
+            "browser_evaluate" # runs inside the page, for image addresses
+            "browser_find"
+            "browser_navigate"
+            "browser_navigate_back"
+            "browser_press_key"
+            "browser_snapshot"
+            "browser_wait_for"
+          ];
+          prompts = false;
+          resources = false;
+        };
+      };
+      platform_toolsets.api_server = [ "browser-daemon-import" ];
+      known_plugin_toolsets.api_server = [ "homeassistant" ];
+    };
     # Anika in the alles app: the house and everyday helpers, no shell, code,
     # GitHub, n8n or logged-in browsers.
     anika = profileSettings "anika" // {
@@ -348,15 +407,6 @@ let
       yq -i 'del(.platform_toolsets.api_server) | del(.known_plugin_toolsets.api_server)' "$config"
       profiles="${config.services.hermes-agent.stateDir}/.hermes/profiles"
       install -d -m 0750 "$profiles"
-      # Stricknani now runs in its own container. Move its old home out of the
-      # multiplexer discovery tree before startup, keeping its state for rollback.
-      if [[ -d "$profiles/stricknani" ]]
-      then
-        retired="${config.services.hermes-agent.stateDir}/.hermes/retired-profiles"
-        install -d -m 0700 "$retired"
-        backup="$(mktemp -d "$retired/stricknani.XXXXXX")"
-        mv -T "$profiles/stricknani" "$backup"
-      fi
       ${lib.concatStrings (
         lib.mapAttrsToList (name: file: ''
           # Managed Hermes homes require these directories before startup.
@@ -527,8 +577,10 @@ in
         group = config.services.hermes-agent.group;
         mode = "0400";
       };
-      # Separate API key for the isolated importer and one per restricted
-      # profile. A restricted profile's key only opens its own /p/<name>/ route.
+      # One API key per restricted profile (hermesProfiles): a profile's key
+      # only opens its own /p/<name>/ route, never the full main Hermes.
+      # Root only: hermes-browser-token derives Hermes' limited token from it.
+      "browser-daemon/cluster-secret".restartUnits = [ "hermes-agent.service" ];
       "hermes/apiServer/stricknaniKey" = config.sops.mkHostSecret { mode = "0400"; };
       "hermes/apiServer/anikaKey" = config.sops.mkHostSecret { mode = "0400"; };
       "hermes/apiServer/edgeKey" = config.sops.mkHostSecret { mode = "0400"; };
@@ -555,6 +607,15 @@ in
     };
     templates = {
       # Each profile reads its own .env (copied into the profile at start).
+      "hermes/profile-stricknani.env" = {
+        content = ''
+          API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/stricknaniKey"}
+          ${(profileRouting "stricknani").environment}
+        '';
+        owner = config.services.hermes-agent.user;
+        mode = "0400";
+        restartUnits = [ "hermes-agent.service" ];
+      };
       "hermes/profile-edge.env" = {
         content = ''
           API_SERVER_KEY=${config.sops.placeholder."hermes/apiServer/edgeKey"}
@@ -698,7 +759,7 @@ in
           }
         ];
         # The API server's default route has every tool (alles). Restricted
-        # callers (Anika's alles chat and edge) use the
+        # callers (Stricknani's untrusted imports, Anika's alles chat, edge) use the
         # profiles in hermesProfiles under /p/<name>/v1.
         tool_loop_guardrails = {
           hard_stop_enabled = true;
@@ -912,12 +973,16 @@ in
           EnvironmentFile = [ config.sops.templates."hermes/mcp.env".path ];
           ExecStartPre = [
             (lib.getExe hermesPruneRetiredMcp)
+            # As root, and without it only the browser is missing.
+            "-+${lib.getExe browserToken} ${config.services.hermes-agent.group}"
             "${pkgs.coreutils}/bin/install -d -m 0700 ${gpgHome}"
             "${pkgs.coreutils}/bin/install -d -m 0700 ${ghConfigRoot}/gh-brkn-lol ${ghConfigRoot}/pschmitt"
             "${pkgs.gnupg}/bin/gpg --batch --yes --homedir ${gpgHome} --pinentry-mode loopback --passphrase-file ${
               config.sops.secrets."gpg/hermes/passphrase".path
             } --import ${config.sops.secrets."gpg/hermes/privateKey".path}"
           ];
+          # A restart (Restart=always) renews the browser token in time.
+          RuntimeMaxSec = "25d";
           # Keep the optional SSHFS mount writable when it is present without
           # resolving its automount while this service's namespace is created.
           ProtectSystem = lib.mkForce "full";
