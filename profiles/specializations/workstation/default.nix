@@ -18,7 +18,7 @@ let
       pkgs.zstd
     ];
     patches = (old.patches or [ ]) ++ [
-      (inputs.nixos-config-private.outPath + "/pkgs/hypr-rdp-rotated-output-0.1.11.patch")
+      (inputs.nixos-config-private.outPath + "/pkgs/hypr-rdp-rotated-output.patch")
     ];
   });
 in
