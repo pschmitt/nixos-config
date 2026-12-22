@@ -36,6 +36,11 @@ and close it with `tmux-harness panel`, never with your own `split-window`:
    `tmux-harness panel close`. It only ever closes your own panel.
 
 - If the user closes the panel, do not reopen it for the same work.
+- `tmux-harnessd` closes what you forget: finished panels after 5 minutes
+  (with a progress panel also the log that was open then), failed ones and
+  those without new output after an hour, and those of an agent that is gone.
+  Still close yours yourself, and end a progress panel with
+  `panel progress done`: one left at a running step stays.
 - Only for work that runs for minutes; a 30-second command gets no panel.
 - `CMD` runs through the shell: quote it as one argument when it has
   pipes or `&&` (`-- 'nix build -L .#x 2>&1 | tee LOG'`).
@@ -65,7 +70,7 @@ Follow the log of the work itself, in its own tool's live mode:
 
 | Work | Command |
 |---|---|
-| rworker job | `rworker logs -f WORKER JOB` (all of yours: `rworker logs -f --agent-id ID`) |
+| rworker job | `rworker logs -f WORKER JOB` (all of yours: `rworker logs -f --agent-id ID`; never without a filter: that follows everybody's workers and never goes quiet) |
 | Background shell task of the agent | `tail -f OUTPUT_FILE` (the task's output file) |
 | Nix build here | `nix build -L ... 2>&1 \| tee LOG`, then `tail -f LOG` |
 | Phone upgrade (nixpp) | `ssh HOST nixpp logs -f` |
