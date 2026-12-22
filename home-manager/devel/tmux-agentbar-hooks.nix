@@ -7,7 +7,8 @@
 #
 # PermissionRequest holds the approval open for tmux-harnessd, so the phone can
 # answer it; without an answer the hook exits silently after 540 s and the TUI
-# dialog decides. PreToolUse and the failure events only feed tmux-harnessd:
+# dialog decides. Elicitation (a form of an MCP server) works the same way while
+# nobody looks at the pane. PreToolUse and the failure events only feed tmux-harnessd:
 # they withdraw a request that was answered in the TUI. PreCompact and
 # PostCompact tell it when a compaction starts and ends; the others give it
 # denials, interrupts, MCP questions and model switches without reading the
@@ -43,21 +44,18 @@ lib.genAttrs [
   "PostCompact"
   "PermissionDenied"
   "Interrupt"
-  "Elicitation"
   "ElicitationResult"
   "PostModelSwitch"
 ] (_: [ { hooks = [ harnessOnly ]; } ])
-// {
-  PermissionRequest = [
-    {
-      matcher = "*";
-      hooks = [
-        {
-          type = "command";
-          command = "${harness} --wait";
-          timeout = 600;
-        }
-      ];
-    }
-  ];
-}
+// lib.genAttrs [ "PermissionRequest" "Elicitation" ] (_: [
+  {
+    matcher = "*";
+    hooks = [
+      {
+        type = "command";
+        command = "${harness} --wait";
+        timeout = 600;
+      }
+    ];
+  }
+])

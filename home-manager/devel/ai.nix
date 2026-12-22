@@ -210,6 +210,9 @@ let
   # `xclip` on `PATH`. Unset the SSH variables and default `WAYLAND_DISPLAY`
   # to the headless `ssh-clipboard` compositor so image pasting works over SSH
   # via `ssh-clipboard`.
+  #
+  # AGY_CLI_OSC7501: agy reports working/blocked/done (OSC 7501) only to
+  # terminals that answer its query, which tmux does not; tmux-harnessd reads it.
   antigravityCli = pkgs.symlinkJoin {
     name = "antigravity-cli-wrapped";
     paths = [ pkgs.llm-agents.antigravity-cli ];
@@ -220,7 +223,8 @@ let
         --unset SSH_CLIENT \
         --unset SSH_TTY \
         --unset SSH_CONNECTION \
-        --set-default WAYLAND_DISPLAY wayland-ssh-clipboard
+        --set-default WAYLAND_DISPLAY wayland-ssh-clipboard \
+        --set-default AGY_CLI_OSC7501 on
     '';
     meta.mainProgram = "agy";
   };
