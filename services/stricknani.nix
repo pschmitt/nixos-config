@@ -43,7 +43,7 @@ in
       owner = "stricknani";
       group = "stricknani";
     };
-    # The key of Stricknani's isolated Hermes importer (hermes-importer.nix).
+    # The key of Hermes's restricted `stricknani` profile (services/hermes.nix).
     "stricknani/hermesApiKey" = config.sops.mkHostSecret {
       key = "hermes/apiServer/stricknaniKey";
       owner = "stricknani";
@@ -93,8 +93,8 @@ in
     ai = {
       enable = true;
       provider = "custom";
-      # The isolated Hermes importer and its own browser-daemon.
-      baseUrl = "http://127.0.0.1:8643/v1";
+      # The restricted `stricknani` Hermes profile (services/hermes.nix).
+      baseUrl = "http://127.0.0.1:8642/p/stricknani/v1";
       model = "hermes-agent";
       apiKeyFile = config.sops.secrets."stricknani/hermesApiKey".path;
       timeoutSeconds = 90;
