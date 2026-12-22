@@ -48,7 +48,7 @@ in
         listen = "127.0.0.1:${toString port}";
         display = {
           subtitle = "Paketannahme bei Schmitt";
-          footer = "Klingel ruhig, wir beißen nicht!";
+          footer = "Pakete-Kita: Abholung jederzeit!";
         };
         # Seeed OpenDisplay 4.26" mono kit: /display/opendisplay.png.
         displays.opendisplay = {
