@@ -56,6 +56,13 @@ in
           height = 480;
           depth = 1;
         };
+        # The same panel hung upright: /display/opendisplay-portrait.png.
+        displays.opendisplay-portrait = {
+          width = 800;
+          height = 480;
+          rotate = 90;
+          depth = 1;
+        };
         auth = {
           issuer_url = "https://id.${config.domains.main}/oauth2/openid/postamt";
           client_id = "postamt";
