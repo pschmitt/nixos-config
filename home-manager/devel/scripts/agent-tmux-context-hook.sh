@@ -11,8 +11,23 @@
 #   agent is told to pick a name for the task. Once it renamed the window (or
 #   cleared the marker because the placeholder already fits) it hears nothing.
 #
+# - With --session-title (Claude Code) a prompt event also names the session
+#   after the window. Claude Code titles a session once, from its first prompt,
+#   and its notifications show that title for good; the window name follows the
+#   topic. A title the user set (/rename, --name) is left alone.
+#
 # Reads the hook JSON (hook_event_name, cwd) on stdin and prints the
 # hookSpecificOutput JSON Claude Code and Codex accept, or nothing.
+
+# The placeholder name of a window: the project directory's
+project_slug() {
+  local name="$1"
+  name="${name%/}"
+  name="${name##*/}"
+  name="${name%.git}"
+  name="${name//[[:space:]]/-}"
+  printf '%s' "${name:0:20}"
+}
 
 placeholder_rename() {
   local cwd="$1"
@@ -22,19 +37,45 @@ placeholder_rename() {
   [[ "$auto" == 1 ]] || return 0
 
   local name
-  name="${cwd:-$PWD}"
-  name="${name%/}"
-  name="${name##*/}"
-  name="${name%.git}"
-  name="${name//[[:space:]]/-}"
-  name="${name:0:20}"
+  name=$(project_slug "${cwd:-$PWD}")
   [[ -n "$name" ]] || return 0
 
   tmux rename-window -t "$TMUX_PANE" "$name" && \
     tmux set-option -w -t "$TMUX_PANE" @agent_window_placeholder "$name"
 }
 
+# Prints the title the session should get, or nothing when it is to stay as it
+# is. The title last set here is kept per session, which tells it from one the
+# user set and survives a resume in another pane.
+next_session_title() {
+  local session_id="$1" current_title="$2" window="$3" cwd="$4"
+
+  [[ "$session_id" =~ ^[A-Za-z0-9-]+$ && -n "$window" ]] || return 0
+  [[ "$window" != "$current_title" ]] || return 0
+  # The project's name says less than the title Claude Code made up
+  [[ "$window" != "$(project_slug "$cwd")" ]] || return 0
+
+  local dir="${XDG_STATE_HOME:-${HOME}/.local/state}/agent-tmux-context/titles"
+  local ours=""
+  if [[ -r "${dir}/${session_id}" ]]
+  then
+    ours=$(< "${dir}/${session_id}")
+  fi
+  [[ -z "$current_title" || "$current_title" == "$ours" ]] || return 0
+
+  mkdir -p "$dir" || return 0
+  printf '%s\n' "$window" > "${dir}/${session_id}" || return 0
+  find "$dir" -type f -mtime +90 -delete 2>/dev/null || true
+  printf '%s' "$window"
+}
+
 main() {
+  local session_titles=""
+  if [[ "${1:-}" == "--session-title" ]]
+  then
+    session_titles=1
+  fi
+
   local input event_name cwd
   input=$(cat)
   event_name=$(jq -r '.hook_event_name // empty' <<< "$input" 2>/dev/null || true)
@@ -64,7 +105,21 @@ main() {
   local current placeholder
   current=$(tmux display-message -p -t "$TMUX_PANE" '#{window_name}' 2>/dev/null || true)
   placeholder=$(tmux show-options -wqv -t "$TMUX_PANE" @agent_window_placeholder 2>/dev/null || true)
-  [[ -n "$placeholder" && "$current" == "$placeholder" ]] || return 0
+  if [[ -z "$placeholder" || "$current" != "$placeholder" ]]
+  then
+    [[ -n "$session_titles" ]] || return 0
+    local title
+    title=$(next_session_title \
+      "$(jq -r '.session_id // empty' <<< "$input")" \
+      "$(jq -r '.session_title // empty' <<< "$input")" \
+      "$current" "${cwd:-$PWD}")
+    [[ -n "$title" ]] || return 0
+    jq -cn \
+      --arg event_name "$event_name" \
+      --arg title "$title" \
+      '{hookSpecificOutput: {hookEventName: $event_name, sessionTitle: $title}}'
+    return 0
+  fi
 
   local context
   context="This agent runs in tmux pane ${TMUX_PANE}, whose window still has the placeholder name '${current}'. As soon as the user's request is clear, name the window after the task (max 20 chars, lowercase, '-' separated): tmux rename-window -t '${TMUX_PANE}' 'short-task-name'. If '${current}' already describes the task, keep it and run: tmux set-option -wu -t '${TMUX_PANE}' @agent_window_placeholder. Always pass this explicit pane target; never rename the active window."
@@ -77,7 +132,7 @@ main() {
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
 then
-  main
+  main "$@"
 fi
 
 # vim: set ft=sh et ts=2 sw=2 :

@@ -834,7 +834,7 @@ in
                 hooks = [
                   {
                     type = "command";
-                    command = lib.getExe agentTmuxContextHook;
+                    command = "${lib.getExe agentTmuxContextHook} --session-title";
                   }
                 ];
               }
