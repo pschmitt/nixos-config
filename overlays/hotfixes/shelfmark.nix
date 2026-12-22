@@ -22,6 +22,15 @@
       });
     };
     pythonPath = old.pythonPath ++ [ final.python3Packages.socksio ];
+    # mkstemp creates 0600 files, which the publish step keeps: Grimmory, which
+    # shares the library, then cannot read the downloads.
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace shelfmark/download/fs.py \
+        --replace-fail 'run_blocking_io(os.close, fd)
+          return Path(temp_path)' 'run_blocking_io(os.fchmod, fd, 0o664)
+          run_blocking_io(os.close, fd)
+          return Path(temp_path)'
+    '';
     installPhase =
       builtins.replaceStrings [ (toString old.passthru.frontend) ] [ (toString passthru.frontend) ]
         old.installPhase;
