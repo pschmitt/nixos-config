@@ -22,7 +22,9 @@ in
     # Not tracked by Renovate: 15 and 16 (250627) do not boot with software
     # rendering here (16: surfaceflinger aborts, "output buffer not gpu
     # writeable"). Also check the upgrade path of /data before a bump.
-    image = "redroid/redroid:14.0.0_64only-240527";
+    # Not the _64only variant: it lacks the 32-bit OMX codecs, and Codec2 needs
+    # DMA heaps (CONFIG_DMABUF_HEAPS), so it cannot encode video for scrcpy.
+    image = "redroid/redroid:14.0.0-240527";
     privileged = true;
     ports = [ "127.0.0.1:5555:5555" ];
     volumes = [ "/var/lib/redroid/data:/data" ];
