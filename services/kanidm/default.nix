@@ -35,6 +35,7 @@ let
       callback = "/auth/callback";
       secret = "alles/oidc/clientSecret";
       pkce = true;
+      accessGroup = "alles-users";
       groupScope = "groups";
       legacyCrypto = true;
       icon = {
@@ -605,6 +606,7 @@ in
             # role for apps that map one from a group claim (Mealie).
             "admins"
             "adbhub-users"
+            "alles-users"
             "browser-daemon-users"
             "circus-admin"
             "dawarich-users"
@@ -638,6 +640,7 @@ in
           lib.genAttrs
             [
               "adbhub-users"
+              "alles-users"
               "browser-daemon-users"
               "grimmory-users"
               "maoline-users"
