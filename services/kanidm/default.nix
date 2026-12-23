@@ -417,6 +417,21 @@ let
         hash = "sha256-ffKAeJy8dX1FdiEGdCwlXcFTWqFqT9UqClNzFeNVWiQ=";
       };
     };
+    # The tmux-harness web UI on fnuc (hosts/fnuc/tmux-harness-web.nix),
+    # publicly through the load balancer.
+    tmux-harness = {
+      displayName = "tmux";
+      landing = "https://tmux.${config.domains.main}";
+      callback = "/auth/callback";
+      public = true;
+      pkce = true;
+      groupScope = "groups_name";
+      accessGroup = "tmux-harness-users";
+      icon = {
+        url = "https://raw.githubusercontent.com/pschmitt/tmux-harness/83520e0c54ee9cfed16c8c148c5ea801db9d0ff2/assets/logo.svg";
+        hash = "sha256-DV9tu/9OrdO5tPz0lV5eEmmEFGoLkk+tHUTyIVIJfuw=";
+      };
+    };
     trek = {
       displayName = "TREK";
       landing = "https://trek.${config.domains.main}";
