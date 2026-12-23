@@ -72,6 +72,22 @@ let
   ];
 in
 {
+  # nginx only notices the clash when it starts, and then serves nothing.
+  assertions =
+    let
+      takes443 =
+        vhost:
+        (vhost.forceSSL || vhost.onlySSL || vhost.addSSL)
+        && (vhost.listen == [ ] || lib.any (listen: listen.port == 443) vhost.listen);
+      clashing = lib.attrNames (lib.filterAttrs (_: takes443) config.services.nginx.virtualHosts);
+    in
+    [
+      {
+        assertion = clashing == [ ];
+        message = ":443 belongs to the stream proxy on oci-01; set listen = publicListen (hosts/oci-01/nginx-public.nix) for: ${lib.concatStringsSep ", " clashing}";
+      }
+    ];
+
   systemd.services.nginx = {
     wants = [ "stalwart-network-config.service" ];
     after = [ "stalwart-network-config.service" ];
@@ -138,7 +154,7 @@ in
     '';
 
     virtualHosts = {
-      # services/http/{static-sites,home-assistant,adbhub,maoline,postamt,print-scan}.nix, services/kanidm: :443 belongs
+      # services/http/{static-sites,home-assistant,adbhub,maoline,postamt,print-scan,tmux-harness-web}.nix, services/kanidm: :443 belongs
       # to the stream proxy above.
       "id.${mainDomain}".listen = lib.mkForce publicListen;
       "sso.${mainDomain}".listen = lib.mkForce publicListen;
@@ -156,6 +172,7 @@ in
       "print.${mainDomain}".listen = lib.mkForce publicListen;
       "pschmitt.dev".listen = lib.mkForce publicListen;
       "schmitt.co".listen = lib.mkForce publicListen;
+      "tmux.${mainDomain}".listen = lib.mkForce publicListen;
 
       "${mailHost}" = publicProxy {
         cert = "oci-01-mail";
