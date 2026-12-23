@@ -171,6 +171,7 @@ usually not stuck. Before each build the queue-runner streams the whole
 chunks, one at a time. Over the VPN to GitHub runners that takes 45-55 min
 per system build. Measure the `nix-store --export` throughput on the server
 before declaring a hang. The real fix would be upstream; ask before filing.
+If no ARM or KVM build runs at all, see [workers cannot join](references/workers-cannot-join.md).
 
 **The evaluator aborts with `bit out of range 0 - FD_SETSIZE`.** This is
 git-cache pack exhaustion; see "Evaluation" in `services/circus/README.md`

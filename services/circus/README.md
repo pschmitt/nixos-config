@@ -125,7 +125,9 @@ Each needs its secret first; a missing SOPS key fails activation.
 - `services.circus.githubActionsAgents.enable` lets Extras dispatch up to four
   GitHub ARM runners with two builds each. Trusted branch builds and approved
   same-repository PR heads can use native ARM. Only trusted branch builds can
-  use QEMU overflow. The worker installs the agent from the upstream flake pin.
+  use QEMU overflow. The worker installs the agent at
+  the `circus` revision in `flake.lock`, because agent and queue-runner must
+  speak the same protocol version.
 - `services.circus.githubActionsAgents.kvm.enable` lets Extras dispatch up to
   two GitHub x86 runners with one KVM build each. Trusted branch builds and
   approved same-repository PR heads can use this pool. The workflow connects
