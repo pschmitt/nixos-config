@@ -20,6 +20,7 @@ in
     ../../modules/home-manager/termuxpp/git-wiit.nix
     ../../modules/home-manager/termuxpp/mani.nix
     ../../modules/home-manager/termuxpp/nightly.nix
+    ../../modules/home-manager/termuxpp/system-notice.nix
     ../../modules/home-manager/termuxpp/yadm.nix
     ../cli/zsh/config/core.nix
     ../cli/zsh/config/zhj.nix
