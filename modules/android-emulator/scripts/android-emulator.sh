@@ -31,4 +31,9 @@ args=(
   -append-userspace-opt "androidboot.qemu.adb.pubkey=${adb_public_key}"
 )
 
+if [[ -n "${RAMDISK:-}" ]]
+then
+  args+=(-ramdisk "$RAMDISK")
+fi
+
 exec "${ANDROID_HOME}/emulator/emulator" "${args[@]}"

@@ -866,6 +866,7 @@
             "mp4"
             "p11"
             "px5"
+            "rofl-droid-02"
             "wd3"
             "zf10"
           ]
@@ -1195,6 +1196,10 @@
                 homeManager = true;
               };
               rofl-droid-01 = {
+                system = "x86_64-linux";
+                deviceType = "server";
+              };
+              rofl-droid-02 = {
                 system = "x86_64-linux";
                 deviceType = "server";
               };

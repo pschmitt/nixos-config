@@ -1,0 +1,17 @@
+{
+  "apps": {
+    "io.github.lsposed.disableflagsecure": {
+      "sha256": "dcf2006ad130ed58e97cc2bc506e9548044349ebd651c07c7646dd51acb4e852",
+      "store": "github",
+      "url": "https://github.com/LSPosed/DisableFlagSecure/releases/download/v5.0.1/app-release.apk",
+      "version": "v5.0.1"
+    },
+    "me.weishu.kernelsu": {
+      "sha256": "6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790",
+      "store": "github",
+      "url": "https://github.com/tiann/KernelSU/releases/download/v3.3.2/KernelSU_v3.3.2_32767-release.apk",
+      "version": "v3.3.2"
+    }
+  },
+  "version": 1
+}

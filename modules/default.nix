@@ -1,5 +1,6 @@
 {
   imports = [
+    ./android-emulator
     ./browser.nix
     ./browser-daemon.nix
     ./cli-proxy-api.nix

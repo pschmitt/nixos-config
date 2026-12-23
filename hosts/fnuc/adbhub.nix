@@ -173,10 +173,11 @@ in
           };
           connect = [ "wolfgang-der-iii.lan:5555" ];
         };
-        # Android emulator on rofl-droid-01 (hosts/rofl-droid-01). That host
-        # opens the tunnel itself and is no cluster node: see adb-tunnel.nix there.
+        # Android emulators (modules/android-emulator). Their hosts open the
+        # tunnel themselves and are no cluster nodes: see adb-tunnel.nix there.
         rofl-droid-01 = {
-          match = "sdk_gphone64";
+          # By serial: the emulators all report the same model.
+          match = "127.0.0.1:15567";
           label = "rofl-droid-01";
           # Pinned: it sorts before zf10 and must not take its port.
           relayPort = 55560;
@@ -188,6 +189,18 @@ in
           usbSelfHeal = false;
           connect = [ "127.0.0.1:15567" ];
           reverseTunnel.port = 15567;
+        };
+        rofl-droid-02 = {
+          match = "127.0.0.1:15568";
+          label = "rofl-droid-02";
+          relayPort = 55561;
+          proxy = {
+            port = 15561;
+            address = "127.0.0.1";
+          };
+          usbSelfHeal = false;
+          connect = [ "127.0.0.1:15568" ];
+          reverseTunnel.port = 15568;
         };
       };
     };
