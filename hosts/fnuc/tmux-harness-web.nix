@@ -18,6 +18,17 @@ let
   user = config.mainUser.username;
   inherit (config.home-manager.users.${user}.host) uid;
   runtimeDir = "/run/user/${toString uid}";
+  # The terminals' font. Licensed, so it is only served behind the sign-in; as
+  # woff2 it is less than half the size.
+  font = pkgs.runCommand "tmux-harness-web-font" { nativeBuildInputs = [ pkgs.woff2 ]; } ''
+    mkdir "$out"
+    for style in Regular Bold Italic BoldItalic
+    do
+      install -m 0644 "${pkgs.ComicCodeNF}/share/fonts/opentype/ComicCodeNerdFont-$style-resized.otf" "$style.otf"
+      woff2_compress "$style.otf"
+      install -m 0444 "$style.woff2" "$out/"
+    done
+  '';
 in
 {
   systemd.sockets.tmux-harness-web = {
@@ -47,6 +58,14 @@ in
         host
         "--user"
         user
+        "--terminal-font"
+        "regular=${font}/Regular.woff2"
+        "--terminal-font"
+        "bold=${font}/Bold.woff2"
+        "--terminal-font"
+        "italic=${font}/Italic.woff2"
+        "--terminal-font"
+        "bold-italic=${font}/BoldItalic.woff2"
         "--oidc-issuer"
         "https://id.${config.domains.main}/oauth2/openid/tmux-harness"
         "--oidc-client"
