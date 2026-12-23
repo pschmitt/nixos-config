@@ -1249,17 +1249,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797085037,
-        "narHash": "sha256-jFm6gaPzP4bDw64wQ8555vQM5ynNL1DMVHKmuy4Rk0Y=",
+        "lastModified": 1797858658,
+        "narHash": "sha256-D1kix7n3sHpN0iJtwMgtqpQ0pMOIZizzvR0gJet/K0o=",
         "owner": "horriblename",
         "repo": "hyprgrass",
-        "rev": "ea826d73c1c3e00e8332e11d90da10afbecdefbb",
+        "rev": "19da8e7129efc3bc6b9bdc978bf10134531080ce",
         "type": "github"
       },
       "original": {
         "owner": "horriblename",
         "repo": "hyprgrass",
-        "rev": "ea826d73c1c3e00e8332e11d90da10afbecdefbb",
+        "rev": "19da8e7129efc3bc6b9bdc978bf10134531080ce",
         "type": "github"
       }
     },
