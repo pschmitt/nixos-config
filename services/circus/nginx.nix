@@ -203,11 +203,12 @@ in
             ]
             ++ lib.optional cfg.githubActionsAgents.enable "= /api/v1/operator/native-worker"
           )
-          (path: {
-            # GitHub workers send their join token, which the autoscaler checks;
-            # a sign-in redirect would keep them from ever retiring.
-            sso = path != "= /api/v1/operator/native-worker";
-            # The autoscaler checks demand and assigned jobs with an API key.
+          (_: {
+            # Machine clients: the pool autoscaler sends an API key and GitHub
+            # workers their join token, and circus-extras checks both. A sign-in
+            # redirect would stop the pool from scaling and GitHub workers from
+            # retiring.
+            sso = false;
             proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.autoscaler.port}";
             extraConfig = ''
               ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
