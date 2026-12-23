@@ -96,6 +96,10 @@ in
             # goes through the authenticated cluster (adbhub connect/scrcpy).
             address = "127.0.0.1";
           };
+          # Wi-Fi ADB while USB is down (USB wins otherwise). It also lets
+          # adbhub's USB self-heal reach the phone. The port opens once the
+          # phone was unlocked and rooted after a boot (hosts/zf10/home.nix).
+          connect = [ "zf10.lan:5555" ];
         };
         # Mi Pad 4 (Wi-Fi ADB from fnuc while USB is down; USB wins otherwise)
         mp4 = {

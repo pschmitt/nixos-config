@@ -1,0 +1,52 @@
+--- a/vendor/adb/client/usb_linux.cpp
++++ b/vendor/adb/client/usb_linux.cpp
+@@ -35,6 +35,7 @@
+ #include <sys/types.h>
+ #include <unistd.h>
+ 
++#include <atomic>
+ #include <chrono>
+ #include <condition_variable>
+ #include <list>
+@@ -95,6 +96,13 @@
+ static auto& g_usb_handles_mutex = *new std::mutex();
+ static auto& g_usb_handles = *new std::list<usb_handle*>();
+ 
++// A transport can die while its device stays enumerated (a phone that is still
++// booting, for example). udev sends no event for that, so the poll thread scans
++// again for a while after a handle was closed.
++static constexpr auto kRescanInterval = 3s;
++static constexpr auto kRescanWindow = 60s;
++static std::atomic<std::chrono::steady_clock::time_point> g_rescan_until{};
++
+ static int is_known_device(std::string_view dev_name) {
+     std::lock_guard<std::mutex> lock(g_usb_handles_mutex);
+     for (usb_handle* usb : g_usb_handles) {
+@@ -529,6 +537,7 @@
+ int usb_close(usb_handle* h) {
+     std::lock_guard<std::mutex> lock(g_usb_handles_mutex);
+     g_usb_handles.remove(h);
++    g_rescan_until = std::chrono::steady_clock::now() + kRescanWindow;
+ 
+     DLOG(USB) << android::base::StringPrintf("-- usb close %p (fd = %d) --", h, h->fd);
+ 
+@@ -696,9 +705,19 @@
+         return;
+     }
+ 
++    // Wake up regularly to rescan, see g_rescan_until.
++    timeval timeout = {.tv_sec = std::chrono::seconds(kRescanInterval).count(), .tv_usec = 0};
++    adb_setsockopt(fd.get(), SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
++
+     char buffer[4096];
+     while (true) {
+         ssize_t len = TEMP_FAILURE_RETRY(recv(fd.get(), buffer, sizeof(buffer) - 1, 0));
++        if (len < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
++            if (std::chrono::steady_clock::now() < g_rescan_until.load()) {
++                scan_usb_devices(register_device);
++            }
++            continue;
++        }
+         if (len < 0) {
+             ELOG(USB) << "Netlink socket recv has failed: " << strerror(errno);
+             break;

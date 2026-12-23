@@ -3,6 +3,7 @@
 # kitty.nix applies to pkgs.master (home-manager uses pkgs.master.kitty), via ../default.nix.
 let
   packageOverrides = [
+    (import ./android-tools.nix { inherit prev; })
     (import ./dawarich.nix { inherit prev; })
     (import ./home-assistant-cli.nix { inherit prev; })
     (import ./changedetection-io.nix { inherit final prev; })
