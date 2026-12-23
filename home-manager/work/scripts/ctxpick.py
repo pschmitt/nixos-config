@@ -27,7 +27,7 @@ MAX_AGE = 600
 # The look of the other TUIs (rworker, browser-daemon, resume): the terminal's
 # own palette, cyan accent, a gray selection bar, and a key
 # bar of cyan keys with dim descriptions.
-# The palette of resume (pkgs/resume): a dark slate base, panels a shade
+# The palette of resume (tmux-harness): a dark slate base, panels a shade
 # lighter, violet for what is in charge, mint for counts, gold for warnings.
 BASE = "#13161f"
 PANEL = "#1a1e2b"

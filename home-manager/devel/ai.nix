@@ -959,35 +959,22 @@ in
 
       resume.agents = {
         claude = {
-          package = claudeCodePackage;
-          executable = "claude";
           kind = "claude";
           configDir = config.programs.claude-code.configDir;
-          resumeArgs = [ "--resume" ];
         };
         codex = {
-          package = config.programs.codex.package;
-          executable = "codex";
           kind = "codex";
           configDir = "${config.xdg.configHome}/codex";
-          resumeArgs = [ "resume" ];
         };
         agy = {
-          package = config.programs.antigravity-cli.package;
-          executable = "agy";
           kind = "agy";
           configDir = "${config.home.homeDirectory}/.gemini/antigravity-cli";
-          resumeArgs = [ "--conversation" ];
         };
         opencode = {
-          package =
-            if config.services.ssh-clipboard.headlessWayland then opencodeWrapped else pkgs.llm-agents.opencode;
-          executable = "opencode";
           kind = "opencode";
           # The directory holding opencode.db (its data dir, cf.
           # `opencode debug paths`).
           configDir = "${config.xdg.dataHome}/opencode";
-          resumeArgs = [ "--session" ];
         };
       };
 

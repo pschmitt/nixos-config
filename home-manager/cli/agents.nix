@@ -15,7 +15,7 @@
 #   command    what a new session runs; unset: not offered for new sessions
 #   icon       Nerd Fonts glyph (codicons 3.5+: cod-claude, cod-openai, ...)
 #   color      hex without "#"; matches the resume picker's provider badges
-#              (pkgs/resume/src/ui.rs)
+#              (tmux-harness crates/resume/src/ui.rs)
 #
 # Order matters: the first match wins, so variants come before their base.
 [

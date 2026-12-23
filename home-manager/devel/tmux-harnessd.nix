@@ -25,6 +25,7 @@
 let
   cfg = config.programs.tmux-harness;
   launcher = config.programs.ai-launcher;
+  sessionDirs = config.programs.resume.agents;
   agents = import ../cli/agents.nix;
   # [agents.usage] of an agent: its pace sensor, plus the weekly usage
   # sensor of the `ai` launcher's harness of the same id.
@@ -61,6 +62,7 @@ let
     // lib.optionalAttrs (a ? kind) { inherit (a) kind; }
     // lib.optionalAttrs (a ? agent) { pane-agent = a.agent; }
     // lib.optionalAttrs (a ? command) { inherit (a) command; }
+    // lib.optionalAttrs (sessionDirs ? ${a.id}) { config-dir = sessionDirs.${a.id}.configDir; }
     // lib.optionalAttrs (a ? color) { color = "#${a.color}"; }
     // lib.optionalAttrs (cfg.models ? ${a.id}) { models = cfg.models.${a.id}; }
     // usageOf a.id;
@@ -103,7 +105,8 @@ in
   };
 
   config = {
-    # tmux-harness: `hook` for the agents, `pick` for PREFIX-b (../cli/tmux).
+    # tmux-harness: `hook` for the agents, `pick` for PREFIX-b (../cli/tmux),
+    # and `resume`.
     home.packages = [ pkgs.tmux-harness ];
 
     xdg.configFile."tmux-harness/config.toml".source = toml.generate "tmux-harness-config.toml" {
