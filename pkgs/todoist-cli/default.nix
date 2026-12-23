@@ -12,16 +12,16 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "todoist-cli";
-  version = "8.0.3";
+  version = "8.1.0";
 
   src = fetchFromGitHub {
     owner = "Doist";
     repo = finalAttrs.pname;
     rev = "v${finalAttrs.version}";
-    hash = "sha256-gX+2OUifiW7qP9v1/pci7rIBeVu60LFDwxCzvVG2nn8=";
+    hash = "sha256-TuqxgNcDkrrhP7zrJ8N5yOhG12ubtZQzTkTaN8ah40w=";
   };
 
-  npmDepsHash = "sha256-mdU/0j6GFAlE2gVhMQJY2QmkgR8DJBLtKsfMqEaUhCc=";
+  npmDepsHash = "sha256-A7Fdiztyx+lDamsoKa/tkyCNnNnsQOBfzQIznvy5pc0=";
 
   # The npm dependency derivation also runs postPatch, which uses jq. The
   # buildNpmPackage default does not pass the package's nativeBuildInputs to
