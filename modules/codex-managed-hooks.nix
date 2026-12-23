@@ -111,6 +111,18 @@ in
     command = "${harnessHook}"
     statusMessage = "tmux-harness: PostToolUse"
 
+    [[hooks.PermissionRequest]]
+    [[hooks.PermissionRequest.hooks]]
+    type = "command"
+    command = "${harnessHook}"
+    statusMessage = "tmux-harness: PermissionRequest"
+
+    [[hooks.Interrupt]]
+    [[hooks.Interrupt.hooks]]
+    type = "command"
+    command = "${harnessHook}"
+    statusMessage = "tmux-harness: Interrupt"
+
     [[hooks.PreCompact]]
     [[hooks.PreCompact.hooks]]
     type = "command"
