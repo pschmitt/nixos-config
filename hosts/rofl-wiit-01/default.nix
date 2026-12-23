@@ -4,6 +4,7 @@
     ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/features/headless-cli
     ../../profiles/features/network/roflnet.nix
+    ../../profiles/features/network/wireshark.nix
     ../../profiles/features/work/vpn/openvpn.nix
     ../../profiles/specializations/homelab-server/ssh-clipboard.nix
     ../../profiles/specializations/server
@@ -11,11 +12,14 @@
     ../../services/headless-browsers/browser-daemon.nix
     ../../services/http
     ../../services/luks-ssh-unlock/push-client.nix
+    ../../services/monarchctl.nix
     ../../services/teams-live.nix
     ../../services/tmux-harnessd.nix
     inputs.nixos-config-private.nixosModules.console
 
     ./hardware.nix
+    ./home-manager.nix
+    ./hrworks.nix
     ./luks-data.nix
     ./prompt.nix
     ./routing.nix
