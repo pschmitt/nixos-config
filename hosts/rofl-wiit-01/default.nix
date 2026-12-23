@@ -2,6 +2,7 @@
 {
   imports = [
     ../../modules/disko/openstack-luks-btrfs.nix
+    ../../profiles/features/headless-cli
     ../../profiles/features/network/roflnet.nix
     ../../profiles/features/work/vpn/openvpn.nix
     ../../profiles/specializations/homelab-server/ssh-clipboard.nix

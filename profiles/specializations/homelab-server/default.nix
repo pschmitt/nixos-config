@@ -13,6 +13,7 @@
   imports = [
     ../interactive-server
     ../../features/desktop/linger.nix
+    ../../features/headless-cli
 
     ../../../services/syslog-server.nix
     ../../../services/luks-ssh-unlock/fleet.nix
@@ -25,17 +26,12 @@
     ../../../services/kvm-usb.nix
     ../../../services/monarchctl.nix
     ../../../services/nfs/nfs-server.nix
-    ./cli-tools.nix
     ./nix.nix
     ./smartd.nix
     ./ssh-clipboard.nix
   ];
 
   home-manager.users.${config.mainUser.username} = {
-    imports = [
-      ../../../home-manager/services/notify-send-osc.nix
-    ];
-
     # Always-on servers must never power themselves off.
     programs.zsh.yupngo.enable = false;
   };
