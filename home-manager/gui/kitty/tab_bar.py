@@ -1,4 +1,4 @@
-"""Powerline-round tab bar with a stable color per ssh host."""
+"""Powerline-round tab bar with a stable color per ssh/mosh host."""
 
 import colorsys
 import glob
@@ -56,6 +56,25 @@ def ssh_host(cmdline):
     return None
 
 
+def mosh_host(cmdline):
+    """Return the destination host of a mosh-client command line, or None.
+
+    The mosh wrapper execs ``mosh-client "-# <mosh args> |" <ip> <port>``.
+    """
+    if not cmdline or cmdline[0].rsplit("/", 1)[-1] != "mosh-client":
+        return None
+    joined = " ".join(cmdline[1:])
+    if not joined.startswith("-#") or "|" not in joined:
+        return None
+    args = iter(joined[2:].rsplit("|", 1)[0].split())
+    for arg in args:
+        if arg == "-p":
+            next(args, None)
+        elif not arg.startswith("-"):
+            return arg.rsplit("@", 1)[-1].strip("[]") or None
+    return None
+
+
 def tab_host(tab_id):
     boss = get_boss()
     tab = boss.tab_for_id(tab_id) if boss else None
@@ -67,7 +86,8 @@ def tab_host(tab_id):
     except Exception:
         return None
     for proc in procs:
-        host = ssh_host(proc.get("cmdline") or [])
+        cmdline = proc.get("cmdline") or []
+        host = ssh_host(cmdline) or mosh_host(cmdline)
         if host:
             return host
     return None
@@ -208,11 +228,12 @@ def host_color(host):
     return (int(r * 255) << 16) | (int(g * 255) << 8) | int(b * 255)
 
 
-TITLE_HOST = re.compile(r"^t:([^:\s]+):")
+TITLE_HOST = re.compile(r"^(?:\[mosh\] )?t:([^:\s]+):")
 
 
 def title_host(title):
-    """Host from a tmux-set title like 't:<host>:<session>:<window>'.
+    """Host from a tmux-set title like 't:<host>:<session>:<window>',
+    optionally behind mosh's "[mosh] " prefix.
 
     Only trusted when it is a known prompt-color host: a local tmux title
     ('t:main:...') carries the session name instead.
