@@ -28,6 +28,9 @@ in
           ExecStart = tmuxHarnessd;
           Restart = "on-failure";
           RestartSec = "5s";
+          # Growing pauses when it keeps ending (it exits when its registry breaks)
+          RestartSteps = 5;
+          RestartMaxDelaySec = "1min";
         };
         Install.WantedBy = [ "default.target" ];
       };
