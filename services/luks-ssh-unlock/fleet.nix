@@ -281,6 +281,9 @@ let
         value = {
           sopsFile = luksSecretsFile target;
           key = "luks/root";
+          # The unit reads it once, through LoadCredential: without a restart
+          # it keeps sending the old passphrase after a rotation.
+          restartUnits = [ "luks-ssh-unlock-${target.name}.service" ];
         };
       }
       (pubkeySecret target "host_keys" "ed25519")
