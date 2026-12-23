@@ -1,8 +1,7 @@
 # Public entry for the tmux-harness web UI (hosts/fnuc/tmux-harness-web.nix):
-# tmux.<main domain> through the load balancer, passed on to fnuc over the
-# mesh. No Kanidm gate here: the web UI signs people in with Kanidm itself
-# (OIDC client tmux-harness, group tmux-harness-users). Identical on every
-# load-balancer backend.
+# tmux.<main domain> through the load balancer, behind the Kanidm gate
+# (group tmux-harness-users), passed on to fnuc over the mesh, whose vhost
+# checks the sign-in again. Identical on every load-balancer backend.
 { config, lib, ... }:
 let
   backendPort = config.services.lb-backend.port;
@@ -11,6 +10,13 @@ let
   upstreamName = "tmux.fnuc.${config.domains.netbird}";
 
   vhost = {
+    sso = {
+      enable = true;
+      kanidmGroup = "tmux-harness-users";
+      displayName = "tmux";
+      # It is a shell: no way around the sign-in.
+      haIngressBypass = false;
+    };
     locations."/" = {
       proxyPass = "https://tmux_harness_mesh";
       proxyWebsockets = true;

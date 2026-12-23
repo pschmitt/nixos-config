@@ -2,10 +2,11 @@
 # tmux.<main domain> (nginx here and on the load-balancer backends,
 # services/http/tmux-harness-web.nix).
 #
-# Whoever gets in can run commands as the main user. The gateway signs people
-# in with Kanidm itself (OIDC client tmux-harness): they must be in
-# tmux-harness-users and be the main user. Only the mesh reaches this vhost,
-# and only nginx the gateway's socket.
+# Whoever gets in can run commands as the main user, hence three checks:
+# only the mesh reaches this vhost, the Kanidm gate admits
+# tmux-harness-users, and the gateway itself only accepts the main user in
+# the Remote-User header. It listens on a Unix socket that only nginx can
+# open, so no other local user can send that header.
 {
   config,
   lib,
@@ -16,8 +17,7 @@ let
   host = "tmux.${config.domains.main}";
   socket = "/run/tmux-harness-web.sock";
   user = config.mainUser.username;
-  inherit (config.home-manager.users.${user}.host) uid;
-  runtimeDir = "/run/user/${toString uid}";
+  runtimeDir = "/run/user/${toString config.home-manager.users.${user}.host.uid}";
 in
 {
   systemd.sockets.tmux-harness-web = {
@@ -32,8 +32,6 @@ in
 
   systemd.services.tmux-harness-web = {
     description = "tmux-harness web UI";
-    # The terminals are clients of the user's tmux server
-    path = [ pkgs.tmux ];
     requires = [ "tmux-harness-web.socket" ];
     after = [ "tmux-harness-web.socket" ];
     serviceConfig = {
@@ -41,33 +39,17 @@ in
         (lib.getExe' pkgs.tmux-harness "tmux-harness-web")
         "--daemon"
         "${runtimeDir}/tmux-harness/default.sock"
-        "--tmux"
-        "${runtimeDir}/tmux-${toString uid}/default"
         "--host"
         host
         "--user"
         user
-        "--oidc-issuer"
-        "https://id.${config.domains.main}/oauth2/openid/tmux-harness"
-        "--oidc-client"
-        "tmux-harness"
-        "--oidc-group"
-        "tmux-harness-users"
-        "--oidc-group-scope"
-        "groups_name"
       ];
-      # The key that signs the sessions
-      StateDirectory = "tmux-harness-web";
-      StateDirectoryMode = "0700";
       User = user;
       Restart = "on-failure";
       RestartSec = "5s";
-      # Unix sockets (nginx's, the daemon's, tmux's), and Kanidm.
-      RestrictAddressFamilies = [
-        "AF_UNIX"
-        "AF_INET"
-        "AF_INET6"
-      ];
+      # It only talks to Unix sockets: nginx's and the daemon's.
+      PrivateNetwork = true;
+      RestrictAddressFamilies = [ "AF_UNIX" ];
       InaccessiblePaths = [ "/home" ];
       ProtectSystem = "strict";
       PrivateTmp = true;
@@ -88,6 +70,12 @@ in
     serverAliases = config.domains.meshHosts "tmux";
     enableACME = true;
     forceSSL = true;
+    sso = {
+      enable = true;
+      kanidmGroup = "tmux-harness-users";
+      displayName = "tmux";
+      haIngressBypass = false;
+    };
     extraConfig = ''
       # NetBird and Tailscale only
       allow 100.64.0.0/10;
