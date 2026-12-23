@@ -203,7 +203,10 @@ in
             ]
             ++ lib.optional cfg.githubActionsAgents.enable "= /api/v1/operator/native-worker"
           )
-          (_: {
+          (path: {
+            # GitHub workers send their join token, which the autoscaler checks;
+            # a sign-in redirect would keep them from ever retiring.
+            sso = path != "= /api/v1/operator/native-worker";
             # The autoscaler checks demand and assigned jobs with an API key.
             proxyPass = "http://127.0.0.1:${toString config.services.circus-extras.autoscaler.port}";
             extraConfig = ''
