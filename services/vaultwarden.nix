@@ -8,7 +8,6 @@ let
   primaryHost = "vault.${config.domains.main}";
   serverAliases = [ "bw.${config.domains.main}" ];
   vaultwardenPort = 8222;
-  websocketPort = 3012;
 
   rootDir = "/srv/vaultwarden";
   dataDir = "${rootDir}/data";
@@ -65,9 +64,6 @@ in
         DATA_FOLDER = dataDir;
         ROCKET_ADDRESS = "127.0.0.1";
         ROCKET_PORT = vaultwardenPort;
-        WEBSOCKET_ENABLED = true;
-        WEBSOCKET_ADDRESS = "127.0.0.1";
-        WEBSOCKET_PORT = websocketPort;
       };
     };
 
@@ -76,18 +72,11 @@ in
       enableACME = true;
       forceSSL = true;
       locations = {
+        # Also serves the push WebSocket (/notifications/hub): Vaultwarden has
+        # no separate port for it anymore.
         "/" = {
           proxyPass = "http://127.0.0.1:${toString vaultwardenPort}";
           proxyWebsockets = true;
-          recommendedProxySettings = true;
-        };
-        "/notifications/hub" = {
-          proxyPass = "http://127.0.0.1:${toString websocketPort}";
-          proxyWebsockets = true;
-          recommendedProxySettings = true;
-        };
-        "/notifications/hub/negotiate" = {
-          proxyPass = "http://127.0.0.1:${toString vaultwardenPort}";
           recommendedProxySettings = true;
         };
       };
