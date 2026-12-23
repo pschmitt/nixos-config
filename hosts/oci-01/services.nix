@@ -5,6 +5,7 @@
     ../../services/http/maoline.nix
     ../../services/http/postamt.nix
     ../../services/http/print-scan.nix
+    ../../services/http/tmux-harness-web.nix
     ../../services/stalwart.nix
     ../../services/turris-ssh-tunnel.nix
 

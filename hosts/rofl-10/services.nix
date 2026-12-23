@@ -28,6 +28,7 @@ in
     ../../services/http/maoline.nix
     ../../services/http/postamt.nix
     ../../services/http/print-scan.nix
+    ../../services/http/tmux-harness-web.nix
     ../../services/hermes.nix
     ../../services/http/static.nix
     ../../services/http

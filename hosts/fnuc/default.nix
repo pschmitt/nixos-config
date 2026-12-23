@@ -30,6 +30,7 @@
     ./resource-control.nix
     ./services.nix
     ./spoofoogle.nix
+    ./tmux-harness-web.nix
     ./zsh.nix
   ];
 

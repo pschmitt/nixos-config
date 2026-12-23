@@ -609,6 +609,9 @@ in
             "postamt-users"
             "rworker-users"
             "stricknani-users"
+            # The agent conversations on fnuc: as good as a shell there. Never add
+            # anyone but the owner.
+            "tmux-harness-users"
             "trek-users"
           ]
           (_: {
