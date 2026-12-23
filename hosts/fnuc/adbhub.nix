@@ -176,6 +176,11 @@ in
           label = "rofl-droid-01";
           # Pinned: it sorts before zf10 and must not take its port.
           relayPort = 55560;
+          # Loopback only, like the phones; `adbhub shell` on fnuc needs it.
+          proxy = {
+            port = 15560;
+            address = "127.0.0.1";
+          };
           usbSelfHeal = false;
           connect = [ "127.0.0.1:15567" ];
           reverseTunnel.port = 15567;
