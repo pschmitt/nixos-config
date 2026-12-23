@@ -35,7 +35,7 @@ let
   # renovate: datasource=docker depName=supabase/gotrue
   gotrueVersion = "v2.200.0";
   # renovate: datasource=docker depName=postgrest/postgrest
-  postgrestVersion = "v14.18";
+  postgrestVersion = "v16.8";
   # renovate: datasource=docker depName=kong/kong
   kongVersion = "3.9.5";
 
