@@ -45,6 +45,8 @@ in
               LocalForward /data/data/dev.pschmitt.termux/files/usr/tmp/tpp-chatd-${name}.sock /run/user/1000/tmux-harness/default.sock
               StreamLocalBindUnlink yes
               ExitOnForwardFailure no
+              # The chat's JSON and tmux's redraws shrink to about a third.
+              Compression yes
           '';
         in
         forward "fnuc" "fnuc fnuc.lan f"
