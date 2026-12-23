@@ -1194,6 +1194,10 @@
                 deviceType = "server";
                 homeManager = true;
               };
+              rofl-droid-01 = {
+                system = "x86_64-linux";
+                deviceType = "server";
+              };
               edif-01 = {
                 system = "x86_64-linux";
                 deviceType = "server";
