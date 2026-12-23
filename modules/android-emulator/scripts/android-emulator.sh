@@ -36,4 +36,9 @@ then
   args+=(-ramdisk "$RAMDISK")
 fi
 
+# Must stay last: everything after -qemu goes to QEMU. A reboot from inside
+# Android leaves screenshots and video black, so exit instead and let systemd
+# start the emulator afresh.
+args+=(-qemu -no-reboot)
+
 exec "${ANDROID_HOME}/emulator/emulator" "${args[@]}"
