@@ -206,25 +206,6 @@ let
       hasInitrdCheck = true;
       healthcheckCmd = encryptedRootHealthcheck;
     }
-    {
-      name = "rofl-droid-01";
-      hostname = "rofl-droid-01.brkn.lol";
-      pushUser = "luks-push-rofl-droid-01";
-      # In the -nix project, like rofl-wiit-01.
-      console = {
-        type = "openstack";
-        parameters.cloud = "internal-employee-pschmitt-nix";
-      };
-      serialConsole = {
-        type = "openstack";
-        parameters = {
-          cloud = "internal-employee-pschmitt-nix";
-          mode = "log";
-        };
-      };
-      hasInitrdCheck = true;
-      healthcheckCmd = encryptedRootHealthcheck;
-    }
   ];
 
   # By default, each importing host unlocks every other fleet member.

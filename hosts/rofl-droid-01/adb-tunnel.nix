@@ -1,8 +1,8 @@
-# Brings the container's adbd to adbhub on fnuc through a reverse SSH tunnel
-# (services.adbhub.devices.rofl-droid.reverseTunnel in hosts/fnuc/adbhub.nix).
+# Brings the emulator's adbd to adbhub on fnuc through a reverse SSH tunnel
+# (services.adbhub.devices.rofl-droid-01.reverseTunnel in hosts/fnuc/adbhub.nix).
 #
 # Not an adbhub cluster node on purpose: the cluster's pre-shared key gives
-# access to every device on the hub, and this host runs a privileged container.
+# access to every device on the hub, and this host runs arbitrary apps.
 # The tunnel user may only open its one loopback port.
 {
   config,
@@ -28,14 +28,14 @@ let
       HUB_ROUTES = "${hub}.${config.domains.netbird} ${hub}.${config.domains.tailscale}";
       KNOWN_HOSTS = knownHosts;
       REMOTE_PORT = "15567";
-      TUNNEL_USER = "adb-tunnel-rofl-droid";
+      TUNNEL_USER = "adb-tunnel-rofl-droid-01";
     };
     text = builtins.readFile ./scripts/adb-tunnel.sh;
   };
 in
 {
   systemd.services.adb-tunnel = {
-    description = "Reverse SSH tunnel from redroid's adbd to adbhub";
+    description = "Reverse SSH tunnel from the emulator's adbd to adbhub";
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];

@@ -169,11 +169,11 @@ in
           };
           connect = [ "wolfgang-der-iii.lan:5555" ];
         };
-        # Android in a container on rofl-droid-01 (hosts/rofl-droid-01). That host
+        # Android emulator on rofl-droid-01 (hosts/rofl-droid-01). That host
         # opens the tunnel itself and is no cluster node: see adb-tunnel.nix there.
-        rofl-droid = {
-          match = "redroid";
-          label = "rofl-droid";
+        rofl-droid-01 = {
+          match = "sdk_gphone64";
+          label = "rofl-droid-01";
           # Pinned: it sorts before zf10 and must not take its port.
           relayPort = 55560;
           usbSelfHeal = false;
