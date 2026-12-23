@@ -5,6 +5,7 @@
     ../../profiles/specializations/workstation
     ../../services/adbhub-node.nix
     ../../services/luks-ssh-unlock/push-client.nix
+    ../../services/tmux-harness-web-client.nix
     ../../services/yow-bridge.nix
 
     ./audio.nix

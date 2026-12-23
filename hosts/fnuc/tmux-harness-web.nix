@@ -6,6 +6,10 @@
 # in with Kanidm itself (OIDC client tmux-harness): they must be in
 # tmux-harness-users and be the main user. Only the mesh reaches this vhost,
 # and only nginx the gateway's socket.
+#
+# It also shows the other tmux-harness hosts, over ssh (mosh for their
+# terminals) with an ssh_config and a key of its own, which those hosts accept
+# in services/tmux-harness-web-client.nix.
 {
   config,
   lib,
@@ -18,6 +22,34 @@ let
   user = config.mainUser.username;
   inherit (config.home-manager.users.${user}.host) uid;
   runtimeDir = "/run/user/${toString uid}";
+
+  inherit (config.home-manager.users.${user}.programs.tmux-harness) hosts;
+  remotes = lib.remove config.networking.hostName hosts;
+  sshConfig = pkgs.writeText "tmux-harness-web-ssh_config" (
+    lib.concatMapStrings (name: ''
+      Host ${name}
+        HostName ${name}.${config.domains.netbird}
+    '') remotes
+    + ''
+      Host *
+        User ${user}
+        # Set by systemd (LoadCredential below)
+        IdentityFile ''${CREDENTIALS_DIRECTORY}/ssh-key
+        IdentitiesOnly yes
+        IdentityAgent none
+        CertificateFile none
+        PreferredAuthentications publickey
+        StrictHostKeyChecking yes
+        GlobalKnownHostsFile /etc/ssh/ssh_known_hosts
+        UserKnownHostsFile /dev/null
+        UpdateHostKeys no
+        ForwardAgent no
+        ForwardX11 no
+        PermitLocalCommand no
+        StreamLocalBindMask 0177
+    ''
+  );
+
   # The terminals' font. Licensed, so it is only served behind the sign-in; as
   # woff2 it is less than half the size.
   font = pkgs.runCommand "tmux-harness-web-font" { nativeBuildInputs = [ pkgs.woff2 ]; } ''
@@ -31,6 +63,10 @@ let
   '';
 in
 {
+  sops.secrets."tmux-harness-web/ssh-key" = config.sops.mkHostSecret {
+    restartUnits = [ "tmux-harness-web.service" ];
+  };
+
   systemd.sockets.tmux-harness-web = {
     description = "tmux-harness web UI socket";
     wantedBy = [ "sockets.target" ];
@@ -43,38 +79,57 @@ in
 
   systemd.services.tmux-harness-web = {
     description = "tmux-harness web UI";
-    # The terminals are clients of the user's tmux server
-    path = [ pkgs.tmux ];
+    # The terminals are clients of the user's tmux server, or of another
+    # host's over ssh and mosh
+    path = [
+      config.programs.ssh.package
+      pkgs.mosh
+      pkgs.tmux
+    ];
     requires = [ "tmux-harness-web.socket" ];
     after = [ "tmux-harness-web.socket" ];
     serviceConfig = {
-      ExecStart = lib.escapeShellArgs [
-        (lib.getExe' pkgs.tmux-harness "tmux-harness-web")
-        "--daemon"
-        "${runtimeDir}/tmux-harness/default.sock"
-        "--tmux"
-        "${runtimeDir}/tmux-${toString uid}/default"
-        "--host"
-        host
-        "--user"
-        user
-        "--terminal-font"
-        "regular=${font}/Regular.woff2"
-        "--terminal-font"
-        "bold=${font}/Bold.woff2"
-        "--terminal-font"
-        "italic=${font}/Italic.woff2"
-        "--terminal-font"
-        "bold-italic=${font}/BoldItalic.woff2"
-        "--oidc-issuer"
-        "https://id.${config.domains.main}/oauth2/openid/tmux-harness"
-        "--oidc-client"
-        "tmux-harness"
-        "--oidc-group"
-        "tmux-harness-users"
-        "--oidc-group-scope"
-        "groups_name"
-      ];
+      ExecStart = lib.escapeShellArgs (
+        [
+          (lib.getExe' pkgs.tmux-harness "tmux-harness-web")
+          "--daemon"
+          "${runtimeDir}/tmux-harness/default.sock"
+          "--tmux"
+          "${runtimeDir}/tmux-${toString uid}/default"
+          "--host"
+          host
+          "--user"
+          user
+          "--terminal-font"
+          "regular=${font}/Regular.woff2"
+          "--terminal-font"
+          "bold=${font}/Bold.woff2"
+          "--terminal-font"
+          "italic=${font}/Italic.woff2"
+          "--terminal-font"
+          "bold-italic=${font}/BoldItalic.woff2"
+          "--oidc-issuer"
+          "https://id.${config.domains.main}/oauth2/openid/tmux-harness"
+          "--oidc-client"
+          "tmux-harness"
+          "--oidc-group"
+          "tmux-harness-users"
+          "--oidc-group-scope"
+          "groups_name"
+          "--ssh"
+          "ssh -F ${sshConfig}"
+        ]
+        ++ lib.concatMap (name: [
+          "--remote"
+          name
+          "--mosh"
+          name
+        ]) remotes
+      );
+      LoadCredential = "ssh-key:${config.sops.secrets."tmux-harness-web/ssh-key".path}";
+      # The ssh connections' control and forwarded sockets
+      RuntimeDirectory = "tmux-harness-web";
+      RuntimeDirectoryMode = "0700";
       # The key that signs the sessions
       StateDirectory = "tmux-harness-web";
       StateDirectoryMode = "0700";

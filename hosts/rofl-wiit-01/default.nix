@@ -14,6 +14,7 @@
     ../../services/luks-ssh-unlock/push-client.nix
     ../../services/monarchctl.nix
     ../../services/teams-live.nix
+    ../../services/tmux-harness-web-client.nix
     ../../services/tmux-harnessd.nix
     inputs.nixos-config-private.nixosModules.console
 

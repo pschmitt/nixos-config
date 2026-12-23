@@ -41,13 +41,6 @@ let
       }
       // lib.optionalAttrs (week != null) { weekly.homeassistant = week; };
     };
-  # Hosts running tmux-harnessd, reachable by these ssh names.
-  harnessHosts = [
-    "fnuc"
-    "rofl-wiit-01"
-    "gk4"
-    "ge2"
-  ];
   toml = pkgs.formats.toml { };
   agentConfig =
     a:
@@ -68,40 +61,53 @@ let
     // usageOf a.id;
 in
 {
-  options.programs.tmux-harness.models = lib.mkOption {
-    type = lib.types.attrsOf (
-      lib.types.listOf (
+  options.programs.tmux-harness = {
+    hosts = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "fnuc"
+        "rofl-wiit-01"
+        "gk4"
+        "ge2"
+      ];
+      description = "Hosts running tmux-harnessd, reachable by these ssh names; the web UI shows them too (../../hosts/fnuc/tmux-harness-web.nix).";
+    };
+
+    models = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.listOf (
+          lib.types.submodule {
+            options = {
+              id = lib.mkOption {
+                type = lib.types.str;
+                description = "What the agent's --model takes.";
+              };
+              label = lib.mkOption {
+                type = lib.types.str;
+                description = "Shown in the Chat View.";
+              };
+            };
+          }
+        )
+      );
+      default = { };
+      description = "Models per agent id for wrappers that do not run their kind's usual ones (claude-auto).";
+    };
+
+    usage = lib.mkOption {
+      type = lib.types.attrsOf (
         lib.types.submodule {
-          options = {
-            id = lib.mkOption {
-              type = lib.types.str;
-              description = "What the agent's --model takes.";
-            };
-            label = lib.mkOption {
-              type = lib.types.str;
-              description = "Shown in the Chat View.";
-            };
+          options.pace = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "sensor.claude_usage_example_week_usage_pace";
+            description = "Home Assistant entity with the agent's weekly usage pace in percentage points.";
           };
         }
-      )
-    );
-    default = { };
-    description = "Models per agent id for wrappers that do not run their kind's usual ones (claude-auto).";
-  };
-
-  options.programs.tmux-harness.usage = lib.mkOption {
-    type = lib.types.attrsOf (
-      lib.types.submodule {
-        options.pace = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          example = "sensor.claude_usage_example_week_usage_pace";
-          description = "Home Assistant entity with the agent's weekly usage pace in percentage points.";
-        };
-      }
-    );
-    default = { };
-    description = "Usage sources per agent id (claude, claude-work, codex, agy) for the Chat View's pace chip.";
+      );
+      default = { };
+      description = "Usage sources per agent id (claude, claude-work, codex, agy) for the Chat View's pace chip.";
+    };
   };
 
   config = {
@@ -115,7 +121,7 @@ in
       # that host's tmux (tagged by the hooks in ../cli/tmux/config/keys.conf;
       # only when the picker itself runs in kitty; `w` opens a local window).
       pick.enter = "kitty";
-      hosts = map (name: { inherit name; }) harnessHosts;
+      hosts = map (name: { inherit name; }) cfg.hosts;
       # The same secrets the `ai` launcher reads; read by the daemon only when
       # it asks Home Assistant, never logged.
       homeassistant = {
