@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ inputs, lib, ... }:
 {
   imports = [
     ../../modules/disko/openstack-luks-btrfs.nix
@@ -12,6 +12,7 @@
     ../../services/luks-ssh-unlock/push-client.nix
     ../../services/teams-live.nix
     ../../services/tmux-harnessd.nix
+    inputs.nixos-config-private.nixosModules.console
 
     ./hardware.nix
     ./luks-data.nix
