@@ -8,7 +8,9 @@
   # Reported upstream: https://github.com/kovidgoyal/kitty/issues/10953
   # Remove once upstream on_key_input() re-fetches the window after
   # send_pending_click_to_window().
-  # Last reviewed 2026-11-27 against nixpkgs-master 03b2862e40f53fe61736bb1e7df9099102354e66.
+  # The issue was closed on 2026-11-27, but no packaged release has the fix.
+  # Last reviewed 2026-12-24 against nixpkgs-master
+  # 312c8f75ae877a556ab5106edf0dbfe87f694515 (still 0.51.1).
   kitty = prev.kitty.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ../patches/kitty/kitty-key-input-stale-window.patch ];
   });

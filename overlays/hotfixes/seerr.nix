@@ -11,7 +11,9 @@ in
 {
   # Match the deployed develop image to preserve its database migration history.
   # Remove when the deployed revision is included in a packaged release.
-  # Reviewed 2026-12-12 against f13cc2263db2091fb4650f8029eb334455cbde33.
+  # Reviewed 2026-12-24 against nixpkgs
+  # 23bf3288d87fd6d46b0f2ef6e7050b770839f5d6 (3.5.2, also the latest
+  # release): our revision has 31 develop commits that 3.5.2 lacks.
   seerr = prev.seerr.overrideAttrs {
     inherit src version;
     pnpmDeps = final.fetchPnpmDeps {

@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -100,13 +99,8 @@ in
     };
   };
 
-  systemd.services = {
-    # The NixOS Redis module selects one package globally. Override only this
-    # instance so the other Redis services on the host retain their versions.
-    redis-dawarich.serviceConfig.ExecStart = lib.mkForce "${pkgs.redis-dawarich}/bin/redis-server /var/lib/redis-dawarich/redis.conf";
-    dawarich-init-db = {
-      requires = [ "postgresql.service" ];
-      after = [ "postgresql.service" ];
-    };
+  systemd.services.dawarich-init-db = {
+    requires = [ "postgresql.service" ];
+    after = [ "postgresql.service" ];
   };
 }

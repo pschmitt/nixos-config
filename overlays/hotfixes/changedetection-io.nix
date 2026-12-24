@@ -37,7 +37,8 @@ in
 {
   # Keep the native package at the deployed container's version for the cutover.
   # Local version bump. Remove when Nixpkgs ships 0.71.2 or newer and its dependencies.
-  # Reviewed 2026-12-12 against f13cc2263db2091fb4650f8029eb334455cbde33.
+  # Reviewed 2026-12-24 against nixpkgs
+  # 23bf3288d87fd6d46b0f2ef6e7050b770839f5d6, which still ships 0.70.4.
   changedetection-io =
     (prev.changedetection-io.override { inherit python3Packages; }).overridePythonAttrs
       (old: {

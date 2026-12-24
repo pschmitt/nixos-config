@@ -1,22 +1,30 @@
 # Overlay review
 
-Review date: 2026-11-06. The top-level Nixpkgs input resolves through
-`flake.lock` → `nodes[root].inputs.nixpkgs` → `nixpkgs_6`, at revision
-`1d060086d60cb76a40cf37109f979d88a5bd6396`.
+Last review: 2026-12-24, against the top-level Nixpkgs input
+(`nodes[root].inputs.nixpkgs` in `flake.lock`) at
+`23bf3288d87fd6d46b0f2ef6e7050b770839f5d6`, and `nixpkgs-master` at
+`312c8f75ae877a556ab5106edf0dbfe87f694515`. Next review by 2027-01-24 or with
+the next Nixpkgs bump.
 
-## Correction to the initial audit
+## Review of 2026-12-24
 
-The initial removal audit mistakenly used the lock node named `nixpkgs`
-(`b1b875982b17dabde9b4a37f3e229e74913e6db3`), which belongs to a nested input.
-Its successful package builds did not justify removing this configuration's
-workarounds. Those removal conclusions are withdrawn. All ten workarounds and
-the prior hass-cli development source/patches have been restored in the new
-per-package layout. No fleet activation was performed for that removal commit.
+Removed; every package builds or substitutes unmodified in the fleet's package
+set:
 
-Restored fixes cover Audacity, Squeekboard, pipx, python-aodhclient, diff-cover,
-websockify, torchcodec, rxvt-unicode, shadowsocks-libev and Perl DBD::CSV.
-Hass-cli's upstream 1.0.0 release remains an upgrade candidate; the top-level
-input does not already provide the package that the initial audit tested.
+| Hotfix | Why it is obsolete |
+|---|---|
+| home-assistant-cli | The pin ships 1.0.1, which has the event loop fix |
+| dawarich | The pin ships 1.24.0, the version we had pinned |
+| redis-dawarich | The pin ships Redis 8.12.2, so all instances use `pkgs.redis` |
+| mealie | The pin ships 3.33.0; our 3.32.0 override had become a downgrade. The proxy patch is covered by httpx-curl-cffi 0.1.7, which sets curl's `PROXY` and `NOPROXY` itself |
+| shelfmark (version) | The pin ships 1.8.0 with `socksio`; only the file mode fix stays |
+| matrix-synapse, pysaml2, xmlschema | Only for Synapse's SAML support, which we do not use. Nixpkgs marks pysaml2 broken with xmlschema 4.2 or newer and leaves it out of Synapse's checks, so nothing here can consume it |
+
+Enabling SAML in Synapse would need the last three again (see the history of
+`overlays/hotfixes/`).
+
+Kept: android-tools, changedetection-io, kitty, noctalia, onnxruntime,
+seerr, segger-jlink, shelfmark (file mode) and tmux. The evidence is in each file.
 
 ## Organization and review policy
 
@@ -35,28 +43,7 @@ the chosen zsh-completions source. The pytr patch is a separate patch file
 instead of a large embedded Python replacement script.
 
 The maintenance rules live in [overlays/AGENTS.md](../overlays/AGENTS.md).
-Review fixes on every relevant input update and at least monthly (next review
-by 2026-12-06). Resolve the actual input graph before testing removals. Prefer
+Review fixes on every relevant input update and at least monthly. Resolve the actual input graph before testing removals. Prefer
 removal only after a failing reproducer or build passes without the workaround
 under the package set used by its consumers. A passing evaluation alone is
 insufficient, and a warm store must not conceal evaluation-time builds.
-
-## Validation scope
-
-The initial reorganization's 26 NixOS evaluations and 14 retained-derivation
-comparisons used the actual flake inputs and remain valid evidence for those
-mechanical moves. The standalone build and test results against the nested
-Nixpkgs revision are not evidence for pruning top-level hotfixes.
-
-The corrective restoration matches all 25 compared package derivations from
-the pre-reorganization overlay set under the actual top-level input.
-
-The Termux bundles for all three configured profiles now evaluate with
-import-from-derivation disabled. Generated Home Manager sources are passed to
-the build directly, and the Neovim plugin-tree check runs during the build.
-The exported home-file derivations were built before and after the change;
-the resulting trees have identical contents.
-The browser-daemon normalized Cargo lock is passed as text to Crane; its package
-derivation is unchanged by that packaging fix. Full strict flake checking still
-encounters an independent evaluation-time Cargo.lock read from LumineCapture's
-fetched source; it is not a green full-flake validation result.

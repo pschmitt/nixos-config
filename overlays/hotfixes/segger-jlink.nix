@@ -31,8 +31,10 @@ in
   # Upstream: https://github.com/NixOS/nixpkgs/issues/580434
   # Remove when fetchurl no longer resumes POST downloads (that issue closed
   # and its fix in our nixpkgs pin).
-  # Last reviewed 2026-12-02 against nixpkgs e713fda5e (curl 8.23.0); without
-  # it the fetch fails, with it the download succeeds.
+  # Last reviewed 2026-12-24 against nixpkgs
+  # 23bf3288d87fd6d46b0f2ef6e7050b770839f5d6: the issue is open and
+  # fetchurl's builder still passes `--continue-at -`. The failing fetch itself
+  # was last reproduced on 2026-12-02 (e713fda5e, curl 8.23.0).
   segger-jlink = prev.segger-jlink.override { inherit fetchurl; };
   # nrfutil uses the headless build, a separate callPackage of the same file.
   segger-jlink-headless = prev.segger-jlink-headless.override { inherit fetchurl; };
