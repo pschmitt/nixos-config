@@ -6,7 +6,7 @@
 }:
 let
   # renovate: datasource=docker depName=ghcr.io/raylabshq/gitea-mirror depType=automerge
-  giteaMirrorVersion = "v3.94.0";
+  giteaMirrorVersion = "v3.98.1";
   dataDir = "/srv/gitea-mirror";
   listenPort = 54439;
   containerBackend = config.virtualisation.oci-containers.backend;
