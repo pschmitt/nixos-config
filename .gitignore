@@ -45,3 +45,6 @@ nbx-preview.*
 
 target/
 android/ghostlock-porting/
+
+# Concord agent coordination state
+.concord/

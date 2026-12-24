@@ -75,16 +75,6 @@
         "https://pschmitt-nixos-config.cachix.org"
         "https://cache.numtide.com"
 
-        # FIXME cache.garnix.io uses a wrong cert as of 2025-01-12
-        #
-        # » openssl::cat --pretty cache.garnix.io
-        # CN         SAN  ISSUER         STATUS  EXPIRES
-        # garnix.io  N/A  Let's Encrypt  valid   2025-02-13T17:45:36Z
-        #
-        # Might be due to a maintenance window:
-        # https://discord.com/channels/960235377506025542/960235378030301216/1327366389769572483
-        # "https://cache.garnix.io"
-
         # "https://nix-cache.brkn.lol"
       ]
       ++ config.nixHost.extraSubstituters;
@@ -100,7 +90,6 @@
         "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
         "pschmitt-nixos-config.cachix.org-1:cE7rK+O+QCIEewMOOk3C7JYOhSXxqgLzNpm+tdSMkMk="
-        "cache.garnix.io:CTFPyKSLcx5RMJKfLo5EEPUObbA78b0YQ2DTCJXqr9g="
         # "nix-cache.brkn.lol:k/zdgSv+6lcJ/9DRILjA7H18eIlFSA0OwzyqqXEwySM="
       ]
       ++ import ./nix-cache-keys.nix;

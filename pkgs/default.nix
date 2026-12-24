@@ -143,7 +143,6 @@ in
   lumine-capture = pkgs.callPackage ./lumine-capture { };
   lnxlink = pkgs.python3Packages.callPackage ./lnxlink { };
   mmonit = pkgs.callPackage ./mmonit { };
-  moshi-hook = pkgs.callPackage ./moshi-hook { };
   inherit msteams-mcp;
   inherit msoutlook-mcp;
   native-client = pkgs.callPackage ./native-client { };
