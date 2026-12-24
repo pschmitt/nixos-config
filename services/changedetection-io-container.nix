@@ -4,6 +4,7 @@
   ...
 }:
 let
+  dataDir = "/mnt/data/srv/changedetection-io";
   domain = "changes.${config.domains.main}";
   listenPort = 24264;
   playwrightPort = 24265;
@@ -27,7 +28,8 @@ in
   systemd.services.changedetection-io = {
     after = [ "${containerBackend}-changedetection-io-playwright.service" ];
     wants = [ "${containerBackend}-changedetection-io-playwright.service" ];
-    unitConfig.ConditionPathExists = "/var/lib/changedetection-io/url-watches.json";
+    # Never start on an empty datastore: it would look like all watches are gone.
+    unitConfig.ConditionPathExists = "${dataDir}/changedetection.json";
     environment = {
       DISABLE_VERSION_CHECK = "true";
       PLAYWRIGHT_DRIVER_URL = "ws://127.0.0.1:${toString playwrightPort}";
@@ -40,6 +42,7 @@ in
   services = {
     changedetection-io = {
       enable = true;
+      datastorePath = dataDir;
       listenAddress = "127.0.0.1";
       port = listenPort;
       baseURL = "https://${domain}";
