@@ -11,7 +11,7 @@ private checkout.
 
 ## Add a host
 
-1. Add the host to `hostConfigs` in [`flake.nix`](../flake.nix).
+1. Add the host to [`hosts/default.nix`](../hosts/default.nix).
 2. Create its configuration. The flag selects a template from
    [`templates/nix`](../templates/nix) (`--openstack` is the default,
    `--openstack-legacy`, `--oci` and `--laptop` are the others):
@@ -58,7 +58,7 @@ just rpi  # Raspberry Pi SD image
 
 ## Remove a host
 
-1. Remove the host from `hostConfigs` in [`flake.nix`](../flake.nix), and from
+1. Remove the host from [`hosts/default.nix`](../hosts/default.nix), and from
    `targets` in
    [`services/luks-ssh-unlock/fleet.nix`](../services/luks-ssh-unlock/fleet.nix)
    if it is listed there.

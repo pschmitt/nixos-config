@@ -3,7 +3,7 @@
 ## 1. Establish scope and inventory
 
 Read the repository `AGENTS.md` before making changes. Take the `rofl-*` and
-`oci-*` hosts from the host table in `flake.nix` (the hosts under `hosts/`, minus
+`oci-*` hosts from the host table in `hosts/default.nix` (the hosts under `hosts/`, minus
 `test-delete-*`), then add `fnuc`, `turris`, and `brkn-ap`; check the local SSH
 configuration for aliases. Do not rely on a remembered host list. Use SSH aliases
 where available.

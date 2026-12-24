@@ -12,7 +12,7 @@ new kernel waiting.
 ## Scope and inventory
 
 Read the repository `AGENTS.md` first. Take the target set from the `rofl-*`
-and `oci-*` entries of the host table in `flake.nix` (the hosts under `hosts/`,
+and `oci-*` entries of the host table in `hosts/default.nix` (the hosts under `hosts/`,
 minus `test-delete-*`) and the local SSH configuration; do not assume that a
 remembered host list is still current.
 

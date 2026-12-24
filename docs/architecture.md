@@ -14,7 +14,8 @@ remaining workarounds.
 
 | Path | Contents |
 | --- | --- |
-| `flake.nix` | Inputs, the host list and all flake outputs |
+| `flake.nix` | Inputs and all flake outputs |
+| `hosts/default.nix`, `hosts/images.nix` | The host table; installation media and worker images |
 | `hosts/<host>/` | One directory per host, with `default.nix` as its entrypoint |
 | `profiles/base/` | Common role baseline; minimal images can bypass it |
 | `profiles/features/` | Optional capabilities: `containers`, `desktop`, `development`, `diagnostics`, `network`, `work` |
@@ -31,9 +32,10 @@ remaining workarounds.
 
 ## Host composition
 
-`flake.nix` lists every host in `hostConfigs` with its `system` and
-`deviceType`. `mkHost` turns each entry into a NixOS configuration. Installation
-images and the disposable build worker use separate construction paths.
+`hosts/default.nix` lists every host with its `system`, `deviceType` and
+`jobset` (the Circus jobset that evaluates it). `mkHost` in `flake.nix` turns
+each entry into a NixOS configuration. Installation images and the disposable
+build workers are built separately, in `hosts/images.nix`.
 
 A host's `default.nix` is import-focused and pins `system.stateVersion`.
 Small composition settings may remain there. Shared profiles and roles come first, then
