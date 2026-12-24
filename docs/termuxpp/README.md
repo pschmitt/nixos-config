@@ -84,6 +84,12 @@ Home Assistant starts the job through the `nightly-update` intent (see
 `modules/home-manager/termuxpp/intents.nix`). The job runs on Wi-Fi while the
 phone is charging, and needs 512 MiB of free space.
 
+The automation `automation.nightly_termux_update` starts it on p11 (after 02:00,
+once it is charging with the screen off) and on zf10 and px5 (at 03:15). mp4 is
+left out on purpose: upgrade it and run `nixpp gc --keep-generations 3` there by
+hand, or old generations fill its storage. The intent arrives through the Home
+Assistant app, so a phone where that app is signed out never starts the job.
+
 The job builds the current `main` on a native ARM runner and switches to it
 (`nixpp upgrade --rworker`; nixpp leases the runner through the rworker
 controller with the phone's own key, evaluates and builds there, and releases
