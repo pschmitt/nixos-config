@@ -19,6 +19,10 @@ LABEL = "nix-update-patch"
 PREFIX = "chore/nix-update/"
 GITHUB_ACTIONS = 15368
 CIRCUS = 5854817
+BOT = {
+    "NAME": "github-actions[bot]",
+    "EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
+}
 REQUIRED = {
     (GITHUB_ACTIONS, "nix / nixfmt"),
     (GITHUB_ACTIONS, "nix / statix"),
@@ -191,6 +195,33 @@ def review(package, main, merged):
     return versions[0], None
 
 
+def merged_tree(main, head):
+    """The tree of the merge, or None on a conflict. Checks nothing out."""
+    result = subprocess.run(
+        ["git", "merge-tree", "--write-tree", main, head],
+        text=True,
+        stdout=subprocess.PIPE,
+    )
+    # Other errors can exit with 1 too, but print no tree.
+    if result.returncode == 1 and result.stdout:
+        return None
+    result.check_returncode()
+    return result.stdout.strip()
+
+
+def merge_commit(main, head, tree, title):
+    # Runners have no Git identity.
+    identity = {
+        f"GIT_{role}_{key}": value
+        for role in ("AUTHOR", "COMMITTER")
+        for key, value in BOT.items()
+    }
+    return git(
+        *("commit-tree", "-p", main, "-p", head, "-m", title, tree),
+        env={**os.environ, **identity},
+    )
+
+
 def push(commit, repo):
     with tempfile.TemporaryDirectory() as directory:
         key, hosts = Path(directory, "key"), Path(directory, "known_hosts")
@@ -225,21 +256,16 @@ def merge(pr, repo):
 
     git("fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main", head)
     main = git("rev-parse", "origin/main")
-    git("checkout", "--quiet", "--detach", main)
-    try:
-        git("merge", "--quiet", "--no-ff", "--no-commit", head)
-    except subprocess.CalledProcessError:
-        git("reset", "--quiet", "--hard", main)
+    tree = merged_tree(main, head)
+    if tree is None:
         return "conflicts with main"
-    tree = git("write-tree")
-    git("reset", "--quiet", "--hard", main)
     versions, reason = review(package, main, tree)
     if reason:
         return reason
 
     # The text is ours; the pull request's title is not checked.
     title = f"chore: update {package} from {versions[0]} to {versions[1]} (#{number})"
-    commit = git("commit-tree", "-p", main, "-p", head, "-m", title, tree)
+    commit = merge_commit(main, head, tree, title)
     try:
         push(commit, repo)
     except subprocess.CalledProcessError:

@@ -1,8 +1,12 @@
 """What the merge job may let into main without a review."""
 
 import importlib.util
+import os
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location(
@@ -107,6 +111,59 @@ class CheckTests(unittest.TestCase):
         for conclusion, state in [("failure", "fail"), ("skipped", "pass")]:
             run = {**extra, "status": "completed", "conclusion": conclusion}
             self.assertEqual(merge.checks_state([*checks(), run], []), state)
+
+
+class MergeCommitTests(unittest.TestCase):
+    """In a repository without a Git identity, as on a runner."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(directory.name)
+        environment = {
+            "PATH": os.environ["PATH"],
+            "HOME": directory.name,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "user.useConfigOnly",
+            "GIT_CONFIG_VALUE_0": "true",
+        }
+        patch = mock.patch.dict(os.environ, environment, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        merge.git("init", "--quiet")
+        self.base = self.commit("base", a="1\n", b="1\n")
+
+    def commit(self, message, *parents, **files):
+        for name, text in files.items():
+            Path(name).write_text(text)
+        merge.git("add", ".")
+        arguments = [item for parent in parents for item in ("-p", parent)]
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        tree = merge.git("write-tree")
+        return merge.git(*identity, "commit-tree", *arguments, "-m", message, tree)
+
+    def test_merge(self):
+        main = self.commit("main", self.base, a="2\n", b="1\n")
+        head = self.commit("update", self.base, a="1\n", b="2\n")
+        tree = merge.merged_tree(main, head)
+        commit = merge.merge_commit(main, head, tree, "title")
+        self.assertEqual(merge.git("show", f"{commit}:a"), "2")
+        self.assertEqual(merge.git("show", f"{commit}:b"), "2")
+        self.assertEqual(
+            merge.git("show", "-s", "--format=%P|%an|%cn|%s", commit),
+            f"{main} {head}|github-actions[bot]|github-actions[bot]|title",
+        )
+
+    def test_conflict(self):
+        main = self.commit("main", self.base, a="2\n")
+        head = self.commit("update", self.base, a="3\n")
+        self.assertIsNone(merge.merged_tree(main, head))
+
+    def test_other_errors_are_not_conflicts(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            merge.merged_tree(self.base, "0" * 40)
 
 
 if __name__ == "__main__":
