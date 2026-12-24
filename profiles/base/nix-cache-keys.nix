@@ -2,6 +2,7 @@
 # Trusted by every NixOS host (profiles/base/nix.nix) and by the TermuxPP
 # guests for nixpp upgrades (modules/home-manager/termuxpp/cache.nix).
 [
+  "nix-cache-trusted.brkn.lol-1:MoTBbDfViOVKz/iiFOiG37JRKbg+JJPwORzwk0ZGfKI="
   "rofl-10:vYRBSypcO/0NnPsDxgSELIcJotU/LmZ1f6vZUKUmty0="
   "rofl-13:ESRCqy2jcftg690k98KSNqF6LgOqz1X7ZnXXE//WWD0="
   "rofl-14:XkEHSleW71wOnEnAcTZnYi/badnlAJAUxt6SIzbYsG8="
