@@ -37,6 +37,7 @@ configuration](../services/circus/README.md) for details.
 
 Renovate opens pull requests for pinned container images and other dependencies,
 as configured in [`renovate.json`](../renovate.json).
+Who may change `main` is described in [`.github/CI.md`](../.github/CI.md#who-can-change-main).
 
 Third-party GitHub Actions are pinned to commit SHAs, with the version in a
 comment. Dependabot updates both ([`dependabot.yaml`](../.github/dependabot.yaml)).

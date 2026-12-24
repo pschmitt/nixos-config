@@ -22,12 +22,24 @@ Raspberry Pi images build on manual dispatch only. Package
 updates run daily, with four concurrent update jobs per category. Eligible
 updates receive the `nix-update-patch` label. The merge workflow runs when a
 Circus check run or `Lint` completes on a PR, and hourly. It only executes
-default-branch code, rechecks the version change and update policy at the
-current head, and squash-merges once Lint, the systemPackages diff and the
+default-branch code and merges once Lint, the systemPackages diff and the
 `circus / homelab` and `circus / aarch64-pkgs` check runs passed, with no
-failed or unfinished Circus result on the commit. Updater workflows have
+failed or unfinished Circus result on the commit. The merge may only change
+version and hash pins of that one package; other updates wait for a review. Updater workflows have
 bounded timeouts and serialize overlapping scheduled/manual runs without
 interrupting active updates.
+
+## Who can change `main`
+
+Hosts install `main` as root, so no job that runs somebody else's code (third
+party actions, update scripts, Nix builds) gets a token that can push:
+
+- Update jobs only read, and hand over a patch as an artifact. A separate
+  `publish` job, which runs nothing but `git` and `gh`, opens the pull request
+  with the bot's token from the environment `bot-updates`.
+- `nix-update-merge` pushes with a deploy key from the environment
+  `main-merge`. Both environments only serve runs of `main`.
+- The jobs' own `GITHUB_TOKEN` is read-only by default.
 
 ## PR impact comments
 

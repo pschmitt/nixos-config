@@ -39,7 +39,7 @@ jobs:
           flags: -ignore=unexpected.key.*queue.*concurrency
           pyflakes: false
 
-  # Required by auto-merge-nix-update.sh.
+  # Required by merge-checked-updates.py.
   nix:
     uses: pschmitt/ci-workflows/.github/workflows/nix-lint.yaml@main
 

@@ -4,6 +4,7 @@
     "config:recommended"
   ],
   "rebaseWhen": "conflicted",
+  "platformAutomerge": false,
   "nix": {
     "enabled": true,
     "fileMatch": [
