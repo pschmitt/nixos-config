@@ -90,6 +90,8 @@ in
     # Link imports for projects and yarns; the AI fills gaps through Hermes's
     # loopback OpenAI-compatible API server (tool-less for that platform).
     imports.enable = true;
+    # AI assistants reach the library at /mcp with a user's API token.
+    mcp.enable = true;
     ai = {
       enable = true;
       provider = "custom";

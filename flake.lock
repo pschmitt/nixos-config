@@ -3188,11 +3188,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798091050,
-        "narHash": "sha256-DN4GAS/V5cxBctPBPLQHWUWXgc87G02pkWQ3GMnR4iA=",
+        "lastModified": 1798151319,
+        "narHash": "sha256-KC1Iu1kaS618Sel21ME4LgK70og/wOEGCv6/mnQtJo8=",
         "owner": "pschmitt",
         "repo": "stricknani",
-        "rev": "2feb9195d8ce95c6fbc5ba77a685ce980ddcf3d7",
+        "rev": "7a7fbcc5cb4d948466dfbf846607d0610f28053a",
         "type": "github"
       },
       "original": {
