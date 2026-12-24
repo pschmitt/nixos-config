@@ -640,7 +640,6 @@ in
           lib.genAttrs
             [
               "adbhub-users"
-              "alles-users"
               "browser-daemon-users"
               "grimmory-users"
               "maoline-users"

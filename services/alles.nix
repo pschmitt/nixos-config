@@ -79,13 +79,6 @@ in
       public_url = "https://${host}";
       timezone = "Europe/Berlin";
       users_file = secret "alles/users";
-      # Temporary: the agent test account, Home Assistant only, to test the app
-      # on a phone. Remove it together with its tile and its alles-users
-      # membership (services/kanidm).
-      users.agent = {
-        display_name = "AI Agent";
-        home_assistant = "home";
-      };
 
       sentry = {
         server_dsn_file = "/run/credentials/alles.service/sentry-server";
@@ -144,18 +137,6 @@ in
       };
 
       shortcuts = [
-        {
-          id = "agent-test-light";
-          title = "Test light";
-          icon = "bulb";
-          color = "lime";
-          pinned = true;
-          users = [ "agent" ];
-          action = {
-            kind = "toggle";
-            entity_id = "light.elgato_key_light_mini";
-          };
-        }
         {
           id = "bedtime";
           title = "Bedtime";
