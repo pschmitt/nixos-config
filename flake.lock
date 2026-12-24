@@ -11,11 +11,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798112406,
-        "narHash": "sha256-gPlaC3MhjByQg2YLNFoH8gTQPbNDdlz5AFrH8oSMJdw=",
+        "lastModified": 1798120662,
+        "narHash": "sha256-L7FvxB95DpsCYtWvF+q4I8TIcICoOelcsA/LuQUGj+s=",
         "owner": "pschmitt",
         "repo": "adbhub",
-        "rev": "9068e137494b2a1b38d66886da4bcd5681513b72",
+        "rev": "a1605db64f0526b434fd513f25cc7542b5c3501f",
         "type": "github"
       },
       "original": {
@@ -173,11 +173,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798107749,
-        "narHash": "sha256-tWC+nMZnqjpR0e+b6wZiz2IY7z8JR8Id8/EcF9VugsE=",
+        "lastModified": 1798123088,
+        "narHash": "sha256-0x5hY/uZCdRdXzBysQYGNjAIoS3WClSiPUW3TGwntdM=",
         "owner": "pschmitt",
         "repo": "browser-daemon",
-        "rev": "fa075b9c8dc3b9a7667cad58db36ab83daaccfb5",
+        "rev": "b26b45863b5e1e3b5f2cf89362e4c59d973be491",
         "type": "github"
       },
       "original": {
