@@ -317,13 +317,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Held at the last rev before the managers/ namespace refactor (#1317
-    # pulled it in): hypr-dynamic-cursors does not build against it yet.
-    # Unpin once VirtCode/hypr-dynamic-cursors has caught up.
-    hyprland.url = "github:hyprwm/Hyprland/fe1b3ca5803e0a393ef05638a81f6d7716f2cc1a";
+    # Pinned by rev: Hyprland renames internals often and the plugins below
+    # catch up later, so move hyprland, hyprgrass and hypr-dynamic-cursors
+    # together.
+    hyprland.url = "github:hyprwm/Hyprland/350939a4466d684e1f437ecd3e18691e34b5bfb5";
     hyprgrass = {
-      # Held with hyprland (see above): newer revs need the refactored headers.
-      url = "github:horriblename/hyprgrass/ea826d73c1c3e00e8332e11d90da10afbecdefbb";
+      # Pinned with hyprland (see above).
+      url = "github:horriblename/hyprgrass/19da8e7129efc3bc6b9bdc978bf10134531080ce";
       inputs.hyprland.follows = "hyprland";
     };
     hypr-dynamic-cursors = {
