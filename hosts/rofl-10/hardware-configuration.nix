@@ -1,6 +1,0 @@
-{ ... }:
-{
-  imports = [
-    ./luks-data.nix
-  ];
-}

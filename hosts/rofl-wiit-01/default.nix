@@ -1,17 +1,15 @@
 { inputs, lib, ... }:
 {
   imports = [
-    ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/features/headless-cli
     ../../profiles/features/network/roflnet.nix
     ../../profiles/features/network/wireshark.nix
     ../../profiles/features/work/vpn/openvpn.nix
     ../../profiles/specializations/homelab-server/ssh-clipboard.nix
+    ../../profiles/specializations/openstack-vm
     ../../profiles/specializations/server
-    ../../services/autoupgrade-reboot.nix
     ../../services/headless-browsers/browser-daemon.nix
     ../../services/http
-    ../../services/luks-ssh-unlock/push-client.nix
     ../../services/monarchctl.nix
     ../../services/teams-live.nix
     ../../services/tmux-harness-web-client.nix
@@ -21,7 +19,6 @@
     ./hardware.nix
     ./home-manager.nix
     ./hrworks.nix
-    ./luks-data.nix
     ./prompt.nix
     ./routing.nix
     ./syncthing.nix
@@ -41,8 +38,16 @@
     luks-ssh-unlock.activationScript.push.user = "luks-push-rofl-wiit-01";
   };
 
-  hardware.disko.openstack.rootDiskId =
-    (builtins.fromJSON (builtins.readFile ./tf-vars.json)).disks.root.id;
+  hardware.disko.openstack = {
+    tfVarsFile = ./tf-vars.json;
+    data = {
+      enable = true;
+      subvolumes."@home" = "/home";
+    };
+  };
+  # /home lives on the (larger) data volume, not on the root disk's @home.
+  disko.devices.disk.system.content.partitions.luks.content.content.subvolumes."@home".mountpoint =
+    lib.mkForce null;
 
   # Pinned per host: bumping it changes stateful service defaults.
   # https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion

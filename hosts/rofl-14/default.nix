@@ -1,17 +1,13 @@
 {
   imports = [
-    ../../modules/disko/openstack-luks-btrfs.nix
     ../../profiles/specializations/rofl-build-node
     ../../services/circus/agent.nix
-    ../../services/autoupgrade-reboot.nix
-    ../../services/luks-ssh-unlock/push-client.nix
 
     ./prompt.nix
     ./proprietary-sources.nix
   ];
 
-  hardware.disko.openstack.rootDiskId =
-    (builtins.fromJSON (builtins.readFile ./tf-vars.json)).disks.root.id;
+  hardware.disko.openstack.tfVarsFile = ./tf-vars.json;
 
   # Circus CI build agent (services/circus/README.md): reaches the
   # queue-runner on rofl-15.

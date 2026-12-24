@@ -3,6 +3,7 @@
   imports = [
     ../../features/network/roflnet.nix
     ../../../services/headless-browsers/browser-daemon.nix
+    ../openstack-vm
     ../server
 
     ../../../services/forgejo-runner.nix
@@ -10,10 +11,7 @@
     ../../../services/harmonia.nix
   ];
 
-  hardware = {
-    cattle = true;
-    serverType = "openstack";
-  };
+  hardware.cattle = true;
 
   # Placement label for browser-daemon: cloud-hosted nodes (profiles can be
   # placed on, or moved to, "cloud" nodes).

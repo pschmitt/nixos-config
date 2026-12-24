@@ -1,6 +1,3 @@
 {
-  hardware = {
-    cattle = false;
-    serverType = "openstack";
-  };
+  hardware.cattle = false;
 }
