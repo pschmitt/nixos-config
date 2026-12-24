@@ -1,6 +1,13 @@
 version: 2
 updates:
   - package-ecosystem: "github-actions"
-    directory: "/" # Location of package manifests
+    # Workflows, and the composite actions, which "/" does not cover.
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "daily"
+    # Third-party actions are pinned to commits; Dependabot updates the SHA and
+    # its version comment. Give a bad release time to be noticed.
+    cooldown:
+      default-days: 7

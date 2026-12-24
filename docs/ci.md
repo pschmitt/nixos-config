@@ -30,10 +30,13 @@ configuration](../services/circus/README.md) for details.
 | [`nix-update`](../.github/workflows/nix-update.yaml) | Daily | Open a pull request with package updates |
 | [`nix-update-merge`](../.github/workflows/nix-update-merge.yaml) | Circus and Lint results, hourly | Merge package updates that passed their checks |
 | [`nix-update-rebase`](../.github/workflows/nix-update-rebase.yaml) | Manual | Rebase open package update pull requests |
-| [`nix-rpi-images`](../.github/workflows/nix-rpi-images.yaml) | Weekly | Build Raspberry Pi images |
+| [`nix-rpi-images`](../.github/workflows/nix-rpi-images.yaml) | Manual | Build Raspberry Pi images |
 | [`nix-systempackages-diff`](../.github/workflows/nix-systempackages-diff.yaml) | Pull request | Compare `systemPackages` between revisions |
 
 ## Dependency updates
 
 Renovate opens pull requests for pinned container images and other dependencies,
 as configured in [`renovate.json`](../renovate.json).
+
+Third-party GitHub Actions are pinned to commit SHAs, with the version in a
+comment. Dependabot updates both ([`dependabot.yaml`](../.github/dependabot.yaml)).

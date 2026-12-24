@@ -18,7 +18,7 @@ locally. Ruff's import order and formatting only apply to `.github/`: Nix
 writers (`writePython3`) flake8-check packaged scripts at build time with
 conflicting rules (79 columns, E203, W503).
 
-ISO and Raspberry Pi images build weekly and on manual dispatch. Package
+Raspberry Pi images build on manual dispatch only. Package
 updates run daily, with four concurrent update jobs per category. Eligible
 updates receive the `nix-update-patch` label. The merge workflow runs when a
 Circus check run or `Lint` completes on a PR, and hourly. It only executes

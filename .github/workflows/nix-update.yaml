@@ -5,9 +5,9 @@ on:
   schedule:
     - cron: "30 4 * * *"
 
+# Pull requests are pushed with GH_TOKEN_FOR_UPDATES, not the job token.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -28,6 +28,7 @@ jobs:
           # older main show its later workflow changes, which the update
           # token may not push.
           ref: ${{ github.ref }}
+          persist-credentials: false
 
       - name: Install Nix
         uses: pschmitt/ci-workflows/.github/actions/nix-setup@main
@@ -221,7 +222,7 @@ jobs:
       - name: Create pull request for ${{ matrix.package }}
         id: cpr
         if: steps.prerelease_check.outputs.skip != 'true' && steps.flakelock_check.outputs.skip != 'true'
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
           branch: chore/nix-update/${{ matrix.package }}
@@ -314,7 +315,7 @@ jobs:
           echo "old_version=${old_version}" >>"$GITHUB_OUTPUT"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Netbird Connect
         id: netbird
@@ -377,7 +378,7 @@ jobs:
             echo "skip=true" >>"$GITHUB_OUTPUT"
           fi
 
-      - uses: crazy-max/ghaction-import-gpg@v7
+      - uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
@@ -403,7 +404,7 @@ jobs:
 
       - name: Create pull request for ${{ matrix.package }}
         if: steps.prerelease_check.outputs.skip != 'true' && steps.source_check.outputs.skip != 'true'
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
           branch: nix-update/${{ matrix.package }}

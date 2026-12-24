@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: "37 2 * * *" # runs daily at ~02:37 AM (UTC); off-the-hour to avoid GH Actions scheduler congestion
 
+# The pull request is pushed with GH_TOKEN_FOR_UPDATES, not the job token.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -53,7 +57,7 @@ jobs:
           echo "inputs=${inputs}" >> "$GITHUB_OUTPUT"
 
       - name: Update flake.lock
-        uses: DeterminateSystems/update-flake-lock@main
+        uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
         with:
           inputs: ${{ steps.inputs.outputs.inputs }}
           branch: chore/update-flake-lock
