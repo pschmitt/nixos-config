@@ -54,6 +54,18 @@ update_branch() {
   fi
 }
 
+# Make every fetch in this clone, manual ones included, take over the remote's
+# tags even when they moved (rolling releases move "latest"). This has to be a
+# setting of the clone: the same rule in the global Git config makes "git clone"
+# fail ("multiple updates for ref ... not allowed").
+clobber_tags() {
+  local key="remote.$1.fetch" refspec='+refs/tags/*:refs/tags/*'
+  if ! git config --local --fixed-value --get-all "$key" "$refspec" >/dev/null
+  then
+    git config --local --add "$key" "$refspec"
+  fi
+}
+
 main() {
   local mode="${1:-}" remote="${REMOTE:-origin}" current default target
   local -a refspecs
@@ -68,6 +80,8 @@ main() {
     printf 'Run this command inside a Git worktree.\n' >&2
     return 2
   fi
+
+  clobber_tags "$remote" || return 1
 
   current="$(git symbolic-ref --quiet HEAD)" || current=""
   current="${current#refs/heads/}"
@@ -87,12 +101,7 @@ main() {
   fi
 
   target="refs/remotes/$remote/$default"
-  refspecs=("+refs/heads/$default:$target")
-  # Only repositories that explicitly opt in may move their local latest tag.
-  if git config --get-all "remote.$remote.fetch" '^\+refs/tags/latest:refs/tags/latest$' >/dev/null
-  then
-    refspecs+=("+refs/tags/latest:refs/tags/latest")
-  fi
+  refspecs=("+refs/heads/$default:$target" "+refs/tags/*:refs/tags/*")
   git fetch --quiet --atomic --no-tags --no-prune --no-prune-tags -- "$remote" "${refspecs[@]}" || return 1
 
   if [[ "$mode" != --prune-merged && "$current" == "$default" ]]
