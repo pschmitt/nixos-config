@@ -33,7 +33,7 @@ jobs:
         with:
           # So nix can fetch/re-lock the private nixos-config-private input
           extra-conf: |
-            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN || secrets.GH_TOKEN_FOR_UPDATES }}
+            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN }}
 
       # Our own inputs (pschmitt/*) are bumped on main several times a day
       # when we deploy them. Leave them out, so this PR's flake.lock hunks do

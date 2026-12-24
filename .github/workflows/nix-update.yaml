@@ -39,7 +39,7 @@ jobs:
           # to this repo only) so nix can fetch the private
           # nixos-config-private input
           extra-conf: |
-            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN || secrets.GH_TOKEN_FOR_UPDATES }}
+            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN }}
           # <nixpkgs> for packages evaluated with `import <nixpkgs>`
           nix-path: nixpkgs=channel:nixpkgs-unstable
 
@@ -104,7 +104,7 @@ jobs:
           # to this repo only) so nix can fetch the private
           # nixos-config-private input
           extra-conf: |
-            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN || secrets.GH_TOKEN_FOR_UPDATES }}
+            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN }}
           # <nixpkgs> for packages evaluated with `import <nixpkgs>`
           nix-path: nixpkgs=channel:nixpkgs-unstable
 
@@ -269,7 +269,7 @@ jobs:
           # to this repo only) so nix can fetch the private
           # nixos-config-private input
           extra-conf: |
-            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN || secrets.GH_TOKEN_FOR_UPDATES }}
+            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN }}
           # <nixpkgs> for packages evaluated with `import <nixpkgs>`
           nix-path: nixpkgs=channel:nixpkgs-unstable
 
