@@ -1,6 +1,6 @@
 # Laptops join foreign networks: refuse everything that is not opened. The mesh
-# interfaces, docker0 and waydroid0 are trusted, and SSH, mosh, mDNS and
-# Syncthing open their own ports (see the modules that own them).
+# interfaces, docker0 and waydroid0 are trusted (Syncthing needs no more), and
+# SSH, mosh and mDNS open their own ports (see the modules that own them).
 { config, lib, ... }:
 let
   inherit (config.networking) homeLan;

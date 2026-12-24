@@ -108,7 +108,9 @@
     lib.mkIf cfg.enable {
       services.syncthing = {
         enable = true;
-        openDefaultPorts = true;
+        # Clients sync over NetBird and Tailscale, whose interfaces are trusted,
+        # and dial out to the server for the rest.
+        openDefaultPorts = cfg.server;
         user = syncthingUser;
         group = syncthingUser;
         dataDir = if cfg.server then "/var/lib/syncthing" else config.mainUser.homeDirectory;
