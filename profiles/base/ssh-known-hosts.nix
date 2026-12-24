@@ -6,6 +6,13 @@ let
     else
       (inputs.nixos-config-private.lib.network or { }).tailnet or null;
 
+  readHostKeys =
+    name:
+    let
+      p = inputs.nixos-config-private.outPath + "/data/${name}";
+    in
+    if builtins.pathExists p then builtins.fromJSON (builtins.readFile p) else { };
+
   # Helper to build hostnames across all known suffixes
   mkHostnames =
     host:
@@ -22,11 +29,10 @@ let
 
   # NOTE data/ssh-hosts.generated.json is generated using
   # nixos-config-private/secrets/ssh-gen-known-hosts.sh.
-  generatedHostKeys =
-    let
-      p = inputs.nixos-config-private.outPath + "/data/ssh-hosts.generated.json";
-    in
-    if builtins.pathExists p then builtins.fromJSON (builtins.readFile p) else { };
+  generatedHostKeys = readHostKeys "ssh-hosts.generated.json";
+
+  # Hosts whose keys are not in SOPS (Home Assistant's SSH add-on), kept by hand.
+  staticHostKeys = readHostKeys "ssh-hosts.static.json";
 
   # Default map of hosts to their pubkeys
   defaultHostKeys = {
@@ -41,15 +47,17 @@ let
   };
 
   # Merge generated keys (if any) over defaults
-  hostKeys = defaultHostKeys // generatedHostKeys;
+  hostKeys = defaultHostKeys // staticHostKeys // generatedHostKeys;
 
   # Turn a host + keys into knownHosts entries for available key types
   # Hosts with a non-default sshd port (keys.port) are only matched under the
-  # bracketed "[name]:port" form; keys.aliases are extra short names.
+  # bracketed "[name]:port" form; keys.aliases are extra short names and
+  # keys.extraNames complete names or addresses, taken as they are.
   mkKnownHostEntries =
     host: keys:
     let
-      names = builtins.concatMap mkHostnames ([ host ] ++ (keys.aliases or [ ]));
+      names =
+        builtins.concatMap mkHostnames ([ host ] ++ (keys.aliases or [ ])) ++ (keys.extraNames or [ ]);
       hostNames = if keys ? port then builtins.map (n: "[${n}]:${toString keys.port}") names else names;
       types = builtins.filter (t: builtins.hasAttr t keys) [
         "ed25519"

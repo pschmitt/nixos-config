@@ -3,8 +3,6 @@ let
   sshOptions = [
     "IdentityFile=${config.mainUser.homeDirectory}/.ssh/id_ed25519"
     "IdentitiesOnly=yes"
-    "StrictHostKeyChecking=no"
-    "UserKnownHostsFile=/dev/null"
     "ServerAliveInterval=10"
   ];
 

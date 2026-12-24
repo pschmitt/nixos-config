@@ -7,8 +7,6 @@
     extraOptions = [
       "IdentityFile=${config.services.home-assistant.sshfs.identityFile}"
       "IdentitiesOnly=yes"
-      "StrictHostKeyChecking=no"
-      "UserKnownHostsFile=/dev/null"
       "ServerAliveInterval=10"
     ];
   };

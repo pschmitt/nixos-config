@@ -17,6 +17,10 @@ let
       "x-systemd.automount"
       "x-systemd.device-timeout=${mount.deviceTimeout}"
       "x-systemd.mount-timeout=${mount.mountTimeout}"
+      # Only the host keys declared in programs.ssh.knownHosts count: a mount
+      # fails instead of trusting an unknown server.
+      "StrictHostKeyChecking=yes"
+      "UserKnownHostsFile=/dev/null"
     ]
     ++ mount.extraOptions;
 
