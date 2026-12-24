@@ -43,6 +43,18 @@
       ]
     },
     {
+      "description": "Hyprland and its plugins only build when they move together",
+      "matchManagers": [
+        "nix"
+      ],
+      "matchDepNames": [
+        "hyprland",
+        "hyprgrass",
+        "hypr-dynamic-cursors"
+      ],
+      "groupName": "hyprland"
+    },
+    {
       "description": "Deliberately old nixpkgs revisions pinned for legacy tool versions (overlays.old-packages); never bump them.",
       "matchDepNames": [
         "nixpkgs-kubectl-123",
