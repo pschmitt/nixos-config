@@ -19,3 +19,14 @@ on purpose. Circus rejects those since 2026-12-22.
 - Fix: if the path is needed at runtime, keep its context. If not, set
   `__structuredAttrs = true; unsafeDiscardReferences.out = true;` on the
   derivation; Circus then skips the check for that output.
+
+## An ARM package fails its tests only sometimes
+
+When no native ARM runner is free, `aarch64-linux` builds overflow to a QEMU
+user-emulation worker. There a missing program "starts" (and exits with 127),
+and `/proc/<pid>` shows QEMU, so tests of process handling fail although the
+package is fine. Signs: the build took an hour instead of a minute, and an
+earlier native build passed. The failure is cached, so every PR shows it.
+Do not patch single tests: let the package skip its tests on an emulated
+builder (`postBuild` in tmux-harness's `flake.nix`), then bump the input and
+rebase the PRs.
