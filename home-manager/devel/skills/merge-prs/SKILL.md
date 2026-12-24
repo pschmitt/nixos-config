@@ -18,7 +18,7 @@ Use this skill when the user asks to review or merge pull requests. For inbox tr
 
 ## Inventory (bulk mode)
 
-- Use `gh` and GitHub's API as the source of truth. Notifications are an entry point, not a complete inventory. Also enumerate open bot PRs (Renovate, Dependabot, `pschmitt-bot`) in the requested account or repository set, including PRs without unread notifications. [`scripts/bot-prs.sh`](scripts/bot-prs.sh) `[OWNER]` does this for all three authors and drops archived repositories; otherwise use `gh search prs --owner <owner> --state open --limit 1000 --json repository,number,title,author,url` and filter bot authors after fetching results; partition the search if it reaches GitHub's result cap.
+- Use `gh` and GitHub's API as the source of truth. Notifications are an entry point, not a complete inventory. Also enumerate open bot PRs (Renovate, Dependabot, `pschmitt-bot`) in the requested account or repository set, including PRs without unread notifications. [`scripts/bot-prs.sh`](scripts/bot-prs.sh) `[OWNER]` does this for these authors plus `github-actions[bot]` (flake.lock bumps, but also fork syncs: check the title) and drops archived repositories; otherwise use `gh search prs --owner <owner> --state open --limit 1000 --json repository,number,title,author,url` and filter bot authors after fetching results; partition the search if it reaches GitHub's result cap.
 - Capture repository, PR number, title, author, notification reason and unread state; group duplicate threads by PR. Reconcile the inventory against the reviewed, merged, blocked, excluded and already-closed PRs before reporting.
 - If the scope is a user's projects, identify the relevant repositories from GitHub metadata and recent notification history. Skip archived repositories entirely (check `isArchived`; `gh search prs` can return their PRs): do not review or merge their PRs, never unarchive a repository to make a PR actionable, and mention them at most as a short "skipped, archived" line in the report.
 
@@ -81,6 +81,7 @@ Major, breaking or pre-release bumps are not auto-skipped when the user asked to
 
 - Use the repository's normal method, usually `gh pr merge <url> --squash`. Do not delete branches unless the repository's usual flow does.
 - Never bypass branch protection, required checks, reviews or repository policy, and never use administrator privileges. Do not merge conflicts, stale heads or uncertain (`UNKNOWN`) merge states.
+- A `github-actions[bot]` PR stays `UNSTABLE` with every listed check green, because GitHub holds the Actions runs (`action_required`) of PRs opened with `GITHUB_TOKEN`. List them with `gh api 'repos/OWNER/REPO/actions/runs?head_sha=<sha>&status=action_required'` and approve with `gh api -X POST repos/OWNER/REPO/actions/runs/<id>/approve`.
 - Approve a held GitHub Actions run only after checking the PR contents, workflow revision and event, token permissions and external side effects such as package publication or bot pushes. Do not approve untrusted code merely to obtain green checks.
 - If branch policy waits on checks, keep monitoring when practical. Use auto-merge only if repository policy supports it; never use it to evade a failed or required check. If a merge command fails, do not retry with a different strategy silently.
 

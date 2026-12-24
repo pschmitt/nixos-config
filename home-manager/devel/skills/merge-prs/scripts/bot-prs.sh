@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# List open bot PRs (Renovate, Dependabot, pschmitt-bot) in an owner's
+# List open bot PRs (Renovate, Dependabot, pschmitt-bot, github-actions) in an owner's
 # repositories, skipping archived repositories, as OWNER/REPO#N lines with
 # author and title. Archived repositories go to stderr as one summary line.
 # Usage: bot-prs.sh [OWNER]   (default: pschmitt)
@@ -7,8 +7,9 @@ set -euo pipefail
 
 owner=${1:-pschmitt}
 # Renovate and Dependabot are GitHub Apps; pschmitt-bot opens the nix-update
-# PRs ("chore: update <pkg> from X to Y") in nixos-config.
-authors=(app/renovate app/dependabot pschmitt-bot)
+# PRs ("chore: update <pkg> from X to Y") in nixos-config; github-actions opens
+# the "flake: update inputs" PRs (and non-dependency ones, e.g. fork syncs).
+authors=(app/renovate app/dependabot pschmitt-bot app/github-actions)
 
 prs=$(for a in "${authors[@]}"; do
   gh search prs --owner "$owner" --state open --author "$a" --limit 1000 \
