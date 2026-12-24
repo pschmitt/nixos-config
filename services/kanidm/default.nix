@@ -248,6 +248,8 @@ let
       landing = "https://grimmory.${config.domains.main}";
       accessGroup = "grimmory-users";
       callback = "/oauth2-callback";
+      # GrimReader (Android). Grimmory must allow it too: oidc_redirect_uris.
+      extraRedirects = [ "is.schmitzkr.grimreader://oidc-callback" ];
       public = true;
       pkce = true;
       icon = {
