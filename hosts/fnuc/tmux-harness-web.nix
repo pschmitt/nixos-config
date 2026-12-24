@@ -7,9 +7,10 @@
 # tmux-harness-users and be the main user. Only the mesh reaches this vhost,
 # and only nginx the gateway's socket.
 #
-# It also shows the other tmux-harness hosts, over ssh (mosh for their
-# terminals) with an ssh_config and a key of its own, which those hosts accept
-# in services/tmux-harness-web-client.nix.
+# It also shows the other tmux-harness hosts, over ssh with an ssh_config and a
+# key of its own, which those hosts accept in
+# services/tmux-harness-web-client.nix. Not mosh (`--mosh NAME`): it carries no
+# images, and a terminal over ssh comes back by itself.
 {
   config,
   lib,
@@ -80,10 +81,9 @@ in
   systemd.services.tmux-harness-web = {
     description = "tmux-harness web UI";
     # The terminals are clients of the user's tmux server, or of another
-    # host's over ssh and mosh
+    # host's over ssh
     path = [
       config.programs.ssh.package
-      pkgs.mosh
       pkgs.tmux
     ];
     requires = [ "tmux-harness-web.socket" ];
@@ -121,8 +121,6 @@ in
         ]
         ++ lib.concatMap (name: [
           "--remote"
-          name
-          "--mosh"
           name
         ]) remotes
       );
