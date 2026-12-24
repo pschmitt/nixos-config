@@ -36,11 +36,6 @@ rec {
     export GH_TOKEN="''${GH_BRKN_LOL_TOKEN:?GH_BRKN_LOL_TOKEN is not set}"
     exec ${pkgs.gh}/bin/gh "$@"
   '';
-  ghPschmitt = pkgs.writeShellScriptBin "gh-pschmitt" ''
-    export GH_CONFIG_DIR="${ghConfigRoot}/pschmitt"
-    export GH_TOKEN="''${GH_PSCHMITT_TOKEN:?GH_PSCHMITT_TOKEN is not set}"
-    exec ${pkgs.gh}/bin/gh "$@"
-  '';
 
   # Import every agentskills.io-compatible shared skill. This keeps Hermes in
   # sync with Home Manager without an ever-growing per-skill mapping here.
@@ -77,10 +72,15 @@ rec {
     };
   } ''cp -r "$src/homeassistant" "$out"'';
 
-  hermesNixosApply = pkgs.writeShellApplication {
-    name = "hermes-nixos-apply";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = builtins.readFile ../scripts/hermes-nixos-apply.sh;
+  # Installs what is on main, never the checkout Hermes can edit. Allowed by the
+  # polkit rule in ops.nix.
+  hermesNixosUpgrade = pkgs.writeShellApplication {
+    name = "hermes-nixos-upgrade";
+    runtimeInputs = [ pkgs.systemd ];
+    text = ''
+      exec systemctl start --no-block nixos-upgrade.service
+      # vim: set ft=sh et ts=2 sw=2 :
+    '';
   };
   hermesNixosInit = pkgs.writeShellApplication {
     name = "hermes-nixos-init";

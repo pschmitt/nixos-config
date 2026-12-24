@@ -29,8 +29,9 @@ let
     # ha-mcp, replaced by the homeassistant plugin.
     "home-assistant"
     "stricknani-importer"
-    # The single GitHub server, split into github-gh-brkn-lol and github-pschmitt.
+    # The single GitHub server, now github-gh-brkn-lol; the personal account is gone.
     "github"
+    "github-pschmitt"
     "playwright-browserless-fnuc"
     "playwright-browserless-rofl-13"
     "playwright-browserless-rofl-14"

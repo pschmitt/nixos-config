@@ -61,19 +61,6 @@ in
           "cache/images"
         ];
       };
-      github-pschmitt = {
-        command = "${pkgs.github-mcp-server}/bin/github-mcp-server";
-        args = [
-          "stdio"
-          "--toolsets"
-          "default,notifications"
-        ];
-        env = {
-          GITHUB_PERSONAL_ACCESS_TOKEN = "\${GH_PSCHMITT_TOKEN}";
-        };
-        connect_timeout = 30;
-        timeout = 90;
-      };
     }
     // browserMcps;
   };

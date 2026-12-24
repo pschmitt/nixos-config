@@ -9,8 +9,8 @@ For configuration-file or Lovelace edits, use this fallback order:
 
 1. Check `/mnt/ha` with bounded commands. If it is mounted and responsive,
    read `/mnt/ha/AGENTS.md` and work there.
-2. If the mount is absent or stale, try `timeout 30 sudo -n
-   hermes-mount-ha`, then re-check the mount with bounded commands. This is a
+2. If the mount is absent or stale, try `timeout 30
+   hermes-mount-ha` (no `sudo`), then re-check the mount with bounded commands. This is a
    narrowly scoped helper that starts only the HA mount unit; do not use broad
    `sudo`, `mount`, or `systemctl` commands.
 3. If the mount still cannot be established, work directly on the HA server

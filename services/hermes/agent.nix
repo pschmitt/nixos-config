@@ -18,11 +18,10 @@ let
         ;
     })
     ghBrknLol
-    ghPschmitt
     hermesHaPlugin
     hermesMountHa
-    hermesNixosApply
     hermesNixosInit
+    hermesNixosUpgrade
     hermesPmPackages
     hermesSkills
     hermesVersion
@@ -50,11 +49,10 @@ in
       pkgs.nixos-rebuild
       pkgs.todoist-cli
       pkgs.tmux
-      hermesNixosApply
       hermesNixosInit
+      hermesNixosUpgrade
       hermesMountHa
       ghBrknLol
-      ghPschmitt
     ]
     ++ (with pkgs.llm-agents; [
       claude-code
@@ -94,14 +92,13 @@ in
         pkgs.git
         pkgs.jq
         ghBrknLol
-        ghPschmitt
       ];
       serviceConfig = {
         EnvironmentFile = [ config.sops.templates."hermes/mcp.env".path ];
         # Runs after the steps of profiles.nix (1100) and mcp.nix (1200).
         ExecStartPre = lib.mkOrder 1300 [
           "${pkgs.coreutils}/bin/install -d -m 0700 ${gpgHome}"
-          "${pkgs.coreutils}/bin/install -d -m 0700 ${ghConfigRoot}/gh-brkn-lol ${ghConfigRoot}/pschmitt"
+          "${pkgs.coreutils}/bin/install -d -m 0700 ${ghConfigRoot}/gh-brkn-lol"
           "${pkgs.gnupg}/bin/gpg --batch --yes --homedir ${gpgHome} --pinentry-mode loopback --passphrase-file ${
             config.sops.secrets."gpg/hermes/passphrase".path
           } --import ${config.sops.secrets."gpg/hermes/privateKey".path}"
