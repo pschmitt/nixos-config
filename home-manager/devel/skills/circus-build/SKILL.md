@@ -120,6 +120,7 @@ it through `ssh`. Evaluations superseded by a newer push show their
 builds as `cancelled`; judge the newest commit only.
 
 ### Known quirks
+Stale evaluator locks ("lockfile at ...") and "undeclared paths" upload failures: [failures](references/failures.md).
 
 **A PR shows only `circus / android` (no homelab, cloud, workstations,
 assets, aarch64-pkgs), and nix-update auto-merge waits forever.** The five
@@ -246,5 +247,4 @@ cached a narinfo that Circus replaced on re-upload (not a GC). See
 
 ### Keep this current
 
-When you find a new Circus quirk, add it under "Known quirks" with
-symptom, cause, check and fix, and remove entries that a fix made obsolete.
+Add new Circus quirks to `references/failures.md` (symptom, cause, check, fix); remove obsolete ones.
