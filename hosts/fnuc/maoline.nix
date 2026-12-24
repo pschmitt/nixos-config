@@ -143,6 +143,40 @@ in
               actions = [ { type = "ignore"; } ];
             }
             {
+              # Oracle also reads the oldest backup around noon and deletes
+              # expired ones late: harmless at any time, unlike a new backup.
+              name = "oci auto-backup upkeep";
+              sources = [ "oci*" ];
+              kinds = [ "audit.event" ];
+              events = [
+                "GetVolumeBackup"
+                "DeleteVolumeBackup"
+              ];
+              resources = [ "Auto-backup for *" ];
+              actors = [ "Oracle (no principal)" ];
+              actions = [ { type = "ignore"; } ];
+            }
+            {
+              # What follows a console request, which is reported itself
+              # unless it is one of mine: logged, no message.
+              name = "oci console follow-ups";
+              sources = [ "oci*" ];
+              kinds = [ "audit.event" ];
+              events = [
+                "CreateInstanceConsoleConnection"
+                "DeleteInstanceConsoleConnection"
+              ];
+              actors = [ "Oracle (no principal)" ];
+              actions = [ { type = "silence"; } ];
+            }
+            {
+              name = "oci console connected";
+              sources = [ "oci*" ];
+              kinds = [ "audit.event" ];
+              events = [ "InstanceConsoleConnected" ];
+              actions = [ { type = "silence"; } ];
+            }
+            {
               name = "suspected compromise: hold the LUKS unlock";
               sources = [
                 "openstack*"
