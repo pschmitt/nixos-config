@@ -114,7 +114,7 @@ main() {
     fi
 
     echo "Config created for $NEW_HOSTNAME"
-    echo "Add it to hostConfigs in flake.nix and, once the guest has an address,"
+    echo "Add it to hosts/default.nix and, once the guest has an address,"
     echo "to the unlock controller in ${private_root}/services/edif-controller.nix."
     return 0
   fi
