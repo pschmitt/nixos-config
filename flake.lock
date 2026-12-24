@@ -768,11 +768,11 @@
         "rust-analyzer-src": "rust-analyzer-src_4"
       },
       "locked": {
-        "lastModified": 1793537868,
-        "narHash": "sha256-a6WgeC/aUP43oXL+NFDNfBMl7tokr20mUalQRnKT9n8=",
+        "lastModified": 1796176042,
+        "narHash": "sha256-r5W1jkt5TBJxSLr99YIeXF35AyOLC39Mhkm4iZxDD6M=",
         "owner": "nix-community",
         "repo": "fenix",
-        "rev": "ba9210be006df88ed8c14562f97ad4b4ffb048a0",
+        "rev": "4c6448693c6aa45850e98cb42a7e47e08b8bfd84",
         "type": "github"
       },
       "original": {
@@ -2788,11 +2788,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798102779,
-        "narHash": "sha256-eXaGTjwIdJnSmUSytPb+b+cPNkpmT+Lx4VKqCv83a2c=",
+        "lastModified": 1798112426,
+        "narHash": "sha256-lpLzG1ImBUfxE05aVwyVQH783ELjE9K0TKhbE4HdseM=",
         "owner": "pschmitt",
         "repo": "rbw",
-        "rev": "f4a1e4c3c922fb997f47fe876725df88798f1ac0",
+        "rev": "cc70c2f20dd3da0b1d9cdeed0b01de5bbdbefec4",
         "type": "github"
       },
       "original": {
@@ -2804,11 +2804,11 @@
     "rbw-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795477500,
-        "narHash": "sha256-RY11ZgPP0nglSXgbKVFzOc0C2jK4/oAv/TMSdBOWqlc=",
+        "lastModified": 1798107754,
+        "narHash": "sha256-bFfu9XMTgmZYYd/M9aGiY9Jdvv2BwBEe2iMzSgzTNkY=",
         "owner": "pschmitt",
         "repo": "rbw",
-        "rev": "1faa09c7846d4d7ebb8d8e76300f0448bb8f961f",
+        "rev": "94f4b38c93fd3ad664aa80ab0e7bffe4985e7664",
         "type": "github"
       },
       "original": {
@@ -2990,11 +2990,11 @@
     "rust-analyzer-src_4": {
       "flake": false,
       "locked": {
-        "lastModified": 1793356632,
-        "narHash": "sha256-sDRn+SFPNzi5QTa7o8iB2+6TQ6ZBhZ34dLO5I1hVYd4=",
+        "lastModified": 1796169377,
+        "narHash": "sha256-wygZSkluXT7d5Nl5jb1o/ExivPVQ04kJvUnBIgEr7ak=",
         "owner": "rust-lang",
         "repo": "rust-analyzer",
-        "rev": "9e0d1ec24eb81de12160ecfa7f31c89735bda951",
+        "rev": "9e0a0845515f823aeacd03f4b632cdf9a4a3538e",
         "type": "github"
       },
       "original": {
@@ -3395,11 +3395,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798026207,
-        "narHash": "sha256-CfYyH8IcEUZmh65IGb/fA683dK5EvYBIdJu9uS2iICw=",
+        "lastModified": 1798111601,
+        "narHash": "sha256-5G8/oWF7zu9eNjHTO8uxE68JKfyvUmhpBQ1zUdDIW30=",
         "owner": "pschmitt",
         "repo": "termuxpp",
-        "rev": "c3e1058e683b0d14166e8903584c2d583bb3526d",
+        "rev": "acdd026cc3dd08e7930ac3460996070bbde0f9c3",
         "type": "github"
       },
       "original": {
