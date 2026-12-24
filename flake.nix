@@ -328,7 +328,7 @@
     };
     hypr-dynamic-cursors = {
       # Held with hyprland (see above): newer revs need the refactored headers.
-      url = "github:VirtCode/hypr-dynamic-cursors/244cf683175f43c4144c8131972b810deaa7b977";
+      url = "github:VirtCode/hypr-dynamic-cursors/9b189bbd01a1ba08be734d49371aea8e7288dd48";
       inputs = {
         hyprland.follows = "hyprland";
         nixpkgs.follows = "hyprland/nixpkgs";
