@@ -639,11 +639,19 @@
         inputs.nixos-config-private.nixosModules.default
       ];
 
+      hostConfigs = import ./hosts {
+        inherit nixpkgs;
+        consoleModule = inputs.nixos-config-private.nixosModules.console;
+      };
+      imageHosts = import ./hosts/images.nix { inherit inputs outputs nixpkgs; };
+
       mkHost =
         hostname:
         {
           system,
           deviceType,
+          # Read by hostJobset, not by the host.
+          jobset ? "homelab",
           homeManager ? false,
           hostModule ? ./hosts/${hostname},
           extraModules ? [ ],
@@ -691,24 +699,6 @@
             ];
         };
 
-      mkIso =
-        modules:
-        nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
-          specialArgs = {
-            inherit inputs outputs;
-          };
-          modules = modules ++ [ { hardware.type = "installation-media"; } ];
-        };
-      minimalIsoModules = [
-        "${nixpkgs}/nixos/modules/installer/cd-dvd/channel.nix"
-        "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
-        ./modules
-      ];
-      privateIsoFlakeModule = inputs.nixos-config-private.nixosModules.iso-private;
-      privateIsoHostModule = ./hosts/iso-private;
-      privateIsoModules =
-        extraModules: [ privateIsoHostModule ] ++ extraModules ++ [ privateIsoFlakeModule ];
       # The CI packages output uses plain legacyPackages, where unfree
       # packages (or wrappers around one, like falcon-sensor-wiit)
       # refuse to evaluate; take those from an unfree-enabled set.
@@ -759,36 +749,9 @@
         # reports them as failed evaluations instead of silently
         # dropping them from the build.
         !result.success || result.value;
-      # Which Circus jobset of nixos-config evaluates a host: cloud VMs, assets
-      # (installer ISOs, the OpenStack worker images, the work sensor VM),
-      # workstations or homelab.
-      hostJobset =
-        name:
-        if
-          lib.any (prefix: lib.hasPrefix prefix name) [
-            "rofl-"
-            "oci-"
-          ]
-        then
-          "cloud"
-        else if
-          lib.elem name [
-            "ge2"
-            "gk4"
-            "x13"
-          ]
-        then
-          "workstations"
-        else if
-          lib.any (prefix: lib.hasPrefix prefix name) [
-            "iso"
-            "rworker"
-          ]
-          || name == "falcon-sensor-vm"
-        then
-          "assets"
-        else
-          "homelab";
+      # The Circus jobset that evaluates a host (hosts/default.nix); images
+      # are assets.
+      hostJobset = name: hostConfigs.${name}.jobset or "assets";
       isAndroidPackage =
         name:
         lib.any (prefix: lib.hasPrefix prefix name) [
@@ -1120,224 +1083,7 @@
 
       # NixOS configuration entrypoint
       # Available through 'nixos-rebuild --flake .#your-hostname'
-      nixosConfigurations =
-        (
-          let
-            consoleModule = inputs.nixos-config-private.nixosModules.console;
-            hostConfigs = {
-              # laptops
-              ge2 = {
-                system = "x86_64-linux";
-                deviceType = "laptop";
-                homeManager = true;
-                extraModules = [ consoleModule ];
-              };
-              falcon-sensor-vm = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              gk4 = {
-                system = "x86_64-linux";
-                deviceType = "laptop";
-                homeManager = true;
-                extraModules = [ consoleModule ];
-              };
-              x13 = {
-                system = "x86_64-linux";
-                deviceType = "laptop";
-                homeManager = true;
-                extraModules = [ consoleModule ];
-              };
-
-              # servers
-              lrz = {
-                system = "x86_64-linux";
-                deviceType = "server";
-                homeManager = true;
-                extraModules = [ consoleModule ];
-              };
-              fnuc = {
-                system = "x86_64-linux";
-                deviceType = "server";
-                homeManager = true;
-                extraModules = [ consoleModule ];
-                hostModule = ./hosts/fnuc;
-              };
-              rofl-10 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              rofl-11 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              rofl-12 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              rofl-13 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              rofl-14 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              rofl-15 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              rofl-16 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              rofl-wiit-01 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-                homeManager = true;
-              };
-              rofl-droid-01 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              rofl-droid-02 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              edif-01 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              edif-02 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              edif-03 = {
-                system = "x86_64-linux";
-                deviceType = "server";
-              };
-              oci-03 = {
-                system = "aarch64-linux";
-                deviceType = "server";
-              };
-              oci-01 = {
-                system = "aarch64-linux";
-                deviceType = "server";
-              };
-
-              # Raspberry Pis
-              pica4 = {
-                system = "aarch64-linux";
-                deviceType = "rpi";
-                extraModules = [ "${nixpkgs}/nixos/modules/installer/sd-card/sd-image-aarch64.nix" ];
-              };
-              # RPi Zero W — ARMv6 (BCM2835), camera + ustreamer only
-              picaz = {
-                system = "armv6l-linux";
-                deviceType = "rpi";
-                extraModules = [ "${nixpkgs}/nixos/modules/installer/sd-card/sd-image-raspberrypi.nix" ];
-              };
-            };
-          in
-          nixpkgs.lib.mapAttrs mkHost hostConfigs
-        )
-        // {
-          # installation media
-          iso = mkIso (minimalIsoModules ++ [ ./hosts/iso ]);
-          iso-graphical = mkIso [
-            "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-graphical-gnome.nix"
-            "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-graphical-calamares.nix"
-            ./modules
-            ./hosts/iso
-          ];
-          iso-private = mkIso (minimalIsoModules ++ privateIsoModules [ ]);
-          iso-private-netboot = nixpkgs.lib.nixosSystem {
-            system = "x86_64-linux";
-            specialArgs = {
-              inherit inputs outputs;
-            };
-            modules = [
-              "${nixpkgs}/nixos/modules/installer/netboot/netboot-minimal.nix"
-              ./modules
-              ./hosts/iso-private/networking.nix
-              ./hosts/iso-private/packages.nix
-              ./hosts/iso-private/quiet-boot.nix
-              ./hosts/iso-private/ssh.nix
-              privateIsoFlakeModule
-              {
-                hardware.type = "installation-media";
-                system.stateVersion = "26.11";
-              }
-            ];
-          };
-
-          # Disposable nixbot build worker (OpenStack image). Not a mkHost
-          # host: no sops, no private modules, no profiles/base.
-          rworker = nixpkgs.lib.nixosSystem {
-            system = "x86_64-linux";
-            specialArgs = {
-              inherit inputs outputs;
-              browserWorker = false;
-            };
-            modules = [
-              ./modules
-              ./hosts/rworker
-              { hardware.type = "server"; }
-            ];
-          };
-
-          # Pool rworker for Circus CI: the build image plus a circus-agent.
-          rworker-circus = nixpkgs.lib.nixosSystem {
-            system = "x86_64-linux";
-            specialArgs = {
-              inherit inputs outputs;
-              browserWorker = false;
-            };
-            modules = [
-              ./modules
-              ./hosts/rworker-circus
-              { hardware.type = "server"; }
-            ];
-          };
-
-          # Single-slot x86_64 image for trusted ARM overflow builds. The
-          # agent advertises only aarch64-linux and the image enables binfmt.
-          rworker-circus-qemu = nixpkgs.lib.nixosSystem {
-            system = "x86_64-linux";
-            specialArgs = {
-              inherit inputs outputs;
-              browserWorker = false;
-            };
-            modules = [
-              ./modules
-              ./hosts/rworker-circus-qemu
-              { hardware.type = "server"; }
-            ];
-          };
-
-          rworker-browser-daemon = nixpkgs.lib.nixosSystem {
-            system = "x86_64-linux";
-            specialArgs = {
-              inherit inputs outputs;
-              browserWorker = true;
-            };
-            modules = [
-              ./modules
-              ./hosts/rworker-browser-daemon
-              { hardware.type = "server"; }
-            ];
-          };
-
-          # legacy ISO images (no EFI, BIOS only!)
-          iso-legacy = mkIso (
-            minimalIsoModules
-            ++ [
-              ./hosts/iso
-              ./workarounds/no-efi.nix
-            ]
-          );
-          iso-private-legacy = mkIso (minimalIsoModules ++ privateIsoModules [ ./workarounds/no-efi.nix ]);
-        };
+      nixosConfigurations = nixpkgs.lib.mapAttrs mkHost hostConfigs // imageHosts;
     };
 
   nixConfig = {
