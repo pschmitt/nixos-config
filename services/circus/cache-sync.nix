@@ -46,9 +46,9 @@ in
           (lib.getExe niks3)
           "--secrets-file"
           "%d/secrets"
-          # Holds the shared Niks3 publisher token.
+          # The cache only our own machines and Circus may write.
           "--secret-name"
-          "niks3-circus-publisher"
+          "niks3-trusted-publisher"
           "--runtime-dir"
           "/run/circus-cache-sync"
         ];
