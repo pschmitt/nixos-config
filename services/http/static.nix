@@ -13,8 +13,9 @@ lib.mkMerge [
         inherit (config.services.nginx) group;
       in
       [
-        # Fix ISO/IMG upload directory ownership (readable by nginx)
-        "Z /mnt/data/blobs/iso 0750 ${user} ${group} - -"
+        # Fix ISO/IMG directory ownership (readable by nginx). CI only uploads
+        # images; ISOs have their own upload account.
+        "Z /mnt/data/blobs/iso 0750 root ${group} - -"
         "Z /mnt/data/blobs/img 0750 ${user} ${group} - -"
         # Fix Android APK directory ownership (readable by nginx)
         "Z /mnt/data/blobs/android 0755 pschmitt ${group} - -"

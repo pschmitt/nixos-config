@@ -10,19 +10,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  nix-conf: |-
-    fallback = true # build from source if a binary substitute fails
-    extra-experimental-features = nix-command flakes
-    accept-flake-config = true
-    substituters = https://cache.garnix.io https://cache.nixos.org/ https://hyprland.cachix.org https://hyprland.cachix.org https://nix-community.cachix.org
-    trusted-public-keys = cache.garnix.io:CTFPyKSLcx5RMJKfLo5EEPUObbA78b0YQ2DTCJXqr9g= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc= nix-cache.brkn.lol:k/zdgSv+6lcJ/9DRILjA7H18eIlFSA0OwzyqqXEwySM= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= rofl-10:vYRBSypcO/0NnPsDxgSELIcJotU/LmZ1f6vZUKUmty0= rofl-13:ESRCqy2jcftg690k98KSNqF6LgOqz1X7ZnXXE//WWD0=
-    extra-platforms = aarch64-linux i686-linux
-    builders-use-substitutes = true
-    # NOTE needs a PAT (not the workflow's GITHUB_TOKEN, which is scoped to
-    # this repo only) so nix can fetch the private nixos-config-private input
-    access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }}
-
 jobs:
   build-rpi-img-artifacts:
     runs-on: ubuntu-latest
@@ -39,11 +26,13 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
-      - uses: wimpysworld/nothing-but-nix@main
+      - uses: wimpysworld/nothing-but-nix@b2574ec1cf1462bee0a34de0fb6ff11ad3c43cb2 # v12
         # with:
         #   hatchet-protocol: 'rampage'
         #   witness-carnage: true
@@ -51,7 +40,17 @@ jobs:
       - name: Install Nix
         uses: pschmitt/ci-workflows/.github/actions/nix-setup@main
         with:
-          extra-conf: ${{ env.nix-conf }}
+          extra-conf: |
+            fallback = true # build from source if a binary substitute fails
+            extra-experimental-features = nix-command flakes
+            accept-flake-config = true
+            substituters = https://cache.nixos.org/ https://hyprland.cachix.org https://nix-community.cachix.org
+            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc= nix-cache.brkn.lol:k/zdgSv+6lcJ/9DRILjA7H18eIlFSA0OwzyqqXEwySM= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= rofl-10:vYRBSypcO/0NnPsDxgSELIcJotU/LmZ1f6vZUKUmty0= rofl-13:ESRCqy2jcftg690k98KSNqF6LgOqz1X7ZnXXE//WWD0=
+            extra-platforms = aarch64-linux i686-linux
+            builders-use-substitutes = true
+            # NOTE needs a PAT (not the workflow's GITHUB_TOKEN, which is scoped to
+            # this repo only) so nix can fetch the private nixos-config-private input
+            access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }}
 
       # - uses: DeterminateSystems/magic-nix-cache-action@main
 
@@ -107,34 +106,37 @@ jobs:
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: ${{ env.ARTIFACT_PATH }}
-      - name: Set up SSH agent
-        uses: webfactory/ssh-agent@v0.10.0
-        with:
-          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
-      - name: Seed known_hosts
-        run: |
-          mkdir -p "$HOME/.ssh"
-          ssh-keyscan -H "${{ secrets.SSH_BLOBS_HOST }}" >> "$HOME/.ssh/known_hosts"
-
-      - name: scp transfer
+      # The key only runs the upload command on the host, which also prunes old
+      # images (profiles/base/users/scripts/ci-image-upload.sh).
+      - name: Publish the image
         env:
-          TARGET_DIR: /mnt/data/blobs/img/${{ matrix.target }}/
+          TARGET: ${{ matrix.target }}
+          SSH_HOST: ${{ secrets.SSH_BLOBS_HOST }}
+          # The host's public key: "ssh-ed25519 AAAA..."
+          SSH_HOST_KEY: ${{ secrets.SSH_BLOBS_HOST_KEY }}
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
-          # Ensure remote directory exists
-          # shellcheck disable=SC2029 # Expand the workflow-controlled destination locally.
-          ssh "${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_BLOBS_HOST }}" "mkdir -p \"${TARGET_DIR}\""
-          # Transfer the file without duplicating locally
-          scp -v "${{ env.ARTIFACT_PATH }}" \
-            "${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_BLOBS_HOST }}:${TARGET_DIR}/${{ env.REMOTE_IMG_NAME }}"
+          set -euo pipefail
 
-      - name: Prune remote images
-        env:
-          TARGET_DIR: /mnt/data/blobs/img/${{ matrix.target }}/
-          KEEP_IMAGE_COUNT: 10
-        run: |
-          KEEP_INDEX=$(( KEEP_IMAGE_COUNT + 1 ))
-          # Delete all but the KEEP most recent .img.zst files
-          # shellcheck disable=SC2029 # Expand the workflow-controlled destination locally.
-          ssh "${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_BLOBS_HOST }}" \
-            "bash -c 'cd \"$TARGET_DIR\" || exit 9; ls -1t -- *.img.zst 2>/dev/null | tail -n +${KEEP_INDEX} | xargs -r rm -f'"
+          : "${SSH_HOST:?Missing secret SSH_BLOBS_HOST}"
+          : "${SSH_HOST_KEY:?Missing secret SSH_BLOBS_HOST_KEY}"
+          : "${SSH_KEY:?Missing secret SSH_PRIVATE_KEY}"
+
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "${ssh_dir}/key"
+          printf 'blobs %s\n' "$SSH_HOST_KEY" > "${ssh_dir}/known_hosts"
+
+          checksum="$(sha256sum "$ARTIFACT_PATH" | cut -d ' ' -f 1)"
+
+          # shellcheck disable=SC2029 # The request is built here on purpose.
+          ssh -T -i "${ssh_dir}/key" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o HostKeyAlias=blobs \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=${ssh_dir}/known_hosts" \
+            "github-actions@${SSH_HOST}" \
+            "upload ${TARGET} ${REMOTE_IMG_NAME} ${checksum}" < "$ARTIFACT_PATH"
