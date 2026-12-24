@@ -1,5 +1,1 @@
-{
-  networking = {
-    firewall.enable = false;
-  };
-}
+{ }

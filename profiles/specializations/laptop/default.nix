@@ -35,6 +35,7 @@
 
     ../../features/network/wifi.nix
     ./a11y.nix
+    ./firewall.nix
     ../../hardware/fan-control.nix
     ./initrd-network.nix
     ./helixnotes.nix
