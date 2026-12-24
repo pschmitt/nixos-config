@@ -650,8 +650,6 @@
         {
           system,
           deviceType,
-          # Read by hostJobset, not by the host.
-          jobset ? "homelab",
           homeManager ? false,
           hostModule ? ./hosts/${hostname},
           extraModules ? [ ],
@@ -1083,7 +1081,10 @@
 
       # NixOS configuration entrypoint
       # Available through 'nixos-rebuild --flake .#your-hostname'
-      nixosConfigurations = nixpkgs.lib.mapAttrs mkHost hostConfigs // imageHosts;
+      nixosConfigurations =
+        # hostJobset reads the jobset; it is no argument of mkHost.
+        nixpkgs.lib.mapAttrs (name: host: mkHost name (removeAttrs host [ "jobset" ])) hostConfigs
+        // imageHosts;
     };
 
   nixConfig = {
