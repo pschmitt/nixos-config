@@ -51,12 +51,12 @@
       enable = true;
       basePath = "/mnt";
       exports = [ "sda1" ];
-      allowedIps =
-        lib.optional (config.networking.homeLan.cidr != null) config.networking.homeLan.cidr
-        ++ [
-          "100.64.0.0/10"
-        ];
-      exportOptions = "rw,sync,nohide,insecure,no_subtree_check,no_root_squash,anonuid=1000,anongid=1000";
+      # Only Home Assistant mounts it, over the LAN and as root.
+      rootClients = lib.optional (
+        config.networking.homeLan.homeAssistant != null
+      ) config.networking.homeLan.homeAssistant;
+      openFirewall = true;
+      exportOptions = "rw,sync,nohide,insecure,no_subtree_check,anonuid=1000,anongid=1000";
     };
   };
 

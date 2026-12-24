@@ -7,7 +7,13 @@
 
   services.nfsExports = {
     enable = true;
-    allowedIps = [ "100.64.0.0/10" ];
+    clients = [ "rofl-12" ];
+    # The laptops hold root's SSH key for this host anyway.
+    rootClients = [
+      "ge2"
+      "gk4"
+      "x13"
+    ];
   };
 
   services.nfsMounts = {
