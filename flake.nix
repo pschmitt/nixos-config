@@ -295,7 +295,7 @@
 
     # Local integrations live in circus-extras.
     circus = {
-      url = "github:manic-systems/circus/7dd9b5a4a96d9c1dd45b9fbc286713a59abc5577";
+      url = "github:manic-systems/circus/874589852987aa44b95c4586dc28482f142579fe";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     circus-extras = {
