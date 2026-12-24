@@ -13,6 +13,9 @@
 # PostCompact tell it when a compaction starts and ends; the others give it
 # denials, interrupts, MCP questions and model switches without reading the
 # screen.
+#
+# --allow-rm-in-bypass: bypass mode still asks before an rm that Claude cannot
+# analyze (`rm -f x/*`); the hook says yes, except to an obvious wipe (/, ~).
 { lib, pkgs }:
 let
   harness = "${lib.getExe' pkgs.tmux-harness "tmux-harness"} hook";
@@ -47,13 +50,14 @@ lib.genAttrs [
   "ElicitationResult"
   "PostModelSwitch"
 ] (_: [ { hooks = [ harnessOnly ]; } ])
-// lib.genAttrs [ "PermissionRequest" "Elicitation" ] (_: [
+// lib.genAttrs [ "PermissionRequest" "Elicitation" ] (event: [
   {
     matcher = "*";
     hooks = [
       {
         type = "command";
-        command = "${harness} --wait";
+        command =
+          "${harness} --wait" + lib.optionalString (event == "PermissionRequest") " --allow-rm-in-bypass";
         timeout = 600;
       }
     ];
