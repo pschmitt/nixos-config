@@ -27,7 +27,6 @@ let
     hermesVersion
     ;
   gpgHome = "${config.services.hermes-agent.stateDir}/.gnupg";
-  sopsAgeKeyFile = config.sops.secrets."age/hermes-sops/keys.txt".path;
 in
 {
   services.hermes-agent = {
@@ -43,8 +42,6 @@ in
     extraPackages = [
       pkgs.gh
       pkgs.gnupg
-      pkgs.sops
-      pkgs.ssh-to-age
       pkgs.nix
       pkgs.nixos-rebuild
       pkgs.todoist-cli
@@ -82,7 +79,6 @@ in
     services.hermes-agent = {
       environment = {
         GNUPGHOME = gpgHome;
-        SOPS_AGE_KEY_FILE = sopsAgeKeyFile;
       };
       path = [
         pkgs.bash

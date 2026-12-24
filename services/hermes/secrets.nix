@@ -70,12 +70,6 @@ in
         group = config.services.hermes-agent.group;
         mode = "0400";
       };
-      "ssh/hermes-sops/privateKey" = {
-        sopsFile = rofl10SecretsFile;
-        owner = config.services.hermes-agent.user;
-        group = config.services.hermes-agent.group;
-        mode = "0400";
-      };
       # Hermes' own identity for reaching its playwright-mcp targets, kept
       # separate from ssh/nix-remote-builder/mldsa44-ed25519/privkey so a leaked Hermes
       # credential doesn't also carry Nix distributed-build trust. Authorized
@@ -108,12 +102,6 @@ in
         group = config.services.hermes-agent.group;
         mode = "0400";
         restartUnits = [ "hermes-agent.service" ];
-      };
-      "age/hermes-sops/keys.txt" = {
-        sopsFile = rofl10SecretsFile;
-        owner = config.services.hermes-agent.user;
-        group = config.services.hermes-agent.group;
-        mode = "0400";
       };
     };
     templates = {

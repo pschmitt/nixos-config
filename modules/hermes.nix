@@ -7,10 +7,9 @@
       description = ''
         Hermes agent's hybrid post-quantum SSH public key (ssh-mldsa44-ed25519,
         private half: ssh/hermes/mldsa44-ed25519/privateKey in the rofl-10
-        secrets). Shared so it is defined once and reused by every module that
-        authorizes it: profiles/base/users/hermes.nix,
-        profiles/base/users/nix-remote-builder.nix, and the same shared user
-        module on fnuc.
+        secrets). It only opens the unprivileged
+        hermes account (profiles/base/users/hermes.nix): never add it to a wheel
+        user or a Nix trusted user, that would give Hermes root.
       '';
     };
 
