@@ -13,7 +13,6 @@
     ./initrd-wifi.nix
     ./kmscon.nix
     ./mickey.nix
-    ./network.nix
     ./noctalia.nix
     ./power.nix
     ./prompt.nix

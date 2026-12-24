@@ -18,7 +18,6 @@
     ./kmscon.nix
     ./lumine-capture.nix
     ./mickey.nix
-    ./networking.nix
     ./noctalia-obs.nix
     ./power.nix
     ./prompt.nix
