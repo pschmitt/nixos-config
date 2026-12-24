@@ -54,3 +54,21 @@ checking upgrades from the workstation.
   (about 4 minutes on mp4's slow eMMC; `system.thoroughCheck = true` in a
   host's `system.nix`; termuxpp `docs/en/nix-activation.md`). The native nixpp
   only picks up the setting from the next switch on.
+- **"invalid native controller response" at the end of a switch:** the native
+  controller closed the connection before it answered (it restarted or died).
+  nixpp then asks the new controller and reports a failure only if that one
+  does not confirm the switch. The phone can be left in between: guest commands
+  already come from the new system while `nixpp status` and the native prefix
+  still have the old one. Seen on mp4 (2026-12-24) after all acceptance checks
+  had passed, with RAM and swap nearly full; the cause was not found, and
+  Android had not recorded an app kill (`dumpsys activity exit-info`).
+  1. Look first: `system-pending.json` in
+     `/data/data/dev.pschmitt.termux/files/home/.local/share/termuxpp-nix`
+     means that the activation is unfinished; `system-control.log` next to it
+     shows how far it got.
+  2. Run `nixpp recover`, then `nixpp switch NAME`, where NAME is
+     `after.current` in that file. The system is already on the phone, so this
+     needs no lease or download.
+  3. Check that `system-pending.json` is gone, `nixpp status` shows the new
+     generation, and a native program is new too, for example
+     `nixpp login --outer -- rbw --version`.
