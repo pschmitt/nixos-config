@@ -355,11 +355,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798026531,
-        "narHash": "sha256-ixxJAejZLcmMSIE3KCIV8SQSRjbR2sYGIPK0IgdB5Ug=",
+        "lastModified": 1798118424,
+        "narHash": "sha256-o5oblQTnY4F4cQGfeMymwCNZfI6nEHvq/40ENSZWG/k=",
         "owner": "pschmitt",
         "repo": "console",
-        "rev": "3e0dfd0acbb30ec279325cec64aed0366eefa5d7",
+        "rev": "9cd1f638209420350e4f846bc0f1894b5d394fea",
         "type": "github"
       },
       "original": {
@@ -550,11 +550,11 @@
     },
     "crane_7": {
       "locked": {
-        "lastModified": 1796168165,
-        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
+        "lastModified": 1797626930,
+        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
         "owner": "ipetkov",
         "repo": "crane",
-        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
+        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
         "type": "github"
       },
       "original": {
@@ -1606,11 +1606,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798100602,
-        "narHash": "sha256-FzDtUkZbMcP1/bLf+9S8uzM5XdCfKGrL+5nF7bYSARQ=",
+        "lastModified": 1798120456,
+        "narHash": "sha256-Y3jYO+zvONiDw8uuOvuy8ahTmkD7TpOSr/A3z+ctOFY=",
         "owner": "pschmitt",
         "repo": "jellysync",
-        "rev": "b6f9477222377928e76b2d611f67bd8494a5001c",
+        "rev": "966bd94e09654c4c642e207f7bd8a599f82088bb",
         "type": "github"
       },
       "original": {
@@ -1724,11 +1724,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797587603,
-        "narHash": "sha256-nDCdzDmIoID4iBshOmLrZNV8D2LemPKXsRATjUiyEgg=",
+        "lastModified": 1798120721,
+        "narHash": "sha256-6YFG9qQafqUw7wtsuHCuYo/am5zcTZ7v8dZMbIwLnDI=",
         "owner": "pschmitt",
         "repo": "luks-ssh-unlock",
-        "rev": "8099aea201bd6e4a829c0b41206d53a77b25b5f8",
+        "rev": "aa4bbfaf234c1030ff3f607491678d69b81712fe",
         "type": "github"
       },
       "original": {
@@ -3366,11 +3366,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798103510,
-        "narHash": "sha256-muxdZJFKh+vTopTHxl0vXfamEEUoZTjVEm/cdxpZgDk=",
+        "lastModified": 1798119011,
+        "narHash": "sha256-5UaIj0UyQMfgK+Ni7JzV70wvql/Mv9YVxrGHa4Ayb5k=",
         "owner": "pschmitt",
         "repo": "teams-live",
-        "rev": "891414430c673e307478e29dce905816501c1fa6",
+        "rev": "92fa569604fc81befe50b59f80dacaf977efcfca",
         "type": "github"
       },
       "original": {
