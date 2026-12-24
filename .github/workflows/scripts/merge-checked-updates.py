@@ -12,7 +12,6 @@ import os
 import re
 import subprocess
 import tempfile
-import time
 from pathlib import Path
 
 LABEL = "nix-update-patch"
@@ -269,15 +268,11 @@ def merge(pr, repo):
     try:
         push(commit, repo)
     except subprocess.CalledProcessError:
-        return "push failed (main moved?); a later run retries"
-
-    # Deleting the branch before GitHub noticed the merge would mark the pull
-    # request as closed instead of merged.
-    for _ in range(12):
-        if gh(f"repos/{repo}/pulls/{number}")["merged"]:
-            gh("-X", "DELETE", f"repos/{repo}/git/refs/heads/{branch}")
-            break
-        time.sleep(5)
+        git("fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main")
+        if git("rev-parse", "origin/main") == main:
+            raise
+        return "main moved; a later run retries"
+    # GitHub marks the pull request as merged and deletes its branch.
     return f"merged as {commit}"
 
 
