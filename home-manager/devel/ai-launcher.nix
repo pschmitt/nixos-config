@@ -1,6 +1,6 @@
 # `ai`: start whichever agent harness has the most quota left, going by the
 # usage sensors in Home Assistant (Claude Usage, Codex Usage and the
-# agy-ha-bridge). Harnesses that are not installed on a host are skipped.
+# Google Antigravity). Harnesses that are not installed on a host are skipped.
 {
   config,
   lib,
