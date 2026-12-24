@@ -9,13 +9,13 @@
 
 stdenv.mkDerivation rec {
   pname = "native-client";
-  version = "2.0.0";
+  version = "2.0.1";
 
   src = fetchFromGitHub {
     owner = "andy-portmen";
     repo = "native-client";
     rev = "v${version}";
-    hash = "sha256-eSPTGuONcjA2zJ9M36sw/oNhNQve/ZyXl1N9Dpw7qIs=";
+    hash = "sha256-FCpEKf68vujv45jTBrwF8uX5xkBiYynnLixE6f4bA5c=";
   };
 
   nativeBuildInputs = [
