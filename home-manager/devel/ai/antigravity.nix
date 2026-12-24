@@ -1,7 +1,6 @@
 # Antigravity CLI (agy).
 {
   config,
-  lib,
   pkgs,
   skills,
   ...
