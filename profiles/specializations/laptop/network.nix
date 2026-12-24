@@ -17,12 +17,11 @@
   services = {
     netbird.setupKeyName = "laptop";
 
-    tailscale = {
-      extraSetFlags = [
-        "--accept-routes"
-      ];
-      # Accepted subnet routes must not hijack the LAN we are attached to.
-      lanBypass.enable = true;
-    };
+    # The home LAN is reached through NetBird (policy "laptops → Home LAN"),
+    # which prefers directly attached networks on its own. Explicitly false:
+    # tailscaled remembers the setting, dropping the flag would not reset it.
+    tailscale.extraSetFlags = [
+      "--accept-routes=false"
+    ];
   };
 }
