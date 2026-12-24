@@ -504,6 +504,7 @@ in
           groups =
             lib.genAttrs
               [
+                "alles-users"
                 "dawarich-users"
                 "grimmory-users"
                 "media"
