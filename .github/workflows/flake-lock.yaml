@@ -4,7 +4,6 @@ on:
   schedule:
     - cron: "37 2 * * *" # runs daily at ~02:37 AM (UTC); off-the-hour to avoid GH Actions scheduler congestion
 
-# The pull request is pushed with GH_TOKEN_FOR_UPDATES, not the job token.
 permissions:
   contents: read
 
@@ -13,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  lockfile:
+  update:
     timeout-minutes: 60
     runs-on: ubuntu-latest
     # Shared across workflows and PRs; queued jobs do not occupy runners.
@@ -21,53 +20,72 @@ jobs:
       group: nixos-config-runner-nix
       cancel-in-progress: false
       queue: max
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install Nix
         uses: pschmitt/ci-workflows/.github/actions/nix-setup@main
         with:
-          # PAT so nix can fetch/re-lock the private nixos-config-private input
+          # So nix can fetch/re-lock the private nixos-config-private input
           extra-conf: |
-            access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }}
+            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN || secrets.GH_TOKEN_FOR_UPDATES }}
 
       # Our own inputs (pschmitt/*) are bumped on main several times a day
       # when we deploy them. Leave them out, so this PR's flake.lock hunks do
       # not overlap with those bumps and the PR stays mergeable. Each run
       # recreates the branch from main.
-      - name: List third-party inputs
-        id: inputs
-        run: |
-          set -euo pipefail
-          inputs="$(
-            jq -r '
-              . as $lock
-              | $lock.nodes.root.inputs
-              | to_entries[]
-              | select(.value | type == "string")
-              | .key as $name
-              | $lock.nodes[.value].original as $o
-              | select((($o.owner // "") | ascii_downcase) != "pschmitt")
-              | select((($o.url // "") | test("github\\.com/pschmitt"; "i")) | not)
-              | $name
-            ' flake.lock | sort | paste -sd ' '
-          )"
-          echo "Updating: ${inputs}"
-          echo "inputs=${inputs}" >> "$GITHUB_OUTPUT"
-
-      - name: Update flake.lock
-        uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
+      - name: Update third-party inputs
+        id: update
+        uses: pschmitt/ci-workflows/.github/actions/flake-lock-update@main
         with:
-          inputs: ${{ steps.inputs.outputs.inputs }}
+          exclude-owner: pschmitt
+
+      - name: Upload the change
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: flake-lock-update
+          path: flake-lock-update
+          retention-days: 3
+
+  # Has the token that can push, so it runs nothing but git and gh.
+  publish:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    environment: bot-updates
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Download the change
+        uses: actions/download-artifact@v8
+        with:
+          name: flake-lock-update
+          path: ${{ runner.temp }}/update
+
+      - name: Open the pull request
+        uses: pschmitt/ci-workflows/.github/actions/publish-pr@main
+        with:
+          patch: ${{ runner.temp }}/update/flake-lock.patch
+          body-file: ${{ runner.temp }}/update/body.md
+          allowed-paths: flake.lock
           branch: chore/update-flake-lock
-          pr-title: "Update flake.lock" # Title of PR to be created
-          pr-labels: | # Labels to be set on the PR
-            flake-lock
-          # https://github.com/DeterminateSystems/update-flake-lock?tab=readme-ov-file#with-a-personal-authentication-token
+          title: "Update flake.lock"
+          commit-message: "flake.lock: Update"
+          labels: flake-lock
+          # Not the job token: its pull requests do not start CI.
           token: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
-          git-author-name: gh-brkn-lol
-          git-author-email: github@brkn.lol
-          sign-commits: true
+          git-name: gh-brkn-lol
+          git-email: github@brkn.lol
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}

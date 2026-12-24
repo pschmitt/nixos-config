@@ -15,6 +15,7 @@ jobs:
   rebase:
     timeout-minutes: 10
     runs-on: ubuntu-latest
+    environment: bot-updates
     steps:
       - name: Rebase open nix-update pull requests
         env:

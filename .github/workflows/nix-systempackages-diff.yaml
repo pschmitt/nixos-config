@@ -92,7 +92,7 @@ jobs:
           extra-conf: |
             extra-experimental-features = nix-command flakes
             accept-flake-config = true
-            access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }} ${{ secrets.GITLAB_WIIT_HOST }}=PAT:${{ secrets.GITLAB_WIIT_TOKEN }}
+            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN || secrets.GH_TOKEN_FOR_UPDATES }} ${{ secrets.GITLAB_WIIT_HOST }}=PAT:${{ secrets.GITLAB_WIIT_TOKEN }}
 
       - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         if: steps.pr.outputs.stale != 'true'

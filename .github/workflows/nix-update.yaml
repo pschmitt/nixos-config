@@ -5,7 +5,9 @@ on:
   schedule:
     - cron: "30 4 * * *"
 
-# Pull requests are pushed with GH_TOKEN_FOR_UPDATES, not the job token.
+# The jobs that run Nix, update scripts and third-party actions only read, and
+# hand their changes to `publish` as patches. Only that job gets the token that
+# can push (environment bot-updates), and it runs nothing but git and gh.
 permissions:
   contents: read
 
@@ -37,7 +39,7 @@ jobs:
           # to this repo only) so nix can fetch the private
           # nixos-config-private input
           extra-conf: |
-            access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }}
+            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN || secrets.GH_TOKEN_FOR_UPDATES }}
           # <nixpkgs> for packages evaluated with `import <nixpkgs>`
           nix-path: nixpkgs=channel:nixpkgs-unstable
 
@@ -92,10 +94,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          # The branch tip, not the run's commit: PR branches based on an
-          # older main show its later workflow changes, which the update
-          # token may not push.
           ref: ${{ github.ref }}
+          persist-credentials: false
 
       - name: Install Nix
         uses: pschmitt/ci-workflows/.github/actions/nix-setup@main
@@ -104,7 +104,7 @@ jobs:
           # to this repo only) so nix can fetch the private
           # nixos-config-private input
           extra-conf: |
-            access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }}
+            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN || secrets.GH_TOKEN_FOR_UPDATES }}
           # <nixpkgs> for packages evaluated with `import <nixpkgs>`
           nix-path: nixpkgs=channel:nixpkgs-unstable
 
@@ -120,7 +120,7 @@ jobs:
 
       - name: Update ${{ matrix.package }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -209,69 +209,40 @@ jobs:
         id: release_notes
         if: steps.prerelease_check.outputs.skip != 'true' && steps.flakelock_check.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
+          GH_TOKEN: ${{ github.token }}
           PACKAGE: ${{ matrix.package }}
           OLD_VERSION: ${{ steps.version_before.outputs.old_version }}
           NEW_VERSION: ${{ steps.prmeta.outputs.new_version }}
         run: |
           set -euo pipefail
 
+          mkdir -p "$RUNNER_TEMP/nix-update"
           ./scripts/nix-update-release-notes.sh --pr-body \
-            "$PACKAGE" "$OLD_VERSION" "$NEW_VERSION" >"$RUNNER_TEMP/nix-update-pr.md"
+            "$PACKAGE" "$OLD_VERSION" "$NEW_VERSION" >"$RUNNER_TEMP/nix-update/body.md"
 
-      - name: Create pull request for ${{ matrix.package }}
-        id: cpr
+      - name: Save the change of ${{ matrix.package }}
         if: steps.prerelease_check.outputs.skip != 'true' && steps.flakelock_check.outputs.skip != 'true'
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
-        with:
-          token: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
-          branch: chore/nix-update/${{ matrix.package }}
-          delete-branch: true
-          commit-message: "${{ steps.prmeta.outputs.commit_message }}"
-          title: "${{ steps.prmeta.outputs.title }}"
-          body-path: ${{ runner.temp }}/nix-update-pr.md
-
-      - name: Mark patch update for merge after checks
-        if: steps.cpr.outputs.pull-request-number != ''
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
-          PR_NUMBER: ${{ steps.cpr.outputs.pull-request-number }}
+          PACKAGE: ${{ matrix.package }}
+          OLD_VERSION: ${{ steps.version_before.outputs.old_version }}
+          NEW_VERSION: ${{ steps.prmeta.outputs.new_version }}
           AUTO_MERGE: ${{ steps.prmeta.outputs.auto_merge }}
+          PATHS: pkgs
         run: |
-          # REST, not `gh label create` / `gh pr edit`: their GraphQL queries
-          # need read:org, which the update token lacks.
-          label=nix-update-patch
-          label_desc='Package update eligible for automatic merge after CI'
+          set -euo pipefail
 
-          # The API now and then answers with an empty body or a 5xx, and the
-          # matrix jobs of one run all hit it at once: retry instead of failing.
-          retry() {
-            local attempt
-            for attempt in 1 2 3 4 5
-            do
-              "$@" && return 0
-              sleep $(( attempt * 5 ))
-            done
-            return 1
-          }
+          git add --all -- "$PATHS"
+          git diff --cached --binary --no-textconv -- "$PATHS" > "$RUNNER_TEMP/nix-update/change.patch"
+          jq -n --arg package "$PACKAGE" --arg old "$OLD_VERSION" --arg new "$NEW_VERSION" \
+            --arg auto_merge "$AUTO_MERGE" '$ARGS.named' > "$RUNNER_TEMP/nix-update/meta.json"
 
-          # Create the label only when it is missing; losing the race to
-          # another job (422) is fine, and adding it to the PR below creates
-          # it anyway.
-          if ! gh api --silent "repos/${GITHUB_REPOSITORY}/labels/${label}" 2>/dev/null
-          then
-            gh api --silent "repos/${GITHUB_REPOSITORY}/labels" \
-              -f name="$label" -f "description=${label_desc}" || true
-          fi
-
-          labels="repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels"
-          if [[ "$AUTO_MERGE" == "true" ]]
-          then
-            retry gh api --silent "$labels" -f "labels[]=${label}"
-          else
-            # 404 when the label is not set.
-            gh api --silent -X DELETE "${labels}/${label}" || true
-          fi
+      - name: Upload the change of ${{ matrix.package }}
+        if: steps.prerelease_check.outputs.skip != 'true' && steps.flakelock_check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nix-update-${{ matrix.package }}
+          path: ${{ runner.temp }}/nix-update
+          retention-days: 3
 
   update-oci:
     needs: list-packages
@@ -288,10 +259,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          # The branch tip, not the run's commit: PR branches based on an
-          # older main show its later workflow changes, which the update
-          # token may not push.
           ref: ${{ github.ref }}
+          persist-credentials: false
 
       - name: Install Nix
         uses: pschmitt/ci-workflows/.github/actions/nix-setup@main
@@ -300,7 +269,7 @@ jobs:
           # to this repo only) so nix can fetch the private
           # nixos-config-private input
           extra-conf: |
-            access-tokens = github.com=${{ secrets.GH_TOKEN_FOR_UPDATES }}
+            access-tokens = github.com=${{ secrets.NIX_PRIVATE_READ_TOKEN || secrets.GH_TOKEN_FOR_UPDATES }}
           # <nixpkgs> for packages evaluated with `import <nixpkgs>`
           nix-path: nixpkgs=channel:nixpkgs-unstable
 
@@ -326,7 +295,7 @@ jobs:
 
       - name: Update ${{ matrix.package }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -378,38 +347,80 @@ jobs:
             echo "skip=true" >>"$GITHUB_OUTPUT"
           fi
 
-      - uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
-        with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
-          git_user_signingkey: true
-          git_commit_gpgsign: true
-
-      - name: List GPG keys
-        run: gpg -K
-
       - name: Fetch upstream release notes for ${{ matrix.package }}
         id: release_notes
         if: steps.prerelease_check.outputs.skip != 'true' && steps.source_check.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
+          GH_TOKEN: ${{ github.token }}
           PACKAGE: ${{ matrix.package }}
           OLD_VERSION: ${{ steps.version_before.outputs.old_version }}
           NEW_VERSION: ${{ steps.prmeta.outputs.new_version }}
         run: |
           set -euo pipefail
 
+          mkdir -p "$RUNNER_TEMP/nix-update"
           ./scripts/nix-update-release-notes.sh --pr-body \
-            "$PACKAGE" "$OLD_VERSION" "$NEW_VERSION" >"$RUNNER_TEMP/nix-update-pr.md"
+            "$PACKAGE" "$OLD_VERSION" "$NEW_VERSION" >"$RUNNER_TEMP/nix-update/body.md"
 
-      - name: Create pull request for ${{ matrix.package }}
+      - name: Save the change of ${{ matrix.package }}
         if: steps.prerelease_check.outputs.skip != 'true' && steps.source_check.outputs.skip != 'true'
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        env:
+          PACKAGE: ${{ matrix.package }}
+          OLD_VERSION: ${{ steps.version_before.outputs.old_version }}
+          NEW_VERSION: ${{ steps.prmeta.outputs.new_version }}
+          AUTO_MERGE: ${{ steps.prmeta.outputs.auto_merge }}
+          PATHS: pkgs/oci/${{ matrix.package }}/sources.json
+        run: |
+          set -euo pipefail
+
+          git add --all -- "$PATHS"
+          git diff --cached --binary --no-textconv -- "$PATHS" > "$RUNNER_TEMP/nix-update/change.patch"
+          jq -n --arg package "$PACKAGE" --arg old "$OLD_VERSION" --arg new "$NEW_VERSION" \
+            --arg auto_merge "$AUTO_MERGE" '$ARGS.named' > "$RUNNER_TEMP/nix-update/meta.json"
+
+      - name: Upload the change of ${{ matrix.package }}
+        if: steps.prerelease_check.outputs.skip != 'true' && steps.source_check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v7
         with:
-          token: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
-          branch: nix-update/${{ matrix.package }}
-          delete-branch: true
-          add-paths: pkgs/oci/${{ matrix.package }}/sources.json
-          commit-message: "${{ steps.prmeta.outputs.commit_message }}"
-          title: "${{ steps.prmeta.outputs.title }}"
-          body-path: ${{ runner.temp }}/nix-update-pr.md
+          name: nix-update-${{ matrix.package }}
+          path: ${{ runner.temp }}/nix-update
+          retention-days: 3
+
+  publish:
+    needs: [update, update-oci]
+    # Also when some packages failed to update.
+    if: ${{ !cancelled() && (needs.update.result != 'skipped' || needs.update-oci.result != 'skipped') }}
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    environment: bot-updates
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # The branch tip, not the run's commit: PR branches based on an
+          # older main show its later workflow changes, which the update
+          # token may not push.
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Checkout the publishing script
+        uses: actions/checkout@v7
+        with:
+          repository: pschmitt/ci-workflows
+          ref: main
+          path: .ci-workflows
+          persist-credentials: false
+
+      - name: Download the changes
+        uses: actions/download-artifact@v8
+        with:
+          pattern: nix-update-*
+          path: ${{ runner.temp }}/updates
+
+      - name: Open the pull requests
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          UPDATES: ${{ runner.temp }}/updates
+        run: .github/workflows/scripts/publish-nix-updates.sh

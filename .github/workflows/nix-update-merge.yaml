@@ -14,7 +14,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  checks: read
+  contents: write # delete merged branches; the ruleset keeps this token off main
+  pull-requests: read
+  statuses: read
 
 concurrency:
   group: nix-update-merge
@@ -35,14 +38,19 @@ jobs:
       group: nixos-config-runner-light
       cancel-in-progress: false
       queue: max
-    timeout-minutes: 5
+    timeout-minutes: 15
+    # Holds the only key that may push to main, for runs from main.
+    environment: main-merge
     steps:
       # Run only the trusted default branch script, never PR code or artifacts.
       - uses: actions/checkout@v7
         with:
           ref: main
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - name: Merge eligible updates whose checks passed
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN_FOR_UPDATES }}
+          GH_TOKEN: ${{ github.token }}
+          MERGE_DEPLOY_KEY: ${{ secrets.MERGE_DEPLOY_KEY }}
         run: python3 .github/workflows/scripts/merge-checked-updates.py
