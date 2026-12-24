@@ -2,21 +2,11 @@
 # network has no inbound path and only an egress proxy. It is installed in
 # place on an OpenStack guest with a LUKS btrfs root; the unlock controller
 # in the private repository drives the initrd SSH unlock.
-{ lib, modulesPath, ... }:
+{ lib, ... }:
 {
   imports = [
-    "${modulesPath}/virtualisation/openstack-config.nix"
-    ../../modules/disko/openstack-luks-btrfs.nix
-    ../../profiles/base
-    ../../services/autoupgrade.nix
-    # A new NVIDIA driver under the running module leaves the GPUs unusable
-    # (CDI fails, vLLM stops) until a reboot: reboot after upgrades, but only
-    # once the unlock controller has collected the new initrd baseline.
-    ../../services/autoupgrade-reboot.nix
-    ../../services/edge-inference.nix
+    ../../profiles/specializations/edge-inference-guest
     ../../services/edge-inference/single-a100-40gb.nix
-    ../../services/initrd-luks-ssh-unlock.nix
-    ../../services/luks-ssh-unlock/push-client.nix
   ];
 
   # The image module leaves the name to the metadata service; pin it.
@@ -24,41 +14,7 @@
 
   # Own egress proxy (wiit-edge-001); a fixed slot between edif-01 (02:00)
   # and edif-02 (05:00).
-  system.autoUpgrade = {
-    dates = "03:30";
-    randomizedDelaySec = "0";
-  };
-
-  # The guest boots in BIOS mode. Disko provides a BIOS boot partition and
-  # a separate /boot filesystem; install GRUB on the root disk.
-  hardware.biosBoot = true;
-  boot.loader.grub = {
-    # Disko supplies /dev/vda through grub.devices.
-    device = lib.mkForce "";
-    efiSupport = lib.mkForce false;
-    efiInstallAsRemovable = lib.mkForce false;
-  };
-
-  # This guest has an ephemeral root disk without a stable by-id symlink.
-  # The persistent inference volume is separate and must never be formatted.
-  # The shared layout requires an ID even when its device is overridden.
-  hardware.disko.openstack.rootDiskId = "unused";
-  disko.devices.disk.system.device = lib.mkForce "/dev/vda";
-  fileSystems."/" = {
-    device = lib.mkForce "/dev/mapper/encrypted";
-    fsType = lib.mkForce "btrfs";
-    autoResize = lib.mkForce false;
-  };
-  boot.growPartition = lib.mkForce false;
-
-  # The base profile's container feature defaults to Docker; vLLM runs in
-  # podman here (CDI GPU passthrough).
-  virtualisation = {
-    docker.enable = lib.mkForce false;
-    oci-containers.backend = lib.mkForce "podman";
-  };
-
-  services.edgeInference.enable = true;
+  system.autoUpgrade.dates = "03:30";
 
   # Pinned per host: bumping it changes stateful service defaults.
   # https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion
