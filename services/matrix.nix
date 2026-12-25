@@ -148,9 +148,6 @@ in
 
     mautrix-signal = {
       enable = true;
-      # Avoid the deprecated and insecure libolm dependency.  The pure-Go
-      # implementation is experimental, but keeps the bridge off libolm.
-      package = pkgs.mautrix-signal.override { withGoolm = true; };
       environmentFile = config.sops.templates."mautrix-signal.env".path;
       settings = {
         homeserver = {
@@ -174,9 +171,6 @@ in
 
     mautrix-whatsapp = {
       enable = true;
-      # Avoid the deprecated and insecure libolm dependency.  The pure-Go
-      # implementation is experimental, but keeps the bridge off libolm.
-      package = pkgs.mautrix-whatsapp.override { withGoolm = true; };
       environmentFile = config.sops.templates."mautrix-whatsapp.env".path;
       settings = {
         homeserver = {

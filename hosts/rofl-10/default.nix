@@ -11,6 +11,7 @@
     ./hardware.nix
     ./host.nix
     ./nfs.nix
+    ./nginx-checks.nix
     ./nix-cache.nix
     ./rclone-bisync.nix
     ./service-identities.nix
