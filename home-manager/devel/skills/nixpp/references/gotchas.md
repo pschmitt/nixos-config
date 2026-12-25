@@ -62,6 +62,8 @@ checking upgrades from the workstation.
   still have the old one. Seen on mp4 (2026-12-24) after all acceptance checks
   had passed, with RAM and swap nearly full; the cause was not found, and
   Android had not recorded an app kill (`dumpsys activity exit-info`).
+  Since 2026-12-25 nixpp recovers and switches again once by itself; the steps
+  below are for an older nixpp, or when that second try is interrupted too.
   1. Look first: `system-pending.json` in
      `/data/data/dev.pschmitt.termux/files/home/.local/share/termuxpp-nix`
      means that the activation is unfinished; `system-control.log` next to it
