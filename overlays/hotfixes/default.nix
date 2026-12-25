@@ -16,6 +16,7 @@ let
     (import ./taskwarrior3.nix { inherit final prev; })
     (import ./timew-sync-client.nix { inherit prev; })
     (import ./tmux.nix { inherit prev; })
+    (import ./unar.nix { inherit final; })
   ];
 in
 builtins.foldl' (merged: overlay: merged // overlay) { } packageOverrides
