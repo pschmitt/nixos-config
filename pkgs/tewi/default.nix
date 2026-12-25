@@ -37,7 +37,8 @@ let
   };
 in
 python3.pkgs.buildPythonApplication rec {
-  pname = "tewi";
+  # The project name in pyproject.toml, which nixpkgs checks it against.
+  pname = "tewi-torrent";
   version = "6.0.0";
   pyproject = true;
 
