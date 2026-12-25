@@ -28,6 +28,9 @@ let
       proxy_set_header Host ${buildHost};
       proxy_set_header X-Forwarded-Host ${buildHost};
       proxy_set_header X-Forwarded-Proto https;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Server $hostname;
+      proxy_set_header X-Real-IP $remote_addr;
     ''
     + lib.optionalString tailnetOnly ''
       ${lib.concatMapStrings (range: "allow ${range};\n") tailnetRanges}
@@ -38,6 +41,26 @@ let
     '';
   };
 
+  # A plain GET of the login page goes straight to Kanidm; everything else on
+  # it stays behind the SSO gate. The redirect has its own location because
+  # `return` would run before the gate in the same one.
+  oidcRedirectUri = "/internal/circus/oidc-login";
+  oidcRedirectSnippet = ''
+    set $circus_login_mode "$request_method:$arg_error:$arg_local";
+    if ($circus_login_mode = "GET::") {
+      rewrite ^ ${oidcRedirectUri} last;
+    }
+  '';
+  oidcRedirectLocation = provider: {
+    return = "302 /api/v1/auth/oidc/${provider}$is_args$args";
+    sso = false;
+    extraConfig = "internal;\n";
+  };
+
+  redirectTo = url: {
+    return = "302 ${url}";
+    sso = false;
+  };
 in
 {
   services.nginx.virtualHosts = {
@@ -65,13 +88,9 @@ in
       // lib.optionalAttrs ((cfg.settings.oauth.oidc or { }) ? kanidm-main) {
         "= /login" = {
           proxyPass = "http://127.0.0.1:${toString port}";
-          extraConfig = ''
-            set $circus_login_mode "$request_method:$arg_error:$arg_local";
-            if ($circus_login_mode = "GET::") {
-              return 302 /api/v1/auth/oidc/kanidm-main$is_args$args;
-            }
-          '';
+          extraConfig = oidcRedirectSnippet;
         };
+        "= ${oidcRedirectUri}" = oidcRedirectLocation "kanidm-main";
         "= /api/v1/auth/oidc/kanidm-main" = {
           proxyPass = "http://127.0.0.1:${toString port}";
           sso = false;
@@ -138,13 +157,9 @@ in
             # explicit local login and sign-in errors behind the SSO gate.
             "= /login" = login // {
               sso = true;
-              extraConfig = login.extraConfig + ''
-                set $circus_login_mode "$request_method:$arg_error:$arg_local";
-                if ($circus_login_mode = "GET::") {
-                  return 302 /api/v1/auth/oidc/kanidm$is_args$args;
-                }
-              '';
+              extraConfig = login.extraConfig + oidcRedirectSnippet;
             };
+            "= ${oidcRedirectUri}" = oidcRedirectLocation "kanidm";
           };
       };
 
@@ -157,12 +172,15 @@ in
       forceSSL = true;
       sso.enable = true;
       locations = {
-        "/".return = "404";
-        "= /dash".return = "302 https://${buildHost}/";
-        "= /simple".return = "302 https://${buildHost}/";
-        "= /builds".return = "302 https://${publicHost}/builds";
-        "~ \"^/(dash|simple)/project/[0-9a-f-]{36}$\"".return = "302 https://${buildHost}$request_uri";
-        "~ \"^/build/[0-9a-f-]{36}/log$\"".return = "302 https://${buildHost}$request_uri";
+        "/" = {
+          return = "404";
+          sso = false;
+        };
+        "= /dash" = redirectTo "https://${buildHost}/";
+        "= /simple" = redirectTo "https://${buildHost}/";
+        "= /builds" = redirectTo "https://${publicHost}/builds";
+        "~ \"^/(dash|simple)/project/[0-9a-f-]{36}$\"" = redirectTo "https://${buildHost}$request_uri";
+        "~ \"^/build/[0-9a-f-]{36}/log$\"" = redirectTo "https://${buildHost}$request_uri";
         "~ \"^/api/v1/builds/[0-9a-f-]{36}/log/stream$\"" =
           let
             stream = dashboardLocation true "GET" "";
