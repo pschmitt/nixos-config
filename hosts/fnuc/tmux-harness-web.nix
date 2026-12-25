@@ -62,6 +62,15 @@ let
       install -m 0444 "$style.woff2" "$out/"
     done
   '';
+
+  # As on the phones; swipes along the rows go through the tmux windows there too
+  keys = (pkgs.formats.json { }).generate "tmux-harness-web-keys.json" {
+    keys = import ../../home-manager/termuxpp/extra-keys.nix;
+    swipe = {
+      left.action = "next-tmux-window";
+      right.action = "previous-tmux-window";
+    };
+  };
 in
 {
   sops.secrets."tmux-harness-web/ssh-key" = config.sops.mkHostSecret {
@@ -108,6 +117,8 @@ in
           "italic=${font}/Italic.woff2"
           "--terminal-font"
           "bold-italic=${font}/BoldItalic.woff2"
+          "--terminal-keys"
+          "${keys}"
           "--oidc-issuer"
           "https://id.${config.domains.main}/oauth2/openid/tmux-harness"
           "--oidc-client"
