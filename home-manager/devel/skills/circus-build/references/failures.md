@@ -10,6 +10,11 @@ evaluations of that repository, `main` included, stop there. Seen on
   current start and unused (`fuser`).
 - Fix: delete that lock, then restart the newest failed evaluations with
   `POST /api/v1/evaluations/<id>/restart`.
+- Since 2026-12-25 the evaluator removes such locks when it starts, and the
+  usual crash behind them (Nix 2.34 `select()` aborting past 1023 open files,
+  `__fdelt_warn` in `coredumpctl info`) is patched in
+  `services/circus/default.nix`. A new crash is therefore a different bug:
+  read its stack trace first.
 
 **A build succeeds, then fails with "uploaded NAR references undeclared
 paths".** The output names store paths of its build graph that Nix does not

@@ -28,11 +28,25 @@ let
   secret = name: config.sops.secrets."circus/${name}".path;
   placeholder = name: config.sops.placeholder."circus/${name}";
 
+  # Nix 2.34's FdSource::hasData select()s on the daemon connection, so glibc
+  # aborts the evaluator ("bit out of range 0 - FD_SETSIZE") once it holds more
+  # than 1023 fds, stranding the running evaluation. It gets there within a
+  # day: it keeps its daemon connections and every git pack it ever read open.
+  # The patch is the poll() version of Nix 2.35; drop it once Circus builds
+  # against Nix 2.35 or later.
+  evaluatorPackage =
+    (inputs.circus.lib.mkPackages (
+      inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.extend (
+        _final: prev: {
+          nixVersions = prev.nixVersions // {
+            nix_2_34 = prev.nixVersions.nix_2_34.appendPatches [ ./nix-fdsource-poll.patch ];
+          };
+        }
+      )
+    )).circus-evaluator;
+
   # Nix adds a git pack to its tarball cache for every fetch and never
-  # repacks it. libgit2 keeps one fd per pack it reads, and Nix's
-  # FdSource::hasData select()s on it, so past fd 1023 glibc aborts the
-  # evaluator ("bit out of range 0 - FD_SETSIZE"), stranding the running
-  # evaluation. --geometric only rolls up small packs (cheap, and a no-op when
+  # repacks it. --geometric only rolls up small packs (cheap, and a no-op when
   # there is nothing to do) and keeps every object of the packs it merges:
   # the cache has no refs, so a reachability-based repack would empty it.
   evaluatorGitCache = "/var/lib/circus-evaluator/.cache/nix/tarball-cache-v2";
@@ -41,6 +55,14 @@ let
     if [ -d ${evaluatorGitCache}/objects/pack ]; then
       exec ${lib.getExe pkgs.git} -C ${evaluatorGitCache} repack -d --geometric=2 -q
     fi
+  '';
+
+  # A crash during a fetch leaves an empty lock next to the ref it was writing,
+  # and every later evaluation of that repository fails on it. Nothing else
+  # writes refs there, so before the evaluator starts they are all stale.
+  removeStaleRefLocks = pkgs.writeShellScript "circus-evaluator-remove-stale-ref-locks" ''
+    exec ${lib.getExe pkgs.findutils} /var/lib/circus-evaluator \
+      -path '*/refs/*' -name '*.lock' -type f -empty -print -delete
   '';
 
 in
@@ -295,6 +317,7 @@ in
         enable = true;
         server.enable = true;
         evaluator.enable = true;
+        inherit evaluatorPackage;
         queueRunner.enable = true;
         # Native PostgreSQL on this host, peer authentication (upstream module).
         database.createLocally = true;
@@ -562,8 +585,11 @@ in
           CPUQuota = "800%";
           CPUWeight = 100;
           IOWeight = 50;
-          # Best effort: a failed repack must not keep the evaluator down.
-          ExecStartPre = [ "-${repackEvaluatorGitCache}" ];
+          # Best effort: a failure here must not keep the evaluator down.
+          ExecStartPre = [
+            "-${removeStaleRefLocks}"
+            "-${repackEvaluatorGitCache}"
+          ];
         };
       };
       circus-evaluator-git-cache-repack = {

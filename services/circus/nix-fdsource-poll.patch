@@ -1,0 +1,31 @@
+--- a/src/libutil/serialise.cc
++++ b/src/libutil/serialise.cc
+@@ -211,22 +211,18 @@
+         return true;
+ 
+     while (true) {
+-        fd_set fds;
+-        FD_ZERO(&fds);
+-        Socket sock = toSocket(fd);
+-        FD_SET(sock, &fds);
++        struct pollfd pfd;
++        pfd.fd = fd;
++        pfd.events = POLLIN;
++        pfd.revents = 0;
+ 
+-        struct timeval timeout;
+-        timeout.tv_sec = 0;
+-        timeout.tv_usec = 0;
+-
+-        auto n = select(sock + 1, &fds, nullptr, nullptr, &timeout);
++        auto n = poll(&pfd, 1, 0);
+         if (n < 0) {
+             if (errno == EINTR)
+                 continue;
+             throw SysError("polling file descriptor");
+         }
+-        return FD_ISSET(sock, &fds);
++        return n > 0 && (pfd.revents & (POLLIN | POLLHUP | POLLERR)) != 0;
+     }
+ }
+ 
