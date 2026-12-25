@@ -2,7 +2,7 @@
   lib,
   stdenv,
   rustPlatform,
-  fetchurl,
+  fetchFromGitHub,
   pkg-config,
   cmake,
   makeWrapper,
@@ -26,14 +26,15 @@ let
 in
 rustPlatform.buildRustPackage rec {
   pname = "orbiscreen";
-  version = "0.46.0";
+  version = "0.53.6";
 
-  src = fetchurl {
-    url = "https://codeload.github.com/shadow-x78/orbiscreen/tar.gz/refs/tags/v${version}";
-    name = "orbiscreen-${version}.tar.gz";
-    hash = "sha256-AQMeeznfyD6MvNQCtLgrLYxEHphiHLA/NzNwAPIZRig=";
+  src = fetchFromGitHub {
+    owner = "shadow-x78";
+    repo = "orbiscreen";
+    tag = "v${version}";
+    hash = "sha256-oTMmgYisC4JgWzCUVbBroJHfWnQEyX2IVQzWwVAqXVk=";
   };
-  cargoLock.lockFile = ./Cargo.lock;
+  cargoHash = "sha256-ntgFTIyY6NoNq32ToBX67n9b99V27e72D9DMbDRosCw=";
 
   nativeBuildInputs = [
     pkg-config
