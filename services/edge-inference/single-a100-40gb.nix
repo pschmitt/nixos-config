@@ -19,6 +19,22 @@
     tensorParallelSize = lib.mkDefault 1;
     maxModelLen = lib.mkDefault 131072;
     speculativeConfig = lib.mkDefault null;
+    maxImagesPerPrompt = lib.mkDefault 16;
+    maxVideosPerPrompt = lib.mkDefault 1;
+    # 4096 tokens at most per image (4 megapixels) or video (all frames
+    # together). The model's own limit is 16384 per image; the encoder memory
+    # vLLM reserves for that leaves no room for the 128K window. With these
+    # limits the cache holds 148K tokens (175K without vision).
+    mmProcessorKwargs = lib.mkDefault {
+      images_kwargs.size = {
+        longest_edge = 4194304;
+        shortest_edge = 65536;
+      };
+      videos_kwargs.size = {
+        longest_edge = 8388608;
+        shortest_edge = 4096;
+      };
+    };
     extraArgs = [
       "--gpu-memory-utilization"
       "0.96"

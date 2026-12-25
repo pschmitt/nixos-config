@@ -129,8 +129,44 @@ in
       description = ''
         Images accepted per request (--limit-mm-per-prompt). 0 keeps vLLM
         from loading the vision encoder and reserving its activation memory,
-        which goes to the KV cache instead; the single-A100 guests need every
-        bit of it for the 128K window. Video stays off.
+        which goes to the KV cache instead.
+      '';
+    };
+
+    maxVideosPerPrompt = mkOption {
+      type = types.ints.unsigned;
+      default = 0;
+      description = ''
+        Videos accepted per request (--limit-mm-per-prompt). Like images, any
+        value above 0 loads the vision encoder.
+      '';
+    };
+
+    videoFrames = mkOption {
+      type = types.ints.positive;
+      default = 32;
+      description = ''
+        Frames sampled evenly from each video (--media-io-kwargs), whatever
+        its length. Every frame costs context.
+      '';
+    };
+
+    mmProcessorKwargs = mkOption {
+      type = types.attrsOf types.anything;
+      default = { };
+      description = ''
+        Passed as JSON to --mm-processor-kwargs. vLLM reserves encoder memory
+        for the largest image or video the processor allows, so capping the
+        pixels here leaves more for the KV cache.
+      '';
+    };
+
+    processorConfig = mkOption {
+      type = types.nullOr types.path;
+      default = null;
+      description = ''
+        File mounted over the model's processor_config.json, for limits vLLM
+        only reads from there.
       '';
     };
 
@@ -277,7 +313,14 @@ in
         backend = "podman";
         containers.edge-inference = {
           ports = [ "127.0.0.1:8000:8000" ];
-          volumes = [ "${stateDir}:/root/.cache/huggingface" ];
+          volumes = [
+            "${stateDir}:/root/.cache/huggingface"
+          ]
+          ++ lib.optional (cfg.processorConfig != null) (
+            "${cfg.processorConfig}:/root/.cache/huggingface/hub/"
+            + "models--${lib.replaceStrings [ "/" ] [ "--" ] cfg.model.name}/"
+            + "snapshots/${cfg.model.revision}/processor_config.json:ro"
+          );
           environment = config.networking.proxy.envVars;
           environmentFiles = [ "${etcDir}/vllm.env" ];
           extraOptions = [
@@ -299,13 +342,21 @@ in
             "--limit-mm-per-prompt"
             (builtins.toJSON {
               image = cfg.maxImagesPerPrompt;
-              video = 0;
+              video = cfg.maxVideosPerPrompt;
             })
             "--enable-auto-tool-choice"
             "--tool-call-parser"
             cfg.toolCallParser
             "--reasoning-parser"
             cfg.reasoningParser
+          ]
+          ++ lib.optionals (cfg.maxVideosPerPrompt > 0) [
+            "--media-io-kwargs"
+            (builtins.toJSON { video.num_frames = cfg.videoFrames; })
+          ]
+          ++ lib.optionals (cfg.mmProcessorKwargs != { }) [
+            "--mm-processor-kwargs"
+            (builtins.toJSON cfg.mmProcessorKwargs)
           ]
           ++ lib.optionals (cfg.speculativeConfig != null) [
             "--speculative-config"

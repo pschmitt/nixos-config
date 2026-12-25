@@ -45,6 +45,12 @@
     # encoder is profiled with one image and its cache is ~0.05 GiB, so the
     # limit costs next to nothing; chat sessions with screenshots hit 4 fast.
     maxImagesPerPrompt = 16;
+    maxVideosPerPrompt = 1;
+    # The model's own file allows 600 frames, and vLLM reserves encoder memory
+    # for all of them: too little KV cache is left for the 256K window. vLLM
+    # ignores num_frames in --mm-processor-kwargs. Upstream's file with
+    # num_frames = 32 (videoFrames); refresh it with the model revision.
+    processorConfig = ../../services/edge-inference/muse-glimmer-processor-config.json;
     extraArgs = [
       "--generation-config"
       "auto"
