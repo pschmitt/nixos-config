@@ -320,15 +320,15 @@
     # Held at the last rev before the managers/ namespace refactor (#1317
     # pulled it in): hypr-dynamic-cursors does not build against it yet.
     # Unpin once VirtCode/hypr-dynamic-cursors has caught up.
-    hyprland.url = "github:hyprwm/Hyprland/fe1b3ca5803e0a393ef05638a81f6d7716f2cc1a";
+    hyprland.url = "github:hyprwm/Hyprland/eb2e20647629e210ea5e8add5a05ebc103a3fdd8";
     hyprgrass = {
       # Held with hyprland (see above): newer revs need the refactored headers.
-      url = "github:horriblename/hyprgrass/ea826d73c1c3e00e8332e11d90da10afbecdefbb";
+      url = "github:horriblename/hyprgrass/42673a533c1d6928901775d6b0f17e62edad816e";
       inputs.hyprland.follows = "hyprland";
     };
     hypr-dynamic-cursors = {
       # Held with hyprland (see above): newer revs need the refactored headers.
-      url = "github:VirtCode/hypr-dynamic-cursors/244cf683175f43c4144c8131972b810deaa7b977";
+      url = "github:VirtCode/hypr-dynamic-cursors/28228961a9919a18931b5707ab63f75652948cf0";
       inputs = {
         hyprland.follows = "hyprland";
         nixpkgs.follows = "hyprland/nixpkgs";
