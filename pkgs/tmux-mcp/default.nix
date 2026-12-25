@@ -17,6 +17,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-wNzYDsk2r5O/BCOe9Zwj/PlHVUwm9JieLyX2M503hyc=";
 
+  # When tmux exits before reading its input, the write fails with a broken pipe
+  # and hides tmux's own error; two tests hit that race. Local fix, not reported
+  # upstream yet.
+  patches = [ ./ignore-broken-pipe.patch ];
+
   # The TmuxStub tests mutate process-wide environment variables. nixpkgs'
   # cargoCheckHook has a dedicated switch to serialize their test harness.
   dontUseCargoParallelTests = true;
