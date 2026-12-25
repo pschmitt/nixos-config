@@ -8,7 +8,7 @@ let
     (import ./onnxruntime.nix { inherit prev; })
     (import ./segger-jlink.nix { inherit prev; })
     (import ./seerr.nix { inherit final prev; })
-    (import ./shelfmark.nix { inherit prev; })
+    (import ./shelfmark.nix { inherit final prev; })
     (import ./tmux.nix { inherit prev; })
   ];
 in

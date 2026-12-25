@@ -17,7 +17,7 @@ set:
 | dawarich | The pin ships 1.24.0, the version we had pinned |
 | redis-dawarich | The pin ships Redis 8.12.2, so all instances use `pkgs.redis` |
 | mealie | The pin ships 3.33.0; our 3.32.0 override had become a downgrade. The proxy patch is covered by httpx-curl-cffi 0.1.7, which sets curl's `PROXY` and `NOPROXY` itself |
-| shelfmark (version) | The pin ships 1.8.0 with `socksio`; only the file mode fix stays |
+| shelfmark (version) | Pinned to 1.9.1 (2026-12-25) until nixpkgs has it; the file mode fix stays |
 | matrix-synapse, pysaml2, xmlschema | Only for Synapse's SAML support, which we do not use. Nixpkgs marks pysaml2 broken with xmlschema 4.2 or newer and leaves it out of Synapse's checks, so nothing here can consume it |
 
 Enabling SAML in Synapse would need the last three again (see the history of
