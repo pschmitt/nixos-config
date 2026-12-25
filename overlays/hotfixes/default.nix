@@ -6,6 +6,7 @@ let
     (import ./android-tools.nix { inherit prev; })
     (import ./backgroundremover.nix { inherit final; })
     (import ./changedetection-io.nix { inherit final prev; })
+    (import ./handbrake.nix { inherit prev; })
     (import ./oci-cli.nix { inherit final; })
     (import ./onnxruntime.nix { inherit prev; })
     (import ./segger-jlink.nix { inherit prev; })
