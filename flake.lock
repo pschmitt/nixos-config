@@ -246,17 +246,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798099514,
-        "narHash": "sha256-AgUrBK2aeoksaf+BlHTFlw9R1rwCbJxNxpA4yEG9v4U=",
+        "lastModified": 1798175615,
+        "narHash": "sha256-FHy373a7EYhV1TTB6L5jOtMmiX2l5Lkm8tcVUNZjtFY=",
         "owner": "manic-systems",
         "repo": "circus",
-        "rev": "874589852987aa44b95c4586dc28482f142579fe",
+        "rev": "a1652e52fe7c0a5700849bf811effe692503b02e",
         "type": "github"
       },
       "original": {
         "owner": "manic-systems",
         "repo": "circus",
-        "rev": "874589852987aa44b95c4586dc28482f142579fe",
+        "rev": "a1652e52fe7c0a5700849bf811effe692503b02e",
         "type": "github"
       }
     },
