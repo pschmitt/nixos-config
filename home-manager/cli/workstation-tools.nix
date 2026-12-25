@@ -1,7 +1,6 @@
 { pkgs, ... }:
 {
   imports = [
-    ./eget.nix
     ./zsh/tools/jq.nix
     ./zsh/tools/tables.nix
     ./zsh/tools/tmux-slay.nix
