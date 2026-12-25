@@ -69,18 +69,24 @@ let
     proxy_set_header X-Forwarded-Host ${kanidmProxy};
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Server $hostname;
+    proxy_set_header X-Real-IP $remote_addr;
     proxy_ssl_server_name on;
     proxy_ssl_name ${kanidmProxy};
     proxy_ssl_verify on;
     proxy_ssl_verify_depth 4;
     proxy_ssl_trusted_certificate ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt;
+    # Through a variable, nginx resolves the name at run time instead of only at
+    # start-up. 127.0.0.53 is systemd-resolved, which every host runs.
+    resolver 127.0.0.53 valid=30s;
+    set $kanidm_proxy ${kanidmProxy};
   '';
 
   kanidmServerSnippet = a: ''
     location = /internal/kanidm/auth {
       ${bypassSnippet a}
       ${kanidmProxyHeaders}
-      proxy_pass https://${kanidmProxy}/oauth2/auth${
+      proxy_pass https://$kanidm_proxy/oauth2/auth${
         optionalString (a.kanidmGroup != null) "?allowed_groups=${a.kanidmGroup}"
       };
     }
@@ -89,7 +95,7 @@ let
       ${kanidmProxyHeaders}
       proxy_method GET;
       proxy_set_header X-Auth-Request-Redirect https://$host$request_uri;
-      proxy_pass https://${kanidmProxy}/oauth2/start;
+      proxy_pass https://$kanidm_proxy/oauth2/start;
     }
   '';
 
