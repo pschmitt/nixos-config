@@ -4,6 +4,7 @@
 let
   packageOverrides = [
     (import ./android-tools.nix { inherit prev; })
+    (import ./backgroundremover.nix { inherit final; })
     (import ./changedetection-io.nix { inherit final prev; })
     (import ./oci-cli.nix { inherit final; })
     (import ./onnxruntime.nix { inherit prev; })
@@ -12,6 +13,7 @@ let
     (import ./shelfmark.nix { inherit final prev; })
     (import ./single-file-cli.nix { inherit final; })
     (import ./snapper-gui.nix { inherit prev; })
+    (import ./taskwarrior3.nix { inherit final prev; })
     (import ./timew-sync-client.nix { inherit prev; })
     (import ./tmux.nix { inherit prev; })
   ];
