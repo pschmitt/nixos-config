@@ -216,8 +216,9 @@ connection ("Software caused connection abort") and the run fails.
 
 - `nixpp rollback` activates the retained previous generation.
 - `nixpp recover` restores the generation recorded before an interrupted
-  activation. A failed activation (for example Home Manager refusing to
-  clobber an existing file) needs it before the next switch; then retry with
+  activation. The activating commands run it once by themselves when they find
+  one or the controller dies halfway, then switch again. After Home Manager
+  refused to clobber an existing file, retry with
   `--backup`. If the error says `<file>.EXT` "would be clobbered by backing
   up", that backup already exists: move it away or use another `--backup=EXT`.
   `system.homeManagerBackupExtension` (`null` turns it off in
