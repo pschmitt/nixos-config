@@ -12,7 +12,11 @@
 
   sops.secrets."circus/pr-author-ids" = config.sops.mkHostSecret {
     owner = "circus";
-    restartUnits = [ "circus-queue-runner.service" ];
+    # Both read the list only when they start.
+    restartUnits = [
+      "circus-extras-github-webhook.service"
+      "circus-queue-runner.service"
+    ];
   };
 
   # Circus CI (services/circus/README.md).
