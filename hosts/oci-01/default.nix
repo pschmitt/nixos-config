@@ -9,6 +9,7 @@
     ./hardware.nix
     ./install.nix
     ./luks-data.nix
+    ./nginx-checks.nix
     ./services.nix
   ];
 

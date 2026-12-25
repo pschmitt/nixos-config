@@ -3,7 +3,7 @@
   # flag older sites of this host that set their own headers or use fixed
   # upstream names on purpose (Home Assistant, Kanidm, blobs, the browser-daemon
   # hops). The `return` findings are plain redirects. Drop a rule once its
-  # findings are fixed; the other hosts pass without these skips.
+  # findings are fixed.
   services.nginx.checkConfig.skips = [
     # NixOS defaults, which this definition replaces.
     "default_server_flag"
