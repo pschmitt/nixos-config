@@ -53,7 +53,7 @@ let
     hash = "sha256-Fu59tNlqN2jsue1RWcdehN+YEgh2oxKtjmSJnhxuAoc=";
     finalImageName = "docker.io/vllm/vllm-openai";
     # renovate: datasource=docker depName=docker.io/vllm/vllm-openai
-    finalImageTag = "v0.35.0";
+    finalImageTag = "v0.36.0";
   };
 in
 {

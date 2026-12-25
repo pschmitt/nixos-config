@@ -6,16 +6,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "tmux-mcp-rs";
-  version = "0.6.0";
+  version = "0.8.0";
 
   src = fetchFromGitHub {
     owner = "bnomei";
     repo = "tmux-mcp";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-iB9fn6mn48f/cW/TWHIi1rhbw7eYEv5+ccMSUFljMlo=";
+    hash = "sha256-jVuV2bafBzTA0iX9/PMu24imbKw6Jrq0yo/w735iQwk=";
   };
 
-  cargoHash = "sha256-wNzYDsk2r5O/BCOe9Zwj/PlHVUwm9JieLyX2M503hyc=";
+  cargoHash = "sha256-9u9gVVhkvFUeomB1Qouk4z3bXMD+rkmEEkfClhiaKcw=";
 
   # When tmux exits before reading its input, the write fails with a broken pipe
   # and hides tmux's own error; two tests hit that race. Local fix, not reported
