@@ -385,11 +385,11 @@
     },
     "crane_10": {
       "locked": {
-        "lastModified": 1796168165,
-        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
+        "lastModified": 1797626930,
+        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
         "owner": "ipetkov",
         "repo": "crane",
-        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
+        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
         "type": "github"
       },
       "original": {
@@ -400,11 +400,11 @@
     },
     "crane_11": {
       "locked": {
-        "lastModified": 1797626930,
-        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
+        "lastModified": 1796168165,
+        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
         "owner": "ipetkov",
         "repo": "crane",
-        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
+        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
         "type": "github"
       },
       "original": {
@@ -445,6 +445,21 @@
     },
     "crane_14": {
       "locked": {
+        "lastModified": 1797626930,
+        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "crane_15": {
+      "locked": {
         "lastModified": 1796168165,
         "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
         "owner": "ipetkov",
@@ -458,7 +473,7 @@
         "type": "github"
       }
     },
-    "crane_15": {
+    "crane_16": {
       "locked": {
         "lastModified": 1797626930,
         "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
@@ -550,11 +565,11 @@
     },
     "crane_7": {
       "locked": {
-        "lastModified": 1797626930,
-        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
+        "lastModified": 1789760033,
+        "narHash": "sha256-jtT4yxZpR8seYnlCMMWSSPlFN92zO6ICuZ8pJrmi86k=",
         "owner": "ipetkov",
         "repo": "crane",
-        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
+        "rev": "73b980519cefc727a5f6cc8e5c0947a2f9be6edd",
         "type": "github"
       },
       "original": {
@@ -1619,6 +1634,32 @@
         "type": "github"
       }
     },
+    "lanzaboote": {
+      "inputs": {
+        "crane": "crane_7",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "pre-commit": [
+          "pre-commit-hooks"
+        ],
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "lastModified": 1790423250,
+        "narHash": "sha256-sr4Kfp6yaXUeyKL6n0Y8/ElcR3momIRC20HFc+LF22s=",
+        "owner": "nix-community",
+        "repo": "lanzaboote",
+        "rev": "c1c5edd31802d181c8aa2c71588995d93425d650",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "ref": "v1.2.0",
+        "repo": "lanzaboote",
+        "type": "github"
+      }
+    },
     "ldifj": {
       "inputs": {
         "flake-utils": [
@@ -1715,7 +1756,7 @@
         "console": [
           "console"
         ],
-        "crane": "crane_7",
+        "crane": "crane_8",
         "flake-utils": [
           "flake-utils"
         ],
@@ -1739,7 +1780,7 @@
     },
     "maoline": {
       "inputs": {
-        "crane": "crane_8",
+        "crane": "crane_9",
         "flake-utils": [
           "flake-utils"
         ],
@@ -1763,7 +1804,7 @@
     },
     "mesh-dns": {
       "inputs": {
-        "crane": "crane_10",
+        "crane": "crane_11",
         "fenix": "fenix_2",
         "flake-utils": "flake-utils_3",
         "nixpkgs": [
@@ -1807,7 +1848,7 @@
     },
     "monarch": {
       "inputs": {
-        "crane": "crane_9",
+        "crane": "crane_10",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -2589,7 +2630,7 @@
     },
     "postamt": {
       "inputs": {
-        "crane": "crane_11",
+        "crane": "crane_12",
         "flake-utils": [
           "flake-utils"
         ],
@@ -2657,7 +2698,7 @@
     },
     "printlabel": {
       "inputs": {
-        "crane": "crane_12",
+        "crane": "crane_13",
         "flake-utils": [
           "flake-utils"
         ],
@@ -2778,7 +2819,7 @@
     },
     "rbw": {
       "inputs": {
-        "crane": "crane_13",
+        "crane": "crane_14",
         "fenix": "fenix_3",
         "home-manager": [
           "home-manager"
@@ -2849,6 +2890,7 @@
         "hyprland": "hyprland",
         "jcalapi": "jcalapi",
         "jellysync": "jellysync",
+        "lanzaboote": "lanzaboote",
         "ldifj": "ldifj",
         "llm-agents": "llm-agents",
         "luciole": "luciole",
@@ -3007,6 +3049,27 @@
     "rust-overlay": {
       "inputs": {
         "nixpkgs": [
+          "lanzaboote",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1789889921,
+        "narHash": "sha256-aL/ogiN7qZCGeNovS1f9hX73jwYIKb4Pcq6AZm57WtY=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "1fb104a12a8667045559b2575d6d448ae2fbd99b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "rust-overlay_2": {
+      "inputs": {
+        "nixpkgs": [
           "tmux-agentbar",
           "nixpkgs"
         ]
@@ -3027,7 +3090,7 @@
     },
     "rworker": {
       "inputs": {
-        "crane": "crane_14",
+        "crane": "crane_15",
         "flake-utils": [
           "flake-utils"
         ],
@@ -3178,7 +3241,7 @@
     },
     "stricknani": {
       "inputs": {
-        "crane": "crane_15",
+        "crane": "crane_16",
         "flake-utils": [
           "flake-utils"
         ],
@@ -3416,7 +3479,7 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "rust-overlay": "rust-overlay"
+        "rust-overlay": "rust-overlay_2"
       },
       "locked": {
         "lastModified": 1798100705,

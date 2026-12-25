@@ -578,6 +578,17 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Secure Boot (profiles/features/secure-boot.nix), pinned to a release.
+    # crane and rust-overlay stay unfollowed: they pin lanzaboote's Rust
+    # toolchain.
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        pre-commit.follows = "pre-commit-hooks";
+      };
+    };
+
     srvos = {
       url = "github:nix-community/srvos";
       inputs.nixpkgs.follows = "nixpkgs";
