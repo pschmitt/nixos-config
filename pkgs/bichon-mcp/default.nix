@@ -6,23 +6,17 @@
 
 python3Packages.buildPythonApplication {
   pname = "bichon-mcp";
-  version = "0.1.0";
+  # Upstream has no releases or tags: an unstable version makes the updater
+  # follow the default branch.
+  version = "0.1.0-unstable-2026-12-14";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "pras-labs";
     repo = "bichon-mcp";
-    rev = "5f88daea7c2cfd9ee7a2d762522c33b0e6eb1dd5";
-    hash = "sha256-kgNUK/AtIfYMoWlQ8B4oyWtkxHETQdCyS1Z6wJMgQkA=";
+    rev = "f2be88670e041d786f11f5687499195faf5d37c3";
+    hash = "sha256-e+ORWAc71LzixndfXeMzPsljz2CwrIT6c94iSvkmKno=";
   };
-
-  # nixpkgs ships mcp 2.x, which renamed FastMCP to MCPServer.
-  postPatch = ''
-    substituteInPlace bichon_mcp/server.py \
-      --replace-fail "from mcp.server.fastmcp import FastMCP" \
-                     "from mcp.server.mcpserver import MCPServer" \
-      --replace-fail 'FastMCP("bichon-email")' 'MCPServer("bichon-email")'
-  '';
 
   build-system = [ python3Packages.hatchling ];
 
