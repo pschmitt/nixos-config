@@ -14,8 +14,9 @@
 # denials, interrupts, MCP questions and model switches without reading the
 # screen.
 #
-# --allow-rm-in-bypass: bypass mode still asks before an rm that Claude cannot
-# analyze (`rm -f x/*`); the hook says yes, except to an obvious wipe (/, ~).
+# --allow-bash-in-bypass: bypass mode still asks before Bash that Claude cannot
+# parse (zsh's `${(f)x}`) or an rm it cannot analyze (`rm -f x/*`); the hook
+# says yes, except to an rm that names an obvious wipe (/, ~).
 { lib, pkgs }:
 let
   harness = "${lib.getExe' pkgs.tmux-harness "tmux-harness"} hook";
@@ -57,7 +58,7 @@ lib.genAttrs [
       {
         type = "command";
         command =
-          "${harness} --wait" + lib.optionalString (event == "PermissionRequest") " --allow-rm-in-bypass";
+          "${harness} --wait" + lib.optionalString (event == "PermissionRequest") " --allow-bash-in-bypass";
         timeout = 600;
       }
     ];
