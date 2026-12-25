@@ -8,7 +8,7 @@ python3Packages.buildPythonApplication {
   pname = "bichon-mcp";
   # Upstream has no releases or tags: an unstable version makes the updater
   # follow the default branch.
-  version = "0.1.0-unstable-2026-12-14";
+  version = "0-unstable-2026-12-14";
   pyproject = true;
 
   src = fetchFromGitHub {

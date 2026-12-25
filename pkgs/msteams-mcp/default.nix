@@ -10,7 +10,7 @@
 
 buildNpmPackage {
   pname = "msteams-mcp";
-  version = "0.34.0-unstable-2026-12-21";
+  version = "0.32.1-unstable-2026-12-21";
 
   src = fetchFromGitHub {
     owner = "m0nkmaster";
