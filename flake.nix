@@ -594,7 +594,7 @@
     vodafone-station-cli = {
       url = "github:pschmitt/vodafone-station-cli";
       inputs = {
-        nixpkgs.follows = "nixpkgs";
+        # Keeps its own nixpkgs: its aiovodafone needs pycryptodome < 4.
         flake-utils.follows = "flake-utils";
       };
     };
