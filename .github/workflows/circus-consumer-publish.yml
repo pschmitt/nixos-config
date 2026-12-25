@@ -1,5 +1,7 @@
 name: Publish Circus consumer cache
-run-name: Circus consumer cache ${{ inputs.evaluation }}
+# circus-extras (consumer_builds.py) finds its runs by this exact title. If it
+# does not match, it dispatches the same build again every five minutes.
+run-name: Circus consumer ${{ inputs.evaluation }}
 
 on:
   workflow_dispatch:
