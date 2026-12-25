@@ -39,6 +39,16 @@ re_opencode='opencode[[:space:]].*/(api/)?(provider|config)([/?[:space:]"'"'"']|
 re_ocapi='(curl|wget|xh|http)[[:space:]].*/(api/provider|config/providers)([/?[:space:]"'"'"']|$)'
 # Text filters over decrypted SOPS output keep multi-line values (private keys).
 re_sopsfilter="${start}sops[[:space:]]+(-d|--decrypt|decrypt)[[:space:]][^|]*\\|[[:space:]]*(sed|grep|egrep|rg|awk|head|tail|cut|less|cat)([[:space:]]|$)"
+# OpenWrt: whole-section output of the wireless config carries every Wi-Fi passphrase.
+quote="[\"']"
+re_uci='uci[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*'
+re_uciwifi="${re_uci}(show|export|changes)([[:space:]]*(\$|[|;&)]|${quote})|[[:space:]]+${quote}?wireless)"
+re_ucikey="(^|[[:space:];|&]|${quote})${re_uci}get[[:space:]]+${quote}?wireless\\.[^[:space:]]*\\.(key[0-9]?|sae_password)"
+re_wififile="(${start}|${quote})${readers}[[:space:]][^|;&]*(/etc/config/wireless|/run/hostapd[^[:space:]]*\\.conf)"
+re_wifistatus='(ubus[[:space:]].*network\.wireless[[:space:]]+status|(^|[^[:alnum:]_/-])wifi[[:space:]]+status)'
+# Radio sections and these options never hold a passphrase.
+re_ucisafe="${re_uci}show[[:space:]]+${quote}?wireless\\.(radio[0-9]+(\\.[a-z_]+)?|[^.[:space:]]+\\.(band|channel|country|device|disabled|encryption|hidden|htmode|ifname|isolate|mode|network|path|ssid|txpower|type))([^[:alnum:]_.]|\$)"
+re_wififilter='\|[[:space:]]*((grep|egrep|rg)[[:space:]]+(-[a-zA-Z]*v|--invert-match)[^;&]*key|sed[[:space:]][^;&]*(s[/,#][^;&]*key|key[^;&]*/d)|(grep|egrep|rg)[[:space:]]+-[a-zA-Z]*[cq]|wc[[:space:]])'
 # zsh MULTIOS: "cmd 2>&1 >/dev/null | x" pipes stdout too (it goes to both).
 re_multios='2>&1[[:space:]]*1?>[[:space:]]*/dev/null[^|;&]*\|'
 
@@ -118,6 +128,14 @@ fi
 if [[ "$command" =~ $re_ansible ]] && [[ ! "$command" =~ $re_trim ]]
 then
   deny "ansible --diff prints rendered templates with credentials. Drop --diff or pipe through grep for task names only."
+fi
+
+# 2026-12-25: 'uci show wireless' behind a grep for the radio names printed all PSKs.
+wifi_command="$(sed -E "s~${re_ucisafe}~ ; ~g" <<<"$command")"
+if [[ "$wifi_command" =~ $re_uciwifi || "$command" =~ $re_ucikey || "$command" =~ $re_wififile || "$command" =~ $re_wifistatus ]] &&
+  [[ ! "$command" =~ $re_wififilter ]]
+then
+  deny "OpenWrt's wireless config holds the Wi-Fi passphrases. Query one radio or option ('uci show wireless.radio1', 'uci get wireless.radio1.channel'), use 'iwinfo' for the live state, or drop the key lines first: uci show wireless | grep -vE '\\.(key[0-9]?|sae_password)='."
 fi
 
 if [[ "$command" =~ $re_multios ]]

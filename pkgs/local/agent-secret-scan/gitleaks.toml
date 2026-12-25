@@ -32,6 +32,14 @@ description = "Signed browser-daemon connection URL"
 regex = '''wss?://[^\s"']+\?[^\s"']*(?:sig|signature|auth)=([^&\s"']{16,})'''
 secretGroup = 1
 
+# Wi-Fi passphrases in OpenWrt's wireless config, as printed by 'uci show' and
+# as stored in /etc/config/wireless. Masked values (***, <redacted>) are fine.
+[[rules]]
+id = "openwrt-wifi-passphrase"
+description = "Wi-Fi passphrase in OpenWrt's wireless config"
+regex = '''(?:\bwireless\.[^\s.=]+\.(?:key|sae_password)=|\boption\s+(?:key|sae_password)\s+)['"]?([^\s'"*<$][^'"*<\n]{7,62})'''
+secretGroup = 1
+
 # The Things Stack pagination cursor: an opaque position in a listing that grants
 # nothing without a login. Only the header line itself is exempt.
 [[allowlists]]
