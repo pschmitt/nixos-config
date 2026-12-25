@@ -10,17 +10,19 @@
 
 buildNpmPackage {
   pname = "msteams-mcp";
-  version = "0.32.0-unstable-2026-11-24";
+  version = "0.34.0-unstable-2026-12-21";
 
   src = fetchFromGitHub {
     owner = "m0nkmaster";
     repo = "msteams-mcp";
-    rev = "4060d7014b87d92d9238d823ed48fcd155fe766e";
-    hash = "sha256-fQ+ofEAmMScSYlYbuN1X4dgDmvWTNWyLK06e2cO8H6w=";
+    rev = "3f7a28054a0fe0932e7a52af4392fdab67ee7ba1";
+    hash = "sha256-ZRd7MtIINYnPviX6qlbKr4OSbzzgruI4duhsSnz2TPE=";
   };
 
-  npmDepsHash = "sha256-f/VZrW8I/mFUCTjalkgRiwlHjot3UvWBRIPjgFEn/C0=";
+  npmDepsHash = "sha256-MeuymS8f5dZUxmmwng3b0ZwTeaX/+8mBBcsTwNYsR9c=";
 
+  # Upstream's test "omits properties when there are no files" fails with
+  # teams-message-properties.patch, on purpose; the build does not run the tests.
   patches = [
     # TEAMS_MCP_BROWSER_PATH selects the browser binary instead of the
     # system Chrome/Edge channel

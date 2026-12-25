@@ -1,10 +1,10 @@
 diff --git a/src/browser/context.ts b/src/browser/context.ts
-index 054cd16..872f4c0 100644
+index 438dda9..0d7d861 100644
 --- a/src/browser/context.ts
 +++ b/src/browser/context.ts
-@@ -119,6 +119,12 @@ function cleanupStaleSingletonLock(): boolean {
-   return false;
- }
+@@ -52,6 +52,12 @@ const FIREFOX_PROFILE_DIR = path.join(CONFIG_DIR, 'browser-profile-firefox');
+ 
+ const recoveryProfiles = new WeakMap<BrowserContext, { name: string; discardOnClose: boolean }>();
  
 +/**
 + * Path of the browser binary to launch instead of the system Chrome/Edge
@@ -15,12 +15,12 @@ index 054cd16..872f4c0 100644
  export type BrowserChoice = 'chrome' | 'msedge' | 'firefox';
  
  const BROWSER_CHOICES: readonly BrowserChoice[] = ['chrome', 'msedge', 'firefox'];
-@@ -194,7 +200,10 @@ export async function createBrowserContext(
+@@ -131,7 +137,10 @@ export async function createBrowserContext(
      };
      const context = isFirefox
-       ? await firefox.launchPersistentContext(FIREFOX_PROFILE_DIR, options)
--      : await chromium.launchPersistentContext(BROWSER_PROFILE_DIR, { ...options, channel: browser });
-+      : await chromium.launchPersistentContext(BROWSER_PROFILE_DIR, {
+       ? await firefox.launchPersistentContext(profileDir, options)
+-      : await chromium.launchPersistentContext(profileDir, { ...options, channel: browser });
++      : await chromium.launchPersistentContext(profileDir, {
 +          ...options,
 +          ...(BROWSER_EXECUTABLE ? { executablePath: BROWSER_EXECUTABLE } : { channel: browser }),
 +        });

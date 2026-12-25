@@ -454,7 +454,7 @@ index 0000000..38f93e5
 +  }
 +}
 diff --git a/src/auth/token-refresh.ts b/src/auth/token-refresh.ts
-index 1f51fd2..12a66bb 100644
+index 67c516d..fcf49c3 100644
 --- a/src/auth/token-refresh.ts
 +++ b/src/auth/token-refresh.ts
 @@ -2,7 +2,8 @@
@@ -467,7 +467,7 @@ index 1f51fd2..12a66bb 100644
   * 
   * HTTP refresh works by extracting the MSAL refresh token from session state
   * and exchanging it for new access tokens via Azure AD's token endpoint.
-@@ -25,7 +26,8 @@ import {
+@@ -26,7 +27,8 @@ import {
    getValidAssignmentsToken,
    getValidGraphToken,
  } from './token-extractor.js';
@@ -475,9 +475,9 @@ index 1f51fd2..12a66bb 100644
 +import { clearTokenCache, writeSessionState } from './session-store.js';
 +import { browserDaemonConfig, loginViaBrowserDaemon } from './browser-daemon.js';
  import { refreshTokensViaHttp, type OnDemandResource } from './token-refresh-http.js';
+ import { withSessionLock } from './session-lock.js';
  import { createBrowserContext, closeBrowser } from '../browser/context.js';
- import { ensureAuthenticated } from '../browser/auth.js';
-@@ -92,12 +94,53 @@ async function refreshCoreTokens(): Promise<Result<void>> {
+@@ -113,9 +115,21 @@ async function refreshCoreTokens(): Promise<Result<void>> {
      : `HTTP refresh failed: ${httpResult.error.message}`;
    log.warn('token-refresh', `Falling back to browser after HTTP refresh: ${httpFailure}`);
  
@@ -492,10 +492,17 @@ index 1f51fd2..12a66bb 100644
 +
 +  // ── Strategy 3: Browser refresh (fallback) ──────────────────────────
    const browser = await refreshViaHeadlessBrowser();
-   if (browser.ok) return browser;
-+  // A local browser rarely exists where a daemon is configured; its error would hide the real one
-+  if (daemonFailure) return daemonFailure;
-   return err({ ...browser.error, message: `${httpFailure}\n${browser.error.message}` });
+-  if (!browser.ok) return err({ ...browser.error, message: `${httpFailure}\n${browser.error.message}` });
++  if (!browser.ok) {
++    // A local browser rarely exists where a daemon is configured; its error would hide the real one
++    if (daemonFailure) return daemonFailure;
++    return err({ ...browser.error, message: `${httpFailure}\n${browser.error.message}` });
++  }
+ 
+   // ── Messaging cookies ───────────────────────────────────────────────
+   // The web client does not always leave skypetoken_asm and authtoken in its
+@@ -127,6 +141,39 @@ async function refreshCoreTokens(): Promise<Result<void>> {
+   return browser;
  }
  
 +/**
@@ -509,7 +516,9 @@ index 1f51fd2..12a66bb 100644
 +  }
 +
 +  try {
-+    writeSessionState(await loginViaBrowserDaemon(config));
++    const state = await loginViaBrowserDaemon(config);
++    // teams_login gets here without the lock; a nested call does not wait for it
++    await withSessionLock(async () => writeSessionState(state));
 +    clearTokenCache();
 +    await refreshTokensViaHttp();
 +    if (!extractSubstrateToken()) {
@@ -533,7 +542,7 @@ index 1f51fd2..12a66bb 100644
   * Opens a headless browser with the persistent profile and lets MSAL
   * silently refresh tokens using its session cookies.
 diff --git a/src/server.ts b/src/server.ts
-index 1f0deab..73492a3 100644
+index a59b81c..379723c 100644
 --- a/src/server.ts
 +++ b/src/server.ts
 @@ -23,6 +23,7 @@ import {
@@ -544,7 +553,7 @@ index 1f0deab..73492a3 100644
  import { refreshTokensViaBrowser } from './auth/token-refresh.js';
  
  // API modules
-@@ -232,6 +233,8 @@ export class TeamsServer {
+@@ -249,6 +250,8 @@ export class TeamsServer {
            }
  
            log.error('auto-login', refresh.error.message);
@@ -554,7 +563,7 @@ index 1f0deab..73492a3 100644
              ...result.error,
              message: `${result.error.message} Automatic re-authentication failed: ${refresh.error.message}`,
 diff --git a/src/tools/auth-tools.ts b/src/tools/auth-tools.ts
-index 0918c1a..0a41ec1 100644
+index 71d7af7..8f6d9ac 100644
 --- a/src/tools/auth-tools.ts
 +++ b/src/tools/auth-tools.ts
 @@ -23,6 +23,8 @@ import {
@@ -566,7 +575,7 @@ index 0918c1a..0a41ec1 100644
  import { createBrowserContext, closeBrowser } from '../browser/context.js';
  import * as log from '../utils/logger.js';
  import { resetAssignmentsAvailability, clearRegionCache } from '../utils/auth-guards.js';
-@@ -108,6 +110,22 @@ async function finishLogin(message: string, tokenStatus?: ReturnType<typeof getS
+@@ -109,6 +111,22 @@ async function finishLogin(message: string, tokenStatus?: ReturnType<typeof getS
    return { success: true, data: { message, ...data } };
  }
  
@@ -589,22 +598,22 @@ index 0918c1a..0a41ec1 100644
  async function handleLogin(
    input: z.infer<typeof LoginInputSchema>,
  ): Promise<ToolResult> {
-@@ -119,7 +137,7 @@ async function handleLogin(
+@@ -121,7 +139,7 @@ async function handleLogin(
      // earlier account can survive to be mixed into the new login.
      clearAllLocalData();
      clearRegionCache();
--    return loginInVisibleBrowser();
-+    return await loginViaDaemon() ?? loginInVisibleBrowser();
+-    return loginInVisibleBrowser(deadline);
++    return await loginViaDaemon() ?? loginInVisibleBrowser(deadline);
    }
  
    // Fast path: if tokens are still valid, skip browser entirely
-@@ -128,6 +146,9 @@ async function handleLogin(
-     return finishLogin(`Already authenticated. Token valid for ${tokenStatus.minutesRemaining} more minutes.`, tokenStatus);
+@@ -138,6 +156,9 @@ async function handleLogin(
+     }
    }
  
 +  const daemonLogin = await loginViaDaemon();
 +  if (daemonLogin) return daemonLogin;
 +
-   // Headless-first strategy:
-   // The persistent browser profile retains Microsoft's long-lived session cookies,
-   // so headless SSO can succeed even without a session-state file.
+   const headless = await createBrowserContext({ headless: true });
+   try {
+     await ensureAuthenticated(

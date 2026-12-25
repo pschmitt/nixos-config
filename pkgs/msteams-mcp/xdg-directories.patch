@@ -1,5 +1,5 @@
 diff --git a/src/auth/session-store.ts b/src/auth/session-store.ts
-index 9bb3ade..b378880 100644
+index b3ece1a..546dd5e 100644
 --- a/src/auth/session-store.ts
 +++ b/src/auth/session-store.ts
 @@ -6,8 +6,9 @@
@@ -14,7 +14,7 @@ index 9bb3ade..b378880 100644
   */
  
  import * as fs from 'fs';
-@@ -19,15 +20,48 @@ import { SESSION_EXPIRY_HOURS, TEAMS_HOSTS } from '../constants.js';
+@@ -20,15 +21,48 @@ import { SESSION_EXPIRY_HOURS, TEAMS_HOSTS } from '../constants.js';
  import * as log from '../utils/logger.js';
  
  /**
@@ -26,12 +26,9 @@ index 9bb3ade..b378880 100644
 - * - macOS/Linux: ~/.teams-mcp-server/
 + * - macOS/Linux: $XDG_STATE_HOME/teams-mcp-server/ (default ~/.local/state/)
   */
--export const CONFIG_DIR = process.platform === 'win32'
-+export const STATE_DIR = process.platform === 'win32'
+ export const CONFIG_DIR = process.platform === 'win32'
    ? path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'teams-mcp-server')
 -  : path.join(os.homedir(), '.teams-mcp-server');
--export const SESSION_STATE_PATH = path.join(CONFIG_DIR, 'session-state.json');
--export const TOKEN_CACHE_PATH = path.join(CONFIG_DIR, 'token-cache.json');
 +  : path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'teams-mcp-server');
 +
 +/**
@@ -43,7 +40,8 @@ index 9bb3ade..b378880 100644
 +  ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'teams-mcp-server')
 +  : path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'teams-mcp-server');
 +
-+export const SESSION_STATE_PATH = path.join(STATE_DIR, 'session-state.json');
+ export const SESSION_STATE_PATH = path.join(CONFIG_DIR, 'session-state.json');
+-export const TOKEN_CACHE_PATH = path.join(CONFIG_DIR, 'token-cache.json');
 +export const TOKEN_CACHE_PATH = path.join(CACHE_DIR, 'token-cache.json');
 +
 +/** Directory earlier versions used on macOS/Linux for everything. */
@@ -52,11 +50,11 @@ index 9bb3ade..b378880 100644
 +/** Moves the legacy directory into the XDG directories once, keeping the login. */
 +function migrateLegacyDir(): void {
 +  try {
-+    if (process.platform === 'win32' || !fs.existsSync(LEGACY_DIR) || fs.existsSync(STATE_DIR)) return;
-+    fs.mkdirSync(path.dirname(STATE_DIR), { recursive: true });
-+    fs.renameSync(LEGACY_DIR, STATE_DIR);
++    if (process.platform === 'win32' || !fs.existsSync(LEGACY_DIR) || fs.existsSync(CONFIG_DIR)) return;
++    fs.mkdirSync(path.dirname(CONFIG_DIR), { recursive: true });
++    fs.renameSync(LEGACY_DIR, CONFIG_DIR);
 +
-+    const legacyCache = path.join(STATE_DIR, 'token-cache.json');
++    const legacyCache = path.join(CONFIG_DIR, 'token-cache.json');
 +    if (fs.existsSync(legacyCache)) {
 +      fs.mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
 +      fs.renameSync(legacyCache, TOKEN_CACHE_PATH);
@@ -69,69 +67,19 @@ index 9bb3ade..b378880 100644
  
  /** File permission mode: owner read/write only. */
  const SECURE_FILE_MODE = 0o600;
-@@ -36,7 +70,8 @@ const SECURE_FILE_MODE = 0o600;
-  * Ensures the config directory exists with secure permissions.
+@@ -38,6 +72,7 @@ const SECURE_FILE_MODE = 0o600;
   */
  export function ensureConfigDir(): void {
--  fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
-+  fs.mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
+   fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
 +  fs.mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
  }
  
  /** Session state as stored by Playwright. */
-@@ -131,7 +166,8 @@ export function clearSessionState(): void {
-  * every account ever signed in), session state and token cache.
+@@ -149,6 +184,7 @@ export function clearSessionState(): void {
   */
  export function clearAllLocalData(): void {
--  fs.rmSync(CONFIG_DIR, { recursive: true, force: true });
-+  fs.rmSync(STATE_DIR, { recursive: true, force: true });
+   fs.rmSync(CONFIG_DIR, { recursive: true, force: true });
 +  fs.rmSync(CACHE_DIR, { recursive: true, force: true });
  }
  
  /**
-diff --git a/src/browser/context.ts b/src/browser/context.ts
-index 872f4c0..e370328 100644
---- a/src/browser/context.ts
-+++ b/src/browser/context.ts
-@@ -7,8 +7,8 @@
-  * Set TEAMS_BROWSER=firefox to use Playwright's Firefox build instead.
-  * 
-  * All modes (headless and visible) use a persistent browser profile stored at
-- * ~/.teams-mcp-server/browser-profile/ (browser-profile-firefox/ for Firefox).
-- * This means:
-+ * $XDG_STATE_HOME/teams-mcp-server/browser-profile/ (browser-profile-firefox/ for
-+ * Firefox). This means:
-  * - Microsoft session cookies persist across launches (longer-lived than MSAL tokens)
-  * - Headless token refresh can silently re-authenticate using the profile's session
-  * - Visible login retains extensions (e.g. Bitwarden) and form autofill data
-@@ -20,7 +20,7 @@ import * as fs from 'fs';
- import * as path from 'path';
- import {
-   ensureConfigDir,
--  CONFIG_DIR,
-+  STATE_DIR,
-   writeSessionState,
- } from '../auth/session-store.js';
- import { clearRegionCache } from '../utils/auth-guards.js';
-@@ -41,10 +41,10 @@ export interface BrowserManager {
-  * Both headless and visible modes share this profile, so Microsoft's long-lived
-  * session cookies enable silent headless re-authentication without user interaction.
-  */
--const BROWSER_PROFILE_DIR = path.join(CONFIG_DIR, 'browser-profile');
-+const BROWSER_PROFILE_DIR = path.join(STATE_DIR, 'browser-profile');
- 
- /** Firefox needs its own profile directory: the on-disk format differs from Chromium's. */
--const FIREFOX_PROFILE_DIR = path.join(CONFIG_DIR, 'browser-profile-firefox');
-+const FIREFOX_PROFILE_DIR = path.join(STATE_DIR, 'browser-profile-firefox');
- 
- /**
-  * Path to the Chromium SingletonLock file.
-@@ -164,7 +164,7 @@ const INSTALL_HINTS: Record<BrowserChoice, string> = {
-  * Playwright's bundled Chromium (~180MB savings). Firefox uses Playwright's
-  * own Firefox build, since Playwright cannot drive a stock Firefox.
-  *
-- * The persistent profile at ~/.teams-mcp-server/browser-profile/ (or
-+ * The persistent profile at $XDG_STATE_HOME/teams-mcp-server/browser-profile/ (or
-  * browser-profile-firefox/) is shared between headless and visible modes.
-  * This provides:
-  * - Silent headless re-auth via long-lived Microsoft session cookies
