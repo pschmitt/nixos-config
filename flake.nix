@@ -317,17 +317,17 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Held at the last rev before the managers/ namespace refactor (#1317
-    # pulled it in): hypr-dynamic-cursors does not build against it yet.
-    # Unpin once VirtCode/hypr-dynamic-cursors has caught up.
+    # Hyprland and its plugins are pinned by rev: Hyprland often renames
+    # internals the plugins use. Renovate bumps the three together in one PR,
+    # so they only move once they build with each other.
     hyprland.url = "github:hyprwm/Hyprland/eb2e20647629e210ea5e8add5a05ebc103a3fdd8";
     hyprgrass = {
-      # Held with hyprland (see above): newer revs need the refactored headers.
+      # Moves together with hyprland (see above).
       url = "github:horriblename/hyprgrass/42673a533c1d6928901775d6b0f17e62edad816e";
       inputs.hyprland.follows = "hyprland";
     };
     hypr-dynamic-cursors = {
-      # Held with hyprland (see above): newer revs need the refactored headers.
+      # Moves together with hyprland (see above).
       url = "github:VirtCode/hypr-dynamic-cursors/28228961a9919a18931b5707ab63f75652948cf0";
       inputs = {
         hyprland.follows = "hyprland";
