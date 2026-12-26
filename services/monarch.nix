@@ -10,6 +10,7 @@ let
   checkinHosts = [
     "ge2"
     "gk4"
+    "turris" # pinged by its restic-remote backup
     "x13"
   ];
   port = 8090;
@@ -23,9 +24,11 @@ in
     "monarch/admin/email" = config.sops.mkHostSecret { };
     "monarch/oidc/client-secret" = config.sops.mkHostSecret { };
     "monarch/homeassistant/password" = config.sops.mkHostSecret { };
-    # check-in tokens, shared with the hosts' restic/checkin-url
+    # check-in tokens, shared with the hosts' restic/checkin-url and
+    # restic-remote/NAME/checkin-url
     "monarch/checkins/gk4-restic" = config.sops.mkHostSecret { };
     "monarch/checkins/ge2-restic" = config.sops.mkHostSecret { };
+    "monarch/checkins/turris-restic" = config.sops.mkHostSecret { };
     "monarch/checkins/x13-restic" = config.sops.mkHostSecret { };
     # shared: monit agents report with it (profiles/specializations/server/monit.nix)
     "monarch/collector/password" = { };

@@ -75,6 +75,10 @@ let
         default = "48 hours";
         description = "Monit alerts when the last successful backup is older than this (a Monit time, e.g. \"48 hours\").";
       };
+
+      checkin.enable = lib.mkEnableOption ''
+        Monarch check-in pings after each run (the ping URL is the host secret
+        restic-remote/NAME/checkin-url)'';
     };
   };
 in
@@ -92,11 +96,14 @@ in
   config = lib.mkIf cfg.enable {
     # Secrets configuration
     sops.secrets = lib.mkMerge (
-      lib.mapAttrsToList (name: _instance: {
+      lib.mapAttrsToList (name: instance: {
         "restic-remote/${name}/env" = config.sops.mkHostSecret {
         };
         "restic-remote/${name}/sshkey" = config.sops.mkHostSecret {
         };
+        "restic-remote/${name}/checkin-url" = lib.mkIf instance.checkin.enable (
+          config.sops.mkHostSecret { }
+        );
       }) cfg.instances
     );
 
@@ -182,6 +189,21 @@ in
               if [ "''${SERVICE_RESULT:-}" = success ]; then
                 ${pkgs.coreutils}/bin/date +%s > ${stampDir}/${name}
               fi
+            ''
+            + lib.optionalString instance.checkin.enable ''
+              checkin_suffix=/fail
+              if [ "''${SERVICE_RESULT:-}" = success ]; then
+                checkin_suffix=
+              fi
+              # The URL is a secret: pass it on stdin, not in the arguments.
+              ${pkgs.coreutils}/bin/printf 'url = "%s%s"\n' \
+                "$(${pkgs.coreutils}/bin/cat ${
+                  config.sops.secrets."restic-remote/${name}/checkin-url".path
+                })" "$checkin_suffix" \
+                | ${pkgs.curl}/bin/curl -fsSL -m 10 --retry 5 -X POST -o /dev/null \
+                  -H "Content-Type: text/plain" \
+                  --data "restic-remote ${name}: ''${SERVICE_RESULT:-unknown}" \
+                  --config - || true
             '';
           }
           // lib.optionalAttrs (instance.repositoryFile != null) {

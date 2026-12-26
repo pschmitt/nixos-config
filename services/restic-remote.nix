@@ -10,6 +10,7 @@
       identityFile = config.sops.secrets."restic-remote/turris/sshkey".path;
       environmentFile = config.sops.secrets."restic-remote/turris/env".path;
       repositoryFile = null; # RESTIC_REPOSITORY will be read from environmentFile
+      checkin.enable = true; # shown on the router's page in Monarch
       # Paths on the remote system to exclude from backup
       exclude = [
         "/boot"
