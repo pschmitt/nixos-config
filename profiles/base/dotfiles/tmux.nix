@@ -6,10 +6,13 @@
 }:
 let
   hasConfigBeforePlugins = options.programs.tmux ? extraConfigBeforePlugins;
+  # default-shell is a runtime path on purpose: a tmux server outlives system
+  # switches, and a store path would keep starting the old zsh, which rejects
+  # the plugins and functions zcompiled for the new version.
   initialConfig = ''
     set -g set-titles on
     set -g mouse on
-    set -g default-shell ${pkgs.zsh}/bin/zsh
+    set -g default-shell /run/current-system/sw/bin/zsh
   '';
 in
 {
