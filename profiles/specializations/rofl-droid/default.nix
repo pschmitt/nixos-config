@@ -3,7 +3,7 @@
 # needs /dev/kvm). The site has a direct uplink but no inbound path: SSH goes
 # over the mesh, and the unlock controller in the private repository drives the
 # initrd SSH unlock.
-{ config, ... }:
+{ config, lib, ... }:
 {
   imports = [
     ../../../modules/disko/openstack-luks-btrfs.nix
@@ -29,6 +29,10 @@
   };
 
   # The hosts share the site's uplink with edif-01 (02:00) and edif-02 (05:00):
-  # each sets a fixed slot of its own in `dates`.
-  system.autoUpgrade.randomizedDelaySec = "0";
+  # each sets a fixed slot of its own in `dates`. Those slots are outside the
+  # default reboot window, and nothing here minds a reboot: allow it any time.
+  system.autoUpgrade = {
+    randomizedDelaySec = "0";
+    rebootWindow = lib.mkForce null;
+  };
 }
