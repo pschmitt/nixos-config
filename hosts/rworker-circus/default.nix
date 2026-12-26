@@ -49,6 +49,7 @@ let
 in
 {
   imports = [
+    ../../services/circus/store-lock-reaper.nix
     ../rworker
     inputs.circus.nixosModules.circus-agent
   ];
