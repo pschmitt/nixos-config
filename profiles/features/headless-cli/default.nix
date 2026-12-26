@@ -27,6 +27,8 @@ in
       pkgs.imagemagick
       pkgs.qrencode
       timg
+      # speed test
+      pkgs.blip
       (pkgs.tesseract.override {
         enableLanguages = [
           "deu"

@@ -85,6 +85,7 @@ in
   };
 
   bichon-mcp = pkgs.callPackage ./bichon-mcp { };
+  blip = pkgs.callPackage ./blip { };
   browser-daemon = inputs.browser-daemon.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # Personal tools pinned as flake inputs, also available through the additions overlay.
   bunq = inputs.bunq-sh.packages.${pkgs.stdenv.hostPlatform.system}.bunq;

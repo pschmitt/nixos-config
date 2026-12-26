@@ -86,6 +86,8 @@ in
       hyprRdp
       # VNC consoles in the terminal (openstack::console --tui).
       pkgs.desktui
+      # speed test
+      pkgs.blip
     ];
     services.go-hass-agent.enableWorkstationCommands = true;
   };
