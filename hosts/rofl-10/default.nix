@@ -13,7 +13,6 @@
     ./nfs.nix
     ./nginx-checks.nix
     ./nix-cache.nix
-    ./rclone-bisync.nix
     ./service-identities.nix
     ./services.nix
     ./storage.nix

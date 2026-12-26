@@ -50,7 +50,6 @@ in
     ../../services/podsync.nix
     ../../services/poor-tools.nix
     ../../services/postgresql.nix
-    ../../services/rclone-bisync.nix
     ../../services/restic-remote.nix
     ../../services/searxng.nix
     ../../services/http/static-sites.nix
