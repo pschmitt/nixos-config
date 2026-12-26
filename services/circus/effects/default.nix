@@ -167,7 +167,7 @@ in
         Restart = "always";
         RestartSec = 10;
         # Evaluating the flake's effects (nbo effects list) needs memory.
-        MemoryMax = "8G";
+        MemoryMax = "16G";
         # Effects run in bwrap sandboxes (user namespaces), so namespaces
         # stay allowed; the rest is locked down.
         NoNewPrivileges = true;
