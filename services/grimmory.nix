@@ -24,7 +24,6 @@ in
   systemd.tmpfiles.rules = [
     "d ${stateDir} 0750 ${cfg.user} ${cfg.group} - -"
     "d ${stateDir}/bookdrop 0750 ${cfg.user} ${cfg.group} - -"
-    "d ${stateDir}/db-backups 0750 mysql mysql - -"
     # Owned by the main user, who also runs Shelfmark, like the ebooks.
     "d ${audiobooksDir} 2775 ${mainUser} ${config.users.users.${mainUser}.group} - -"
   ]
@@ -61,11 +60,12 @@ in
     };
 
     # MariaDB lives on the root disk; a daily dump lands on the data disk
-    # for the restic backup.
+    # for the restic backup. Not below stateDir: the mysqlbackup user cannot
+    # enter it. The module creates the directory.
     mysqlBackup = {
       enable = true;
       databases = [ cfg.database.name ];
-      location = "${stateDir}/db-backups";
+      location = "/mnt/data/srv/mysql-backups";
     };
 
     nginx.virtualHosts.${builtins.head redirectHosts} = {
