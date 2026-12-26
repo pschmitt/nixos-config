@@ -1,7 +1,7 @@
 { config, ... }:
 let
   # renovate: datasource=docker depName=bellamy/wallos versioning=semver-coerced depType=automerge
-  wallosVersion = "6.2.0";
+  wallosVersion = "6.2.1";
   wallosHost = "subs.${config.domains.main}";
   wallosPort = 8282;
 in
