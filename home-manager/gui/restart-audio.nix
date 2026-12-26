@@ -4,6 +4,7 @@ pkgs:
 pkgs.writeShellApplication {
   name = "restart-audio";
   runtimeInputs = [
+    pkgs.coreutils
     pkgs.jq
     pkgs.pipewire
     pkgs.systemd

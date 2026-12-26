@@ -38,6 +38,15 @@ main() {
       ;;
   esac
 
+  # Home Manager's boot activation starts before the user manager is up, so
+  # its environment lacks the runtime directory pw-dump and systemctl need.
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  if [[ ! -S "$XDG_RUNTIME_DIR/bus" ]]
+  then
+    echo "No user session yet, not restarting $*: they start with the new config." >&2
+    return 0
+  fi
+
   if mic_in_use
   then
     echo "$MIC_NODE is in use (call in progress?), not restarting $*." >&2
@@ -45,7 +54,11 @@ main() {
     return 0
   fi
 
-  systemctl --user try-restart "$@"
+  # An onChange hook: a failure here must not abort the activation.
+  if ! systemctl --user try-restart "$@"
+  then
+    echo "Could not restart $*; restart them by hand to apply the new config." >&2
+  fi
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
