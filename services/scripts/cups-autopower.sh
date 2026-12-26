@@ -58,6 +58,45 @@ job_event() {
     echo "WARNING: could not tell Home Assistant that the job ${1}ed" >&2
 }
 
+# Tell CUPS the toner and drum levels, which it keeps while the printer is
+# off. The ipp backend leaves them inconsistent: the printer reports only the
+# toner over IPP, and two supplies without usable levels in the standard
+# printer MIB. Brother's maintenance data has both: records of 7 bytes, the
+# first being the kind and the last four the value (hundredths of a percent).
+# CUPS takes the last ATTR it gets, so this runs after the ipp backend.
+report_supplies() {
+  local data record toner="" drum=""
+  data="$(snmpget -v2c -c public -t 2 -r 1 -Oqvx "$host" \
+    1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.8.0)" || return 1
+  data="${data//[^0-9A-Fa-f]/}"
+
+  while [[ "${#data}" -ge 14 ]]
+  do
+    record="${data:0:14}"
+    data="${data:14}"
+    case "$record" in
+      41*)
+        drum=$((16#${record:6} / 100))
+        ;;
+      6[Ff]*)
+        toner=$((16#${record:6} / 100))
+        ;;
+    esac
+  done
+
+  if [[ -z "$toner" || -z "$drum" || "$toner" -gt 100 || "$drum" -gt 100 ]]
+  then
+    return 1
+  fi
+
+  {
+    echo "ATTR: marker-names='\"Black Toner Cartridge\",\"Drum Unit\"'"
+    echo "ATTR: marker-types=toner,opc marker-colors=#000000,none"
+    echo "ATTR: marker-low-levels=10,10 marker-high-levels=100,100"
+    echo "ATTR: marker-levels=${toner},${drum}"
+  } >&2
+}
+
 if ! printer_up
 then
   echo "STATE: +connecting-to-device" >&2
@@ -84,5 +123,6 @@ fi
 job_event start
 status=0
 DEVICE_URI="$target" "$AUTOPOWER_IPP_BACKEND" "$@" || status=$?
+report_supplies || echo "WARNING: could not read the toner and drum levels" >&2
 job_event end
 exit "$status"

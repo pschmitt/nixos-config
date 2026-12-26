@@ -20,6 +20,7 @@ let
     runtimeInputs = [
       pkgs.coreutils
       pkgs.curl
+      pkgs.net-snmp
     ];
     text = ''
       AUTOPOWER_HA_URL=${lib.escapeShellArg "http://${toString config.networking.homeLan.homeAssistant}:8123"}
