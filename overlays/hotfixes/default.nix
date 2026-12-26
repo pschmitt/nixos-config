@@ -14,6 +14,7 @@ let
     (import ./shelfmark.nix { inherit final prev; })
     (import ./single-file-cli.nix { inherit final; })
     (import ./snapper-gui.nix { inherit prev; })
+    (import ./stalwart.nix { inherit prev; })
     (import ./taskwarrior3.nix { inherit final prev; })
     (import ./timew-sync-client.nix { inherit prev; })
     (import ./tmux.nix { inherit prev; })
