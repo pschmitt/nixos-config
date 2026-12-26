@@ -29,16 +29,6 @@ let
     text = builtins.readFile ./scripts/rclone-bisync-documents.sh;
   };
 
-  rcloneBisyncIncoming = pkgs.writeShellApplication {
-    name = "rclone-bisync-incoming";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.rclone
-      pkgs.util-linux
-    ];
-    text = builtins.readFile ./scripts/rclone-bisync-incoming.sh;
-  };
-
   bisyncCmd =
     package: extraArgs:
     lib.concatStringsSep " " (
@@ -77,46 +67,6 @@ in
         script = bisyncCmd rcloneBisyncDocuments [ ];
       };
 
-      rclone-bisync-incoming = {
-        description = "Rclone bisync - Documents/Incoming (scanner inbox)";
-        wants = [ "network-online.target" ];
-        after = [ "network-online.target" ];
-
-        serviceConfig = {
-          Type = "oneshot";
-          StateDirectory = "rclone";
-          StateDirectoryMode = "0700";
-          CacheDirectory = "rclone";
-          TimeoutStartSec = "30min";
-          User = "root";
-          ExecStartPre = [
-            "${lib.getExe rcloneConfigInit} ${lib.escapeShellArg rcloneConfig} ${lib.escapeShellArg rcloneConfigSeed}"
-          ];
-        };
-
-        script = bisyncCmd rcloneBisyncIncoming [ ];
-      };
-
-      rclone-bisync-incoming-resync = {
-        description = "Rclone bisync - Documents/Incoming full resync";
-        wants = [ "network-online.target" ];
-        after = [ "network-online.target" ];
-
-        serviceConfig = {
-          Type = "oneshot";
-          StateDirectory = "rclone";
-          StateDirectoryMode = "0700";
-          CacheDirectory = "rclone";
-          TimeoutStartSec = "30min";
-          User = "root";
-          ExecStartPre = [
-            "${lib.getExe rcloneConfigInit} ${lib.escapeShellArg rcloneConfig} ${lib.escapeShellArg rcloneConfigSeed}"
-          ];
-        };
-
-        script = bisyncCmd rcloneBisyncIncoming [ "--resync" ];
-      };
-
       rclone-bisync-documents-resync = {
         description = "Rclone bisync - Documents full resync";
         wants = [ "network-online.target" ];
@@ -138,23 +88,12 @@ in
       };
     };
 
-    timers = {
-      rclone-bisync-incoming = {
-        wantedBy = [ "timers.target" ];
-        timerConfig = {
-          OnBootSec = "2min";
-          OnUnitActiveSec = "1min";
-          AccuracySec = "5s";
-        };
-      };
-
-      rclone-bisync-documents = {
-        wantedBy = [ "timers.target" ];
-        timerConfig = {
-          OnCalendar = "hourly";
-          RandomizedDelaySec = "600"; # 10min
-          Persistent = true;
-        };
+    timers.rclone-bisync-documents = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "hourly";
+        RandomizedDelaySec = "600"; # 10min
+        Persistent = true;
       };
     };
   };
