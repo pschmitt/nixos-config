@@ -41,6 +41,8 @@ in
     backups = {
       label = "Backups";
       devices = personalDevices;
+      # Several hundred thousand files, so a full scan is expensive.
+      rescanInterval = 24 * 60 * 60;
     };
   };
 

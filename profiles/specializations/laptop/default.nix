@@ -66,7 +66,9 @@
     # Keep Syncthing from pinning cores or spinning up fans on laptops.
     syncthing.managed.resourceLimits = {
       enable = lib.mkDefault true;
-      cpuQuota = lib.mkDefault "50%";
+      # One core of many. Less starves the database: scans and API requests
+      # then take minutes and use the CPU for longer.
+      cpuQuota = lib.mkDefault "100%";
     };
   };
 

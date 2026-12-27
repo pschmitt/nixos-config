@@ -41,6 +41,11 @@ in
               default = null;
               description = "Override the Syncthing folder type. Defaults to receiveonly on the server and sendreceive on clients.";
             };
+            rescanInterval = lib.mkOption {
+              type = lib.types.nullOr lib.types.ints.positive;
+              default = null;
+              description = "Seconds between full rescans of this folder. Defaults to resourceLimits.rescanInterval when the limits are enabled, else to Syncthing's own default (3600).";
+            };
             mode = lib.mkOption {
               type = lib.types.strMatching "0[0-7]{3}";
               default = "0755";
@@ -165,6 +170,9 @@ in
               ];
             }
             // rl.folderAttrs cfg.resourceLimits
+            // lib.optionalAttrs (folder.rescanInterval != null) {
+              rescanIntervalS = folder.rescanInterval;
+            }
           ) cfg.folders;
 
           gui = {

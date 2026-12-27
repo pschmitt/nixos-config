@@ -60,12 +60,30 @@
         default = 1;
         description = "Per-folder hashers count when resourceLimits.enable is true (Syncthing default 0 uses all cores).";
       };
+
+      rescanInterval = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 6 * 60 * 60;
+        description = ''
+          Seconds between full rescans of a folder when resourceLimits.enable is
+          true (Syncthing's default is 3600). The file watcher picks up changes
+          within seconds; the full scan is only a safety net.
+        '';
+      };
+
+      scanProgressInterval = lib.mkOption {
+        type = lib.types.int;
+        default = -1;
+        description = "Seconds between scan progress updates when resourceLimits.enable is true; -1 turns progress tracking off, which saves CPU and memory.";
+      };
     };
 
   folderAttrs =
     cfg:
     lib.optionalAttrs cfg.enable {
       inherit (cfg) hashers;
+      rescanIntervalS = cfg.rescanInterval;
+      scanProgressIntervalS = cfg.scanProgressInterval;
     };
 
   optionsAttrs =
