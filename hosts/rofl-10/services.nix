@@ -77,6 +77,8 @@ in
       port = 9444;
       loadBalancerName = "lb.${config.domains.main}";
     };
+    # Many vhosts: a restart keeps every site down for several seconds.
+    nginx.enableReload = true;
     kanidm = {
       replicationPeer = {
         origin = "repl://oci-01.${config.domains.vpn}:8444";

@@ -47,6 +47,25 @@
     clientMaxBodySize = "0";
   };
 
+  # systemd counts nginx as started before it has bound its ports. A reload in
+  # that window (nginx-config-reload on a deploy) kills it: `nginx -t` takes the
+  # ports first, and SIGHUP has no handler yet. nginx writes its PID once both
+  # are in place; `nginx -t` only leaves an empty file.
+  systemd.services.nginx.serviceConfig.ExecStartPost = pkgs.writeShellScript "nginx-wait-ready" ''
+    for _ in {1..300}
+    do
+      if [[ "$(</run/nginx/nginx.pid)" == "$MAINPID" ]]
+      then
+        exit 0
+      fi
+      kill -0 "$MAINPID" || exit 1
+      ${pkgs.coreutils}/bin/sleep 0.1
+    done 2>/dev/null
+
+    echo "nginx did not become ready within 30s" >&2
+    exit 1
+  '';
+
   networking.firewall = {
     allowedTCPPorts = [
       80
