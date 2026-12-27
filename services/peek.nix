@@ -29,7 +29,7 @@ let
   ];
 
   # renovate: datasource=docker depName=ghcr.io/plhery/delivery-tracker
-  peekVersion = "2026.12.26-nightly";
+  peekVersion = "2026.12.27-nightly";
   # renovate: datasource=docker depName=supabase/postgres
   postgresVersion = "17.12.0.013";
   # renovate: datasource=docker depName=supabase/gotrue
