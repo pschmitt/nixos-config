@@ -46,6 +46,10 @@ let
       # Not an OpenStack VM: no console log in the tui.
       tuiCommands = [ "console=" ];
       hasInitrdCheck = true;
+      # Secure Boot with our own keys (profiles/features/secure-boot.nix): the
+      # passphrase is only sent while PCR 7 (Secure Boot state and keys)
+      # matches what the booted host reported at its previous boot.
+      hasTpmGate = true;
       healthcheckCmd = "/run/current-system/sw/bin/findmnt -J / | /run/current-system/sw/bin/jq -er '.filesystems[] | select(.target == \"/\") | .source | test(\"luks-root\")'";
       dhcpListener = {
         enable = true;
@@ -378,6 +382,7 @@ let
       enable = target.hasInitrdCheck;
       paranoid = true;
       requireSignature = true;
+      tpm.enable = target.hasTpmGate or false;
       pushReceiver = lib.optionalAttrs target.hasInitrdCheck {
         enable = true;
         allowPush = false;
