@@ -1,6 +1,21 @@
 # Completions of the public local functions (files/functions, files/plugins).
 # One entry per command; aliases complete as what they expand to and need
 # none. See ./README.md.
+{ pkgs, ... }:
+let
+  nlogSshFixture = pkgs.runCommand "nlog-ssh-fixture" { } ''
+    mkdir -p "$out/config.d"
+    cat > "$out/config" <<'EOF'
+    Include config.d/*
+    Host *
+      User testuser
+    EOF
+    cat > "$out/config.d/gk4" <<'EOF'
+    Host gk4 k
+      Hostname gk4.example.invalid
+    EOF
+  '';
+in
 {
   programs.zsh.localConfig = {
     completions = {
@@ -81,11 +96,20 @@
         ];
         reject = [ "-vi-cmd-mode" ];
       };
-      # hand-written (functions/_nlog): host option and help
+      # hand-written (functions/_nlog): options, SSH config aliases (via Include) and user@host
       "nlog -".expect = [
-        "--host"
+        "-h"
         "--help"
+        "-H"
+        "--host"
       ];
+      "nlog ".expect = [
+        "k"
+        "gk4"
+      ];
+      "nlog root@".expect = [ "k" ];
+      "nlog -H ".expect = [ "k" ];
+      "nlog --host=".expect = [ "k" ];
       # as: complete like `kill`
       "ps::parent -".expect = [ "-HUP" ];
       # using: _precommand, then the command's own completion
@@ -93,5 +117,7 @@
       "zdbg ls -".expect = [ "-l" ];
       "group::member ".expect = [ "root" ];
     };
+
+    completionTestEnv.NLOG_SSH_CONFIG = "${nlogSshFixture}/config";
   };
 }

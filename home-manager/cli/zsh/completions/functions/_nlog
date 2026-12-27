@@ -2,9 +2,10 @@
 # nlog [-H HOST|--host=HOST] [HOST] [JOURNALCTL_OPTIONS...] (files/functions/journald/nlog)
 
 _nlog_ssh_config_hosts() {
-  local config="$HOME/.ssh/config"
+  local config="${NLOG_SSH_CONFIG:-$HOME/.ssh/config}"
   [[ -r "$config" ]] || return 1
 
+  local config_dir="${config:h}"
   local -aU config_hosts
   local -a lines=("${(@f)$(<"$config")}")
   local line key host
@@ -22,7 +23,7 @@ _nlog_ssh_config_hosts() {
     line="${${line#$key}##[=[:space:]]#}"
     case "$key" in
       (#i)include)
-        lines[idx]=( "${(@f)$(cd "$HOME/.ssh" 2>/dev/null && cat ${(Z.C.)~line} 2>/dev/null)}" )
+        lines[idx]=( "${(@f)$(cd "$config_dir" 2>/dev/null && cat ${(Z.C.)~line} 2>/dev/null)}" )
         ;;
       (#i)host)
         for host in ${(Z.C.)line}
@@ -42,32 +43,102 @@ _nlog_ssh_config_hosts() {
     compadd -M 'm:{a-zA-Z}={A-Za-z} r:|.=* r:|=*' "$@" -a -- config_hosts
 }
 
-local curcontext="$curcontext" state
+_nlog_hosts() {
+  compset -P '*@'
+  _alternative \
+    'ssh-hosts:SSH host:_nlog_ssh_config_hosts' \
+    'hosts:host:_hosts'
+}
+
+_nlog_journalctl() {
+  local -i start=$1
+  words=(journalctl "${(@)words[$start,-1]}")
+  (( CURRENT = CURRENT - start + 2 ))
+  _normal
+}
+
+local curcontext="$curcontext"
 local -a expl
 
-_arguments -C -S \
-  '(- *)'{-h,--help}'[show usage]' \
-  '(-H --host)'{-H+,--host=}'[remote host]:host:->host' \
-  '1:host:->first' \
-  '*::journalctl option:->rest'
+local -i i=2
+local has_host=""
+local end_of_opts=""
 
-case "$state" in
-  first)
-    if [[ "$PREFIX" != -* ]]
-    then
-      _alternative \
-        'ssh-hosts:SSH host:_nlog_ssh_config_hosts' \
-        'hosts:host:_hosts'
-    fi
-    ;;
-  host)
-    _alternative \
-      'ssh-hosts:SSH host:_nlog_ssh_config_hosts' \
-      'hosts:host:_hosts'
-    ;;
-  rest)
-    _zpl_complete_as journalctl
-    ;;
-esac
+while (( i < CURRENT ))
+do
+  case "${words[i]}" in
+    -H|--host)
+      if (( i + 1 == CURRENT ))
+      then
+        _nlog_hosts
+        return
+      fi
+      has_host=1
+      (( i += 2 ))
+      ;;
+    --host=*)
+      has_host=1
+      (( i++ ))
+      ;;
+    -h|--help)
+      return 0
+      ;;
+    --)
+      end_of_opts=1
+      (( i++ ))
+      break
+      ;;
+    -*)
+      _nlog_journalctl $i
+      return
+      ;;
+    *)
+      if [[ -z "$has_host" && "${words[i]}" != *=* && "${words[i]}" != /* ]]
+      then
+        has_host=1
+        (( i++ ))
+        if (( i < CURRENT )) && [[ "${words[i]}" == "--" ]]
+        then
+          (( i++ ))
+        fi
+      fi
+      break
+      ;;
+  esac
+done
+
+if (( i < CURRENT ))
+then
+  _nlog_journalctl $i
+  return
+fi
+
+if [[ -n "$has_host" || -n "$end_of_opts" ]]
+then
+  _nlog_journalctl $i
+  return
+fi
+
+if [[ "$PREFIX" == --host=* ]]
+then
+  compset -P '--host='
+  _nlog_hosts
+  return
+fi
+
+if [[ "$PREFIX" == -* ]]
+then
+  local -a nlog_opts=(
+    '-h:show usage'
+    '--help:show usage'
+    '-H:remote host'
+    '--host:remote host'
+  )
+  _describe -t options 'nlog option' nlog_opts
+  _nlog_journalctl $i
+  return
+fi
+
+_nlog_hosts
 
 # vim: set ft=zsh et ts=2 sw=2 :
