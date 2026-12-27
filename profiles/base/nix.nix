@@ -5,6 +5,13 @@
   pkgs,
   ...
 }:
+let
+  # The stock integrations scan the full index (~2s per miss). The /bin-only
+  # one is enough for the command-not-found handler; nix-locate keeps the full one.
+  commandNotFoundInit = "source ${
+    inputs.nix-index-database.packages.${pkgs.stdenv.hostPlatform.system}.nix-index-with-small-db
+  }/etc/profile.d/command-not-found.sh";
+in
 {
   imports = [
     inputs.nix-index-database.nixosModules.nix-index
@@ -117,6 +124,13 @@
     };
 
     command-not-found.enable = false;
+
+    nix-index = {
+      enableBashIntegration = false;
+      enableZshIntegration = false;
+    };
+    bash.interactiveShellInit = commandNotFoundInit;
+    zsh.interactiveShellInit = commandNotFoundInit;
   };
 
   # Do not use /tmp (50% RAM tmpfs) for builds
