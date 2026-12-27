@@ -641,6 +641,7 @@
 
       hostConfigs = import ./hosts {
         inherit nixpkgs;
+        inherit (inputs) nixpkgs-stable;
         consoleModule = inputs.nixos-config-private.nixosModules.console;
       };
       imageHosts = import ./hosts/images.nix { inherit inputs outputs nixpkgs; };

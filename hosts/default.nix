@@ -1,7 +1,11 @@
 # Every NixOS host built with `mkHost` (flake.nix); its configuration is in
 # hosts/<name>. `jobset` names the Circus jobset that evaluates the host:
 # cloud, workstations, homelab or assets.
-{ consoleModule, nixpkgs }:
+{
+  consoleModule,
+  nixpkgs,
+  nixpkgs-stable,
+}:
 {
   # laptops
   ge2 = {
@@ -135,6 +139,7 @@
     jobset = "homelab";
     system = "armv6l-linux";
     deviceType = "rpi";
-    extraModules = [ "${nixpkgs}/nixos/modules/installer/sd-card/sd-image-raspberrypi.nix" ];
+    # nixpkgs unstable removed this ARMv6 module, stable still has it
+    extraModules = [ "${nixpkgs-stable}/nixos/modules/installer/sd-card/sd-image-raspberrypi.nix" ];
   };
 }
