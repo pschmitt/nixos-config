@@ -426,19 +426,17 @@ in
             };
             weather.enabled = true;
             location.auto_locate = true;
-            # Declares the account so it survives noctaliaResetState wiping
-            # settings.toml (home-manager/gui/noctalia.nix) on every activation
-            # -- without this stanza in the declarative config.toml, Noctalia
-            # forgets the account exists on next start even though its Google
-            # refresh token is still sitting untouched in Secret Service
-            # (gnome-keyring), keyed by this exact account name
-            # ("owner": "personal_google" on the "dev.noctalia.Secret" item).
-            # The token itself is never declared here and doesn't need sops:
-            # Secret Service already persists and refreshes it on its own: this
-            # is just the non-secret pointer back to it.
+            # Events come from the local jcalapi (home-manager/work/jcalapi.nix),
+            # so Noctalia needs no Google login of its own. only_selected: just
+            # the calendars that are ticked in Google Calendar.
             calendar = {
               enabled = true;
-              account.personal_google.type = "google";
+              # jcalapi has its own cache, keep the total delay short
+              refresh_minutes = 5;
+              account.jcalapi = {
+                type = "ics";
+                server_url = "http://localhost:${toString config.services.jcalapi.port}/calendar.ics?only_selected=true";
+              };
             };
             # Migrated from hyprpaper (home-manager/gui/hyprland/services/hyprpaper.nix,
             # now unimported) — same wallpaper, now managed natively by Noctalia

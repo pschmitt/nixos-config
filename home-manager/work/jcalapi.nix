@@ -47,6 +47,9 @@
       credentialsFile = config.sops.templates."jcalapi-google-credentials.json".path;
     };
     port = 7042;
+    # Noctalia's calendar shows these events (gui/noctalia-shell.nix)
+    pastDaysImport = 90;
+    futureDaysImport = 365;
     extraEnvFile = config.sops.secrets."jcalapi/env".path;
     reloadHook = {
       enable = true;
