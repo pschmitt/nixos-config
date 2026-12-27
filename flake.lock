@@ -1583,11 +1583,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798368896,
-        "narHash": "sha256-iEapoo7GV6FBKwIxwHS3y/stnCV6kkLA1nrlgwaaJWI=",
+        "lastModified": 1798370020,
+        "narHash": "sha256-WRL29WQLsMKxNFSZNI8SQkNxBCXYPtehkn9VgxrqnLU=",
         "owner": "pschmitt",
         "repo": "jcalapi",
-        "rev": "57081ea9a69ed7cedcc9feac27e378a6e1a34417",
+        "rev": "98af437bacc710d565e3228d46f019904f099790",
         "type": "github"
       },
       "original": {
