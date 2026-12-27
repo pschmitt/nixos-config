@@ -179,6 +179,9 @@ in
       ];
       environment.TIMEOUT = "120";
       networks = [ "archivebox_default" ];
+      # The image's health check asks the web server, which only runs in the
+      # other container. This one exits when the scheduler stops.
+      extraOptions = [ "--no-healthcheck" ];
       volumes = [ "/srv/archivebox/data:/data" ];
     };
   };
