@@ -64,7 +64,7 @@ in
           depth = 1;
         };
         # Home Assistant refreshes the display's etag and uploads the new
-        # image (automation postamt_webhook, webhook id "postamt").
+        # image (automation postamt_opendisplay, webhook id "postamt").
         webhook.url = "http://${config.networking.homeLan.homeAssistant}:8123/api/webhook/postamt";
         auth = {
           issuer_url = "https://id.${config.domains.main}/oauth2/openid/postamt";
