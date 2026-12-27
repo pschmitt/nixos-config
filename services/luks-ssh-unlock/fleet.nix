@@ -33,6 +33,8 @@ let
       # Not an OpenStack VM: no console log in the tui.
       tuiCommands = [ "console=" ];
       hasInitrdCheck = true;
+      # Secure Boot with our own keys, like gk4.
+      hasTpmGate = true;
       healthcheckCmd = encryptedRootHealthcheck;
       dhcpListener = {
         enable = true;
