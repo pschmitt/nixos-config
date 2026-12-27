@@ -60,8 +60,8 @@ index f52d722..0f886e9 100644
    }
 
    float measureHistoryActionsRowHeight(
--      Renderer& renderer, const std::vector<std::string>& actions, float cardTextWidth, float scale
-+      Renderer& renderer, const std::vector<std::string>& actions, const std::vector<std::string>& links, float cardTextWidth, float scale
+-      Renderer& renderer, const std::vector<std::string>& actions, bool actionIcons, float cardTextWidth, float scale
++      Renderer& renderer, const std::vector<std::string>& actions, bool actionIcons, const std::vector<std::string>& links, float cardTextWidth, float scale
    ) {
 -    if (actions.empty()) {
 +    if (actions.empty() && links.empty()) {
@@ -79,17 +79,19 @@ index f52d722..0f886e9 100644
      auto rows = wrapButtonsIntoRows(renderer, buttons, cardTextWidth, Style::spaceXs * scale);
      populateRowContainer(*container, std::move(rows), cardTextWidth, Style::spaceXs * scale);
 
-@@ -322,9 +357,11 @@ namespace {
+@@ -322,11 +357,11 @@ namespace {
                metrics.expanded ? kExpandedMaxLines : kBodyMaxLines
            );
 
 -    const float actionsRowHeight = showHistoryActions
--        ? measureHistoryActionsRowHeight(renderer, entry.notification.actions, metrics.cardTextWidth, scale)
+-        ? measureHistoryActionsRowHeight(
+-              renderer, entry.notification.actions, entry.notification.actionIcons, metrics.cardTextWidth, scale
+-          )
 -        : 0.0F;
 +    const auto links = notificationLinks(entry.notification);
 +    const float actionsRowHeight = measureHistoryActionsRowHeight(
-+        renderer, showHistoryActions ? entry.notification.actions : std::vector<std::string>{}, links,
-+        metrics.cardTextWidth, scale
++        renderer, showHistoryActions ? entry.notification.actions : std::vector<std::string>{},
++        entry.notification.actionIcons, links, metrics.cardTextWidth, scale
 +    );
 
      int visibleSegments = 2;
