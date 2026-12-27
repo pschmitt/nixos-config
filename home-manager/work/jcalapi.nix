@@ -54,4 +54,8 @@
     };
     wantedBy = [ "graphical-session.target" ];
   };
+
+  # sops-nix may render a new secret only after the switch restarted the
+  # service: space out the retries so it does not hit the start limit.
+  systemd.user.services.jcalapi.Service.RestartSec = 5;
 }
