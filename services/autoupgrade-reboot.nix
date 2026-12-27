@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -11,6 +12,7 @@ let
     runtimeInputs = [
       config.system.build.nixos-rebuild
       config.systemd.package
+      inputs.nixos-needsreboot.packages.${pkgs.stdenv.hostPlatform.system}.default
       pkgs.coreutils
     ];
     text = builtins.readFile ./scripts/autoupgrade-reboot.sh;

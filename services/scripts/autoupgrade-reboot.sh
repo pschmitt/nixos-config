@@ -18,15 +18,21 @@ inside_reboot_window() {
 main() {
   nixos-rebuild boot "$@"
 
-  local booted built target
-  booted=$(readlink /run/booted-system/{initrd,kernel,kernel-modules})
-  built=$(readlink /nix/var/nix/profiles/system/{initrd,kernel,kernel-modules})
-
-  if [[ "$booted" == "$built" ]]
-  then
-    nixos-rebuild "$UPGRADE_OPERATION" "$@"
-    return
-  fi
+  # Reboot for the kernel, its modules and its parameters. Switching is enough
+  # for a new systemd or initrd: the activation publishes the initrd checksum.
+  local rc=0 target
+  nixos-needsreboot --info systemd || rc=$?
+  case "$rc" in
+    0) ;;
+    2)
+      nixos-rebuild "$UPGRADE_OPERATION" "$@"
+      return
+      ;;
+    *)
+      echo 'Cannot tell whether a reboot is needed; not switching or rebooting.' >&2
+      return 1
+      ;;
+  esac
 
   if ! inside_reboot_window
   then

@@ -35,12 +35,8 @@ class UpgradeTest(unittest.TestCase):
         self.stub("date", "echo 03:00")
         self.stub("sleep", 'echo "sleep $*" >> "$TEST_LOG"')
         self.stub("shutdown", 'echo "shutdown $*" >> "$TEST_LOG"')
-        self.stub(
-            "readlink",
-            'if [ "$1" = -f ]; then echo "$TEST_TARGET"; '
-            'elif [ "$1" = /run/booted-system/initrd ]; then printf "old\\nold\\nold\\n"; '
-            'else printf "new\\nnew\\nnew\\n"; fi',
-        )
+        self.stub("readlink", 'echo "$TEST_TARGET"')
+        self.stub("nixos-needsreboot", "exit 0")
         helper = self.target / "luks-ssh-unlock-initrd-baseline"
         helper.write_text(
             '#!/bin/sh\necho "baseline $*" >> "$TEST_LOG"\n'
@@ -66,6 +62,17 @@ class UpgradeTest(unittest.TestCase):
             ["rebuild boot", "baseline --prepare-only", "sleep 300", "baseline --check-collected", "shutdown -r now"],
         )
 
+    def test_switches_when_no_reboot_is_needed(self):
+        self.stub("nixos-needsreboot", 'echo "needsreboot $*" >> "$TEST_LOG"; exit 2')
+        self.assertEqual(self.run_upgrade().returncode, 0)
+        events = self.log.read_text().splitlines()
+        self.assertEqual(events, ["rebuild boot", "needsreboot --info systemd", "rebuild switch"])
+
+    def test_failed_check_neither_switches_nor_reboots(self):
+        self.stub("nixos-needsreboot", "exit 1")
+        self.assertNotEqual(self.run_upgrade().returncode, 0)
+        self.assertEqual(self.log.read_text().splitlines(), ["rebuild boot"])
+
     def test_failed_preparation_or_collection_blocks_reboot(self):
         for mode in ("--prepare-only", "--check-collected"):
             with self.subTest(mode=mode):
@@ -84,10 +91,7 @@ class UpgradeTest(unittest.TestCase):
         self.stub("sleep", 'echo "sleep $*" >> "$TEST_LOG"; touch "$TEST_TARGET/changed"')
         self.stub(
             "readlink",
-            'if [ "$1" = -f ]; then '
-            'if [ -e "$TEST_TARGET/changed" ]; then echo /new-generation; else echo "$TEST_TARGET"; fi; '
-            'elif [ "$1" = /run/booted-system/initrd ]; then printf "old\\nold\\nold\\n"; '
-            'else printf "new\\nnew\\nnew\\n"; fi',
+            'if [ -e "$TEST_TARGET/changed" ]; then echo /new-generation; else echo "$TEST_TARGET"; fi',
         )
         self.assertNotEqual(self.run_upgrade().returncode, 0)
         self.assertNotIn("shutdown", self.log.read_text())
