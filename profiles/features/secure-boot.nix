@@ -69,6 +69,9 @@ in
       RemainAfterExit = true;
     };
     script = ''
+      # The directory comes from a tmpfiles rule that may not have run yet.
+      ${config.systemd.package}/bin/systemd-tmpfiles --create --prefix=/run/fwupd-efi
+      shopt -s nullglob
       for app in /run/fwupd-efi/fwupd*.efi; do
         ${pkgs.sbsigntool}/bin/sbsign --key ${cfg.privateKeyFile} \
           --cert ${cfg.publicKeyFile} --output "$app.signed" "$app"
