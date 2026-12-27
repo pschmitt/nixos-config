@@ -8,12 +8,4 @@
   };
 
   console.keyMap = lib.mkForce "custom/gpdpocket4-de";
-
-  # In the initrd, start bootvine's kmscon once amdgpu is loaded, so it opens
-  # the panel through amdgpu rather than the firmware framebuffer (simpledrm)
-  # that amdgpu replaces a few seconds later.
-  boot.initrd.systemd.services.bootvine = {
-    after = [ "systemd-modules-load.service" ];
-    wants = [ "systemd-modules-load.service" ];
-  };
 }
