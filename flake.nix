@@ -323,7 +323,7 @@
     hyprland.url = "github:hyprwm/Hyprland/264cd9e680cbdf243ba23946e6e56c5574e21d93";
     hyprgrass = {
       # Moves together with hyprland (see above).
-      url = "github:horriblename/hyprgrass/42673a533c1d6928901775d6b0f17e62edad816e";
+      url = "github:horriblename/hyprgrass/66fe70c7b0d94151b7dd24e6466189c5ce3c8e31";
       inputs.hyprland.follows = "hyprland";
     };
     hypr-dynamic-cursors = {
