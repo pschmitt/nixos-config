@@ -7,14 +7,6 @@
 }:
 # Inspired by https://github.com/dschrempf/blog/blob/7d88061796fb790f0d5b984b62629a68e6882c99/hugo/content/Linux/2024-02-14-Monitoring-a-home-server.md
 let
-  needsReboot = pkgs.writeShellScript "needs-reboot" ''
-    OUTPUT=$(${
-      inputs.nixos-needsreboot.packages.${pkgs.stdenv.hostPlatform.system}.default
-    }/bin/nixos-needsreboot 2>&1 | ${pkgs.strip-ansi}/bin/strip-ansi)
-    echo "$OUTPUT"
-    ${pkgs.gnugrep}/bin/grep -q 'Reboot not required' <<< "$OUTPUT"
-  '';
-
   failedTimers = pkgs.writeShellApplication {
     name = "failed-systemd-timers";
     runtimeInputs = [
@@ -195,10 +187,11 @@ in
       };
       "Reboot required" = {
         type = "program";
-        path = "${needsReboot}";
+        path = lib.getExe inputs.nixos-needsreboot.packages.${pkgs.stdenv.hostPlatform.system}.default;
         group = "system";
         every = 2;
-        conditions = "if status > 0 then alert";
+        # 2: no reboot needed, 0: reboot, 1: error
+        conditions = "if status != 2 then alert";
       };
       "systemd timers" = {
         type = "program";

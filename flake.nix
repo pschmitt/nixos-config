@@ -457,9 +457,7 @@
     };
 
     nixos-needsreboot = {
-      # The bash version that actually works. Our mirror of
-      # https://codeberg.org/Mynacol/nixos-needsreboot, since Codeberg is often down.
-      url = "github:pschmitt/nixos-needsreboot/main";
+      url = "github:pschmitt/nixos-needsreboot";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
