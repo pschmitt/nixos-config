@@ -6,16 +6,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "tmux-mcp-rs";
-  version = "0.8.0";
+  version = "1.0.0";
 
   src = fetchFromGitHub {
     owner = "bnomei";
     repo = "tmux-mcp";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-jVuV2bafBzTA0iX9/PMu24imbKw6Jrq0yo/w735iQwk=";
+    hash = "sha256-H5RzCFrG2WoPeIts1IAKO0VOwBSy6RWl/UJOdBhclZc=";
   };
 
-  cargoHash = "sha256-9u9gVVhkvFUeomB1Qouk4z3bXMD+rkmEEkfClhiaKcw=";
+  cargoHash = "sha256-Aja4G8154daafJGiob8RjaCGsQ1o1Kx090ErkOoE3Fg=";
 
   # The TmuxStub tests mutate process-wide environment variables. nixpkgs'
   # cargoCheckHook has a dedicated switch to serialize their test harness.
