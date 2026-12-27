@@ -202,9 +202,6 @@ in
     };
 
     mautrix-meta = {
-      # Avoid the deprecated and insecure libolm dependency.  The pure-Go
-      # implementation is experimental, but keeps the bridge off libolm.
-      package = pkgs.mautrix-meta.override { withGoolm = true; };
       instances.facebook = {
         enable = true;
         environmentFile = config.sops.templates."mautrix-meta-facebook.env".path;
