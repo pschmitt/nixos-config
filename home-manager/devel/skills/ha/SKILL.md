@@ -52,6 +52,12 @@ dozens of credentials. Claude Code blocks such commands. Instead:
   option through `ha_manage_app` proxy or a `python_transform` that drops
   secrets. On 2026-12-04 a slug lookup put an AIS-catcher sharing key into
   the transcript.
+- `ha_get_integration` with `domain=` or `entry_id=` always returns the entry's
+  options, `include_options=False` or not, and can leave secrets unmasked
+  (OpenThings `devices[].secret`). For key names use `zhj hass::config-entries
+  --domain X`; for the load state, `GET /api/config/config_entries/entry`
+  filtered through `jq` to `domain`, `title`, `state` and `reason`. On
+  2026-12-27 a domain lookup put two sleep mat secrets into the transcript.
 
 ## Repairs and stale warnings
 
