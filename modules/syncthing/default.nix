@@ -85,6 +85,54 @@
       default = { };
       description = "All syncthing devices in the network";
     };
+
+    resourceLimits = {
+      enable = lib.mkEnableOption "low CPU/IO priority and concurrency limits for Syncthing";
+
+      cpuQuota = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "50%";
+        description = ''
+          Optional systemd CPUQuota for syncthing.service (e.g. "50%" for half
+          a single CPU core). When null, no hard CPU cap is applied.
+        '';
+      };
+
+      nice = lib.mkOption {
+        type = lib.types.int;
+        default = 19;
+        description = "Scheduling nice level for syncthing.service when resourceLimits.enable is true.";
+      };
+
+      cpuWeight = lib.mkOption {
+        type = lib.types.int;
+        default = 20;
+        description = "Cgroup CPUWeight (1-10000, default 100) for syncthing.service when resourceLimits.enable is true.";
+      };
+
+      ioSchedulingClass = lib.mkOption {
+        type = lib.types.enum [
+          "idle"
+          "best-effort"
+          "realtime"
+        ];
+        default = "idle";
+        description = "I/O scheduling class for syncthing.service when resourceLimits.enable is true.";
+      };
+
+      maxFolderConcurrency = lib.mkOption {
+        type = lib.types.int;
+        default = 1;
+        description = "Maximum number of folders scanned/synced concurrently when resourceLimits.enable is true.";
+      };
+
+      hashers = lib.mkOption {
+        type = lib.types.int;
+        default = 1;
+        description = "Per-folder hashers count when resourceLimits.enable is true (Syncthing default 0 uses all cores).";
+      };
+    };
   };
 
   config =
@@ -131,33 +179,39 @@
             }
           ) otherDevices;
 
-          folders = lib.mapAttrs (name: folder: {
-            id = name;
-            inherit (folder) label;
-            path = folderPaths.${name};
-            devices =
-              if folder.devices != null then
-                lib.filter (d: otherDevices ? ${d}) folder.devices
-              else
-                lib.attrNames otherDevices;
-            # Server should not be authoritative; it’s the backup/receiver by default.
-            type =
-              if folder.type != null then
-                folder.type
-              else if cfg.server then
-                "receiveonly"
-              else
-                "sendreceive";
-            ignorePerms = false;
+          folders = lib.mapAttrs (
+            name: folder:
+            {
+              id = name;
+              inherit (folder) label;
+              path = folderPaths.${name};
+              devices =
+                if folder.devices != null then
+                  lib.filter (d: otherDevices ? ${d}) folder.devices
+                else
+                  lib.attrNames otherDevices;
+              # Server should not be authoritative; it’s the backup/receiver by default.
+              type =
+                if folder.type != null then
+                  folder.type
+                else if cfg.server then
+                  "receiveonly"
+                else
+                  "sendreceive";
+              ignorePerms = false;
 
-            # ignore files created by nextcloud desktop client
-            ignorePatterns = [
-              ".sync_*.db*"
-              ".sync"
-              ".sync-conflict-*"
-              ".nextcloudsync.log"
-            ];
-          }) cfg.folders;
+              # ignore files created by nextcloud desktop client
+              ignorePatterns = [
+                ".sync_*.db*"
+                ".sync"
+                ".sync-conflict-*"
+                ".nextcloudsync.log"
+              ];
+            }
+            // lib.optionalAttrs cfg.resourceLimits.enable {
+              inherit (cfg.resourceLimits) hashers;
+            }
+          ) cfg.folders;
 
           gui = {
             # Authentication is handled by the reverse proxy on the server.
@@ -173,9 +227,23 @@
           options = {
             urAccepted = -1;
             relaysEnabled = true;
+          }
+          // lib.optionalAttrs cfg.resourceLimits.enable {
+            inherit (cfg.resourceLimits) maxFolderConcurrency;
           };
         };
       };
+
+      systemd.services.syncthing.serviceConfig = lib.mkIf cfg.resourceLimits.enable (
+        {
+          Nice = cfg.resourceLimits.nice;
+          CPUWeight = cfg.resourceLimits.cpuWeight;
+          IOSchedulingClass = cfg.resourceLimits.ioSchedulingClass;
+        }
+        // lib.optionalAttrs (cfg.resourceLimits.cpuQuota != null) {
+          CPUQuota = cfg.resourceLimits.cpuQuota;
+        }
+      );
 
       systemd.tmpfiles.rules =
         let

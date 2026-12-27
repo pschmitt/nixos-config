@@ -62,6 +62,12 @@
 
     # firmware updates
     fwupd.enable = true;
+
+    # Keep Syncthing from pinning cores or spinning up fans on laptops.
+    syncthing.managed.resourceLimits = {
+      enable = lib.mkDefault true;
+      cpuQuota = lib.mkDefault "50%";
+    };
   };
 
   services.ppd-react = {
