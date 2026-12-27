@@ -238,6 +238,12 @@
       "store": "gplay",
       "versionCode": 56800002
     },
+    "com.immichpicker.app": {
+      "sha256": "10cd3251353b83858a93b3b638b8f1108523f16d3fc472d41ea771b7cb79e1ec",
+      "store": "github",
+      "url": "https://github.com/9dc/immich-media-picker/releases/download/v1.0.1/immich-media-picker-v1.0.1.apk",
+      "version": "v1.0.1"
+    },
     "com.lgeha.nuts": {
       "arch": "arm64",
       "hash": "sha256-aD6/GKNPzc6XhvDNv3Vnu+N9V2H64p6VhgjuHeZVRdM=",

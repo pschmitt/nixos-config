@@ -64,6 +64,16 @@
     "com.zdf.android.mediathek".name = "ZDF";
     "de.avm.android.myfritz2".name = "MyFRITZ!App";
     "com.governikus.ausweisapp2".name = "AusweisApp";
+    # Immich in the system photo picker. The allowlist entry it needs is a
+    # DeviceConfig flag, set over adb (declaroid only does SettingsProvider):
+    #   device_config override mediaprovider allowed_cloud_providers \
+    #     com.google.android.apps.photos.cloudpicker,com.immichpicker.app
+    "com.immichpicker.app" = {
+      name = "Immich Picker";
+      store = "github";
+      repo = "9dc/immich-media-picker";
+      asset = "^immich-media-picker-v.*\\.apk$";
+    };
     "com.lidl.eci.lidlplus".name = "Lidl Plus";
     "com.lumiunited.aqarahome.play".name = "Aqara Home";
     "com.meross.meross".name = "Meross";
