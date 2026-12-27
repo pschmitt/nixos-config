@@ -19,15 +19,11 @@
 #      firmware (`systemctl reboot --firmware-setup`) and enable it.
 #   5. `bootctl status` shows "Secure Boot: enabled (user)".
 {
-  config,
   inputs,
   lib,
   pkgs,
   ...
 }:
-let
-  cfg = config.boot.lanzaboote;
-in
 {
   imports = [ inputs.lanzaboote.nixosModules.lanzaboote ];
 
@@ -44,39 +40,6 @@ in
       autoGenerateKeys.enable = true;
       autoEnrollKeys.enable = true;
     };
-  };
-
-  # fwupd runs its EFI app (which applies UEFI capsule updates on the next
-  # boot) from /run/fwupd-efi, see the nixpkgs fwupd module, and prefers a
-  # signed copy next to it. Under Secure Boot the firmware only starts it
-  # signed, so sign it with the db key. Re-run when fwupd-efi changes.
-  systemd.services.fwupd-efi-sign = lib.mkIf config.services.fwupd.enable {
-    description = "Sign fwupd's EFI app for Secure Boot";
-    wantedBy = [
-      "multi-user.target"
-      "fwupd.service"
-    ];
-    before = [ "fwupd.service" ];
-    after = [
-      "systemd-tmpfiles-setup.service"
-      "systemd-tmpfiles-resetup.service"
-      "generate-sb-keys.service"
-    ];
-    restartTriggers = [ config.services.fwupd.package.fwupd-efi ];
-    unitConfig.ConditionPathExists = cfg.privateKeyFile;
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      # The directory comes from a tmpfiles rule that may not have run yet.
-      ${config.systemd.package}/bin/systemd-tmpfiles --create --prefix=/run/fwupd-efi
-      shopt -s nullglob
-      for app in /run/fwupd-efi/fwupd*.efi; do
-        ${pkgs.sbsigntool}/bin/sbsign --key ${cfg.privateKeyFile} \
-          --cert ${cfg.publicKeyFile} --output "$app.signed" "$app"
-      done
-    '';
   };
 
   # sbctl status / verify, to follow the rollout.

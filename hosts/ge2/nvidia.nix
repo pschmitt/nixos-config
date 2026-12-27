@@ -1,5 +1,19 @@
 # https://nixos.wiki/wiki/Nvidia
-{ config, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  # Loaded by nvidia-load.service instead of systemd-modules-load.
+  nvidiaModules = [
+    "nvidia"
+    "nvidia_modeset"
+    "nvidia_drm"
+    "nvidia_uvm"
+  ];
+in
 {
   imports = [
     # Uncomment to completely disable the NVIDIA GPU
@@ -69,4 +83,24 @@
 
   # Load nvidia driver for Xorg and Wayland
   services.xserver.videoDrivers = [ "nvidia" ];
+
+  # Initialising the RTX A1000 takes about 11 s. systemd-modules-load runs
+  # before sysinit.target, so loading the driver there held up the whole
+  # boot. The panel is driven by the Intel GPU, so load the NVIDIA modules
+  # in the background once the system is up instead.
+  environment.etc."modules-load.d/nixos.conf".source = lib.mkForce (
+    pkgs.writeText "nixos.conf" (
+      lib.concatStringsSep "\n" (lib.subtractLists nvidiaModules config.boot.kernelModules) + "\n"
+    )
+  );
+  systemd.services.nvidia-load = {
+    description = "Load the NVIDIA driver";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "systemd-modules-load.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.kmod}/bin/modprobe -a ${lib.concatStringsSep " " nvidiaModules}";
+    };
+  };
 }
