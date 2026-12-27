@@ -2,26 +2,32 @@
 # instead of plain systemd-boot. It makes PCR 7 meaningful for the
 # luks-ssh-unlock TPM gate (a replaced boot loader or kernel no longer boots).
 #
-# Safe to deploy before any key exists: the first boot generates the keys
-# (sbctl, /var/lib/sbctl) and stages them on the ESP; until then artifacts are
-# installed unsigned. systemd-boot enrolls the staged keys only while the
-# firmware is in Setup Mode, so nothing changes in the firmware until that is
-# done by hand. Rollout per host:
+# Rollout per host (done on gk4 first):
 #
-#   1. Deploy, reboot once; check `sbctl status` and that
-#      prepare-sb-auto-enroll.service succeeded.
-#   2. In the firmware: clear the Secure Boot keys (Setup Mode) and turn
-#      Secure Boot on; boot. systemd-boot enrolls PK, KEK and db (plus the
-#      Microsoft keys, which signed option ROMs such as GPU firmware need).
-#   3. `bootctl status` shows "Secure Boot: enabled (user)".
-#
-# Back up /var/lib/sbctl: without its db key no new generation can be signed.
+#   1. Create the keys before the first deploy, so the first install can sign:
+#      `sudo nix shell nixpkgs#sbctl -c sbctl create-keys` (/var/lib/sbctl).
+#      Back up /var/lib/sbctl (rbw): without its db key no new generation can
+#      be signed.
+#   2. Deploy and reboot once; `sbctl verify` shows the artifacts signed and
+#      the keys are staged in /boot/loader/keys/auto.
+#   3. In the firmware (Security, Secure Boot, mode Custom): disable "Factory
+#      Key Provision" first, or the firmware puts its own keys back, then
+#      "Reset To Setup Mode" / delete all Secure Boot variables. Save and boot:
+#      systemd-boot enrolls PK, KEK and db (plus the Microsoft keys, which
+#      signed option ROMs such as GPU firmware need) and reboots.
+#   4. Secure Boot can only be turned on once a PK is enrolled: back into the
+#      firmware (`systemctl reboot --firmware-setup`) and enable it.
+#   5. `bootctl status` shows "Secure Boot: enabled (user)".
 {
+  config,
   inputs,
   lib,
   pkgs,
   ...
 }:
+let
+  cfg = config.boot.lanzaboote;
+in
 {
   imports = [ inputs.lanzaboote.nixosModules.lanzaboote ];
 
@@ -38,6 +44,36 @@
       autoGenerateKeys.enable = true;
       autoEnrollKeys.enable = true;
     };
+  };
+
+  # fwupd runs its EFI app (which applies UEFI capsule updates on the next
+  # boot) from /run/fwupd-efi, see the nixpkgs fwupd module, and prefers a
+  # signed copy next to it. Under Secure Boot the firmware only starts it
+  # signed, so sign it with the db key. Re-run when fwupd-efi changes.
+  systemd.services.fwupd-efi-sign = lib.mkIf config.services.fwupd.enable {
+    description = "Sign fwupd's EFI app for Secure Boot";
+    wantedBy = [
+      "multi-user.target"
+      "fwupd.service"
+    ];
+    before = [ "fwupd.service" ];
+    after = [
+      "systemd-tmpfiles-setup.service"
+      "systemd-tmpfiles-resetup.service"
+      "generate-sb-keys.service"
+    ];
+    restartTriggers = [ config.services.fwupd.package.fwupd-efi ];
+    unitConfig.ConditionPathExists = cfg.privateKeyFile;
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      for app in /run/fwupd-efi/fwupd*.efi; do
+        ${pkgs.sbsigntool}/bin/sbsign --key ${cfg.privateKeyFile} \
+          --cert ${cfg.publicKeyFile} --output "$app.signed" "$app"
+      done
+    '';
   };
 
   # sbctl status / verify, to follow the rollout.
