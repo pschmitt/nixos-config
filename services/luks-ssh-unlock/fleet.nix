@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
 
@@ -12,6 +13,15 @@ let
 
   # The PiKVM's self-signed certificate (CN=localhost), pinned by its SHA-256.
   pikvmFingerprint = "AF:55:29:1D:9A:A4:07:0B:62:ED:50:F5:A9:E0:55:68:8E:2E:0D:BB:7A:B9:4E:D9:78:EF:7E:78:0E:A1:4F:B7";
+
+  # Every event goes to Home Assistant too; a refusal there becomes a phone
+  # notification whose "Unlock anyway" approves it (config.d/luks_ssh_unlock.yaml
+  # in the HA config). Local-only webhook: HA reads the refusal itself over
+  # SSH before it shows anything, so the id is not a secret.
+  haWebhookUrl = pkgs.writeText "luks-ssh-unlock-webhook-url" "http://${config.networking.homeLan.homeAssistant}:8123/api/webhook/luks_ssh_unlock";
+  # Home Assistant's SSH key (the container on hv), allowed to list and
+  # approve refused unlocks and nothing else.
+  homeAssistantKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKtJvOe/V+obZ1lS2L/qUAUVDUSFapVKin07BUZSHAU7 root@a0d7b954-ssh";
 
   encryptedRootHealthcheck = "/run/current-system/sw/bin/findmnt -J / | /run/current-system/sw/bin/jq -er '.filesystems[] | select(.target == \"/\") | .source | test(\"encrypted\")'";
 
@@ -398,8 +408,13 @@ let
       command = target.healthcheckCmd;
     };
 
+    # A refused unlock (changed initrd or PCRs) can be approved once, from
+    # the phone through Home Assistant.
+    approvals.enable = true;
+
     notifications = {
       enable = true;
+      webhook.urlFile = haWebhookUrl;
       mail = {
         enable = true;
         recipient = config.mainUser.email.personal;
@@ -441,6 +456,10 @@ in
       tui.extraCommands = [ "console=zsh -lc 'zhj openstack::console-log {name}'" ];
       # Open the graphical console of the targets that have one.
       tui.defaultView = "console";
+      approvals.ssh = {
+        enable = true;
+        authorizedKeys = [ homeAssistantKey ];
+      };
       instances = lib.listToAttrs (
         map (target: {
           inherit (target) name;
