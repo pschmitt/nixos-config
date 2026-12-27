@@ -23,6 +23,7 @@ in
 {
   imports = [
     ../../services/syncthing
+    ../../services/syncthing/web.nix
     ../../modules/syncthing/tui.nix
   ];
 
