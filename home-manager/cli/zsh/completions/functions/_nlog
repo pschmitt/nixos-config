@@ -1,0 +1,18 @@
+#compdef nlog
+# nlog [-H HOST|--host=HOST] [HOST] [JOURNALCTL_OPTIONS...] (files/functions/journald/nlog)
+
+local curcontext="$curcontext" state
+local -a expl
+
+_arguments -C -S \
+  '(- *)'{-h,--help}'[show usage]' \
+  '(-H --host)'{-H+,--host=}'[remote host]:host:_hosts' \
+  '1:host:{[[ $PREFIX == -* ]] || _hosts}' \
+  '*::journalctl option:->rest'
+
+if [[ "$state" == rest ]]
+then
+  _zpl_complete_as journalctl
+fi
+
+# vim: set ft=zsh et ts=2 sw=2 :

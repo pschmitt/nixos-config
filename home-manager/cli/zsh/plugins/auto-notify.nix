@@ -17,7 +17,7 @@ in
       && (( $+commands[notify-send] ))
     then
       zsh::source-plugin ${autoNotify}/auto-notify.plugin.zsh
-      AUTO_NOTIFY_IGNORE+=(journalctl watch)
+      AUTO_NOTIFY_IGNORE+=(journalctl nlog watch)
       export AUTO_NOTIFY_THRESHOLD=30 AUTO_NOTIFY_EXPIRE_TIME=5000
     fi
   '';

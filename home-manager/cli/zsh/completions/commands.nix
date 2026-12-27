@@ -81,6 +81,11 @@
         ];
         reject = [ "-vi-cmd-mode" ];
       };
+      # hand-written (functions/_nlog): host option and help
+      "nlog -".expect = [
+        "--host"
+        "--help"
+      ];
       # as: complete like `kill`
       "ps::parent -".expect = [ "-HUP" ];
       # using: _precommand, then the command's own completion

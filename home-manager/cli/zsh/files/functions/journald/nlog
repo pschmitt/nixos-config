@@ -1,0 +1,84 @@
+# Follow nixos-upgrade.service logs locally or on a remote host over SSH.
+emulate -L zsh -o extended_glob
+
+local usage="Usage: $0 [-H HOST|--host=HOST] [HOST] [JOURNALCTL_OPTIONS...]"
+local host=""
+local end_of_opts=""
+
+while (( $# > 0 ))
+do
+  case "$1" in
+    -h|--help)
+      print -r -- "$usage"
+      return 0
+      ;;
+    -H|--host)
+      if (( $# < 2 )) || [[ -z "$2" ]]
+      then
+        echo_err "Missing host for $1"
+        print -r -- "$usage" >&2
+        return 2
+      fi
+      host="$2"
+      shift 2
+      ;;
+    --host=*)
+      host="${1#--host=}"
+      if [[ -z "$host" ]]
+      then
+        echo_err "Missing host for --host"
+        print -r -- "$usage" >&2
+        return 2
+      fi
+      shift
+      ;;
+    --)
+      end_of_opts=1
+      shift
+      break
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if [[ -z "$host" && -z "$end_of_opts" ]] \
+  && (( $# > 0 )) \
+  && [[ "$1" != -* && "$1" != *=* && "$1" != /* ]]
+then
+  host="$1"
+  shift
+  if [[ "${1:-}" == "--" ]]
+  then
+    shift
+  fi
+fi
+
+if [[ -z "$host" ]]
+then
+  journalctl -xefu nixos-upgrade.service "$@"
+  return $?
+fi
+
+if (( ! $+commands[ssh] ))
+then
+  echo_err "Missing required command: ssh"
+  return 1
+fi
+
+local -a ssh_opts=(-o LogLevel=ERROR)
+local -a remote_cmd=(journalctl -xefu nixos-upgrade.service "$@")
+
+if [[ -t 1 ]]
+then
+  remote_cmd=(env SYSTEMD_COLORS=1 "${remote_cmd[@]}")
+  if [[ -t 0 ]]
+  then
+    ssh_opts+=(-t)
+  fi
+fi
+
+ssh "${ssh_opts[@]}" -- "$host" "${(j: :)${(@q)remote_cmd}}"
+
+# vim: set ft=zsh et ts=2 sw=2 :
