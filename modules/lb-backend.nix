@@ -59,12 +59,6 @@ in
       '';
     };
 
-    plainPort = lib.mkOption {
-      type = lib.types.nullOr lib.types.port;
-      default = null;
-      description = "Second backend port without the PROXY protocol, to switch the load balancer over.";
-    };
-
     trustedAddresses = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
@@ -157,24 +151,15 @@ in
 
   config = lib.mkMerge [
     {
-      services.lb-backend.listen =
-        lib.optional (cfg.port != null) {
-          addr = "0.0.0.0";
-          inherit (cfg) port;
-          ssl = true;
-          proxyProtocol = true;
-        }
-        ++ lib.optional (cfg.plainPort != null) {
-          addr = "0.0.0.0";
-          port = cfg.plainPort;
-          ssl = true;
-        };
+      services.lb-backend.listen = lib.optional (cfg.port != null) {
+        addr = "0.0.0.0";
+        inherit (cfg) port;
+        ssl = true;
+        proxyProtocol = true;
+      };
 
-      # Cloud security groups limit these ports to the load balancer.
-      networking.firewall.allowedTCPPorts = lib.filter (port: port != null) [
-        cfg.port
-        cfg.plainPort
-      ];
+      # Cloud security groups limit this port to the load balancer.
+      networking.firewall.allowedTCPPorts = lib.optional (cfg.port != null) cfg.port;
     }
 
     (lib.mkIf (cfg.port != null && cfg.trustedAddresses != [ ]) {

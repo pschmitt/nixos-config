@@ -5,10 +5,7 @@
     ../../services/kanidm/server.nix
   ];
 
-  services.lb-backend = {
-    port = 9444;
-    plainPort = 9443;
-  };
+  services.lb-backend.port = 9444;
 
   # Serve the issuer locally too, so SSO here keeps working when the load
   # balancer is gone and DNS points at this host (./lb-backend.nix).

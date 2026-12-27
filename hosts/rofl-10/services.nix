@@ -75,7 +75,6 @@ in
     };
     lb-backend = {
       port = 9444;
-      plainPort = 9443;
       loadBalancerName = "lb.${config.domains.main}";
     };
     kanidm = {
