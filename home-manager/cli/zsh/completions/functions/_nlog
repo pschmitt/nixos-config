@@ -1,18 +1,73 @@
 #compdef nlog
 # nlog [-H HOST|--host=HOST] [HOST] [JOURNALCTL_OPTIONS...] (files/functions/journald/nlog)
 
+_nlog_ssh_config_hosts() {
+  local config="$HOME/.ssh/config"
+  [[ -r "$config" ]] || return 1
+
+  local -aU config_hosts
+  local -a lines=("${(@f)$(<"$config")}")
+  local line key host
+  local -i idx=1
+
+  while (( idx <= $#lines ))
+  do
+    line="${lines[idx]##[[:space:]]#}"
+    if [[ -z "$line" || "$line" == \#* ]]
+    then
+      (( ++idx ))
+      continue
+    fi
+    key="${line%%[=[:space:]]*}"
+    line="${${line#$key}##[=[:space:]]#}"
+    case "$key" in
+      (#i)include)
+        lines[idx]=( "${(@f)$(cd "$HOME/.ssh" 2>/dev/null && cat ${(Z.C.)~line} 2>/dev/null)}" )
+        ;;
+      (#i)host)
+        for host in ${(Z.C.)line}
+        do
+          [[ "$host" != *[*?%!]* ]] && config_hosts+=( "$host" )
+        done
+        (( ++idx ))
+        ;;
+      *)
+        (( ++idx ))
+        ;;
+    esac
+  done
+
+  (( $#config_hosts )) || return 1
+  _wanted ssh-hosts expl 'SSH host' \
+    compadd -M 'm:{a-zA-Z}={A-Za-z} r:|.=* r:|=*' "$@" -a -- config_hosts
+}
+
 local curcontext="$curcontext" state
 local -a expl
 
 _arguments -C -S \
   '(- *)'{-h,--help}'[show usage]' \
-  '(-H --host)'{-H+,--host=}'[remote host]:host:_hosts' \
-  '1:host:{[[ $PREFIX == -* ]] || _hosts}' \
+  '(-H --host)'{-H+,--host=}'[remote host]:host:->host' \
+  '1:host:->first' \
   '*::journalctl option:->rest'
 
-if [[ "$state" == rest ]]
-then
-  _zpl_complete_as journalctl
-fi
+case "$state" in
+  first)
+    if [[ "$PREFIX" != -* ]]
+    then
+      _alternative \
+        'ssh-hosts:SSH host:_nlog_ssh_config_hosts' \
+        'hosts:host:_hosts'
+    fi
+    ;;
+  host)
+    _alternative \
+      'ssh-hosts:SSH host:_nlog_ssh_config_hosts' \
+      'hosts:host:_hosts'
+    ;;
+  rest)
+    _zpl_complete_as journalctl
+    ;;
+esac
 
 # vim: set ft=zsh et ts=2 sw=2 :
