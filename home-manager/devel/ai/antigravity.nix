@@ -1,6 +1,7 @@
 # Antigravity CLI (agy).
 {
   config,
+  lib,
   pkgs,
   skills,
   ...
@@ -47,6 +48,17 @@ in
       context.CONTEXT = ../CONTEXT.md;
       skills = skills.allSkills;
       enableMcpIntegration = true;
+      hooks.tmux-context =
+        let
+          tmuxContext = {
+            type = "command";
+            command = lib.getExe pkgs.agent-tmux-context-hook;
+          };
+        in
+        {
+          SessionStart = [ tmuxContext ];
+          PreInvocation = [ tmuxContext ];
+        };
       settings = {
         model = "Gemini 4 Hydrogen (Medium)";
         agentMode = "auto";
@@ -70,6 +82,10 @@ in
   };
 
   home.file = {
+    # agy auto-discovers global rules named GEMINI.md / AGENTS.md under
+    # ~/.gemini/config/ (context.CONTEXT writes ~/.gemini/CONTEXT.md, which
+    # agy does not load as a rule).
+    ".gemini/config/GEMINI.md".source = ../CONTEXT.md;
     ".gemini/antigravity-cli/keybindings.json" = {
       source = ../antigravity-keybindings.json;
       force = true;
