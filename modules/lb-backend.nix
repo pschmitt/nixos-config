@@ -53,9 +53,28 @@ in
       type = lib.types.nullOr lib.types.port;
       default = null;
       description = ''
-        HTTPS port the OpenStack load balancer forwards TLS to.
-        Services that sit behind it add an nginx vhost listening here.
+        HTTPS port the OpenStack load balancer forwards TLS to, with the
+        PROXY protocol in front so nginx sees the client's address.
+        Services that sit behind it add an nginx vhost with `listen` below.
       '';
+    };
+
+    plainPort = lib.mkOption {
+      type = lib.types.nullOr lib.types.port;
+      default = null;
+      description = "Second backend port without the PROXY protocol, to switch the load balancer over.";
+    };
+
+    trustedAddresses = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Addresses the load balancer connects from; only their PROXY header is believed.";
+    };
+
+    listen = lib.mkOption {
+      type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
+      readOnly = true;
+      description = "nginx `listen` value for the vhosts behind the load balancer.";
     };
 
     hostnames = lib.mkOption {
@@ -138,9 +157,33 @@ in
 
   config = lib.mkMerge [
     {
-      # Cloud security groups limit this port to the load balancer.
-      networking.firewall.allowedTCPPorts = lib.optional (cfg.port != null) cfg.port;
+      services.lb-backend.listen =
+        lib.optional (cfg.port != null) {
+          addr = "0.0.0.0";
+          inherit (cfg) port;
+          ssl = true;
+          proxyProtocol = true;
+        }
+        ++ lib.optional (cfg.plainPort != null) {
+          addr = "0.0.0.0";
+          port = cfg.plainPort;
+          ssl = true;
+        };
+
+      # Cloud security groups limit these ports to the load balancer.
+      networking.firewall.allowedTCPPorts = lib.filter (port: port != null) [
+        cfg.port
+        cfg.plainPort
+      ];
     }
+
+    (lib.mkIf (cfg.port != null && cfg.trustedAddresses != [ ]) {
+      # Only acts on listeners with the PROXY protocol.
+      services.nginx.commonHttpConfig = ''
+        ${lib.concatMapStrings (address: "set_real_ip_from ${address};\n") cfg.trustedAddresses}
+        real_ip_header proxy_protocol;
+      '';
+    })
 
     (lib.mkIf monitored {
       services.monit.checks = {
@@ -148,7 +191,7 @@ in
         lb-public = mkCheck "${cfg.loadBalancerName}:443";
         # This host's backend: the load balancer hides a dead member by
         # using the other one.
-        lb-backend = mkCheck "127.0.0.1:${toString cfg.port}";
+        lb-backend = mkCheck "127.0.0.1:${toString cfg.port}+proxy";
       };
     })
 

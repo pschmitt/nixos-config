@@ -198,13 +198,7 @@ in
           serverName = host;
           useACMEHost = host;
           onlySSL = true;
-          listen = [
-            {
-              addr = "0.0.0.0";
-              port = backendPort;
-              ssl = true;
-            }
-          ];
+          inherit (config.services.lb-backend) listen;
         };
         # The load balancer's health check (no SNI) lands on Kanidm's backend
         # vhost: fail it when this gateway is down too, so both fail over.

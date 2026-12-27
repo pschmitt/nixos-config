@@ -181,13 +181,7 @@ in
             default = true;
             useACMEHost = host;
             onlySSL = true;
-            listen = [
-              {
-                addr = "0.0.0.0";
-                port = backendPort;
-                ssl = true;
-              }
-            ];
+            inherit (config.services.lb-backend) listen;
           };
         };
     };

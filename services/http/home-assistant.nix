@@ -190,13 +190,7 @@ in
             serverAliases = aliasesOf name;
             useACMEHost = name;
             onlySSL = true;
-            listen = [
-              {
-                addr = "0.0.0.0";
-                port = backendPort;
-                ssl = true;
-              }
-            ];
+            inherit (config.services.lb-backend) listen;
           };
         }
       ) sites

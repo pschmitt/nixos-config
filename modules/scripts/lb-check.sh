@@ -8,12 +8,20 @@
 # Usage: lb-check NAME:PORT HOSTNAME...
 #   NAME:PORT  where to connect (NAME is resolved, SNI stays HOSTNAME).
 #              With port 443, plain HTTP on port 80 is checked too.
+#              Append +proxy to the port to send a PROXY protocol header.
 
 probe() {
   # probe HOSTNAME SCHEME ADDRESS PORT: print "URL STATUS SECONDS CURL_EXIT"
   local host="$1" scheme="$2" address="$3" port="$4" out rc=0
+  local -a args=()
 
-  out="$(curl --silent --output /dev/null --max-time 8 --retry 1 \
+  if [[ "$port" == *+proxy ]]
+  then
+    port="${port%+proxy}"
+    args+=(--haproxy-protocol)
+  fi
+
+  out="$(curl --silent --output /dev/null --max-time 8 --retry 1 "${args[@]}" \
     --write-out '%{http_code} %{time_total}' \
     --connect-to "::${address}:${port}" "${scheme}://${host}/")" || rc=$?
   echo "${scheme}://${host} ${out} ${rc}"
