@@ -84,19 +84,32 @@ in
   # Load nvidia driver for Xorg and Wayland
   services.xserver.videoDrivers = [ "nvidia" ];
 
-  # Initialising the RTX A1000 takes about 11 s. systemd-modules-load runs
-  # before sysinit.target, so loading the driver there held up the whole
-  # boot. The panel is driven by the Intel GPU, so load the NVIDIA modules
-  # in the background once the system is up instead.
+  # Initialising the RTX A1000 takes about 11 s, and while it runs every
+  # other module load waits (firewall, file systems, ...). Loaded by
+  # systemd-modules-load or by udev on coldplug, that held up sysinit.target
+  # and so the whole boot. The panel is driven by the Intel GPU, so keep
+  # both from loading it and load it once the login screen is up.
+  # `blacklist` only stops loading by alias; modprobe by name still works.
+  boot.blacklistedKernelModules = [ "nvidia" ];
   environment.etc."modules-load.d/nixos.conf".source = lib.mkForce (
     pkgs.writeText "nixos.conf" (
       lib.concatStringsSep "\n" (lib.subtractLists nvidiaModules config.boot.kernelModules) + "\n"
     )
   );
+  # Docker's CDI spec needs the loaded driver: generate it right after. Not
+  # wanted by a target, which would order it before graphical.target and so
+  # before nvidia-load.
+  systemd.services.nvidia-container-toolkit-cdi-generator = {
+    wantedBy = lib.mkForce [ "nvidia-load.service" ];
+    after = [ "nvidia-load.service" ];
+  };
   systemd.services.nvidia-load = {
     description = "Load the NVIDIA driver";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "systemd-modules-load.service" ];
+    wantedBy = [ "graphical.target" ];
+    after = [
+      "graphical.target"
+      "display-manager.service"
+    ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
