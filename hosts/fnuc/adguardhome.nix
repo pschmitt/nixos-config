@@ -19,11 +19,10 @@ in
 {
   services.adguardhome = {
     enable = true;
-    # The web interface only on loopback (ssh -L to look at it).
-    host = "127.0.0.1";
-    port = 3053;
     mutableSettings = false;
     settings = {
+      # The web interface only on loopback (ssh -L to look at it).
+      http.address = "127.0.0.1:3053";
       dns = {
         bind_hosts = [ "0.0.0.0" ];
         port = dnsPort;
