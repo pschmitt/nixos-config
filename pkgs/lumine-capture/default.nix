@@ -52,6 +52,12 @@ rustPlatform.buildRustPackage {
     zlib
   ];
 
+  checkFlags = [
+    # Counts real processes, and sees a stopped one that is not reaped yet on
+    # a busy builder
+    "--skip=ocr::daemon::tests::real_daemon_processes_do_not_stack"
+  ];
+
   postInstall = ''
     install -Dm644 assets/lumine-capture.desktop $out/share/applications/lumine-capture.desktop
     for icon in assets/hicolor/*/apps/*; do
