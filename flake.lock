@@ -2201,17 +2201,18 @@
         ]
       },
       "locked": {
-        "lastModified": 1798221128,
+        "lastModified": 1798384478,
         "narHash": "sha256-vbEh6iToCzgiRkJwvUo3lfa7ZB7caubm/P8mxUW/rWk=",
-        "ref": "refs/heads/main",
-        "rev": "7c9ba4f9db0da1bb533caa23d67a8fd96c3fb5d0",
-        "revCount": 110,
-        "type": "git",
-        "url": "https://codeberg.org/Mynacol/nixos-needsreboot.git"
+        "owner": "pschmitt",
+        "repo": "nixos-needsreboot",
+        "rev": "9d95dbe37dfdb351ad4f9d1fc1798777c0653d9f",
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "https://codeberg.org/Mynacol/nixos-needsreboot.git"
+        "owner": "pschmitt",
+        "ref": "main",
+        "repo": "nixos-needsreboot",
+        "type": "github"
       }
     },
     "nixos-raspberrypi": {
