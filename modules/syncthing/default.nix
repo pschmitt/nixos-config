@@ -1,5 +1,7 @@
 { config, lib, ... }:
-
+let
+  rl = import ./resource-limits.nix { inherit lib; };
+in
 {
   options.services.syncthing.managed = {
     enable = lib.mkEnableOption "syncthing with declarative devices";
@@ -86,53 +88,7 @@
       description = "All syncthing devices in the network";
     };
 
-    resourceLimits = {
-      enable = lib.mkEnableOption "low CPU/IO priority and concurrency limits for Syncthing";
-
-      cpuQuota = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        example = "50%";
-        description = ''
-          Optional systemd CPUQuota for syncthing.service (e.g. "50%" for half
-          a single CPU core). When null, no hard CPU cap is applied.
-        '';
-      };
-
-      nice = lib.mkOption {
-        type = lib.types.int;
-        default = 19;
-        description = "Scheduling nice level for syncthing.service when resourceLimits.enable is true.";
-      };
-
-      cpuWeight = lib.mkOption {
-        type = lib.types.int;
-        default = 20;
-        description = "Cgroup CPUWeight (1-10000, default 100) for syncthing.service when resourceLimits.enable is true.";
-      };
-
-      ioSchedulingClass = lib.mkOption {
-        type = lib.types.enum [
-          "idle"
-          "best-effort"
-          "realtime"
-        ];
-        default = "idle";
-        description = "I/O scheduling class for syncthing.service when resourceLimits.enable is true.";
-      };
-
-      maxFolderConcurrency = lib.mkOption {
-        type = lib.types.int;
-        default = 1;
-        description = "Maximum number of folders scanned/synced concurrently when resourceLimits.enable is true.";
-      };
-
-      hashers = lib.mkOption {
-        type = lib.types.int;
-        default = 1;
-        description = "Per-folder hashers count when resourceLimits.enable is true (Syncthing default 0 uses all cores).";
-      };
-    };
+    resourceLimits = rl.mkOptions { };
   };
 
   config =
@@ -208,9 +164,7 @@
                 ".nextcloudsync.log"
               ];
             }
-            // lib.optionalAttrs cfg.resourceLimits.enable {
-              inherit (cfg.resourceLimits) hashers;
-            }
+            // rl.folderAttrs cfg.resourceLimits
           ) cfg.folders;
 
           gui = {
@@ -228,22 +182,11 @@
             urAccepted = -1;
             relaysEnabled = true;
           }
-          // lib.optionalAttrs cfg.resourceLimits.enable {
-            inherit (cfg.resourceLimits) maxFolderConcurrency;
-          };
+          // rl.optionsAttrs cfg.resourceLimits;
         };
       };
 
-      systemd.services.syncthing.serviceConfig = lib.mkIf cfg.resourceLimits.enable (
-        {
-          Nice = cfg.resourceLimits.nice;
-          CPUWeight = cfg.resourceLimits.cpuWeight;
-          IOSchedulingClass = cfg.resourceLimits.ioSchedulingClass;
-        }
-        // lib.optionalAttrs (cfg.resourceLimits.cpuQuota != null) {
-          CPUQuota = cfg.resourceLimits.cpuQuota;
-        }
-      );
+      systemd.services.syncthing.serviceConfig = rl.serviceConfig cfg.resourceLimits;
 
       systemd.tmpfiles.rules =
         let
