@@ -12,6 +12,11 @@
     "jcalapi/env" = {
       mode = "0600";
     };
+    # OAuth client for "Sign in with Google" on the web page, the fallback for
+    # when the shared login below stops working.
+    "jcalapi/googleCredentials" = {
+      mode = "0600";
+    };
     # The Google Workspace MCP's login (see devel/ai/mcp.nix) also covers the
     # calendar, so jcalapi needs no browser sign-in of its own.
     "gmail/mcp/client-id" = {
@@ -37,7 +42,10 @@
 
   services.jcalapi = {
     enable = true;
-    google.credentialsFile = config.sops.templates."jcalapi-google-credentials.json".path;
+    google = {
+      clientFile = config.sops.secrets."jcalapi/googleCredentials".path;
+      credentialsFile = config.sops.templates."jcalapi-google-credentials.json".path;
+    };
     port = 7042;
     extraEnvFile = config.sops.secrets."jcalapi/env".path;
     reloadHook = {
