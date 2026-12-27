@@ -13,6 +13,7 @@
     ./nfs.nix
     ./nginx-checks.nix
     ./nix-cache.nix
+    ./nix-limits.nix
     ./service-identities.nix
     ./services.nix
     ./storage.nix
