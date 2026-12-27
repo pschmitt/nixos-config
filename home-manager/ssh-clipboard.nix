@@ -268,13 +268,20 @@ in
             After = serviceAfter;
             Wants = serviceWants;
             # A restarted compositor drops the daemon's Wayland connection
-            PartOf = lib.optional cfg.headlessWayland "ssh-clipboard-sway.service";
+            PartOf =
+              lib.optional cfg.headlessWayland "ssh-clipboard-sway.service"
+              ++ lib.optional (!headless) "graphical-session.target";
+            # Never give up permanently with start-limit-hit if the display
+            # isn't ready yet during session startup
+            StartLimitIntervalSec = 0;
           };
           Service = {
             ExecStart = "${cfg.package}/bin/ssh-clipboard daemon";
             Environment = serviceEnvironment;
             Restart = "always";
-            RestartSec = 1;
+            RestartSec = 2;
+            RestartSteps = 5;
+            RestartMaxDelaySec = 30;
           };
           Install.WantedBy = [ serviceWantedBy ];
         };

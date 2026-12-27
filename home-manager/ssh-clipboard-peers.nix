@@ -9,7 +9,10 @@ let
   ];
   allPeers = map (name: {
     inherit name;
-    sshCommand = "ssh -F ${config.home.homeDirectory}/.ssh/config -oProxyCommand=none ${name}";
+    # Disable ControlMaster so persistent peer tunnels do not share or get
+    # stuck behind interactive mux sockets (which also ignore ssh-clipboard's
+    # ConnectTimeout and ServerAlive* options).
+    sshCommand = "ssh -F ${config.home.homeDirectory}/.ssh/config -oProxyCommand=none -oControlMaster=no -oControlPath=none -oControlPersist=no ${name}";
   }) peerNames;
 in
 {
