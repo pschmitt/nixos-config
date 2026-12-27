@@ -62,6 +62,9 @@ in
         allowedHosts = allHosts;
       };
 
+      # In the links that join a phone (QR code), also when made on a mesh name.
+      publicUrl = "https://${publicHost}";
+
       # Cluster hub: nodes (laptops with phones on USB) dial in over the mesh
       # only (NetBird first, Tailscale as fallback) and authenticate with the
       # pre-shared key; their devices show up here "via <node>".
