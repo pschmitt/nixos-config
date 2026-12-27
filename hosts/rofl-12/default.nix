@@ -2,6 +2,7 @@
   imports = [
     ../../profiles/base/users/home-assistant.nix
     ../../profiles/features/network/roflnet.nix
+    ../../profiles/features/nix-build-limits.nix
     ../../profiles/specializations/openstack-vm
     ../../profiles/specializations/server
 

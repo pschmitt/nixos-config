@@ -4,6 +4,7 @@
     ../../profiles/base/users/k8s-backdoor.nix
     ../../profiles/features/network/ha-sshfs.nix
     ../../profiles/features/network/roflnet.nix
+    ../../profiles/features/nix-build-limits.nix
     ../../profiles/specializations/openstack-vm
     ../../profiles/specializations/server
 
@@ -13,7 +14,6 @@
     ./nfs.nix
     ./nginx-checks.nix
     ./nix-cache.nix
-    ./nix-limits.nix
     ./service-identities.nix
     ./services.nix
     ./storage.nix

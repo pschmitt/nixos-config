@@ -10,6 +10,7 @@
     ./install.nix
     ./luks-data.nix
     ./nginx-checks.nix
+    ./nix-limits.nix
     ./services.nix
   ];
 

@@ -7,6 +7,7 @@
     ./disk-config.nix
     ./hardware-configuration.nix
     ./hardware.nix
+    ./nix-limits.nix
     ./services.nix
   ];
 
