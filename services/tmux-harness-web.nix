@@ -9,7 +9,8 @@
 # and only nginx the gateway's socket.
 #
 # It reaches the other hosts over ssh with an ssh_config and a key of its own,
-# which they accept in services/tmux-harness-web-client.nix. Not mosh
+# which they accept in services/tmux-harness-web-client.nix: over NetBird, and
+# over Tailscale each one that does not answer there. Not mosh
 # (`--mosh NAME`): it carries no images, and a terminal over ssh comes back by
 # itself. The session key is the same on both gateways, so a sign-in counts on both.
 {
@@ -35,10 +36,34 @@ let
     "rofl-wiit-01"
   ];
   peer = lib.head (lib.remove hostName gateways);
+  # Succeeds when a host has to be reached over Tailscale, because it does not
+  # answer over NetBird. ssh asks at every start, also when it only joins the
+  # connection that is open: that one has its way already. `timeout` covers a
+  # name that does not resolve.
+  viaTailscale = pkgs.writeShellApplication {
+    name = "tmux-harness-web-via-tailscale";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.netcat-openbsd
+    ];
+    text = ''
+      host="$1"
+
+      if [[ -S "''${RUNTIME_DIRECTORY:-/run/tmux-harness-web}/$host.ctl" ]]
+      then
+        exit 1
+      fi
+
+      ! timeout 3 nc -z "$host.${config.domains.netbird}" 22
+    '';
+  };
   sshConfig = pkgs.writeText "tmux-harness-web-ssh_config" (
     lib.concatMapStrings (name: ''
+      Match originalhost ${name} exec "${lib.getExe viaTailscale} ${name}"
+        HostName ${name}.${config.domains.tailscale}
       Host ${name}
         HostName ${name}.${config.domains.netbird}
+        HostKeyAlias ${name}.${config.domains.netbird}
     '') remotes
     + ''
       Host *
