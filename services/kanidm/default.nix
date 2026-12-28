@@ -25,8 +25,8 @@ let
         pkce = true;
         groupScope = "groups";
         icon = {
-          url = "https://raw.githubusercontent.com/pschmitt/adbhub/3de3140d12421f65c14d187128e8728845b4f4d2/assets/logo.svg";
-          hash = "sha256-cf7MR5BEvmmk5pDVP6wWdyJFjgz+PhHJM6aJTmYvkGw=";
+          url = "https://raw.githubusercontent.com/pschmitt/adbhub/f9c672ba934c89a11c67e8d686a30e8f24dc1970/assets/logo.svg";
+          hash = "sha256-M9Kvna8ew+WvOsqaely3yG76fnhI7Q3Yfe8Sp1BzX9I=";
         };
       };
     alles = {
@@ -198,10 +198,7 @@ let
         pkce = true;
         groupScope = "groups_name";
         accessGroup = "office-users";
-        icon = {
-          url = "https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/8afd3d5a56d6e254d46444c28c9fb8ed3e0def40/docs/assets/favicon.png";
-          hash = "sha256-l5qXk0Ive85ATT5Du8V33aCxGXbgifZIkWiG99HHiY4=";
-        };
+        icon = ../../pkgs/local/print-scan-web/icon.svg;
       };
     # postamt on fnuc (hosts/fnuc/postamt.nix): publicly through the load
     # balancer and on fnuc's mesh names. At home it needs no sign-in.
@@ -431,8 +428,8 @@ let
       groupScope = "groups_name";
       accessGroup = "tmux-harness-users";
       icon = {
-        url = "https://raw.githubusercontent.com/pschmitt/tmux-harness/83520e0c54ee9cfed16c8c148c5ea801db9d0ff2/assets/logo.svg";
-        hash = "sha256-DV9tu/9OrdO5tPz0lV5eEmmEFGoLkk+tHUTyIVIJfuw=";
+        url = "https://raw.githubusercontent.com/pschmitt/tmux-harness/053f2f63dc3ac337703057d8f31cbe98b6601e66/assets/logo.svg";
+        hash = "sha256-z2zC1jCoYUS8lt7DxSbzSaJQYSKzHqdlsADuCCJIORM=";
       };
     };
     trek = {
@@ -742,7 +739,7 @@ in
                   redirect = client.landing + client.callback;
                 in
                 if client ? extraRedirects then [ redirect ] ++ client.extraRedirects else redirect;
-              imageFile = pkgs.fetchurl client.icon;
+              imageFile = if builtins.isAttrs client.icon then pkgs.fetchurl client.icon else client.icon;
               public = client.public or false;
               allowInsecureClientDisablePkce = !client.pkce;
               preferShortUsername = !(client.spnUsername or false);
@@ -766,8 +763,8 @@ in
           displayName = "Open Parcels";
           landing = "https://parcels.${config.domains.main}";
           icon = {
-            url = "https://raw.githubusercontent.com/lucide-icons/lucide/89204a69c8cfa63369fdf300cd89540144ec69be/icons/package.svg";
-            hash = "sha256-ada8dlDSbE0k3VXrInkWB7mCznY3BzlEwlbx9hV1UJ0=";
+            url = "https://raw.githubusercontent.com/open-parcels/open-parcels/ea86927168e235c4427a27f83c7bb55239665788/web/public/favicon.svg";
+            hash = "sha256-M2Mk/pMozUjOhcQVo5ULgvDSvYuByfEuc8smtNQNHZM=";
           };
         };
         pinchflat = {
