@@ -4,11 +4,12 @@
   ...
 }:
 {
-  home.packages = with pkgs; [
+  home.packages = [
     (inputs.fenix.packages.${pkgs.stdenv.hostPlatform.system}.complete.withComponents [
       "cargo"
-      # "clippy"
-      # "rust-src"
+      "clippy"
+      "rust-analyzer"
+      "rust-src"
       "rustc"
       "rustfmt"
     ])

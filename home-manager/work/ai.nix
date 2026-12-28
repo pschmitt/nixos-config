@@ -1,10 +1,26 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }:
 let
+  claudeWorkColor =
+    "#"
+    + (lib.findFirst (a: a.id == "claude-work") (throw "missing claude-work in ../cli/agents.nix") (
+      import ../cli/agents.nix
+    )).color;
+
+  claudeWorkTheme = (pkgs.formats.json { }).generate "claude-work-purple-theme.json" {
+    name = "Claude Work Purple";
+    base = "dark";
+    overrides = {
+      clawd_body = claudeWorkColor;
+    };
+  };
+
   claudeWorkSettings = (pkgs.formats.json { }).generate "claude-work-settings.json" {
+    theme = "work-purple";
     statusLine = config.programs.claude-code.settings.statusLine;
     # Same hooks as claude: secret guard/scan, tmux window naming and the
     # tmux-agentbar states. CLAUDE_CONFIG_DIR points elsewhere, so the
@@ -53,6 +69,7 @@ in
   home.file = {
     ".config/claude-work/rules/context.md".source = ../devel/CONTEXT.md;
     ".config/claude-work/keybindings.json".source = ../devel/claude-keybindings.json;
+    ".config/claude-work/themes/work-purple.json".source = claudeWorkTheme;
     ".config/claude-work/skills" = {
       source = config.programs.claude-code.skills;
       recursive = true;
