@@ -46,7 +46,7 @@
     processes = [ "claude" ];
     command = "claude";
     icon = "";
-    color = "f5a582";
+    color = "d97757";
   }
   {
     id = "codex";
