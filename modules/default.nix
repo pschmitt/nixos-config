@@ -26,6 +26,7 @@
     ./stalwart.nix
     ./syncthing
     ./teams-live.nix
+    ./techo5-updates.nix
     ./theme.nix
   ];
 }

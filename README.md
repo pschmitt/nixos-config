@@ -80,6 +80,7 @@ Continue with [Deployment](docs/deploy.md) to roll out a change, or with
 | [Deployment](docs/deploy.md) | Switching hosts, automatic upgrades, known false failures |
 | [Hosts](docs/hosts.md) | Adding, installing and removing a host |
 | [Packages](docs/packages.md) | Updating the custom packages |
+| [TECHO5](docs/techo5.md) | Image and update server for the Lenovo Smart Clock |
 | [TermuxPP](docs/termuxpp/README.md) | Managing the Android Nix guest |
 | [CI](docs/ci.md) | Circus, GitHub workflows and the binary cache |
 | [home-manager/README.md](home-manager/README.md) | Home Manager layout and module conventions |

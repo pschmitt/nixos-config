@@ -165,6 +165,7 @@ in
   teams-live = inputs.teams-live.packages.${pkgs.stdenv.hostPlatform.system}.default;
   inherit (inputs.termuxpp.lib.adbShell.packagesFor pkgs) tpp-adb-shell;
   tailscale-mcp = pkgs.callPackage ./tailscale-mcp { };
+  techo5-sparrow = pkgs.callPackage ./techo5-sparrow { };
   tewi = pkgs.callPackage ./tewi { };
   timewarrior-jirapush = pkgs.callPackage ./timewarrior-jirapush { };
   todoist-cli = pkgs.callPackage ./todoist-cli { };
