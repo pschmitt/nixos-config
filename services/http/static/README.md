@@ -14,8 +14,8 @@ pages.
 The tree and details widths can be dragged (double-click resets them); the
 browser remembers them.
 
-The button next to the filter switches between the list and large icons; the
-browser remembers it. The icon view is the same table laid out as tiles, with
+The button next to the filter switches between large icons (the default) and
+the list; the browser remembers it. The icon view is the same table laid out as tiles, with
 its drawings from `artHtml()`.
 
 Right click opens a menu for files, folders and the empty area (Shift + right

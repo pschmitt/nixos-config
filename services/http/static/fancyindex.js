@@ -72,11 +72,11 @@
   let current = [];
   let ancestors = [];
   let selected = null;
-  let view = "list";
+  let view = "grid";
   try {
-    if (localStorage.getItem(viewKey) === "grid") view = "grid";
+    if (localStorage.getItem(viewKey) === "list") view = "list";
   } catch {
-    // Without storage every visit starts with the list.
+    // Without storage every visit starts with the icons.
   }
   let sortKey = "name";
   let sortOrder = 1;
