@@ -19,21 +19,37 @@ in
     --proxy ${pinchflatYtDlpProxy}
   '';
 
-  sops.secrets."pinchflat/env" = config.sops.mkHostSecret {
-    owner = pinchflatUser;
-    group = pinchflatGroup;
-    mode = "0400";
-    restartUnits = [ "pinchflat.service" ];
+  sops = {
+    secrets."pinchflat/env" = config.sops.mkHostSecret {
+      owner = pinchflatUser;
+      group = pinchflatGroup;
+      mode = "0400";
+      restartUnits = [ "pinchflat.service" ];
+    };
+    templates."pinchflat-oidc.env" = {
+      content = ''
+        OIDC_CLIENT_SECRET=${config.sops.placeholder."pinchflat/oidc-client-secret"}
+      '';
+      owner = pinchflatUser;
+      group = pinchflatGroup;
+      mode = "0400";
+      restartUnits = [ "pinchflat.service" ];
+    };
   };
 
-  systemd.tmpfiles.rules = [
-    "d ${pinchflatMediaDir} 0750 ${pinchflatUser} ${pinchflatGroup} -"
-    "d ${cookiesDir} 0750 root ${pinchflatGroup} -"
-    "d ${pinchflatExtrasDir} 0750 ${pinchflatUser} ${pinchflatGroup} -"
-    "d ${pinchflatYtDlpConfigDir} 0750 ${pinchflatUser} ${pinchflatGroup} -"
-    "L+ ${pinchflatExtrasDir}/cookies.txt - - - - ${cookiesDir}/cookies.txt"
-    "L+ ${pinchflatYtDlpConfigDir}/base-config.txt - - - - /etc/pinchflat/yt-dlp-configs/base-config.txt"
-  ];
+  systemd = {
+    services.pinchflat.serviceConfig.EnvironmentFile = [
+      config.sops.templates."pinchflat-oidc.env".path
+    ];
+    tmpfiles.rules = [
+      "d ${pinchflatMediaDir} 0750 ${pinchflatUser} ${pinchflatGroup} -"
+      "d ${cookiesDir} 0750 root ${pinchflatGroup} -"
+      "d ${pinchflatExtrasDir} 0750 ${pinchflatUser} ${pinchflatGroup} -"
+      "d ${pinchflatYtDlpConfigDir} 0750 ${pinchflatUser} ${pinchflatGroup} -"
+      "L+ ${pinchflatExtrasDir}/cookies.txt - - - - ${cookiesDir}/cookies.txt"
+      "L+ ${pinchflatYtDlpConfigDir}/base-config.txt - - - - /etc/pinchflat/yt-dlp-configs/base-config.txt"
+    ];
+  };
 
   services = {
     pinchflat = {
@@ -48,29 +64,22 @@ in
       logLevel = "info";
       extraConfig = {
         YT_DLP_WORKER_CONCURRENCY = 2;
+        OIDC_ISSUER = "${config.services.kanidm.server.settings.origin}/oauth2/openid/pinchflat";
+        OIDC_CLIENT_ID = "pinchflat";
+        OIDC_PROVIDER_NAME = "Kanidm";
+        OIDC_REDIRECT_URI = "https://${pinchflatDomain}/auth/oidc/callback";
+        OIDC_SCOPES = "openid profile email";
       };
     };
 
     nginx.virtualHosts."${pinchflatDomain}" = {
       enableACME = true;
       forceSSL = true;
-      sso = {
-        enable = true;
-        provider = "kanidm";
-      };
       locations."/" = {
         proxyPass = "http://127.0.0.1:${toString pinchflatPort}";
         proxyWebsockets = true;
         recommendedProxySettings = true;
       };
-      locations."~* (^/sources/[^/]+/feed(_image)?|^/media/[^/]+/(stream|episode_image))(\\.[a-zA-Z0-9]+)?$" =
-        {
-          # Podcast feeds and media stay reachable for podcast apps.
-          sso = false;
-          proxyPass = "http://127.0.0.1:${toString pinchflatPort}";
-          proxyWebsockets = true;
-          recommendedProxySettings = true;
-        };
     };
 
     monit.checks = {

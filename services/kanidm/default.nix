@@ -179,6 +179,18 @@ let
         hash = "sha256-NPEJspcixFeK2EdIy+p3wrXr0My/6pDKCuKe3NW3XrI=";
       };
     };
+    pinchflat = {
+      displayName = "Pinchflat";
+      landing = "https://pinchflat.${config.domains.main}";
+      callback = "/auth/oidc/callback";
+      secret = "pinchflat/oidc-client-secret";
+      accessGroup = "pinchflat-users";
+      pkce = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/TheBadFella/Pinchflat-NGX/2026.12.1/docs/assets/brand/icon.svg";
+        hash = "sha256-jKN4CVXn8XQsiHlhTdf1vmmZdcUFRsjTsFEKSVCwNrw=";
+      };
+    };
     print-scan-web =
       let
         hosts =
@@ -555,6 +567,7 @@ in
       "kanidm/second-user-email" = config.sops.mkHostSecret { };
       "kanidm/silo-client-secret" = config.sops.mkHostSecret { };
       "maoline/oidc-client-secret" = config.sops.mkHostSecret { };
+      "pinchflat/oidc-client-secret" = config.sops.mkHostSecret { };
       "rworker/oidc-client-secret" = config.sops.mkHostSecret { };
     };
     sops.templates =
@@ -698,6 +711,7 @@ in
               # print-scan-web from outside: the household.
               "office-users"
               "peek-users"
+              "pinchflat-users"
               # postamt from outside (at home it needs no sign-in).
               "postamt-users"
               "rworker-users"
@@ -720,6 +734,7 @@ in
                 "grimmory-users"
                 "maoline-users"
                 "media"
+                "pinchflat-users"
                 "rworker-users"
               ]
               (_: {
@@ -759,11 +774,6 @@ in
       };
 
       portalApps = {
-        pinchflat = {
-          displayName = "Pinchflat";
-          landing = "https://pinchflat.${config.domains.main}";
-          icon = dashboardIcon "png/pinchflat.png" "sha256-0/qIQIsTuRdXNW4H2vSY4Wxz/D7pn5jnsqEYtviDZDk=";
-        };
         smokeping-fnuc = {
           displayName = "Smokeping (fnuc)";
           landing = "https://smokeping.fnuc.${config.domains.vpn}";

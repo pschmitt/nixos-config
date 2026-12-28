@@ -335,9 +335,17 @@ in
     };
   };
 
-  services.nginx.virtualHosts.${host}.locations = {
-    "/auth/v1/".proxyPass = "http://127.0.0.1:${toString gatewayPort}";
-    "/rest/v1/".proxyPass = "http://127.0.0.1:${toString gatewayPort}";
+  services.nginx.virtualHosts = {
+    ${host}.locations = {
+      "/auth/v1/".proxyPass = "http://127.0.0.1:${toString gatewayPort}";
+      "/rest/v1/".proxyPass = "http://127.0.0.1:${toString gatewayPort}";
+    };
+    # Open Parcels was retired in favour of Peek.
+    "parcels.${config.domains.main}" = {
+      enableACME = true;
+      forceSSL = true;
+      locations."/".return = "301 ${origin}/";
+    };
   };
 
   services.containerServices.services.peek = {
