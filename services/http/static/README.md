@@ -1,6 +1,17 @@
 # Blob archive listing
 
 This directory contains the custom Fancyindex header, footer, stylesheet, and
-browser script served by the static blobs vhost. The stylesheet provides the
-responsive light/dark theme; the script adds filtering and a theme toggle while
-preserving the generated table as a no-JavaScript fallback.
+browser script served by the static blobs vhost.
+
+The script turns the server's table into a column browser: parent folders on
+the left, the current folder as a sortable table, and a details pane with a
+preview, download and copy actions. It fetches the Fancyindex pages of the
+other folders and reads their tables, so there is no API to maintain, and every
+folder keeps its own URL. Folders with their own index page, and `/private/`
+when signed out, open as normal pages.
+
+Right click opens a menu for files, folders and the empty area (Shift + right
+click keeps the browser's own). File type icons and colours come from the
+`types` table in `fancyindex.js` and the `--t-*` variables in `fancyindex.css`.
+
+Without JavaScript, the generated table stays usable with the same colours.

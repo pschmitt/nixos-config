@@ -1,9 +1,17 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 
+let
+  # Hanken Grotesk (OFL), served from here instead of a font CDN.
+  listingFont = pkgs.fetchurl {
+    url = "https://cdn.jsdelivr.net/npm/@fontsource-variable/hanken-grotesk@5.2.8/files/hanken-grotesk-latin-wght-normal.woff2";
+    hash = "sha256-6SAe3fHUHQtiJTKV2GnOPPZXaPcQK3l/Asf4yHa0qdU=";
+  };
+in
 lib.mkMerge [
   {
     # Fix permissions after UID changes (e.g., after reinstall)
@@ -54,10 +62,20 @@ lib.mkMerge [
             "= /fancyindex.css" = {
               alias = ./static/fancyindex.css;
               sso = false;
+              # Listings and assets change together: revalidate, never guess.
+              extraConfig = "expires -1;";
             };
             "= /fancyindex.js" = {
               alias = ./static/fancyindex.js;
               sso = false;
+              # Listings and assets change together: revalidate, never guess.
+              extraConfig = "expires -1;";
+            };
+
+            "= /fancyindex.woff2" = {
+              alias = listingFont;
+              sso = false;
+              extraConfig = "expires 30d;";
             };
 
             "/private/" = {

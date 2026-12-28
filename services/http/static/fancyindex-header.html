@@ -5,38 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="description" content="File archive hosted on blobs.brkn.lol">
-    <title>blobs - /</title>
+    <title>blobs.brkn.lol</title>
+    <script>
+      try {
+        const theme = localStorage.getItem("blobs-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {
+        // Without storage the page follows the system theme.
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="preload" href="/fancyindex.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/fancyindex.css">
+    <script src="/fancyindex.js" defer></script>
   </head>
   <body>
-    <main class="page">
-      <div class="topbar">
-        <a class="brand" href="/">
-          <span class="brand-mark" aria-hidden="true">B</span>
-          <span>blobs.brkn.lol</span>
-        </a>
-        <span class="current-directory" id="current-directory" aria-live="polite">/</span>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false" data-next-theme="dark">
-          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-          </svg>
-          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M20.2 15.7A8.5 8.5 0 0 1 8.3 3.8 8.5 8.5 0 1 0 20.2 15.7Z" />
-          </svg>
-        </button>
-      </div>
-      <div class="toolbar">
-        <label class="visually-hidden" for="file-filter">Filter files</label>
-        <input
-          class="search"
-          id="file-filter"
-          type="search"
-          placeholder="Filter files…"
-          autocomplete="off"
-          spellcheck="false"
-        >
-        <span class="results-count" id="results-count" aria-live="polite"></span>
-      </div>
-      <div class="table-wrap">
+    <header class="topbar">
+      <h1 id="path"><a href="/">blobs.brkn.lol</a></h1>
+    </header>
+    <main id="listing">
