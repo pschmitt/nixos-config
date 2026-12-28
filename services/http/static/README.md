@@ -10,6 +10,9 @@ other folders and reads their tables, so there is no API to maintain, and every
 folder keeps its own URL. Folders with their own index page, and `/private/`
 when signed out, open as normal pages.
 
+The column and details widths can be dragged (double-click resets them); the
+browser remembers them.
+
 Right click opens a menu for files, folders and the empty area (Shift + right
 click keeps the browser's own). File type icons and colours come from the
 `types` table in `fancyindex.js` and the `--t-*` variables in `fancyindex.css`.

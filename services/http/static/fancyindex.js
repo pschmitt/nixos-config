@@ -6,6 +6,7 @@
   const heading = document.querySelector("#path");
   const siteName = window.location.host;
   const themeKey = "blobs-theme";
+  const widthsKey = "blobs-widths";
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
   const svg = (body, className = "") =>
@@ -69,6 +70,12 @@
   let menuOwner = null;
   let toastTimer;
   const cache = new Map();
+  let widths = {};
+  try {
+    widths = JSON.parse(localStorage.getItem(widthsKey)) ?? {};
+  } catch {
+    // Default widths.
+  }
 
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   const escape = (value) =>
@@ -230,6 +237,64 @@
     labelTheme();
   }
 
+  // Pane widths: "details", or the depth of a parent column.
+  const widthStyle = (pane) => (Number(widths[pane]) > 0 ? ` style="--width: ${Number(widths[pane])}px"` : "");
+  const resizerHtml = (pane) =>
+    `<div class="resizer" role="separator" aria-orientation="vertical" tabindex="0" data-resize="${pane}" aria-label="Resize ${pane === "details" ? "details" : "column"}" title="Drag to resize, double-click to reset"></div>`;
+  const resizedPane = (handle) =>
+    (handle.dataset.resize === "details" ? handle.nextElementSibling : handle.previousElementSibling);
+
+  function setWidth(handle, width) {
+    const pane = handle.dataset.resize;
+    const element = resizedPane(handle);
+    if (width === null) {
+      delete widths[pane];
+      element.style.removeProperty("--width");
+      return;
+    }
+    // Grow only into the table's spare room, so nothing is pushed off screen.
+    const table = main.querySelector(".current");
+    const spare = table.clientWidth - parseFloat(getComputedStyle(table).minWidth);
+    const min = pane === "details" ? 280 : 120;
+    const max = Math.max(min, element.getBoundingClientRect().width + Math.max(0, spare));
+    widths[pane] = Math.round(Math.max(min, Math.min(max, width)));
+    element.style.setProperty("--width", `${widths[pane]}px`);
+  }
+
+  function saveWidths() {
+    try {
+      localStorage.setItem(widthsKey, JSON.stringify(widths));
+    } catch {
+      // The widths still apply until the page is reloaded.
+    }
+  }
+
+  main.addEventListener("pointerdown", (event) => {
+    const handle = event.target.closest("[data-resize]");
+    if (!handle || event.button) return;
+    const startX = event.clientX;
+    const startWidth = resizedPane(handle).getBoundingClientRect().width;
+    const direction = handle.dataset.resize === "details" ? -1 : 1;
+    let moved = false;
+    handle.setPointerCapture(event.pointerId);
+    handle.classList.add("dragging");
+    root.classList.add("resizing");
+
+    const move = ({ clientX }) => {
+      if (!moved && Math.abs(clientX - startX) < 3) return;
+      moved = true;
+      setWidth(handle, startWidth + (clientX - startX) * direction);
+    };
+    const stop = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.classList.remove("dragging");
+      root.classList.remove("resizing");
+      if (moved) saveWidths();
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("lostpointercapture", stop, { once: true });
+  });
+
   function renderHeading() {
     const names = segments();
     heading.innerHTML = [
@@ -282,8 +347,8 @@
     const names = segments();
     const columns = ancestors.map((entries, index) => {
       const here = `/${names.slice(0, index + 1).join("/")}/`;
-      return `<ul class="column">${sorted(entries).map((entry) =>
-        `<li><a href="${escape(entry.url)}" data-url="${escape(entry.url)}"${entry.path === here ? ' aria-current="true"' : ""}>${typeIcon(entry.type)}${nameHtml(entry.name)}${entry.folder ? icons.chevron : ""}</a></li>`).join("")}</ul>`;
+      return `<ul class="column"${widthStyle(index)}>${sorted(entries).map((entry) =>
+        `<li><a href="${escape(entry.url)}" data-url="${escape(entry.url)}"${entry.path === here ? ' aria-current="true"' : ""}>${typeIcon(entry.type)}${nameHtml(entry.name)}${entry.folder ? icons.chevron : ""}</a></li>`).join("")}</ul>${resizerHtml(index)}`;
     }).join("");
     main.innerHTML = `<div class="panes">${columns}<div class="current">${tableHtml()}</div></div>`;
     main.querySelectorAll('[aria-current="true"]').forEach((link) => link.scrollIntoView({ block: "nearest" }));
@@ -333,7 +398,7 @@
     main.querySelectorAll(".current tr[data-url]").forEach((row) => {
       row.setAttribute("aria-selected", String(row.dataset.url === entry.url));
     });
-    main.querySelector(".details")?.remove();
+    removeDetails();
     const details = document.createElement("aside");
     details.className = "details";
     details.setAttribute("aria-label", "File details");
@@ -343,17 +408,26 @@
       <a class="action primary" href="${escape(entry.url)}" download>${icons.download}Download</a>
       <button class="action" type="button" data-copy="${escape(entry.url)}">${icons.link}Copy link</button>
       <button class="action" type="button" data-copy="${escape(curlCommand(entry))}">${icons.terminal}Copy curl command</button>`;
-    main.querySelector(".panes").append(details);
+    if (widths.details > 0) details.style.setProperty("--width", `${Number(widths.details)}px`);
+    const panes = main.querySelector(".panes");
+    panes.insertAdjacentHTML("beforeend", resizerHtml("details"));
+    panes.append(details);
+    panes.scrollLeft = panes.scrollWidth;
     main.querySelector('.current tr[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
     fillPreview(entry, details.querySelector(".preview"));
     fillChecksum(entry, details);
+  }
+
+  function removeDetails() {
+    main.querySelector(".details")?.remove();
+    main.querySelector('[data-resize="details"]')?.remove();
   }
 
   function closeDetails() {
     if (!selected) return;
     const { url } = selected;
     selected = null;
-    main.querySelector(".details")?.remove();
+    removeDetails();
     const row = [...main.querySelectorAll(".current tr[data-url]")].find((item) => item.dataset.url === url);
     row?.setAttribute("aria-selected", "false");
     row?.querySelector("a").focus();
@@ -591,6 +665,12 @@
   }
 
   main.addEventListener("dblclick", (event) => {
+    const handle = event.target.closest("[data-resize]");
+    if (handle) {
+      setWidth(handle, null);
+      saveWidths();
+      return;
+    }
     const entry = event.target.closest(".current td.link a") && entryFor(event.target);
     if (!entry || entry.folder) return;
     const link = document.createElement("a");
@@ -623,6 +703,14 @@
         event.preventDefault();
         closeMenu(true);
       }
+      return;
+    }
+
+    if (event.target.dataset?.resize && (key === "ArrowLeft" || key === "ArrowRight")) {
+      event.preventDefault();
+      const step = (key === "ArrowRight" ? 20 : -20) * (event.target.dataset.resize === "details" ? -1 : 1);
+      setWidth(event.target, resizedPane(event.target).getBoundingClientRect().width + step);
+      saveWidths();
       return;
     }
 
