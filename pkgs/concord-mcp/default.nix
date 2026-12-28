@@ -29,7 +29,12 @@ stdenv.mkDerivation (finalAttrs: {
   # claims never expire. `concord release --stale-since-boot` does it for every
   # claim nothing touched since the last boot (see home-manager/devel/concord.nix).
   # Not an MCP tool, so agents cannot call it as one.
+  #
+  # antigravity-session-start.patch: agy rejects the SessionStart hook output of
+  # 0.29.1, so its sessions never learn their agent id. Drop it once
+  # https://github.com/Get-Concord-AI/concord-mcp/pull/563 is released.
   patches = [
+    ./antigravity-session-start.patch
     ./xdg-state-dir.patch
     ./operator-release.patch
   ];

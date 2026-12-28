@@ -85,18 +85,20 @@ in
     # terminal's session variables (e.g. CLAUDE_CODE_SESSION_ID).
     antigravity-cli = {
       mcpServers.concord = mcpFor "antigravity";
+      # Every hook calls Concord Cloud, which now and then takes more than 5s;
+      # agy drops the output of a hook that times out.
       hooks.concord = {
         SessionStart = [ { command = "${concord} hook session-start --client antigravity"; } ];
         PreInvocation = [
           {
             command = "${concord} hook pre-invocation --client antigravity";
-            timeout = 5;
+            timeout = 15;
           }
         ];
         Stop = [
           {
             command = "${concord} hook stop --client antigravity";
-            timeout = 5;
+            timeout = 15;
           }
         ];
       };

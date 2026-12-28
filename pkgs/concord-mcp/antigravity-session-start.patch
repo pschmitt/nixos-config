@@ -1,0 +1,26 @@
+diff --git a/src/cli/commands/cloud-hooks.ts b/src/cli/commands/cloud-hooks.ts
+index 99dc0214..45efb22e 100644
+--- a/src/cli/commands/cloud-hooks.ts
++++ b/src/cli/commands/cloud-hooks.ts
+@@ -192,7 +192,7 @@ export async function handleCloudAntigravitySessionStart(
+     return {
+       agentId,
+       output: JSON.stringify({
+-        injectSteps: [{ systemMessage: msg }],
++        injectSteps: [{ systemMessage: { systemMessage: msg } }],
+       }),
+     };
+   } catch (error) {
+diff --git a/src/cli/commands/hook.ts b/src/cli/commands/hook.ts
+index 96b5b0b6..765b7380 100644
+--- a/src/cli/commands/hook.ts
++++ b/src/cli/commands/hook.ts
+@@ -218,7 +218,7 @@ export function handleAntigravitySessionStart(
+   return {
+     agentId,
+     output: JSON.stringify({
+-      injectSteps: [{ systemMessage: msg }],
++      injectSteps: [{ systemMessage: { systemMessage: msg } }],
+     }),
+   };
+ }
