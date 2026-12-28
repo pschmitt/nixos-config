@@ -430,6 +430,21 @@ let
         hash = "sha256-ffKAeJy8dX1FdiEGdCwlXcFTWqFqT9UqClNzFeNVWiQ=";
       };
     };
+    tdarr = {
+      displayName = "Tdarr";
+      landing = "https://tdarr.${config.domains.main}";
+      callback = "/api/v2/public/auth/sso/oidc/callback";
+      extraRedirects = [
+        "https://tdarr.rofl-11.${config.domains.main}/api/v2/public/auth/sso/oidc/callback"
+      ];
+      secret = "tdarr/oidc-client-secret";
+      accessGroup = "tdarr-users";
+      pkce = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/svg/tdarr.svg";
+        hash = "sha256-+d6+TspItg6Q4GrGHM7hBUdCJh1i3JFFASs3Yh3c5Gk=";
+      };
+    };
     # The tmux-harness web UI on fnuc (services/tmux-harness-web.nix),
     # publicly through the load balancer.
     tmux-harness = {
@@ -570,6 +585,7 @@ in
       "maoline/oidc-client-secret" = config.sops.mkHostSecret { };
       "pinchflat/oidc-client-secret" = config.sops.mkHostSecret { };
       "rworker/oidc-client-secret" = config.sops.mkHostSecret { };
+      "tdarr/oidc-client-secret" = config.sops.mkHostSecret { };
     };
     sops.templates =
       lib.mapAttrs' (
@@ -717,6 +733,7 @@ in
               "postamt-users"
               "rworker-users"
               "stricknani-users"
+              "tdarr-users"
               # The agent conversations on fnuc: as good as a shell there. Never add
               # anyone but the owner.
               "tmux-harness-users"
@@ -736,6 +753,7 @@ in
                 "maoline-users"
                 "media"
                 "rworker-users"
+                "tdarr-users"
               ]
               (_: {
                 members = [
