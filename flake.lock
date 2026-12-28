@@ -3521,11 +3521,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798487885,
-        "narHash": "sha256-zcNMdmDJKuD+MG7VqqFZwU+5CAOS/4gUEfAaHfVMhKM=",
+        "lastModified": 1798489947,
+        "narHash": "sha256-hTqPCsebV6yk2J2gUOti1D2027BUNNFiizLPTOiELOU=",
         "owner": "pschmitt",
         "repo": "tmux-harness",
-        "rev": "02defc6211799a78183bf97e257600de80eb21c1",
+        "rev": "ae7281cb03d6310d8a02c5fa28c9ae42a641acab",
         "type": "github"
       },
       "original": {
