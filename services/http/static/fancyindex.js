@@ -6,6 +6,7 @@
   const heading = document.querySelector("#path");
   const siteName = window.location.host;
   const themeKey = "blobs-theme";
+  const viewKey = "blobs-view";
   // Needs a sign-in: see services/http/blobs-auth.nix.
   const protectedPath = "/private/";
   const widthsKey = "blobs-widths";
@@ -32,6 +33,8 @@
     close: svg('<path d="m6 6 12 12M18 6 6 18"/>'),
     theme: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/>'),
     lock: svg('<rect class="tint" x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+    grid: svg('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>'),
+    list: svg('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
     signIn: svg('<path d="M14 4h5v16h-5M4 12h11m-4-4 4 4-4 4"/>'),
     signOut: svg('<path d="M10 4H5v16h5M9 12h11m-4-4 4 4-4 4"/>'),
   };
@@ -69,6 +72,12 @@
   let current = [];
   let ancestors = [];
   let selected = null;
+  let view = "list";
+  try {
+    if (localStorage.getItem(viewKey) === "grid") view = "grid";
+  } catch {
+    // Without storage every visit starts with the list.
+  }
   let sortKey = "name";
   let sortOrder = 1;
   let navigation = 0;
@@ -103,6 +112,33 @@
     // An .img.zst is a disk image first, an archive second.
     if (compressed.has(extension) && typeByExtension.get(parts.at(-2)) === "disk") return "disk";
     return typeByExtension.get(extension) ?? "binary";
+  }
+
+  // Folders whose name says what is in them carry that type's sign.
+  const folderSigns = {
+    android: types.android[1],
+    apk: types.android[1],
+    fonts: icons.text,
+    images: types.image[1],
+    img: types.image[1],
+    iso: types.disk[1],
+    music: types.audio[1],
+    videos: types.video[1],
+  };
+
+  // The large drawings of the icon view: a filled folder, or a sheet with the
+  // sign of its type and its extension.
+  function artHtml(entry) {
+    const sign = (body, x, y, scale, className = "") =>
+      `<g class="type type-${entry.type}${className}" transform="translate(${x} ${y}) scale(${scale})">${body}</g>`;
+    if (entry.folder) {
+      const body = entry.path === protectedPath ? icons.lock : folderSigns[entry.name.toLowerCase()];
+      return `<svg class="art" viewBox="0 0 96 96" aria-hidden="true"><path class="back" d="M4 20a8 8 0 0 1 8-8h20c5 0 6 9 12 9h40a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8z"/><path class="front" d="M4 41a7 7 0 0 1 7-7h28c5 0 6-6 12-6h34a7 7 0 0 1 7 7v41a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8z"/>${body ? sign(body.replace(/<\/?svg[^>]*>/g, ""), 27.6, 38.6, 1.7) : ""}</svg>`;
+    }
+    const body = types[entry.type][1];
+    const onPage = body.startsWith(page);
+    const extension = /\.([a-z0-9]{1,6})$/i.exec(entry.name)?.[1].toLowerCase() ?? "";
+    return `<svg class="art" viewBox="0 0 96 96" aria-hidden="true"><path class="sheet" d="M22 4h34l24 24v57a7 7 0 0 1-7 7H22a7 7 0 0 1-7-7V11a7 7 0 0 1 7-7z"/><path class="fold" d="M56 4l24 24H63a7 7 0 0 1-7-7z"/>${onPage ? sign(body.slice(page.length), 11.5, 7, 3, " page") : sign(body, 25, 27, 1.88)}${extension ? `<text x="47.5" y="84">${extension}</text>` : ""}</svg>`;
   }
 
   const typeIcon = (type) => svg(types[type][1], `type type-${type}`);
@@ -192,11 +228,19 @@
       : `<span class="badge" title="${title}">${icons.lock}Protected</span>`;
   }
 
+  // The same for the icon view, where a name has up to three lines.
+  function labelHtml(name) {
+    const short = name.length > 46 ? `${name.slice(0, 22)}…${name.slice(-20)}` : name;
+    return `<span class="label" title="${escape(name)}">${escape(short)}</span>`;
+  }
+
+  const fallbackIcon = (entry) => (view === "grid" ? artHtml(entry) : typeIcon(entry.type));
+
   function entryIcon(entry, thumbnails) {
     if (thumbnails && thumbTypes.test(entry.name) && entry.bytes <= thumbLimit) {
-      return `<img class="thumb" src="${escape(entry.url)}" alt="" loading="lazy" decoding="async" data-type="${entry.type}">`;
+      return `<img class="thumb" src="${escape(entry.url)}" alt="" loading="lazy" decoding="async">`;
     }
-    return typeIcon(entry.type);
+    return fallbackIcon(entry);
   }
 
   const segments = () => path.split("/").filter(Boolean);
@@ -217,12 +261,16 @@
   themeButton.className = "icon-button";
   themeButton.innerHTML = icons.theme;
 
+  const viewButton = document.createElement("button");
+  viewButton.type = "button";
+  viewButton.className = "icon-button";
+
   // Signing in is only needed for /private/. The link appears once it is known
   // whether there is a session (see services/http/blobs-auth.nix).
   const account = document.createElement("a");
   account.className = "icon-button";
   account.hidden = true;
-  document.querySelector(".topbar").append(filter, account, themeButton);
+  document.querySelector(".topbar").append(filter, viewButton, account, themeButton);
 
   async function showAccount() {
     try {
@@ -262,6 +310,26 @@
     const label = `Switch to ${isDark() ? "light" : "dark"} mode`;
     themeButton.title = label;
     themeButton.setAttribute("aria-label", label);
+  }
+
+  const viewLabel = () => (view === "grid" ? "Show as list" : "Show as icons");
+
+  function labelView() {
+    viewButton.innerHTML = icons[view === "grid" ? "list" : "grid"];
+    viewButton.title = viewLabel();
+    viewButton.setAttribute("aria-label", viewLabel());
+  }
+
+  function toggleView() {
+    view = view === "grid" ? "list" : "grid";
+    try {
+      localStorage.setItem(viewKey, view);
+    } catch {
+      // The view still changes for this page when storage is unavailable.
+    }
+    labelView();
+    main.querySelector(".current").innerHTML = tableHtml();
+    main.querySelector('.current tr[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }
 
   function toggleTheme() {
@@ -357,9 +425,9 @@
     }).join("");
     const parent = path === "/" || filter.value
       ? ""
-      : `<tr><td class="link"><a href="${escape(parentUrl())}">${icons.parent}<span>Parent folder</span></a></td><td class="size"></td><td class="date"></td><td class="more"></td></tr>`;
+      : `<tr><td class="link"><a href="${escape(parentUrl())}">${view === "grid" ? icons.parent.replace('class=""', 'class="art up"') : icons.parent}<span>Parent folder</span></a></td><td class="size"></td><td class="date"></td><td class="more"></td></tr>`;
     const rows = entries.map((entry) => `<tr data-url="${escape(entry.url)}" aria-selected="${entry.url === selected?.url}">
-      <td class="link"><a href="${escape(entry.url)}">${entryIcon(entry, true)}${nameHtml(entry.name)}${badgeHtml(entry.path)}</a></td>
+      <td class="link"><a href="${escape(entry.url)}">${entryIcon(entry, true)}${view === "grid" ? labelHtml(entry.name) : nameHtml(entry.name)}${badgeHtml(entry.path)}</a></td>
       <td class="size">${escape(entry.size)}</td><td class="date">${escape(entry.date)}</td>
       <td class="more"><button class="icon-button" type="button" data-menu title="More actions" aria-label="More actions for ${escape(entry.name)}">${icons.more}</button></td></tr>`).join("");
     const empty = entries.length
@@ -373,7 +441,7 @@
       files.length && `${plural(files.length, "file")} (${formatSize(files.reduce((sum, file) => sum + file.bytes, 0))})`,
     ].filter(Boolean).join(", ") || "No items";
 
-    return `<table><thead><tr>${heads}<th class="more"></th></tr></thead><tbody>${parent}${rows}</tbody></table>${empty}`;
+    return `<table class="${view}"><thead><tr>${heads}<th class="more"></th></tr></thead><tbody>${parent}${rows}</tbody></table>${empty}`;
   }
 
   function renderTable() {
@@ -580,6 +648,7 @@
         copyItem("terminal", "Copy wget command", wgetCommand(here)),
         "<hr>",
         button("refresh", "Refresh", "data-refresh"),
+        button(view === "grid" ? "list" : "grid", viewLabel(), "data-view-toggle"),
         button("theme", `Switch to ${isDark() ? "light" : "dark"} mode`, "data-theme-toggle"),
       ].join("");
     }
@@ -662,6 +731,9 @@
     } else if (dataset.copy !== undefined) {
       closeMenu(true);
       copy(dataset.copy);
+    } else if (target === viewButton || dataset.viewToggle !== undefined) {
+      closeMenu(true);
+      toggleView();
     } else if (target === themeButton || dataset.themeToggle !== undefined) {
       closeMenu(true);
       toggleTheme();
@@ -719,7 +791,7 @@
   });
 
   main.addEventListener("error", (event) => {
-    if (event.target.matches?.("img.thumb")) event.target.outerHTML = typeIcon(event.target.dataset.type);
+    if (event.target.matches?.("img.thumb")) event.target.outerHTML = fallbackIcon(entryFor(event.target));
   }, true);
 
   document.addEventListener("keydown", (event) => {
@@ -769,10 +841,13 @@
       filter.focus();
     } else if (key === "Escape") {
       closeDetails();
-    } else if (key === "ArrowDown" || key === "ArrowUp") {
+    } else if (key === "ArrowDown" || key === "ArrowUp" || (view === "grid" && /^Arrow(Left|Right)$/.test(key))) {
       if (!links.length) return;
       event.preventDefault();
-      const step = key === "ArrowDown" ? 1 : -1;
+      // In the icon view, up and down move by a whole row.
+      const top = links[0].getBoundingClientRect().top;
+      const rowLength = view === "grid" ? links.filter((link) => link.getBoundingClientRect().top === top).length : 1;
+      const step = { ArrowDown: rowLength, ArrowUp: -rowLength, ArrowRight: 1, ArrowLeft: -1 }[key];
       const link = links[index < 0 ? 0 : Math.max(0, Math.min(links.length - 1, index + step))];
       link.focus();
       const entry = entryFor(link);
@@ -795,6 +870,7 @@
 
   // Start from the listing the server already sent.
   labelTheme();
+  labelView();
   showAccount();
   const here = window.location.origin + window.location.pathname;
   current = parseListing(document, here);
