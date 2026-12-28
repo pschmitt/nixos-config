@@ -54,7 +54,7 @@ let
         exit 1
       fi
 
-      ! timeout 3 nc -z "$host.${config.domains.netbird}" 22
+      ! timeout 3 nc -z "$host.${config.domains.netbird}" 22 2>/dev/null
     '';
   };
   sshConfig = pkgs.writeText "tmux-harness-web-ssh_config" (
