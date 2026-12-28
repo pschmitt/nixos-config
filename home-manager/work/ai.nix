@@ -66,23 +66,39 @@ in
     configDir = "${config.xdg.configHome}/claude-work";
   };
 
-  home.file = {
-    ".config/claude-work/rules/context.md".source = ../devel/CONTEXT.md;
-    ".config/claude-work/keybindings.json".source = ../devel/claude-keybindings.json;
-    ".config/claude-work/themes/work-purple.json".source = claudeWorkTheme;
-    ".config/claude-work/skills" = {
-      source = config.programs.claude-code.skills;
-      recursive = true;
+  home = {
+    file = {
+      ".config/claude-work/rules/context.md".source = ../devel/CONTEXT.md;
+      ".config/claude-work/keybindings.json".source = ../devel/claude-keybindings.json;
+      ".config/claude-work/themes/work-purple.json".source = claudeWorkTheme;
+      ".config/claude-work/skills" = {
+        source = config.programs.claude-code.skills;
+        recursive = true;
+      };
+      # `claude-work` runs with CLAUDE_CONFIG_DIR pointed at a separate
+      # directory (see claudeWork above), so it never sees the MCP servers
+      # from programs.mcp.servers (home-manager/devel/ai.nix): those are
+      # delivered to the default XDG Claude config dir as a generated
+      # "claude-code-home-manager" personal plugin. Symlink that same plugin
+      # in here so claude-work gets the same MCP servers.
+      ".config/claude-work/skills/claude-code-home-manager".source =
+        config.lib.file.mkOutOfStoreSymlink "${config.programs.claude-code.configDir}/skills/claude-code-home-manager";
     };
-    # `claude-work` runs with CLAUDE_CONFIG_DIR pointed at a separate
-    # directory (see claudeWork above), so it never sees the MCP servers
-    # from programs.mcp.servers (home-manager/devel/ai.nix): those are
-    # delivered to the default XDG Claude config dir as a generated
-    # "claude-code-home-manager" personal plugin. Symlink that same plugin
-    # in here so claude-work gets the same MCP servers.
-    ".config/claude-work/skills/claude-code-home-manager".source =
-      config.lib.file.mkOutOfStoreSymlink "${config.programs.claude-code.configDir}/skills/claude-code-home-manager";
-  };
 
-  home.packages = [ claudeWork ];
+    activation.claudeWorkTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      settings_file="${config.xdg.configHome}/claude-work/settings.json"
+      mkdir -p "$(${pkgs.coreutils}/bin/dirname "$settings_file")"
+      if [[ -f "$settings_file" ]]
+      then
+        tmp_file="$(${pkgs.coreutils}/bin/mktemp "$settings_file.XXXXXX")"
+        ${lib.getExe pkgs.jq} '.theme = "work-purple"' "$settings_file" > "$tmp_file" \
+          && mv "$tmp_file" "$settings_file" \
+          || rm -f "$tmp_file"
+      else
+        printf '{\n  "theme": "work-purple"\n}\n' > "$settings_file"
+      fi
+    '';
+
+    packages = [ claudeWork ];
+  };
 }
