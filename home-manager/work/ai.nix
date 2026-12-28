@@ -20,7 +20,7 @@ let
   };
 
   claudeWorkSettings = (pkgs.formats.json { }).generate "claude-work-settings.json" {
-    theme = "work-purple";
+    theme = "custom:work-purple";
     statusLine = config.programs.claude-code.settings.statusLine;
     # Same hooks as claude: secret guard/scan, tmux window naming and the
     # tmux-agentbar states. CLAUDE_CONFIG_DIR points elsewhere, so the
@@ -91,11 +91,11 @@ in
       if [[ -f "$settings_file" ]]
       then
         tmp_file="$(${pkgs.coreutils}/bin/mktemp "$settings_file.XXXXXX")"
-        ${lib.getExe pkgs.jq} '.theme = "work-purple"' "$settings_file" > "$tmp_file" \
+        ${lib.getExe pkgs.jq} '.theme = "custom:work-purple"' "$settings_file" > "$tmp_file" \
           && mv "$tmp_file" "$settings_file" \
           || rm -f "$tmp_file"
       else
-        printf '{\n  "theme": "work-purple"\n}\n' > "$settings_file"
+        printf '{\n  "theme": "custom:work-purple"\n}\n' > "$settings_file"
       fi
     '';
 
