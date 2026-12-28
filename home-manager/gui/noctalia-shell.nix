@@ -833,12 +833,14 @@ in
                 # regardless of this.
                 bar_card_filter = "WIIT, Pro, Codex, Antigravity";
                 bar_metric_limit = 4;
-                # "detailed" is the only non-icon mode (the plugin's old
-                # "summary" option was collapsed into it); bar_show_name/value/
-                # reset stay unset (default false) so the bar itself still shows
-                # only glyph + progress bar, with names/values/reset times kept
-                # in the tooltip and panel.
+                # Show each account's signed weekly/monthly usage pace percentage
+                # (e.g. -18%, +12%) beside its glyph instead of quota progress
+                # bars; full quota details and reset times stay in the tooltip
+                # and panel.
                 bar_display_mode = "detailed";
+                bar_metric_mode = "pace";
+                bar_show_progress = false;
+                bar_show_value = true;
                 # Panel cards stick to each account's headline session/weekly
                 # windows (including Antigravity's Gemini, 3P, and Argon buckets),
                 # hiding Copilot's Chat/Completions category rows -- those never
