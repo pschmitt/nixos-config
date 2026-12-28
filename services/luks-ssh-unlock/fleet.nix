@@ -77,6 +77,8 @@ let
       # Its screen and keyboard: port 1 of the TESmart switch behind the PiKVM.
       pikvmPort = 1;
       hasInitrdCheck = true;
+      # Secure Boot with our own keys, like gk4.
+      hasTpmGate = true;
       healthcheckCmd = encryptedRootHealthcheck;
       dhcpListener = {
         enable = true;
