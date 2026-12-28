@@ -23,6 +23,26 @@ let
     powershell = "${concord} hook ${event} --client copilot-cli";
     timeoutSec = timeout;
   };
+
+  # agy runs PreInvocation before every model call, and each run costs a round
+  # trip to Concord Cloud (1s and up). Only check for messages on the first call
+  # of a turn (invocationNum restarts at 0 each turn); the Stop hook delivers
+  # what arrives later. A payload without the field still runs the hook.
+  agyPreInvocation = pkgs.writeShellApplication {
+    name = "concord-agy-pre-invocation";
+    runtimeInputs = [ pkgs.jq ];
+    text = ''
+      payload="$(cat)"
+
+      if jq -e '(.invocationNum // 0) > 0' <<<"$payload" &>/dev/null
+      then
+        printf '%s\n' '{"injectSteps":[]}'
+        exit 0
+      fi
+
+      exec ${concord} hook pre-invocation --client antigravity <<<"$payload"
+    '';
+  };
 in
 {
   # The patched package keeps its user-level state in $XDG_DATA_HOME/concord.
@@ -85,13 +105,13 @@ in
     # terminal's session variables (e.g. CLAUDE_CODE_SESSION_ID).
     antigravity-cli = {
       mcpServers.concord = mcpFor "antigravity";
-      # Every hook calls Concord Cloud, which now and then takes more than 5s;
+      # The hooks call Concord Cloud, which now and then takes more than 5s;
       # agy drops the output of a hook that times out.
       hooks.concord = {
         SessionStart = [ { command = "${concord} hook session-start --client antigravity"; } ];
         PreInvocation = [
           {
-            command = "${concord} hook pre-invocation --client antigravity";
+            command = lib.getExe agyPreInvocation;
             timeout = 15;
           }
         ];
