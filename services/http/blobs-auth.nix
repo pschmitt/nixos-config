@@ -127,6 +127,8 @@ in
         auth_basic "Private blob downloads";
         auth_basic_user_file ${config.sops.secrets."http-static/blobs-htpasswd".path};
         auth_request /internal/oauth2/auth;
+        # Ask again every time, or the browser's copy outlives the sign-out.
+        add_header Cache-Control "private, no-cache";
 
         set $blobs_basic_request 0;
         if ($http_authorization != "") {
