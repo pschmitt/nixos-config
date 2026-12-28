@@ -105,7 +105,16 @@ let
   gateway = {
     extraConfig = "access_log off;";
     locations = {
-      "/oauth2/".proxyPass = config.services.oauth2-proxy.httpAddress;
+      "/oauth2/" = {
+        proxyPass = config.services.oauth2-proxy.httpAddress;
+        # Kanidm group claims + OIDC tokens make the Set-Cookie header on
+        # /oauth2/callback exceed nginx's default 4k/8k proxy buffer.
+        extraConfig = ''
+          proxy_buffer_size 128k;
+          proxy_buffers 4 256k;
+          proxy_busy_buffers_size 256k;
+        '';
+      };
       "= /icon.svg".alias = icon;
       # auth_request takes no query string: add the group in proxy_pass.
       "= /internal/portal-auth" = {
