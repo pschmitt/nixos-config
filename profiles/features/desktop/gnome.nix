@@ -1,6 +1,9 @@
 { pkgs, ... }:
 {
   services.desktopManager.gnome.enable = true;
+  # Keep X11 session support and tools (xrandr, xprop, xauth) available;
+  # Home Manager GUI gating uses dotfiles.desktop.enable instead.
+  services.xserver.enable = true;
 
   environment.gnome.excludePackages = with pkgs; [
     # evince # document viewer

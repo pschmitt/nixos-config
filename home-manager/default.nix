@@ -42,7 +42,7 @@ in
     # branch its `imports` without a config-in-imports infinite recursion.
     extraSpecialArgs = {
       inherit inputs hostname;
-      guiEnable = config.services.xserver.enable;
+      guiEnable = config.dotfiles.desktop.enable;
       bluetoothEnable = config.hardware.bluetooth.enable;
       termuxppEnable = false;
     };

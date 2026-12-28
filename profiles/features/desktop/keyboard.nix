@@ -20,7 +20,6 @@
       })
     ];
 
-    xserver.enable = true;
     xserver.xkb =
       let
         symbolsFile = name: "${pkgs.custom-keymaps}/share/X11/xkb/symbols/${name}";

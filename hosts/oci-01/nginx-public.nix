@@ -34,7 +34,6 @@ let
     }:
     {
       serverAliases = aliases;
-      listen = lib.mkForce publicListen;
       useACMEHost = cert;
       forceSSL = true;
       extraConfig = serverExtraConfig;
@@ -77,14 +76,17 @@ in
     let
       takes443 =
         vhost:
+        let
+          effectiveListen = if vhost.listen != [ ] then vhost.listen else config.services.nginx.defaultListen;
+        in
         (vhost.forceSSL || vhost.onlySSL || vhost.addSSL)
-        && (vhost.listen == [ ] || lib.any (listen: listen.port == 443) vhost.listen);
+        && (effectiveListen == [ ] || lib.any (listen: (listen.port or null) == 443) effectiveListen);
       clashing = lib.attrNames (lib.filterAttrs (_: takes443) config.services.nginx.virtualHosts);
     in
     [
       {
         assertion = clashing == [ ];
-        message = ":443 belongs to the stream proxy on oci-01; set listen = publicListen (hosts/oci-01/nginx-public.nix) for: ${lib.concatStringsSep ", " clashing}";
+        message = ":443 belongs to the stream proxy on oci-01; avoid binding :443 (defaultListen is publicListen in hosts/oci-01/nginx-public.nix) for: ${lib.concatStringsSep ", " clashing}";
       }
     ];
 
@@ -153,27 +155,12 @@ in
       }
     '';
 
-    virtualHosts = {
-      # services/http/{static-sites,home-assistant,adbhub,maoline,postamt,print-scan,tmux-harness-web}.nix, services/kanidm: :443 belongs
-      # to the stream proxy above.
-      "id.${mainDomain}".listen = lib.mkForce publicListen;
-      "sso.${mainDomain}".listen = lib.mkForce publicListen;
-      "hass.${mainDomain}".listen = lib.mkForce publicListen;
-      "hass.ber.schmi.tt".listen = lib.mkForce publicListen;
-      "hass.dieppe.schmi.tt".listen = lib.mkForce publicListen;
-      "adb.${mainDomain}".listen = lib.mkForce publicListen;
-      "mao.${mainDomain}".listen = lib.mkForce publicListen;
-      "gh.pschmitt.dev".listen = lib.mkForce publicListen;
-      "github.pschmitt.dev".listen = lib.mkForce publicListen;
-      "p.${mainDomain}".listen = lib.mkForce publicListen;
-      "p.schmi.tt".listen = lib.mkForce publicListen;
-      "philipp.schmi.tt".listen = lib.mkForce publicListen;
-      "postamt.${mainDomain}".listen = lib.mkForce publicListen;
-      "print.${mainDomain}".listen = lib.mkForce publicListen;
-      "pschmitt.dev".listen = lib.mkForce publicListen;
-      "schmitt.co".listen = lib.mkForce publicListen;
-      "tmux.${mainDomain}".listen = lib.mkForce publicListen;
+    # :443 belongs to the stream proxy below; every vhost without an explicit
+    # `listen` (i.e. all public vhosts; lb-* vhosts set their own backend port)
+    # serves HTTP on :80 and TLS behind the stream proxy on 127.0.0.1:8443.
+    defaultListen = publicListen;
 
+    virtualHosts = {
       "${mailHost}" = publicProxy {
         cert = "oci-01-mail";
         aliases = [ mailAlias ];
@@ -185,7 +172,6 @@ in
       };
 
       "autoconfig.schmitt.co" = {
-        listen = lib.mkForce publicListen;
         useACMEHost = "oci-01-schmitt-co";
         forceSSL = true;
       };
@@ -225,7 +211,6 @@ in
       };
 
       "traefik.${mainDomain}" = {
-        listen = lib.mkForce publicListen;
         useACMEHost = "oci-01-brkn-lol";
         forceSSL = true;
         locations."/".return = "410";

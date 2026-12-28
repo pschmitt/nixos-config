@@ -1,3 +1,4 @@
+{ lib, ... }:
 {
   imports = [
     # system
@@ -26,6 +27,9 @@
     ./printers.nix
     ./touchpad.nix
   ];
+
+  # Signal to Home Manager (guiEnable) that this host runs a desktop GUI.
+  dotfiles.desktop.enable = lib.mkDefault true;
 
   # Display managers and desktop environments are opt-in roles — see
   # gdm.nix, gnome.nix and hyprland.nix in this directory. Hosts compose the

@@ -25,6 +25,14 @@ let
   privateIsoModules =
     extraModules: [ privateIsoHostModule ] ++ extraModules ++ [ privateIsoFlakeModule ];
 
+  # Create an MBR-only ISO (overrides installation-cd-base.nix).
+  noEfiModule =
+    { lib, ... }:
+    {
+      isoImage.makeEfiBootable = lib.mkForce false;
+      isoImage.makeUsbBootable = lib.mkForce false;
+    };
+
   # A worker image has no sops, no private modules and no profiles/base.
   mkWorker =
     { hostModule, browserWorker }:
@@ -100,8 +108,8 @@ in
     minimalIsoModules
     ++ [
       ./iso
-      ../workarounds/no-efi.nix
+      noEfiModule
     ]
   );
-  iso-private-legacy = mkIso (minimalIsoModules ++ privateIsoModules [ ../workarounds/no-efi.nix ]);
+  iso-private-legacy = mkIso (minimalIsoModules ++ privateIsoModules [ noEfiModule ]);
 }
