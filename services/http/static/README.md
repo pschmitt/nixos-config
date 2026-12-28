@@ -18,4 +18,8 @@ Right click opens a menu for files, folders and the empty area (Shift + right
 click keeps the browser's own). File type icons and colours come from the
 `types` table in `fancyindex.js` and the `--t-*` variables in `fancyindex.css`.
 
+`/private/` needs a sign-in with Kanidm (its own `blobs` client, see
+`../blobs-auth.nix`), or Basic Auth for command line clients. The button in the
+top bar signs in and out.
+
 Without JavaScript, the generated table stays usable with the same colours.

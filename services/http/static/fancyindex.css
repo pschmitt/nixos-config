@@ -156,6 +156,10 @@ svg {
   background: var(--hover);
 }
 
+.icon-button[hidden] {
+  display: none;
+}
+
 /* Layout */
 main {
   min-height: 0;

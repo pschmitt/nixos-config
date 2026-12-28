@@ -29,6 +29,8 @@
     more: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>'),
     close: svg('<path d="m6 6 12 12M18 6 6 18"/>'),
     theme: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/>'),
+    signIn: svg('<path d="M14 4h5v16h-5M4 12h11m-4-4 4 4-4 4"/>'),
+    signOut: svg('<path d="M10 4H5v16h5M9 12h11m-4-4 4 4-4 4"/>'),
   };
 
   // [label, icon body, extensions]
@@ -202,7 +204,30 @@
   themeButton.type = "button";
   themeButton.className = "icon-button";
   themeButton.innerHTML = icons.theme;
-  document.querySelector(".topbar").append(filter, themeButton);
+
+  // Signing in is only needed for /private/. The link appears once it is known
+  // whether there is a session (see services/http/blobs-auth.nix).
+  const account = document.createElement("a");
+  account.className = "icon-button";
+  account.hidden = true;
+  document.querySelector(".topbar").append(filter, account, themeButton);
+
+  async function showAccount() {
+    try {
+      const response = await fetch("/oauth2/userinfo", { cache: "no-store" });
+      if (!response.ok) return;
+      const user = response.status === 200 ? await response.json() : null;
+      const label = user ? `Sign out ${user.preferredUsername || user.email}` : "Sign in";
+      account.innerHTML = user ? icons.signOut : icons.signIn;
+      account.title = label;
+      account.setAttribute("aria-label", label);
+      account.dataset.account = user ? "sign_out" : "start";
+      account.href = user ? "/oauth2/sign_out?rd=%2F" : "/oauth2/start?rd=%2F";
+      account.hidden = false;
+    } catch {
+      // Without the sign-in service the public listing still works.
+    }
+  }
 
   const status = document.createElement("footer");
   status.className = "status";
@@ -618,7 +643,10 @@
     const inMenu = menu.contains(target);
     const { dataset } = target;
 
-    if (dataset.copy !== undefined) {
+    if (dataset.account === "start") {
+      // Come back to the folder shown now, then follow the link normally.
+      target.href = `/oauth2/start?rd=${encodeURIComponent(window.location.pathname)}`;
+    } else if (dataset.copy !== undefined) {
       closeMenu(true);
       copy(dataset.copy);
     } else if (target === themeButton || dataset.themeToggle !== undefined) {
@@ -754,6 +782,7 @@
 
   // Start from the listing the server already sent.
   labelTheme();
+  showAccount();
   const here = window.location.origin + window.location.pathname;
   current = parseListing(document, here);
   cache.set(here, { entries: current, time: Date.now() });

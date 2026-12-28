@@ -43,6 +43,16 @@ let
         hash = "sha256-6bomrUI0RyCM8ZsSOBSoy0uQvo4JUow0WffDyGv8L1I=";
       };
     };
+    # The private/ folder of the file archive (services/http/blobs-auth.nix).
+    blobs = {
+      displayName = "Blobs";
+      landing = "https://blobs.${config.domains.main}";
+      callback = "/oauth2/callback";
+      secret = "blobs/oidc-client-secret";
+      accessGroup = "blobs-users";
+      pkce = true;
+      icon = ../http/static/favicon.svg;
+    };
     browser-daemon = {
       displayName = "Browser Daemon";
       landing = "https://browser.${config.domains.main}";
@@ -713,6 +723,7 @@ in
               "admins"
               "adbhub-users"
               "alles-users"
+              "blobs-users"
               "browser-daemon-users"
               "circus-admin"
               "dawarich-users"
@@ -748,6 +759,7 @@ in
             lib.genAttrs
               [
                 "adbhub-users"
+                "blobs-users"
                 "browser-daemon-users"
                 "grimmory-users"
                 "maoline-users"
