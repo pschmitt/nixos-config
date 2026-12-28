@@ -21,6 +21,16 @@ let
     mickey = config.programs.mickey.package;
   };
 
+  # Shared agent palette (home-manager/cli/agents.nix), also used by tmux,
+  # zellij, tmux-harness and TermuxPP so provider colors stay in one place.
+  agents = import ../cli/agents.nix;
+  agentColor =
+    id:
+    let
+      match = lib.findFirst (a: a.id == id) null agents;
+    in
+    "#${match.color}";
+
   # Noctalia's built-in "sticker" widget (used for the lockscreen avatar
   # below) has no rounding/mask setting of its own -- just image_path and
   # opacity -- so it renders ~/.face as a plain square. Pre-crop a circular
@@ -841,6 +851,15 @@ in
                 bar_metric_mode = "pace";
                 bar_show_progress = false;
                 bar_show_value = true;
+                # Follow the shared agent palette (home-manager/cli/agents.nix)
+                # so private vs work Claude and Codex match tmux/tmux-harness/
+                # TermuxPP. Antigravity stays on its multi-color logo unless
+                # explicitly overridden.
+                card_icon_colors = {
+                  WIIT = agentColor "claude-work";
+                  Pro = agentColor "claude";
+                  Codex = agentColor "codex";
+                };
                 # Panel cards stick to each account's headline session/weekly
                 # windows (including Antigravity's Gemini, 3P, and Argon buckets),
                 # hiding Copilot's Chat/Completions category rows -- those never

@@ -2566,11 +2566,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798419620,
-        "narHash": "sha256-SaMsvZTdgCGQw5CjxymrcWg1zJDTwwYLu9Wg/NvM0Ik=",
+        "lastModified": 1798456177,
+        "narHash": "sha256-OZVXbIV1BM9AZw6IZ7mtv2rGCUB35KCtcJIQRUsRRPg=",
         "owner": "pschmitt",
         "repo": "noctalia-plugins",
-        "rev": "d102e40ecd010e16a6fbdc9835d2da1faea6a2f8",
+        "rev": "be59e323d450bc3ce51a147dc3b15d3c8f9e611b",
         "type": "github"
       },
       "original": {
