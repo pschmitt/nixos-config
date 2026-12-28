@@ -156,10 +156,6 @@ svg {
   background: var(--hover);
 }
 
-.icon-button[hidden] {
-  display: none;
-}
-
 /* Layout */
 main {
   min-height: 0;
@@ -377,6 +373,38 @@ td.more button:focus-visible {
 
 .name span:last-child {
   flex: none;
+}
+
+/* Protected folders */
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 5px;
+  border-radius: 6px;
+  background: var(--selected);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.badge svg,
+.lock svg {
+  width: 15px;
+  height: 15px;
+}
+
+.lock {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
+}
+
+.topbar h1 .badge {
+  vertical-align: 0.5px;
 }
 
 /* The details pane repeats these, so give the names the room */

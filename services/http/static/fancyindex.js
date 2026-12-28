@@ -6,6 +6,8 @@
   const heading = document.querySelector("#path");
   const siteName = window.location.host;
   const themeKey = "blobs-theme";
+  // Needs a sign-in: see services/http/blobs-auth.nix.
+  const protectedPath = "/private/";
   const widthsKey = "blobs-widths";
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -29,6 +31,7 @@
     more: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>'),
     close: svg('<path d="m6 6 12 12M18 6 6 18"/>'),
     theme: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/>'),
+    lock: svg('<rect class="tint" x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
     signIn: svg('<path d="M14 4h5v16h-5M4 12h11m-4-4 4 4-4 4"/>'),
     signOut: svg('<path d="M10 4H5v16h5M9 12h11m-4-4 4 4-4 4"/>'),
   };
@@ -180,6 +183,15 @@
     return `<span class="name" title="${escape(name)}"><span>${escape(name.slice(0, split))}</span><span>${escape(name.slice(split))}</span></span>`;
   }
 
+  // Marks the folder that needs a sign-in, not everything below it.
+  function badgeHtml(folderPath, compact = false) {
+    if (folderPath !== protectedPath) return "";
+    const title = "Protected: only opens after signing in";
+    return compact
+      ? `<span class="lock" role="img" aria-label="Protected" title="${title}">${icons.lock}</span>`
+      : `<span class="badge" title="${title}">${icons.lock}Protected</span>`;
+  }
+
   function entryIcon(entry, thumbnails) {
     if (thumbnails && thumbTypes.test(entry.name) && entry.bytes <= thumbLimit) {
       return `<img class="thumb" src="${escape(entry.url)}" alt="" loading="lazy" decoding="async" data-type="${entry.type}">`;
@@ -326,6 +338,7 @@
       `<a href="/">${escape(siteName)}</a>`,
       ...names.map((name, index) =>
         `<i>/</i><a href="${escape(folderUrl(names.slice(0, index + 1)))}">${escape(name)}</a>`),
+      ` ${badgeHtml(path.startsWith(protectedPath) ? protectedPath : "")}`,
     ].join("");
     document.title = names.length ? `${names.at(-1)} - ${siteName}` : siteName;
   }
@@ -346,7 +359,7 @@
       ? ""
       : `<tr><td class="link"><a href="${escape(parentUrl())}">${icons.parent}<span>Parent folder</span></a></td><td class="size"></td><td class="date"></td><td class="more"></td></tr>`;
     const rows = entries.map((entry) => `<tr data-url="${escape(entry.url)}" aria-selected="${entry.url === selected?.url}">
-      <td class="link"><a href="${escape(entry.url)}">${entryIcon(entry, true)}${nameHtml(entry.name)}</a></td>
+      <td class="link"><a href="${escape(entry.url)}">${entryIcon(entry, true)}${nameHtml(entry.name)}${badgeHtml(entry.path)}</a></td>
       <td class="size">${escape(entry.size)}</td><td class="date">${escape(entry.date)}</td>
       <td class="more"><button class="icon-button" type="button" data-menu title="More actions" aria-label="More actions for ${escape(entry.name)}">${icons.more}</button></td></tr>`).join("");
     const empty = entries.length
@@ -377,7 +390,7 @@
       .map((entry) => {
         const open = entry.path === `/${names.slice(0, depth + 1).join("/")}/`;
         const here = open && depth === names.length - 1;
-        return `<li><a href="${escape(entry.url)}" data-url="${escape(entry.url)}" style="--depth: ${depth}"${open ? ' class="open"' : ""}${here ? ' aria-current="page"' : ""}>${icons.chevron}${typeIcon("folder")}${nameHtml(entry.name)}</a></li>${open && !here ? level(depth + 1) : ""}`;
+        return `<li><a href="${escape(entry.url)}" data-url="${escape(entry.url)}" style="--depth: ${depth}"${open ? ' class="open"' : ""}${here ? ' aria-current="page"' : ""}>${icons.chevron}${typeIcon("folder")}${nameHtml(entry.name)}${badgeHtml(entry.path, true)}</a></li>${open && !here ? level(depth + 1) : ""}`;
       }).join("");
     return `<nav class="tree" aria-label="Folders"${widthStyle("tree")}><ul>${level(0)}</ul></nav>${resizerHtml("tree")}`;
   }
@@ -419,7 +432,7 @@
   // Details pane
   const shellQuote = (value) => `'${value.replaceAll("'", "%27")}'`;
   // /private/ takes Basic Auth from command line clients.
-  const auth = (entry) => (entry.path.startsWith("/private/") ? "-u USER " : "");
+  const auth = (entry) => (entry.path.startsWith(protectedPath) ? "-u USER " : "");
   const curlCommand = (entry) => `curl -fLO ${auth(entry)}${shellQuote(entry.url)}`;
   const wgetCommand = (entry) =>
     `wget -r -np -nH -R 'index.html*' ${auth(entry) ? "--user USER --ask-password " : ""}${shellQuote(entry.url)}`;

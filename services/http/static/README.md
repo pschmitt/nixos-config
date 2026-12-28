@@ -20,6 +20,7 @@ click keeps the browser's own). File type icons and colours come from the
 
 `/private/` needs a sign-in with Kanidm (its own `blobs` client, see
 `../blobs-auth.nix`), or Basic Auth for command line clients. The button in the
-top bar signs in and out.
+top bar signs in and out. A lock marks the folder (`protectedPath` in
+`fancyindex.js`).
 
 Without JavaScript, the generated table stays usable with the same colours.
