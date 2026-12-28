@@ -5,17 +5,13 @@
   ...
 }:
 let
-  claudeWorkColor =
-    "#"
-    + (lib.findFirst (a: a.id == "claude-work") (throw "missing claude-work in ../cli/agents.nix") (
-      import ../cli/agents.nix
-    )).color;
-
   claudeWorkTheme = (pkgs.formats.json { }).generate "claude-work-purple-theme.json" {
     name = "Claude Work Purple";
     base = "dark";
     overrides = {
-      clawd_body = claudeWorkColor;
+      # Match the WRK statusline badge (ansi256 141 / #af87ff in scripts/claude-statusline.jq);
+      # hex #af87ff gets downsampled to 147 by Claude Code.
+      clawd_body = "ansi256(141)";
     };
   };
 
