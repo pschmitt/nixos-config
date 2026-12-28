@@ -351,8 +351,8 @@ let
         hash = "sha256-iO4OxeaxypcXcuCQQpcljjHb+qXdPVQK7vwgCas3t/0=";
       };
     };
-    # oauth2-proxy, the nginx SSO gate (proxy.nix); its landing page lists the
-    # gated sites.
+    # oauth2-proxy, the nginx SSO gate (proxy.nix); its landing page redirects
+    # to Kanidm's /ui/apps.
     nginx-proxy = {
       displayName = "oauth2-proxy";
       landing = "https://sso.${config.domains.main}";
@@ -463,224 +463,359 @@ let
   secretName = name: "kanidm/oauth2/${name}";
   provisionedPeople = "kanidm/people.json";
   secondUser = config.sops.placeholder."kanidm/second-user";
+
+  dashboardIconsRev = "a3b1928ca23eb004d33577c7473474aeb0d58bef";
+  dashboardIcon = path: hash: {
+    url = "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/${dashboardIconsRev}/${path}";
+    inherit hash;
+  };
+
+  smokepingIcon = dashboardIcon "png/smokeping.png" "sha256-mNK3wfYV36dmtnBrm8+dBMet2xsnMgIkcsQ5tH3x/GM=";
+  syncthingIcon = dashboardIcon "svg/syncthing.svg" "sha256-ZdFDD3UivqBQclmSnwAz18YlOdFHV9fG9bYldOtNotM=";
+  vncIcon = dashboardIcon "svg/novnc.svg" "sha256-Wt63OjD2Ns/NS5PtGW5HEjshT5wvd9w82f02ejeYcTU=";
+
+  portalOauth2 = lib.mapAttrs (
+    _name: app:
+    {
+      inherit (app) displayName;
+      originLanding = app.landing;
+      originUrl = "${lib.removeSuffix "/" app.landing}/oauth2/noop";
+      public = false;
+      scopeMaps.${app.accessGroup} = [ "openid" ];
+    }
+    // lib.optionalAttrs (app.icon != null) {
+      imageFile = if builtins.isAttrs app.icon then pkgs.fetchurl app.icon else app.icon;
+    }
+  ) config.services.kanidm.portalApps;
 in
 {
   imports = [ ./server.nix ];
 
-  sops.secrets = {
-    "adbhub/oidc-client-secret" = config.sops.mkHostSecret { };
-    # Secrets of apps on other hosts: copies of what the app reads (monarch)
-    # or the app's own value (silo). Circus' is the shared one.
-    "browser-daemon/oidc-client-secret" = { };
-    "circus/oidc-client-secret" = { };
-    "forgejo/oidc-client-secret" = config.sops.mkHostSecret { };
-    "immich/oidc-client-secret" = config.sops.mkHostSecret { };
-    "kanidm/endurain-client-secret" = config.sops.mkHostSecret { };
-    "kanidm/jellyfin-client-secret" = config.sops.mkHostSecret { };
-    "kanidm/monarch-client-secret" = config.sops.mkHostSecret { };
-    "kanidm/second-user" = config.sops.mkHostSecret { };
-    "kanidm/second-user-email" = config.sops.mkHostSecret { };
-    "kanidm/silo-client-secret" = config.sops.mkHostSecret { };
-    "maoline/oidc-client-secret" = config.sops.mkHostSecret { };
-    "rworker/oidc-client-secret" = config.sops.mkHostSecret { };
-  };
-  sops.templates =
-    lib.mapAttrs' (
-      name: client:
-      lib.nameValuePair (secretName name) {
-        content = config.sops.placeholder.${client.secret};
-        owner = "kanidm";
-        group = "kanidm";
-        mode = "0400";
-        restartUnits = [ "kanidm.service" ];
-      }
-    ) (lib.filterAttrs (_: client: client ? secret) clients)
-    // {
-      ${provisionedPeople} = {
-        content = builtins.toJSON {
-          persons.${secondUser} = {
-            displayName = "Anika";
-            mailAddresses = [ config.sops.placeholder."kanidm/second-user-email" ];
+  options.services.kanidm.portalApps = lib.mkOption {
+    type = lib.types.attrsOf (
+      lib.types.submodule {
+        options = {
+          displayName = lib.mkOption {
+            type = lib.types.str;
+            description = "Application name shown on Kanidm's /ui/apps page.";
           };
-          # Merged with the groups below (member lists are appended).
-          groups =
-            lib.genAttrs
-              [
-                "alles-users"
-                "dawarich-users"
-                "grimmory-users"
-                "media"
-                "mealie-users"
-                "nextcloud-users"
-                "office-users"
-                "stricknani-users"
-                "trek-users"
-              ]
-              (_: {
-                members = [ secondUser ];
-              });
-        };
-        owner = "kanidm";
-        group = "kanidm";
-        mode = "0400";
-        restartUnits = [ "kanidm.service" ];
-      };
-    };
 
-  # Provisioning has no account policy options, so set how long a sign-in
-  # lasts here. The shortest value of a person's groups wins and the builtin
-  # idm_all_accounts carries one (24 hours), so it is changed there. It
-  # reaches the replica through replication.
-  systemd.services.kanidm-session-policy = {
-    description = "Set the Kanidm session length";
-    after = [ "kanidm.service" ];
-    requires = [ "kanidm.service" ];
-    partOf = [ "kanidm.service" ];
-    wantedBy = [
-      "kanidm.service"
-      "multi-user.target"
-    ];
-    environment = {
-      HOME = "/run/kanidm-session-policy";
-      # This server, not the load balancer: the recovered password has not
-      # reached the replica yet.
-      KANIDM_URL = config.services.kanidm.provision.instanceUrl;
-      # Its certificate is for the public name, not localhost.
-      KANIDM_ACCEPT_INVALID_CERTS = "true";
+          landing = lib.mkOption {
+            type = lib.types.str;
+            description = "URL opened when clicking the app tile on /ui/apps.";
+          };
+
+          accessGroup = lib.mkOption {
+            type = lib.types.str;
+            default = "admins";
+            description = "Kanidm group allowed to see this tile on /ui/apps.";
+          };
+
+          icon = lib.mkOption {
+            type = lib.types.nullOr (
+              lib.types.either lib.types.path (
+                lib.types.submodule {
+                  options = {
+                    url = lib.mkOption {
+                      type = lib.types.str;
+                    };
+                    hash = lib.mkOption {
+                      type = lib.types.str;
+                    };
+                  };
+                }
+              )
+            );
+            default = null;
+            description = "Optional icon file path or fetchurl attrset for /ui/apps.";
+          };
+        };
+      }
+    );
+    default = { };
+    description = ''
+      Bookmark tiles shown on Kanidm's /ui/apps page for applications gated by
+      oauth2-proxy (nginx auth_request) rather than native OIDC. Provisioned as
+      confidential OAuth2 clients with no exported secret and a no-op redirect
+      URI so they cannot be used to mint tokens.
+    '';
+  };
+
+  config = {
+
+    sops.secrets = {
+      "adbhub/oidc-client-secret" = config.sops.mkHostSecret { };
+      # Secrets of apps on other hosts: copies of what the app reads (monarch)
+      # or the app's own value (silo). Circus' is the shared one.
+      "browser-daemon/oidc-client-secret" = { };
+      "circus/oidc-client-secret" = { };
+      "forgejo/oidc-client-secret" = config.sops.mkHostSecret { };
+      "immich/oidc-client-secret" = config.sops.mkHostSecret { };
+      "kanidm/endurain-client-secret" = config.sops.mkHostSecret { };
+      "kanidm/jellyfin-client-secret" = config.sops.mkHostSecret { };
+      "kanidm/monarch-client-secret" = config.sops.mkHostSecret { };
+      "kanidm/second-user" = config.sops.mkHostSecret { };
+      "kanidm/second-user-email" = config.sops.mkHostSecret { };
+      "kanidm/silo-client-secret" = config.sops.mkHostSecret { };
+      "maoline/oidc-client-secret" = config.sops.mkHostSecret { };
+      "rworker/oidc-client-secret" = config.sops.mkHostSecret { };
     };
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      User = "kanidm";
-      Group = "kanidm";
-      RuntimeDirectory = "kanidm-session-policy";
-      RuntimeDirectoryMode = "0700";
-      ExecStart = lib.getExe (
-        pkgs.writeShellApplication {
-          name = "kanidm-session-policy";
-          runtimeInputs = [
-            config.services.kanidm.package
-            pkgs.jq
-          ];
-          text = ''
-            KANIDM_PASSWORD="$(kanidmd scripting recover-account -c /etc/kanidm/server.toml idm_admin | jq -er .output)"
-            export KANIDM_PASSWORD
-            kanidm login -D idm_admin >/dev/null
-            kanidm group account-policy auth-expiry idm_all_accounts ${toString sessionSeconds} -D idm_admin
-            rm -rf "$HOME/.cache"
-          '';
+    sops.templates =
+      lib.mapAttrs' (
+        name: client:
+        lib.nameValuePair (secretName name) {
+          content = config.sops.placeholder.${client.secret};
+          owner = "kanidm";
+          group = "kanidm";
+          mode = "0400";
+          restartUnits = [ "kanidm.service" ];
         }
-      );
-    };
-  };
-
-  # Authelia's old address: old bookmarks and links land on Kanidm.
-  services.nginx.virtualHosts."auth.${config.domains.main}" = {
-    enableACME = true;
-    forceSSL = true;
-    locations."/".return = "301 ${config.services.kanidm.server.settings.origin}/";
-  };
-
-  services.kanidm = {
-    package = pkgs.kanidm_1_12.withSecretProvisioning;
-    provision = {
-      enable = true;
-      extraJsonFile = config.sops.templates.${provisionedPeople}.path;
-      persons = {
-        ${config.mainUser.username} = {
-          displayName = config.mainUser.fullName;
-          mailAddresses = [ config.mainUser.email.personal ];
-        };
-        # Test account for AI agents: its only credential is a passkey in
-        # rbw (entry "Kanidm (agent)"), used to check OIDC sign-ins end to end.
-        # Kept out of admins; add it to an app's access group only to test it.
-        agent = {
-          displayName = "AI Agent";
-          mailAddresses = [ "agent@${config.domains.main}" ];
+      ) (lib.filterAttrs (_: client: client ? secret) clients)
+      // {
+        ${provisionedPeople} = {
+          content = builtins.toJSON {
+            persons.${secondUser} = {
+              displayName = "Anika";
+              mailAddresses = [ config.sops.placeholder."kanidm/second-user-email" ];
+            };
+            # Merged with the groups below (member lists are appended).
+            groups =
+              lib.genAttrs
+                [
+                  "alles-users"
+                  "dawarich-users"
+                  "grimmory-users"
+                  "media"
+                  "mealie-users"
+                  "nextcloud-users"
+                  "office-users"
+                  "stricknani-users"
+                  "trek-users"
+                ]
+                (_: {
+                  members = [ secondUser ];
+                });
+          };
+          owner = "kanidm";
+          group = "kanidm";
+          mode = "0400";
+          restartUnits = [ "kanidm.service" ];
         };
       };
-      # Access is granted by group: a client without accessGroup and a gated
-      # site without sso.kanidmGroup are for admins only. Further members
-      # (other people) come from the private people.json above.
-      groups =
-        lib.genAttrs
-          [
-            # Owner only: the default for clients and gated sites, and the admin
-            # role for apps that map one from a group claim (Mealie).
-            "admins"
-            "adbhub-users"
-            "alles-users"
-            "browser-daemon-users"
-            "circus-admin"
-            "dawarich-users"
-            "grimmory-users"
-            "hermes-access"
-            "maoline-users"
-            # Media services for the household: Seerr.
-            "media"
-            "mealie-users"
-            "monarch-admin"
-            "netbox-users"
-            "nextcloud-users"
-            # print-scan-web from outside: the household.
-            "office-users"
-            "peek-users"
-            # postamt from outside (at home it needs no sign-in).
-            "postamt-users"
-            "rworker-users"
-            "stricknani-users"
-            # The agent conversations on fnuc: as good as a shell there. Never add
-            # anyone but the owner.
-            "tmux-harness-users"
-            "trek-users"
-          ]
-          (_: {
-            members = [ config.mainUser.username ];
-          })
-        # The agent test account (above) may sign in to these, so agents can
-        # test the sign-in end to end.
-        //
+
+    # Provisioning has no account policy options, so set how long a sign-in
+    # lasts here. The shortest value of a person's groups wins and the builtin
+    # idm_all_accounts carries one (24 hours), so it is changed there. It
+    # reaches the replica through replication.
+    systemd.services.kanidm-session-policy = {
+      description = "Set the Kanidm session length";
+      after = [ "kanidm.service" ];
+      requires = [ "kanidm.service" ];
+      partOf = [ "kanidm.service" ];
+      wantedBy = [
+        "kanidm.service"
+        "multi-user.target"
+      ];
+      environment = {
+        HOME = "/run/kanidm-session-policy";
+        # This server, not the load balancer: the recovered password has not
+        # reached the replica yet.
+        KANIDM_URL = config.services.kanidm.provision.instanceUrl;
+        # Its certificate is for the public name, not localhost.
+        KANIDM_ACCEPT_INVALID_CERTS = "true";
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        User = "kanidm";
+        Group = "kanidm";
+        RuntimeDirectory = "kanidm-session-policy";
+        RuntimeDirectoryMode = "0700";
+        ExecStart = lib.getExe (
+          pkgs.writeShellApplication {
+            name = "kanidm-session-policy";
+            runtimeInputs = [
+              config.services.kanidm.package
+              pkgs.jq
+            ];
+            text = ''
+              KANIDM_PASSWORD="$(kanidmd scripting recover-account -c /etc/kanidm/server.toml idm_admin | jq -er .output)"
+              export KANIDM_PASSWORD
+              kanidm login -D idm_admin >/dev/null
+              kanidm group account-policy auth-expiry idm_all_accounts ${toString sessionSeconds} -D idm_admin
+              rm -rf "$HOME/.cache"
+            '';
+          }
+        );
+      };
+    };
+
+    # Authelia's old address: old bookmarks and links land on Kanidm.
+    services.nginx.virtualHosts."auth.${config.domains.main}" = {
+      enableACME = true;
+      forceSSL = true;
+      locations."/".return = "301 ${config.services.kanidm.server.settings.origin}/";
+    };
+
+    services.kanidm = {
+      package = pkgs.kanidm_1_12.withSecretProvisioning;
+      provision = {
+        enable = true;
+        extraJsonFile = config.sops.templates.${provisionedPeople}.path;
+        persons = {
+          ${config.mainUser.username} = {
+            displayName = config.mainUser.fullName;
+            mailAddresses = [ config.mainUser.email.personal ];
+          };
+          # Test account for AI agents: its only credential is a passkey in
+          # rbw (entry "Kanidm (agent)"), used to check OIDC sign-ins end to end.
+          # Kept out of admins; add it to an app's access group only to test it.
+          agent = {
+            displayName = "AI Agent";
+            mailAddresses = [ "agent@${config.domains.main}" ];
+          };
+        };
+        # Access is granted by group: a client without accessGroup and a gated
+        # site without sso.kanidmGroup are for admins only. Further members
+        # (other people) come from the private people.json above.
+        groups =
           lib.genAttrs
             [
+              # Owner only: the default for clients and gated sites, and the admin
+              # role for apps that map one from a group claim (Mealie).
+              "admins"
               "adbhub-users"
+              "alles-users"
               "browser-daemon-users"
+              "circus-admin"
+              "dawarich-users"
               "grimmory-users"
+              "hermes-access"
               "maoline-users"
+              # Media services for the household: Seerr.
               "media"
+              "mealie-users"
+              "monarch-admin"
+              "netbox-users"
+              "nextcloud-users"
+              # print-scan-web from outside: the household.
+              "office-users"
+              "peek-users"
+              # postamt from outside (at home it needs no sign-in).
+              "postamt-users"
               "rworker-users"
+              "stricknani-users"
+              # The agent conversations on fnuc: as good as a shell there. Never add
+              # anyone but the owner.
+              "tmux-harness-users"
+              "trek-users"
             ]
             (_: {
-              members = [
-                config.mainUser.username
-                "agent"
-              ];
-            });
-      systems.oauth2 = lib.mapAttrs (
-        name: client:
-        {
-          inherit (client) displayName;
-          originLanding = client.landing;
-          originUrl =
-            let
-              redirect = client.landing + client.callback;
-            in
-            if client ? extraRedirects then [ redirect ] ++ client.extraRedirects else redirect;
-          imageFile = pkgs.fetchurl client.icon;
-          public = client.public or false;
-          allowInsecureClientDisablePkce = !client.pkce;
-          preferShortUsername = !(client.spnUsername or false);
-          enableLegacyCrypto = client.legacyCrypto or false;
-          scopeMaps.${client.accessGroup or "admins"} = [
-            "openid"
-            "profile"
-            "email"
-          ]
-          ++ lib.optional (client ? groupScope) client.groupScope;
-        }
-        // lib.optionalAttrs (client ? secret) {
-          basicSecretFile = config.sops.templates.${secretName name}.path;
-        }
-      ) clients;
+              members = [ config.mainUser.username ];
+            })
+          # The agent test account (above) may sign in to these, so agents can
+          # test the sign-in end to end.
+          //
+            lib.genAttrs
+              [
+                "adbhub-users"
+                "browser-daemon-users"
+                "grimmory-users"
+                "maoline-users"
+                "media"
+                "rworker-users"
+              ]
+              (_: {
+                members = [
+                  config.mainUser.username
+                  "agent"
+                ];
+              });
+        systems.oauth2 =
+          (lib.mapAttrs (
+            name: client:
+            {
+              inherit (client) displayName;
+              originLanding = client.landing;
+              originUrl =
+                let
+                  redirect = client.landing + client.callback;
+                in
+                if client ? extraRedirects then [ redirect ] ++ client.extraRedirects else redirect;
+              imageFile = pkgs.fetchurl client.icon;
+              public = client.public or false;
+              allowInsecureClientDisablePkce = !client.pkce;
+              preferShortUsername = !(client.spnUsername or false);
+              enableLegacyCrypto = client.legacyCrypto or false;
+              scopeMaps.${client.accessGroup or "admins"} = [
+                "openid"
+                "profile"
+                "email"
+              ]
+              ++ lib.optional (client ? groupScope) client.groupScope;
+            }
+            // lib.optionalAttrs (client ? secret) {
+              basicSecretFile = config.sops.templates.${secretName name}.path;
+            }
+          ) clients)
+          // portalOauth2;
+      };
+
+      portalApps = {
+        open-parcels = {
+          displayName = "Open Parcels";
+          landing = "https://parcels.${config.domains.main}";
+          icon = {
+            url = "https://raw.githubusercontent.com/lucide-icons/lucide/89204a69c8cfa63369fdf300cd89540144ec69be/icons/package.svg";
+            hash = "sha256-ada8dlDSbE0k3VXrInkWB7mCznY3BzlEwlbx9hV1UJ0=";
+          };
+        };
+        pinchflat = {
+          displayName = "Pinchflat";
+          landing = "https://pinchflat.${config.domains.main}";
+          icon = dashboardIcon "png/pinchflat.png" "sha256-0/qIQIsTuRdXNW4H2vSY4Wxz/D7pn5jnsqEYtviDZDk=";
+        };
+        smokeping-fnuc = {
+          displayName = "Smokeping (fnuc)";
+          landing = "https://smokeping.fnuc.${config.domains.vpn}";
+          icon = smokepingIcon;
+        };
+        smokeping-lrz = {
+          displayName = "Smokeping (lrz)";
+          landing = "https://smokeping.lrz.${config.domains.vpn}";
+          icon = smokepingIcon;
+        };
+        syncthing-fnuc = {
+          displayName = "Syncthing (fnuc)";
+          landing = "https://syncthing.fnuc.${config.domains.vpn}";
+          icon = syncthingIcon;
+        };
+        syncthing-lrz = {
+          displayName = "Syncthing (lrz)";
+          landing = "https://syncthing.lrz.${config.domains.vpn}";
+          icon = syncthingIcon;
+        };
+        syncthing-rofl-10 = {
+          displayName = "Syncthing (rofl-10)";
+          landing = "https://syncthing.rofl-10.${config.domains.vpn}";
+          icon = syncthingIcon;
+        };
+        syncthing-rofl-wiit-01 = {
+          displayName = "Syncthing (rofl-wiit-01)";
+          landing = "https://syncthing.rofl-wiit-01.${config.domains.vpn}";
+          icon = syncthingIcon;
+        };
+        vnc-fnuc = {
+          displayName = "VNC (fnuc)";
+          landing = "https://vnc.fnuc.${config.domains.vpn}";
+          icon = vncIcon;
+        };
+        vnc-lrz = {
+          displayName = "VNC (lrz)";
+          landing = "https://vnc.lrz.${config.domains.vpn}";
+          icon = vncIcon;
+        };
+      };
     };
   };
 }
