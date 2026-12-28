@@ -169,41 +169,46 @@ main {
   overflow-x: auto;
 }
 
-.column {
-  flex: 0 0 var(--width, 214px);
-  margin: 0;
+.tree {
+  flex: 0 0 var(--width, 230px);
   padding: 8px;
   overflow-y: auto;
   background: var(--side);
+}
+
+.tree ul {
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.column a {
+.tree a {
   display: flex;
-  height: var(--row);
+  height: 34px;
   align-items: center;
-  gap: 10px;
-  padding: 0 8px 0 10px;
+  gap: 8px;
+  padding: 0 8px 0 calc(6px + var(--depth) * 18px);
   border-radius: 7px;
 }
 
-.column a:hover {
+.tree a:hover {
   background: var(--hover);
 }
 
-.column a[aria-current] {
+.tree a[aria-current] {
   background: var(--selected);
   font-weight: 600;
 }
 
-.column .name {
-  flex: 1;
-}
-
-.column .chevron {
+.tree .chevron {
   width: 14px;
   height: 14px;
+  margin-right: -2px;
   color: var(--muted);
+}
+
+.tree .open .chevron {
+  rotate: 90deg;
 }
 
 .current {
@@ -608,7 +613,7 @@ td.more button:focus-visible {
     flex: 1;
   }
 
-  .column,
+  .tree,
   .resizer,
   .current .date {
     display: none;

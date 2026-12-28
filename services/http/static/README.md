@@ -3,14 +3,15 @@
 This directory contains the custom Fancyindex header, footer, stylesheet, and
 browser script served by the static blobs vhost.
 
-The script turns the server's table into a column browser: parent folders on
-the left, the current folder as a sortable table, and a details pane with a
-preview, download and copy actions. It fetches the Fancyindex pages of the
-other folders and reads their tables, so there is no API to maintain, and every
-folder keeps its own URL. Folders with their own index page, and `/private/`
-when signed out, open as normal pages.
+The script turns the server's table into a small file manager: a folder tree
+on the left that opens along the current path, the current folder as a
+sortable table, and a details pane with a preview, download and copy actions.
+It fetches the Fancyindex pages of the other folders and reads their tables,
+so there is no API to maintain, and every folder keeps its own URL. Folders
+with their own index page, and `/private/` when signed out, open as normal
+pages.
 
-The column and details widths can be dragged (double-click resets them); the
+The tree and details widths can be dragged (double-click resets them); the
 browser remembers them.
 
 Right click opens a menu for files, folders and the empty area (Shift + right

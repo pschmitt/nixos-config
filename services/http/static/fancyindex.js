@@ -1,4 +1,4 @@
-// Turns the plain Fancyindex table into a column browser. Every folder keeps
+// Turns the plain Fancyindex table into a small file manager. Every folder keeps
 // its own URL, and without JavaScript the server's table stays usable.
 (() => {
   const root = document.documentElement;
@@ -237,10 +237,10 @@
     labelTheme();
   }
 
-  // Pane widths: "details", or the depth of a parent column.
+  // Pane widths, by pane: "tree" or "details".
   const widthStyle = (pane) => (Number(widths[pane]) > 0 ? ` style="--width: ${Number(widths[pane])}px"` : "");
   const resizerHtml = (pane) =>
-    `<div class="resizer" role="separator" aria-orientation="vertical" tabindex="0" data-resize="${pane}" aria-label="Resize ${pane === "details" ? "details" : "column"}" title="Drag to resize, double-click to reset"></div>`;
+    `<div class="resizer" role="separator" aria-orientation="vertical" tabindex="0" data-resize="${pane}" aria-label="Resize ${pane === "details" ? "details" : "folders"}" title="Drag to resize, double-click to reset"></div>`;
   const resizedPane = (handle) =>
     (handle.dataset.resize === "details" ? handle.nextElementSibling : handle.previousElementSibling);
 
@@ -255,7 +255,7 @@
     // Grow only into the table's spare room, so nothing is pushed off screen.
     const table = main.querySelector(".current");
     const spare = table.clientWidth - parseFloat(getComputedStyle(table).minWidth);
-    const min = pane === "details" ? 280 : 120;
+    const min = pane === "details" ? 280 : 140;
     const max = Math.max(min, element.getBoundingClientRect().width + Math.max(0, spare));
     widths[pane] = Math.round(Math.max(min, Math.min(max, width)));
     element.style.setProperty("--width", `${widths[pane]}px`);
@@ -342,20 +342,28 @@
     main.querySelector(".current").innerHTML = tableHtml();
   }
 
-  function render() {
-    renderHeading();
+  // Folders along the current path, each level indented below its parent.
+  function treeHtml() {
+    if (!ancestors.length) return "";
     const names = segments();
-    const columns = ancestors.map((entries, index) => {
-      const here = `/${names.slice(0, index + 1).join("/")}/`;
-      return `<ul class="column"${widthStyle(index)}>${sorted(entries).map((entry) =>
-        `<li><a href="${escape(entry.url)}" data-url="${escape(entry.url)}"${entry.path === here ? ' aria-current="true"' : ""}>${typeIcon(entry.type)}${nameHtml(entry.name)}${entry.folder ? icons.chevron : ""}</a></li>`).join("")}</ul>${resizerHtml(index)}`;
-    }).join("");
-    main.innerHTML = `<div class="panes">${columns}<div class="current">${tableHtml()}</div></div>`;
-    main.querySelectorAll('[aria-current="true"]').forEach((link) => link.scrollIntoView({ block: "nearest" }));
-    main.firstElementChild.scrollLeft = main.firstElementChild.scrollWidth;
+    const level = (depth) => (ancestors[depth] ?? [])
+      .filter((entry) => entry.folder)
+      .sort((a, b) => collator.compare(a.name, b.name))
+      .map((entry) => {
+        const open = entry.path === `/${names.slice(0, depth + 1).join("/")}/`;
+        const here = open && depth === names.length - 1;
+        return `<li><a href="${escape(entry.url)}" data-url="${escape(entry.url)}" style="--depth: ${depth}"${open ? ' class="open"' : ""}${here ? ' aria-current="page"' : ""}>${icons.chevron}${typeIcon("folder")}${nameHtml(entry.name)}</a></li>${open && !here ? level(depth + 1) : ""}`;
+      }).join("");
+    return `<nav class="tree" aria-label="Folders"${widthStyle("tree")}><ul>${level(0)}</ul></nav>${resizerHtml("tree")}`;
   }
 
-  async function navigate(url, { push = true, select = null, focus = null } = {}) {
+  function render() {
+    renderHeading();
+    main.innerHTML = `<div class="panes">${treeHtml()}<div class="current">${tableHtml()}</div></div>`;
+    main.querySelector('.tree [aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }
+
+  async function navigate(url, { push = true, focus = null } = {}) {
     navigation += 1;
     const token = navigation;
     const target = new URL(url, window.location.href);
@@ -376,7 +384,6 @@
     selected = null;
     filter.value = "";
     render();
-    if (select) selectEntry(current.find((entry) => entry.url === select));
     if (focus) {
       const links = [...main.querySelectorAll(".current td.link a")];
       const link = links.find((item) => item.href === focus) ?? links.find((item) => item.closest("[data-url]")) ?? links[0];
@@ -636,8 +643,7 @@
       window.location.reload();
     } else if (dataset.details) {
       closeMenu(true);
-      const entry = [...current, ...ancestors.flat()].find((item) => item.url === dataset.details);
-      openFile(entry);
+      selectEntry(current.find((item) => item.url === dataset.details));
     } else if (target.tagName === "A") {
       if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       if (inMenu) closeMenu();
@@ -651,18 +657,10 @@
         const entry = entryFor(target);
         if (!entry) return;
         event.preventDefault();
-        openFile(entry);
+        selectEntry(entry);
       }
     }
   });
-
-  function openFile(entry) {
-    if (current.includes(entry)) {
-      selectEntry(entry);
-    } else {
-      navigate(new URL(".", entry.url).href, { select: entry.url });
-    }
-  }
 
   main.addEventListener("dblclick", (event) => {
     const handle = event.target.closest("[data-resize]");
