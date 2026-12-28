@@ -186,6 +186,7 @@ let
       secret = "pinchflat/oidc-client-secret";
       accessGroup = "pinchflat-users";
       pkce = true;
+      legacyCrypto = true;
       icon = {
         url = "https://raw.githubusercontent.com/TheBadFella/Pinchflat-NGX/2026.12.1/docs/assets/brand/icon.svg";
         hash = "sha256-jKN4CVXn8XQsiHlhTdf1vmmZdcUFRsjTsFEKSVCwNrw=";
