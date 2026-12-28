@@ -28,9 +28,11 @@ let
     };
 
     Timer = {
+      # No Persistent: it only helps OnCalendar timers, and its stamp makes
+      # systemd drop an OnBootSec that has already passed, so the timer never
+      # fires.
       OnBootSec = "1min"; # Run 1 minute after boot
       OnUnitActiveSec = "24h"; # Run once every 24 hours
-      Persistent = true; # Ensures the timer remembers missed runs
     };
 
     Install = {

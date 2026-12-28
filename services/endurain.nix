@@ -191,9 +191,11 @@ in
       description = "Backstop for Endurain ingest (startup catch-up + transient retry)";
       wantedBy = [ "timers.target" ];
       timerConfig = {
+        # No Persistent: it only helps OnCalendar timers, and its stamp makes
+        # systemd drop an OnBootSec that has already passed, so the timer never
+        # fires.
         OnBootSec = "1min";
         OnUnitActiveSec = "1h";
-        Persistent = true;
       };
     };
   };
