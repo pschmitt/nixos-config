@@ -121,7 +121,9 @@ runCommand "techo5-sparrow-${version}"
     ];
 
     passthru = {
-      inherit btModules echod updateScript;
+      inherit btModules echod;
+      # A list: scripts/nix-update.sh does not recognize a bare package.
+      updateScript = [ (lib.getExe updateScript) ];
       inherit (echod) goModules;
       rootfsName = "rootfs-${pins.tag}.tar.gz";
     };
