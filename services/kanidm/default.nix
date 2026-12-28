@@ -759,7 +759,6 @@ in
             lib.genAttrs
               [
                 "adbhub-users"
-                "blobs-users"
                 "browser-daemon-users"
                 "grimmory-users"
                 "maoline-users"
