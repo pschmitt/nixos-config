@@ -55,6 +55,8 @@ in
           width = 800;
           height = 480;
           depth = 1;
+          # "Update display now" in the app, through the webhook below.
+          refresh = true;
         };
         # The same panel hung upright: /display/opendisplay-portrait.png.
         displays.opendisplay-portrait = {
