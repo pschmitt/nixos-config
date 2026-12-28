@@ -420,7 +420,7 @@ let
         hash = "sha256-ffKAeJy8dX1FdiEGdCwlXcFTWqFqT9UqClNzFeNVWiQ=";
       };
     };
-    # The tmux-harness web UI on fnuc (hosts/fnuc/tmux-harness-web.nix),
+    # The tmux-harness web UI on fnuc (services/tmux-harness-web.nix),
     # publicly through the load balancer.
     tmux-harness = {
       displayName = "tmux";

@@ -1,16 +1,17 @@
-# tmux-harness-web: this host's agent conversations in a browser, at
-# tmux.<main domain> (nginx here and on the load-balancer backends,
-# services/http/tmux-harness-web.nix).
+# tmux-harness-web: the agent conversations of all tmux-harness hosts in a
+# browser, at tmux.<main domain>. Two hosts serve it (`gateways` below): the load
+# balancer sends everybody to the first, and to the second while that one is away
+# (services/http/tmux-harness-web.nix; tmux-harness docs/web.md, "Two gateways").
 #
 # Whoever gets in can run commands as the main user. The gateway signs people
 # in with Kanidm itself (OIDC client tmux-harness): they must be in
 # tmux-harness-users and be the main user. Only the mesh reaches this vhost,
 # and only nginx the gateway's socket.
 #
-# It also shows the other tmux-harness hosts, over ssh with an ssh_config and a
-# key of its own, which those hosts accept in
-# services/tmux-harness-web-client.nix. Not mosh (`--mosh NAME`): it carries no
-# images, and a terminal over ssh comes back by itself.
+# It reaches the other hosts over ssh with an ssh_config and a key of its own,
+# which they accept in services/tmux-harness-web-client.nix. Not mosh
+# (`--mosh NAME`): it carries no images, and a terminal over ssh comes back by
+# itself. The session key is the same on both gateways, so a sign-in counts on both.
 {
   config,
   lib,
@@ -25,7 +26,15 @@ let
   runtimeDir = "/run/user/${toString uid}";
 
   inherit (config.home-manager.users.${user}.programs.tmux-harness) hosts;
-  remotes = lib.remove config.networking.hostName hosts;
+  inherit (config.networking) hostName;
+  remotes = lib.remove hostName hosts;
+  # The preferred one first. Conversations of that host have no host in their
+  # ids: changing it breaks links, drafts and pins.
+  gateways = [
+    "fnuc"
+    "rofl-wiit-01"
+  ];
+  peer = lib.head (lib.remove hostName gateways);
   sshConfig = pkgs.writeText "tmux-harness-web-ssh_config" (
     lib.concatMapStrings (name: ''
       Host ${name}
@@ -65,7 +74,7 @@ let
 
   # As on the phones; swipes along the rows go through the tmux windows there too
   keys = (pkgs.formats.json { }).generate "tmux-harness-web-keys.json" {
-    keys = import ../../home-manager/termuxpp/extra-keys.nix;
+    keys = import ../home-manager/termuxpp/extra-keys.nix;
     swipe = {
       left.action = "next-tmux-window";
       right.action = "previous-tmux-window";
@@ -74,6 +83,9 @@ let
 in
 {
   sops.secrets."tmux-harness-web/ssh-key" = config.sops.mkHostSecret {
+    restartUnits = [ "tmux-harness-web.service" ];
+  };
+  sops.secrets."tmux-harness-web/session-key" = config.sops.mkHostSecret {
     restartUnits = [ "tmux-harness-web.service" ];
   };
 
@@ -95,6 +107,9 @@ in
       config.programs.ssh.package
       pkgs.tmux
     ];
+    # Also without a visitor: the gateways keep each other up to date, and the
+    # second one sends the notifications while the first is away
+    wantedBy = [ "multi-user.target" ];
     requires = [ "tmux-harness-web.socket" ];
     after = [ "tmux-harness-web.socket" ];
     serviceConfig = {
@@ -127,6 +142,14 @@ in
           "tmux-harness-users"
           "--oidc-group-scope"
           "groups_name"
+          "--session-key"
+          "%d/session-key"
+          "--name"
+          hostName
+          "--unnamed"
+          (lib.head gateways)
+          "--peer"
+          peer
           "--ssh"
           "ssh -F ${sshConfig}"
         ]
@@ -135,11 +158,15 @@ in
           name
         ]) remotes
       );
-      LoadCredential = "ssh-key:${config.sops.secrets."tmux-harness-web/ssh-key".path}";
-      # The ssh connections' control and forwarded sockets
+      LoadCredential = [
+        "ssh-key:${config.sops.secrets."tmux-harness-web/ssh-key".path}"
+        "session-key:${config.sops.secrets."tmux-harness-web/session-key".path}"
+      ];
+      # The ssh connections' control and forwarded sockets, and the one for the
+      # other gateway
       RuntimeDirectory = "tmux-harness-web";
       RuntimeDirectoryMode = "0700";
-      # The key that signs the sessions
+      # Paired apps, notifications, moves
       StateDirectory = "tmux-harness-web";
       StateDirectoryMode = "0700";
       User = user;
@@ -186,7 +213,14 @@ in
         proxy_read_timeout 1h;
         proxy_send_timeout 1h;
         proxy_buffering off;
+        # The gateway is gone, unlike its own 502 for a host that is off: tells
+        # the load balancer to ask the other one
+        error_page 502 504 =504 /gone;
       '';
+    };
+    locations."= /gone" = {
+      return = "504";
+      extraConfig = "internal;";
     };
   };
 }

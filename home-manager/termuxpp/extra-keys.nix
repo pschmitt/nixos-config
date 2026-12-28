@@ -1,5 +1,5 @@
 # The extra keys of the TermuxPP phones. The web UI of tmux-harness has the same
-# ones below its terminals (hosts/fnuc/tmux-harness-web.nix).
+# ones below its terminals (services/tmux-harness-web.nix).
 let
   keycap = {
     inset = 2;

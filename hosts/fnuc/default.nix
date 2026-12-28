@@ -9,6 +9,8 @@
     ../../services/go-hass-agent.nix
     ../../services/harmonia.nix
     ../../services/scansnap.nix
+    ../../services/tmux-harness-web-client.nix
+    ../../services/tmux-harness-web.nix
 
     ./adbhub.nix
     ./adguardhome.nix
@@ -31,7 +33,6 @@
     ./resource-control.nix
     ./services.nix
     ./spoofoogle.nix
-    ./tmux-harness-web.nix
     ./zsh.nix
   ];
 

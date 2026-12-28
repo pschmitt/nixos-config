@@ -70,7 +70,7 @@ in
         "gk4"
         "ge2"
       ];
-      description = "Hosts running tmux-harnessd, reachable by these ssh names; the web UI shows them too (../../hosts/fnuc/tmux-harness-web.nix).";
+      description = "Hosts running tmux-harnessd, reachable by these ssh names; the web UI shows them too (../../services/tmux-harness-web.nix).";
     };
 
     models = lib.mkOption {

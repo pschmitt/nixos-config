@@ -13,6 +13,7 @@
     ../../services/monarchctl.nix
     ../../services/teams-live.nix
     ../../services/tmux-harness-web-client.nix
+    ../../services/tmux-harness-web.nix
     ../../services/tmux-harnessd.nix
     inputs.nixos-config-private.nixosModules.console
 

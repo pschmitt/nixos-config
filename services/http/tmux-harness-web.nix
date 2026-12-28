@@ -1,14 +1,13 @@
-# Public entry for the tmux-harness web UI (hosts/fnuc/tmux-harness-web.nix):
-# tmux.<main domain> through the load balancer, passed on to fnuc over the
-# mesh. No Kanidm gate here: the web UI signs people in with Kanidm itself
-# (OIDC client tmux-harness, group tmux-harness-users). Identical on every
-# load-balancer backend.
+# Public entry for the tmux-harness web UI (services/tmux-harness-web.nix):
+# tmux.<main domain> through the load balancer, passed on over the mesh to fnuc,
+# or to rofl-wiit-01 while the web UI of fnuc is away. No Kanidm gate here: the
+# web UI signs people in with Kanidm itself (OIDC client tmux-harness, group
+# tmux-harness-users). Identical on every load-balancer backend.
 { config, lib, ... }:
 let
   backendPort = config.services.lb-backend.port;
   name = "tmux.${config.domains.main}";
-  # fnuc's vhost answers to its mesh names too, all on one certificate.
-  upstreamName = "tmux.fnuc.${config.domains.netbird}";
+  gateway = host: "tmux.${host}.${config.domains.netbird}:443";
 
   vhost = {
     locations."/" = {
@@ -21,8 +20,12 @@ let
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
         proxy_ssl_server_name on;
-        proxy_ssl_name ${upstreamName};
-        proxy_connect_timeout 3s;
+        # Both have it on their certificates
+        proxy_ssl_name ${name};
+        proxy_connect_timeout 2s;
+        # 504: nginx there did not reach the gateway behind it. A POST that was
+        # sent is not repeated; the page asks whether it arrived.
+        proxy_next_upstream error timeout http_504;
         # Live conversations stay open.
         proxy_read_timeout 1h;
         proxy_send_timeout 1h;
@@ -37,9 +40,14 @@ in
   services.lb-backend.hostnames = lib.optionals (backendPort != null) [ name ];
 
   services.nginx = {
+    # Only NetBird: with Tailscale names as further backups, nginx would take
+    # turns between the two hosts.
     upstreams.tmux_harness_mesh.servers = {
-      "${upstreamName}:443" = { };
-      "tmux.fnuc.${config.domains.tailscale}:443".backup = true;
+      ${gateway "fnuc"} = {
+        max_fails = 1;
+        fail_timeout = "5s";
+      };
+      ${gateway "rofl-wiit-01"}.backup = true;
     };
 
     virtualHosts = {
