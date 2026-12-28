@@ -759,14 +759,6 @@ in
       };
 
       portalApps = {
-        open-parcels = {
-          displayName = "Open Parcels";
-          landing = "https://parcels.${config.domains.main}";
-          icon = {
-            url = "https://raw.githubusercontent.com/open-parcels/open-parcels/ea86927168e235c4427a27f83c7bb55239665788/web/public/favicon.svg";
-            hash = "sha256-M2Mk/pMozUjOhcQVo5ULgvDSvYuByfEuc8smtNQNHZM=";
-          };
-        };
         pinchflat = {
           displayName = "Pinchflat";
           landing = "https://pinchflat.${config.domains.main}";
