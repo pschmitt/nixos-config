@@ -72,12 +72,17 @@ in
         # Karakeep's own size limit only accepts files that already contain
         # picture and sound, which is 360p on YouTube. "%%" separates arguments;
         # systemd halves percent signs, so each one is written twice.
+        # The proxy is the home connection, as in Pinchflat: YouTube refuses this
+        # server's address.
         CRAWLER_VIDEO_DOWNLOAD_MAX_SIZE = "-1";
-        CRAWLER_YTDLP_ARGS = "-S%%%%res:1080,ext:mp4:m4a%%%%--merge-output-format%%%%mp4%%%%--max-filesize%%%%2G";
+        CRAWLER_YTDLP_ARGS = "-S%%%%res:1080,ext:mp4:m4a%%%%--merge-output-format%%%%mp4%%%%--max-filesize%%%%2G%%%%--proxy%%%%socks5h://turris.${config.domains.netbird}:1081";
         CRAWLER_VIDEO_DOWNLOAD_TIMEOUT_SEC = "3600";
         # The defaults of 60 and 5 seconds are too short for all of the above.
         CRAWLER_JOB_TIMEOUT_SEC = "240";
         CRAWLER_MONOLITH_TIMEOUT_SEC = "60";
+        # Large saved pages do not parse within the default 512 MB.
+        CRAWLER_PARSER_MEM_LIMIT_MB = "2048";
+        CRAWLER_PARSE_TIMEOUT_SEC = "180";
         CRAWLER_NUM_WORKERS = "4";
         # The default of 5 seconds is too short for large saved pages.
         CRAWLER_SCREENSHOT_TIMEOUT_SEC = "30";
