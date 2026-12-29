@@ -103,6 +103,14 @@
 #unpip {
   border-radius: 50% !important;
   height: clamp(16px, 10vmax, 32px) !important;
+  background-color: rgba(0, 0, 0, .72) !important;
+  fill: #fff !important;
+}
+
+/* No gradient behind these, so keep the hover dark enough for a white icon */
+#close:is(:hover, :focus-visible),
+#unpip:is(:hover, :focus-visible) {
+  background-color: rgba(70, 70, 70, .9) !important;
 }
 
 #controls-bottom .control-button {
