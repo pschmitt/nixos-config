@@ -97,6 +97,14 @@
   }
 }
 
+/* Corner buttons: Firefox caps their width at 32px, so undo the taller
+   --player-control-item-height to get circles instead of ovals. */
+#close,
+#unpip {
+  border-radius: 50% !important;
+  height: clamp(16px, 10vmax, 32px) !important;
+}
+
 #controls-bottom .control-button {
   border-radius: 50% !important;
   background-color: rgba(0, 0, 0, .72) !important;
