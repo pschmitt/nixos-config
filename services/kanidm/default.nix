@@ -163,6 +163,18 @@ let
         hash = "sha256-dxJ2MbymRMTQ8z9yZViGsmIUg6D/DwYyt7+X1fnj4og=";
       };
     };
+    karakeep = {
+      displayName = "Karakeep";
+      landing = "https://karakeep.${config.domains.main}";
+      callback = "/api/auth/callback/custom";
+      secret = "karakeep/oidc-client-secret";
+      accessGroup = "karakeep-users";
+      pkce = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/karakeep-app/karakeep/481c712edf9dbffc1bdbc2cd43922f1893a62d7e/apps/web/public/icons/logo-192.png";
+        hash = "sha256-2+GVU5gpci/2dVxd3bqFPbzETmP4vZAGzUh/hkDqN6c=";
+      };
+    };
     linkding = {
       displayName = "Linkding";
       landing = "https://linkding.${config.domains.main}";
@@ -174,6 +186,20 @@ let
       icon = {
         url = "https://raw.githubusercontent.com/sissbruecker/linkding/24b5ad6cc9bde497b5d1b1e86aed5a2fb7d25c2f/bookmarks/static/logo-192.png";
         hash = "sha256-pKFibhco6q60BYYVOnS+4nEQ7g5y5v98nXuCmbhkVHU=";
+      };
+    };
+    linkwarden = {
+      displayName = "Linkwarden";
+      landing = "https://linkwarden.${config.domains.main}";
+      callback = "/api/v1/auth/callback/oidc";
+      secret = "linkwarden/oidc-client-secret";
+      accessGroup = "linkwarden-users";
+      pkce = true;
+      # next-auth only accepts RS256 ID tokens by default.
+      legacyCrypto = true;
+      icon = {
+        url = "https://raw.githubusercontent.com/linkwarden/linkwarden/789aa2b0ad585341867b38a26d4c5e80973aa572/apps/web/public/android-chrome-192x192.png";
+        hash = "sha256-Wt9qJkc8/dVURLPIxPwH2MOaymPXBf/2eYMW+A1XBdA=";
       };
     };
     # Peek: Supabase Auth registers Kanidm as custom:kanidm (services/peek.nix).
@@ -755,6 +781,8 @@ in
               "grimmory-users"
               "hermes-access"
               "home-assistant-users"
+              "karakeep-users"
+              "linkwarden-users"
               "maoline-users"
               # Media services for the household: Seerr.
               "media"
@@ -787,6 +815,8 @@ in
                 "adbhub-users"
                 "browser-daemon-users"
                 "grimmory-users"
+                "karakeep-users"
+                "linkwarden-users"
                 "maoline-users"
                 "media"
                 "rworker-users"
