@@ -22,6 +22,10 @@ let
   cfg = config.services.printScanWeb;
   package = pkgs.print-scan-web;
   meshHosts = config.domains.meshHosts "print";
+  homeLan = lib.filter (net: net != null) [
+    config.networking.homeLan.cidr
+    config.networking.homeLan.cidr6
+  ];
 in
 {
   imports = [
@@ -73,17 +77,17 @@ in
 
     anonymousFrom = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = lib.optional (config.networking.homeLan.cidr != null) config.networking.homeLan.cidr;
-      defaultText = lib.literalExpression "[ config.networking.homeLan.cidr ]";
+      default = homeLan;
+      defaultText = lib.literalExpression "the home LAN prefixes: networking.homeLan.cidr and cidr6";
       description = "Client networks that may print and scan without signing in (not the scans filed on the server).";
     };
 
     allowFrom = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = lib.optional (config.networking.homeLan.cidr != null) config.networking.homeLan.cidr ++ [
+      default = homeLan ++ [
         # NetBird and Tailscale (IPv4)
         "100.64.0.0/10"
-        # Unique local IPv6: NetBird, Tailscale and the LAN, never the internet
+        # Unique local IPv6: NetBird and Tailscale, never the internet
         "fd00::/8"
       ];
       description = "Client networks nginx lets in; everyone else gets 403.";
