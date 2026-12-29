@@ -19,11 +19,14 @@ let
   port = 7790;
   publicHost = "postamt.${config.domains.main}";
   meshHosts = config.domains.meshHosts "postamt";
-  homeLan = lib.optional (config.networking.homeLan.cidr != null) config.networking.homeLan.cidr;
+  homeLan = lib.filter (net: net != null) [
+    config.networking.homeLan.cidr
+    config.networking.homeLan.cidr6
+  ];
   allowFrom = homeLan ++ [
     # NetBird and Tailscale (IPv4)
     "100.64.0.0/10"
-    # Unique local IPv6: NetBird, Tailscale and the LAN, never the internet
+    # Unique local IPv6: NetBird and Tailscale, never the internet
     "fd00::/8"
   ];
   proxy = extra: {
