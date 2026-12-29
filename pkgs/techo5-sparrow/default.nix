@@ -51,6 +51,16 @@ let
 
   btModules = callPackage ./bt-modules.nix { inherit boardFiles; };
 
+  # Upstream picks the Bluetooth modules by the kernel's build date and knows
+  # two. Our clock's kernel is a third, of November 2020, which takes the same
+  # modules as the one of December 2020.
+  overlay = runCommand "techo5-sparrow-overlay" { } ''
+    cp -r --no-preserve=mode ${boardFiles}/overlay $out
+    substituteInPlace $out/etc/techo5/device.conf --replace-fail \
+      '*" 06:40:10 UTC 2020"*)' \
+      '*" 06:40:10 UTC 2020"* | *" Nov 18 20:44:19 UTC 2020"*)'
+  '';
+
   releaseRootfs = fetchurl {
     url = "https://github.com/HuskerMinion/techo5/releases/download/${pins.tag}/rootfs-${pins.tag}.tar.gz";
     hash = pins.rootfsHash;
@@ -69,6 +79,12 @@ let
     inherit (pins) vendorHash;
     modRoot = "echod";
     subPackages = [ "cmd/echod" ];
+
+    # The updater adds the board to the root filesystem's key twice. Fixed
+    # after v1.6.91 (HuskerMinion/techo5#1358); then this changes nothing.
+    postPatch = ''
+      sed -i '/boardRootfs = "sparrow"/d' echod/internal/update/sparrow.go
+    '';
 
     env.CGO_ENABLED = 0;
     # 32-bit, like the release's: the clock's display calls need it.
@@ -153,7 +169,7 @@ runCommand "techo5-sparrow-${version}"
       python3 ${./make-rootfs.py} \
         --release ${releaseRootfs} \
         --apk ${busyboxExtras} \
-        --overlay ${boardFiles}/overlay \
+        --overlay ${overlay} \
         --modules ${btModules} \
         --daemon ${echod}/bin/echod \
         --daemon-version '${pins.tag} (nix, ${pins.date})' \
@@ -169,16 +185,13 @@ runCommand "techo5-sparrow-${version}"
           '{$url, $sha256, $size}'
       }
 
-      # The daemon looks its root filesystem up as "arm-sparrow-sparrow" (the
-      # board is added to the architecture twice). "arm-sparrow" is what
-      # upstream means it to be, for when that is fixed.
       jq -n \
         --argjson rootfs "$(entry "$rootfs")" \
         --argjson binary "$(entry echod)" \
         '{
           version: "${pins.tag}",
           binaries: {"arm-sparrow": $binary},
-          rootfs: {"arm-sparrow": $rootfs, "arm-sparrow-sparrow": $rootfs},
+          rootfs: {"arm-sparrow": $rootfs},
           notes: "Built with Nix. [What is new](https://github.com/HuskerMinion/techo5/releases/tag/${pins.tag})",
           release_url: "https://github.com/HuskerMinion/techo5/releases/tag/${pins.tag}"
         }' > "$out/manifest.json"

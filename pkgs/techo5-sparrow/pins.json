@@ -1,8 +1,8 @@
 {
-  "tag": "v1.6.90",
-  "date": "2026-12-28T00:30:36Z",
-  "srcHash": "sha256-t5DqQyt7NDLRMiTF8Y8hIdgnxo/bMNv9ACoKwvgJwdc=",
-  "boardHash": "sha256-duHUZN8R6qDhUeyGmx+3IneFm/tYntmkoVNzwyegMmk=",
-  "rootfsHash": "sha256-fOIzJTM24Nqfmf0K9DgKPHDbjVFXsmW/uwolmVIXd6c=",
+  "tag": "v1.6.91",
+  "date": "2026-12-29T11:45:37Z",
+  "srcHash": "sha256-FNvQRdZ9tlQlIqwUnWrpQaHT1sZsAmJiDV4d+D2Sqpw=",
+  "boardHash": "sha256-Rle52H6Ja55dXFZrnuAAdkDpy/RbKD5/tAaMvNLvKX0=",
+  "rootfsHash": "sha256-NEMIc45MMgox11L9OaPhk62MJDd6Tqg6dBYnxj5+BrE=",
   "vendorHash": "sha256-rIFHoWa52B+1LYovXUB4QPQz42J8ZqIA9xuJYrD6Ddc="
 }

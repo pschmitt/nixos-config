@@ -12,7 +12,9 @@ from pathlib import Path
 
 DAEMON = "usr/local/bin/techo5"
 RELEASE = "etc/techo5-release"
-MODULES = "lib/modules/4.4.95+/extra"
+# One set for each of Lenovo's kernels, device.conf picks.
+MODULES = "lib/modules/4.4.95+"
+MODULE_SETS = ("2020", "2021")
 APPLETS = "etc/busybox-paths.d/busybox-extras"
 
 
@@ -131,9 +133,11 @@ def main():
         for path in sorted(p for p in overlay.rglob("*") if p.is_file()):
             text = path.read_bytes().replace(b"\r\n", b"\n")
             image.add(str(path.relative_to(overlay)), text)
-        for module in ("bluetooth", "hci_vhci", "rfcomm"):
-            data = Path(args.modules, module + ".ko").read_bytes()
-            image.add(f"{MODULES}/{module}.ko", data)
+        for kernel in MODULE_SETS:
+            for module in ("bluetooth", "hci_vhci", "rfcomm"):
+                file = module + ".ko"
+                data = Path(args.modules, kernel, file).read_bytes()
+                image.add(f"{MODULES}/{kernel}/extra/{file}", data)
 
 
 main()

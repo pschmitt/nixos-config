@@ -1,6 +1,6 @@
-# The Smart Clock's Bluetooth stack as modules for Lenovo's stock kernel, made
-# by upstream's build-bt-modules.sh. The script checks that every symbol the
-# modules import has the stock kernel's version.
+# The Smart Clock's Bluetooth stack as modules for Lenovo's two stock kernels
+# (2020/ and 2021/), made by upstream's build-bt-modules.sh. The script checks
+# that every symbol the modules import has the stock kernel's version.
 {
   lib,
   bc,
@@ -104,8 +104,10 @@ stdenv.mkDerivation {
     mkdir -p repo/tools/linux
     cp -r ${boardFiles} repo/tools/linux/sparrow
 
-    # The script's fixed work directory.
+    # The script's fixed work directory is in /var/tmp, which the sandbox lacks.
     work=/tmp/techo5-sparrow-kernel
+    substituteInPlace repo/tools/linux/sparrow/build-bt-modules.sh \
+      --replace-fail "W=/var/tmp/techo5-sparrow-kernel" "W=$work"
     mkdir -p "$work"
     cp -r ${kernel} "$work/src"
     cp -r ${cip} "$work/cip"
@@ -120,12 +122,15 @@ stdenv.mkDerivation {
 
   installPhase = ''
     runHook preInstall
-    install -Dm644 -t "$out" repo/build/sparrow-bt-modules/*.ko
+    for set in 2020 2021
+    do
+      install -Dm644 -t "$out/$set" "repo/build/sparrow-bt-modules/$set"/*.ko
+    done
     runHook postInstall
   '';
 
   meta = {
-    description = "Bluetooth kernel modules for the Lenovo Smart Clock's stock kernel";
+    description = "Bluetooth kernel modules for the Lenovo Smart Clock's stock kernels";
     license = lib.licenses.gpl2Only;
     platforms = [ "x86_64-linux" ];
   };
