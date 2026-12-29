@@ -646,6 +646,7 @@ in
                   "alles-users"
                   "dawarich-users"
                   "grimmory-users"
+                  "home-assistant-users"
                   "media"
                   "mealie-users"
                   "nextcloud-users"
