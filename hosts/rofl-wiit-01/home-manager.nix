@@ -9,6 +9,10 @@
       ../../services/terminal-browser-headless.nix
     ];
 
-    services.terminal-browser-headless.enable = true;
+    services = {
+      # No graphical session here, which jcalapi waits for elsewhere
+      jcalapi.wantedBy = [ "default.target" ];
+      terminal-browser-headless.enable = true;
+    };
   };
 }
