@@ -70,9 +70,10 @@ in
         CRAWLER_STORE_PDF = "true";
         CRAWLER_VIDEO_DOWNLOAD = "true";
         # Karakeep's own size limit only accepts files that already contain
-        # picture and sound, which is 360p on YouTube. "%%" separates arguments.
+        # picture and sound, which is 360p on YouTube. "%%" separates arguments;
+        # systemd halves percent signs, so each one is written twice.
         CRAWLER_VIDEO_DOWNLOAD_MAX_SIZE = "-1";
-        CRAWLER_YTDLP_ARGS = "-S%%res:1080,ext:mp4:m4a%%--merge-output-format%%mp4%%--max-filesize%%2G";
+        CRAWLER_YTDLP_ARGS = "-S%%%%res:1080,ext:mp4:m4a%%%%--merge-output-format%%%%mp4%%%%--max-filesize%%%%2G";
         CRAWLER_VIDEO_DOWNLOAD_TIMEOUT_SEC = "3600";
         # The defaults of 60 and 5 seconds are too short for all of the above.
         CRAWLER_JOB_TIMEOUT_SEC = "240";
