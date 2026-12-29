@@ -173,6 +173,17 @@ in
         "/static/" = {
           alias = "${config.services.netbox.dataDir}/static/";
         };
+        # NetBox serves uploads with "sandbox; default-src 'none'", which strips
+        # the inlined CSS and images from SingleFile page snapshots. Allow only
+        # what is embedded in the file; scripts and remote content stay blocked.
+        "~* ^/media/.+\\.html?$" = {
+          proxyPass = "http://${netboxBind}";
+          recommendedProxySettings = true;
+          extraConfig = ''
+            proxy_hide_header Content-Security-Policy;
+            add_header Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:" always;
+          '';
+        };
         "/" = {
           proxyPass = "http://${netboxBind}";
           proxyWebsockets = true;
