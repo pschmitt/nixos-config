@@ -14,6 +14,7 @@
     ./nfs.nix
     ./nginx-checks.nix
     ./nix-cache.nix
+    ./rworker.nix
     ./service-identities.nix
     ./services.nix
     ./storage.nix

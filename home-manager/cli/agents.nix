@@ -2,6 +2,7 @@
 # to start them, and how they look. Generated from this list:
 # - the agent icons of the tmux and zellij status lines (./tmux/window-icons.nix),
 # - the tmux-harness configuration (../devel/tmux-harnessd.nix),
+# - the agents' looks in rworker and browser-daemon (./agent-looks.nix),
 # - the TermuxPP Chat View's new-conversation agents (../termuxpp).
 #
 # Fields:

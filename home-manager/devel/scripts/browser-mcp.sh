@@ -11,8 +11,8 @@ this machine. The node's dashboard shows it on the session.
 EOF
 }
 
-# claude-code_2-1-296_harness -> "claude-code 2.1.296"; plus "(work)" for the
-# claude-work profile. Agents that set no AI_AGENT are recognized by what they set
+# claude-code_2-1-296_harness -> "claude-code 2.1.296", or "claude-work 2.1.296"
+# for a Claude whose CLAUDE_CONFIG_DIR is ~/.config/claude-work. Agents that set no AI_AGENT are recognized by what they set
 # themselves, which beats an inherited AI_AGENT (an agent started from another):
 # Antigravity (ANTIGRAVITY_AGENT), OpenCode (OPENCODE), Gemini CLI (GEMINI_CLI),
 # Codex (CODEX_*). Failing those, the MCP client's own name (BROWSER_MCP_CLIENT,
@@ -48,9 +48,12 @@ agent_label() {
     label="${label%-client}"
   fi
 
-  if [[ "$label" == claude* && "${CLAUDE_CONFIG_DIR:-}" == */claude-work ]]
+  local profile="${CLAUDE_CONFIG_DIR:-}"
+  profile="${profile%/}"
+  profile="${profile##*/}"
+  if [[ "$label" == claude-code* && "$profile" =~ ^claude-[a-z0-9-]+$ ]]
   then
-    label="$label (work)"
+    label="${profile}${label#claude-code}"
   fi
 
   printf '%s' "$label"

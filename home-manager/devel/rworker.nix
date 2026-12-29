@@ -10,5 +10,6 @@
     package = pkgs.rworker;
     controlHost = "rofl-10";
     aliases = [ "rk" ];
+    agentLooks.agents = import ../cli/agent-looks.nix;
   };
 }

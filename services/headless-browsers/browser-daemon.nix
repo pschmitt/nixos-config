@@ -106,6 +106,7 @@ in
       extensionOrigins =
         map (host: "https://${host}") (hosts ++ publicNames)
         ++ map (h: "https://browser.${h}.${config.domains.netbird}") meshNodes;
+      agentLooks.agents = import ../../home-manager/cli/agent-looks.nix;
       peers = map (h: "https://browser.${h}.${config.domains.netbird}") meshNodes;
       clusterSecretFile = config.sops.secrets."browser-daemon/cluster-secret".path;
       # Sign-in for the dashboard and handoff pages (services/kanidm).
