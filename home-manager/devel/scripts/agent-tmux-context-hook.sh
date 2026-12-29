@@ -10,11 +10,14 @@
 # - On a prompt event, while the window still carries that placeholder, the
 #   agent is told to pick a name for the task. Once it renamed the window (or
 #   cleared the marker because the placeholder already fits) it hears nothing.
+#   Where `tmux-harness topic` exists, it is asked for a topic in plain words as
+#   well, which tmux-harness shows as the title of the conversation.
 #
-# - With --session-title (Claude Code) a prompt event also names the session
-#   after the window. Claude Code titles a session once, from its first prompt,
-#   and its notifications show that title for good; the window name follows the
-#   topic. A title the user set (/rename, --name) is left alone.
+# - With --session-title (Claude Code) a prompt event also titles the session
+#   with that topic, or with the window name when there is none. Claude Code
+#   titles a session once, from its first prompt, and its notifications show
+#   that title for good; topic and window name follow the work. A title the user
+#   set (/rename, --name) is left alone.
 #
 # Reads the hook JSON (hook_event_name, cwd) on stdin and prints the
 # hookSpecificOutput JSON Claude Code and Codex accept, or nothing.
@@ -44,6 +47,12 @@ placeholder_rename() {
     tmux set-option -w -t "$TMUX_PANE" @agent_window_placeholder "$name"
 }
 
+# Runs `tmux-harness topic`; fails quietly where it is missing or too old
+harness_topic() {
+  command -v tmux-harness >/dev/null || return 1
+  timeout 1 tmux-harness topic "$@" 2>/dev/null
+}
+
 # Prints the title the session should get, or nothing when it is to stay as it
 # is. The title last set here is kept per session, which tells it from one the
 # user set and survives a resume in another pane.
@@ -51,9 +60,16 @@ next_session_title() {
   local session_id="$1" current_title="$2" window="$3" cwd="$4"
 
   [[ "$session_id" =~ ^[A-Za-z0-9-]+$ && -n "$window" ]] || return 0
-  [[ "$window" != "$current_title" ]] || return 0
-  # The project's name says less than the title Claude Code made up
-  [[ "$window" != "$(project_slug "$cwd")" ]] || return 0
+
+  local title
+  title=$(harness_topic --pane "$TMUX_PANE" || true)
+  if [[ -z "$title" ]]
+  then
+    # The project's name says less than the title Claude Code made up
+    [[ "$window" != "$(project_slug "$cwd")" ]] || return 0
+    title="$window"
+  fi
+  [[ "$title" != "$current_title" ]] || return 0
 
   local dir="${XDG_STATE_HOME:-${HOME}/.local/state}/agent-tmux-context/titles"
   local ours=""
@@ -64,9 +80,9 @@ next_session_title() {
   [[ -z "$current_title" || "$current_title" == "$ours" ]] || return 0
 
   mkdir -p "$dir" || return 0
-  printf '%s\n' "$window" > "${dir}/${session_id}" || return 0
+  printf '%s\n' "$title" > "${dir}/${session_id}" || return 0
   find "$dir" -type f -mtime +90 -delete 2>/dev/null || true
-  printf '%s' "$window"
+  printf '%s' "$title"
 }
 
 main() {
@@ -147,6 +163,10 @@ main() {
 
   local context
   context="This agent runs in tmux pane ${TMUX_PANE}, whose window still has the placeholder name '${current}'. As soon as the user's request is clear, name the window after the task (max 20 chars, lowercase, '-' separated): tmux rename-window -t '${TMUX_PANE}' 'short-task-name'. If '${current}' already describes the task, keep it and run: tmux set-option -wu -t '${TMUX_PANE}' @agent_window_placeholder. Always pass this explicit pane target; never rename the active window."
+  if harness_topic --help >/dev/null
+  then
+    context+=" In the same step say what the conversation is about, for people to read (sentence case, 3 to 7 words, no slug): tmux-harness topic --pane '${TMUX_PANE}' 'Tailscale fallback for the web UI'. Set both again whenever the topic changes."
+  fi
 
   if [[ -n "$is_agy" ]]
   then

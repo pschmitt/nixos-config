@@ -1,6 +1,6 @@
 ---
 name: tmux-window-names
-description: Inspect tmux windows and give them concise, useful names based on the work running in each pane. Use when asked to name, rename, or clean up tmux window names, and to name this agent's own window at the start of a conversation and whenever its topic changes.
+description: Inspect tmux windows and give them concise, useful names based on the work running in each pane. Use when asked to name, rename, or clean up tmux window names, and to name this agent's own window and set the conversation's readable topic (`tmux-harness topic`) at the start of a conversation and whenever its topic changes.
 ---
 
 # Tmux Window Names
@@ -11,10 +11,13 @@ Name tmux windows from the work they contain, using the tmux MCP server when it 
 
 As soon as the task is clear, and again whenever the conversation changes topic meaningfully (a new task, project or host, not a follow-up on the same work), rename only this agent's own tmux window to a short topic name (max 20 characters, no spaces, `-` as separator, e.g. `nix-ai-context`, `ha-lights`). Keep the existing name only if it still describes the current work.
 
+In the same step, set the topic that tmux-harness shows as the conversation's title: plain words for a person, sentence case, about 3 to 7 words, not the slug. Skip it where `tmux-harness topic` does not exist.
+
 Target the pane where this agent is running, using the pane ID supplied by the harness or `$TMUX_PANE`. Pass that ID explicitly to tmux; it resolves the containing window:
 
 ```sh
-tmux rename-window -t "$TMUX_PANE" 'short-task-name'
+tmux rename-window -t "$TMUX_PANE" 'ts-fallback'
+tmux-harness topic --pane "$TMUX_PANE" 'Tailscale fallback for the web UI'
 tmux display-message -p -t "$TMUX_PANE" '#{window_id} #{window_name}'
 ```
 
