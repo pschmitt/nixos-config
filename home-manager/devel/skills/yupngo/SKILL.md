@@ -1,0 +1,52 @@
+---
+name: yupngo
+description: Update the laptops and power them off (`yupngo`, `yup --poweroff`). Use when the user says "yupngo", "going to bed", "goodnight, shut the laptops down" or asks to update and power off ge2, gk4, x13 or another machine.
+---
+
+# yupngo
+
+`yupngo` is the alias for `yup --poweroff`: update the machine, then power it
+off, even when the update failed (`docs/deploy.md` in nixos-config).
+
+Unless the user names hosts, the targets are `ge2` and `gk4`. The request is
+the confirmation: do not ask again.
+
+## Run it on each laptop
+
+Run the command on the laptop itself, not as `yup --poweroff HOST`. The remote
+form powers off with `systemctl` and skips `YUP_POWEROFF_COMMAND`, which ge2
+sets to the Feierabend countdown.
+
+```sh
+ssh -a HOST 'zsh -ic "yup --poweroff" </dev/null'
+```
+
+- `ssh -a`: a forwarded agent dies with the connection and would break the
+  `git pull`. The laptop's own gpg-agent works.
+- `zsh -ic`: loads `YUP_POWEROFF_COMMAND`.
+- It returns at once; the work continues in a `yupngo-<pid>` tmux session.
+  Never start it a second time while that session exists.
+- If HOST is the current machine, powering off ends this agent. Do the other
+  hosts and the report first.
+
+## Before
+
+- Check `inspect_work` and claim `deploy:<host>` through Concord.
+- Over SSH, look for work a poweroff would kill (`tmux list-panes -a`, running
+  builds, other agents) and for a dirty nixos-config checkout. Idle shells and
+  untracked files are fine. If something real is running, say what and leave
+  that host on.
+- A host that does not answer is most likely off already: report it.
+
+## After
+
+Watch in the background, do not poll from the chat:
+
+```sh
+ssh -a HOST 'tmux capture-pane -p -t "$(tmux ls -F "#S" | grep yupngo)"'
+```
+
+A host is done when it stops answering SSH. A failed run keeps its tmux pane
+while the host is still up. Report per host whether the update succeeded (the
+journal of the previous boot, or the pane before shutdown) and whether the host
+is off. Do not call a host updated only because it is unreachable.
