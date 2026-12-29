@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 let
   port = 23547;
   publicUrl = "https://karakeep.${config.domains.main}";
@@ -31,6 +31,8 @@ in
   services = {
     karakeep = {
       enable = true;
+      # The unstable pin builds it with a pnpm marked insecure and does not evaluate.
+      package = pkgs.master.karakeep;
       # 9222 is Chromium's default debugging port.
       browser.port = 29222;
       environmentFile = config.sops.templates."karakeep.env".path;
