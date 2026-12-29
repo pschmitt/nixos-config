@@ -29,6 +29,9 @@ ssh -a HOST 'zsh -ic "yup --poweroff" </dev/null'
 - If HOST is the current machine, powering off ends this agent. Do the other
   hosts and the report first.
 
+Run all hosts in parallel, checks included, for both variants: one call per
+host in the same step. A slow or unreachable host must not delay the others.
+
 ## Express: power off without updating
 
 For "express", "just shut down", "skip the rebuild". No pull, no build:
