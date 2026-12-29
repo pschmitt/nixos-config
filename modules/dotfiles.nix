@@ -22,7 +22,7 @@
       description = ''
         What kind of machine this is, for the icon before its name in the
         tmux-harness web UI, in the prompt color: laptop, desktop, monitor,
-        server, home, cloud, nas, board, router, phone, tablet, or a Nerd Font
+        server, mini, home, cloud, nas, board, router, phone, tablet, or a Nerd Font
         character
       '';
     };

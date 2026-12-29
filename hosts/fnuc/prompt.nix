@@ -3,6 +3,6 @@
   dotfiles = {
     promptColor = "012";
     promptHostAlias = "fnc";
-    hostIcon = "home";
+    hostIcon = "mini";
   };
 }
