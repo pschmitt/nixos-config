@@ -66,6 +66,17 @@ in
         OAUTH_PROVIDER_NAME = "Kanidm";
         OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING = "true";
         CRAWLER_FULL_PAGE_ARCHIVE = "true";
+        CRAWLER_FULL_PAGE_SCREENSHOT = "true";
+        CRAWLER_STORE_PDF = "true";
+        CRAWLER_VIDEO_DOWNLOAD = "true";
+        # Karakeep's own size limit only accepts files that already contain
+        # picture and sound, which is 360p on YouTube. "%%" separates arguments.
+        CRAWLER_VIDEO_DOWNLOAD_MAX_SIZE = "-1";
+        CRAWLER_YTDLP_ARGS = "-S%%res:1080,ext:mp4:m4a%%--merge-output-format%%mp4%%--max-filesize%%2G";
+        CRAWLER_VIDEO_DOWNLOAD_TIMEOUT_SEC = "3600";
+        # The defaults of 60 and 5 seconds are too short for all of the above.
+        CRAWLER_JOB_TIMEOUT_SEC = "240";
+        CRAWLER_MONOLITH_TIMEOUT_SEC = "60";
         CRAWLER_NUM_WORKERS = "4";
         # The default of 5 seconds is too short for large saved pages.
         CRAWLER_SCREENSHOT_TIMEOUT_SEC = "30";
