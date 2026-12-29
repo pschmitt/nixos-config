@@ -67,7 +67,19 @@ Watch in the background, do not poll from the chat:
 ssh -a HOST 'tmux capture-pane -p -t "$(tmux ls -F "#S" | grep yupngo)"'
 ```
 
-A host is done when it stops answering SSH. A failed run keeps its tmux pane
-while the host is still up. Report per host whether the update succeeded (the
-journal of the previous boot, or the pane before shutdown) and whether the host
-is off. Do not call a host updated only because it is unreachable.
+Making sure each host really powers off is part of the task: stay on it until
+every host that was online is confirmed off.
+
+An SSH timeout is only a hint (the network also drops during activation).
+Confirm with Home Assistant: `sensor.<host>_power_state` must read
+`Powered Off`, with a timestamp from this run. It usually takes 15 minutes or
+so when there is something to build.
+
+If a host is still up after its `yupngo` session ended or the countdown should
+have run out, power it off (`ssh HOST sudo systemctl poweroff`) and check
+again. If it still will not go down, look for an inhibitor
+(`systemd-inhibit --list`) or a hung unit and report it.
+
+Report per host whether it is off and whether the update succeeded (the pane
+before shutdown, or the journal of the previous boot). If the log stops before
+the end of activation, say the result is unconfirmed.
