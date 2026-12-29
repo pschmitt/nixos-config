@@ -53,7 +53,11 @@ power off. The checks below still apply, except the one on the checkout.
   builds, other agents) and for a dirty nixos-config checkout. Idle shells and
   untracked files are fine. If something real is running, say what and leave
   that host on.
-- A host that does not answer is most likely off already: report it.
+- Either host may be offline, and that is fine. Probe with
+  `ssh -o ConnectTimeout=10 -o BatchMode=yes`; skip a host that does not
+  answer, carry on with the other and say it was skipped (most likely off
+  already). No retries, no waiting for it, no wake-up, nothing queued for
+  later.
 
 ## After
 
