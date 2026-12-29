@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, lib, ... }:
 let
   port = 23546;
   publicUrl = "https://linkwarden.${config.domains.main}";
@@ -43,6 +43,9 @@ in
       inherit port;
       environmentFile = config.sops.templates."linkwarden.env".path;
       environment = {
+        # The module's URL plus a small pool. Prisma's default grows with the
+        # CPU count (33 per process here) and used up the shared PostgreSQL.
+        DATABASE_URL = lib.mkForce "postgresql://linkwarden@localhost/linkwarden?host=/run/postgresql&connection_limit=5&pool_timeout=60";
         NEXTAUTH_URL = "${publicUrl}/api/v1/auth";
         # Registration stays off for passwords. A first Kanidm sign-in creates
         # the account, or links the one with the same email address.
