@@ -45,7 +45,6 @@ in
   bluez-headset-callback = pkgs.callPackage ./local/bluez-headset-callback { inherit osd; };
   caffeine = pkgs.callPackage ./local/caffeine { };
   custom-keymaps = pkgs.callPackage ./local/custom-keymaps { };
-  codexbar = pkgs.callPackage ./local/codexbar { };
   ms-teams = pkgs.callPackage ./local/ms-teams { inherit inputs; };
   network-location = pkgs.callPackage ./local/network-location { };
   mullvad-expiration = pkgs.callPackage ./local/mullvad-expiration { };

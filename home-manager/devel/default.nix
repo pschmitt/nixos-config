@@ -18,7 +18,6 @@ in
     ./ai-launcher.nix
     ./android.nix
     ./cloud.nix
-    ./codexbar.nix
     ./concord.nix
     ./git.nix
     ../../modules/home-manager/glab.nix

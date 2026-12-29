@@ -233,9 +233,9 @@ in
                 # Home Assistant entity status/toggles with a declarative layout
                 # base and a writable runtime overlay (see ha.yaml).
                 "pschmitt/ha"
-                # AI plan quotas, normalized and collected by Home Assistant. This
-                # deliberately replaces codexbar-meter: the bar does not need to
-                # duplicate provider authentication/polling that HA already owns.
+                # AI plan quotas, normalized and collected by Home Assistant: the bar
+                # does not need to duplicate the provider authentication and
+                # polling that HA already owns.
                 "pschmitt/ha-ai-usage"
                 # Syncthing status/control — fork of noctalia-dev/community-plugins'
                 # rylos/syncthing (see pschmitt/noctalia-plugins) with a
