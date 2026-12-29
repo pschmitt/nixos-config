@@ -2,6 +2,19 @@
 let
   port = 23547;
   publicUrl = "https://karakeep.${config.domains.main}";
+  # Playwright's headless shell, the same build Linkwarden uses. nixpkgs'
+  # Chromium 159 aborts about once a minute here (site_instance_impl.cc: Check
+  # failed: has_site_), and every abort loses thumbnails.
+  browsers = pkgs.playwright-driver.selectBrowsers {
+    withChromiumHeadlessShell = true;
+    withChromium = false;
+    withFirefox = false;
+    withWebkit = false;
+    withFfmpeg = false;
+  };
+  browser = pkgs.writeShellScript "karakeep-headless-shell" ''
+    exec ${browsers}/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell "$@"
+  '';
 in
 {
   sops = {
@@ -33,8 +46,11 @@ in
       enable = true;
       # The unstable pin builds it with a pnpm marked insecure and does not evaluate.
       package = pkgs.master.karakeep;
-      # 9222 is Chromium's default debugging port.
-      browser.port = 29222;
+      browser = {
+        exe = "${browser}";
+        # 9222 is Chromium's default debugging port.
+        port = 29222;
+      };
       environmentFile = config.sops.templates."karakeep.env".path;
       extraEnvironment = {
         PORT = toString port;
@@ -50,6 +66,9 @@ in
         OAUTH_PROVIDER_NAME = "Kanidm";
         OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING = "true";
         CRAWLER_FULL_PAGE_ARCHIVE = "true";
+        CRAWLER_NUM_WORKERS = "4";
+        # The default of 5 seconds is too short for large saved pages.
+        CRAWLER_SCREENSHOT_TIMEOUT_SEC = "30";
         MAX_ASSET_SIZE_MB = "200";
       };
     };
