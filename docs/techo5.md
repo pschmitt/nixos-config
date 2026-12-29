@@ -45,3 +45,7 @@ The same applies after changing the address or the key.
 - **`git stand-in: not the pinned source`:** upstream moved to another kernel
   source. Copy the commits from `tools/linux/sparrow/build-bt-modules.sh` into
   `bt-modules.nix`.
+- **`substituteInPlace` cannot find the kernel's build date:** upstream changed
+  how it picks the Bluetooth modules. It does not know our clock's kernel (built
+  18 November 2020), so `default.nix` adds it to the 2020 set. Without that,
+  Bluetooth stays off, and nothing in Home Assistant says so.
