@@ -17,6 +17,9 @@ let
   };
 in
 {
+  # home-assistant/token, for the Home Assistant MCP server (./ai/mcp.nix)
+  imports = [ ../home-assistant-secrets.nix ];
+
   options.dotfiles.aiSkills.extraSources = lib.mkOption {
     type = lib.types.listOf lib.types.path;
     default = [ ];

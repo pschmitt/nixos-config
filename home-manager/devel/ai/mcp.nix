@@ -48,9 +48,6 @@ let
   });
 in
 {
-  # home-assistant/token, for the Home Assistant MCP server
-  imports = [ ../../home-assistant-secrets.nix ];
-
   assertions = [
     {
       assertion = domainName != null;
