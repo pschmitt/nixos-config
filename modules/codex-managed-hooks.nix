@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -11,8 +12,7 @@ let
   agentSecretScan = pkgs.agent-secret-scan;
   concord = lib.getExe' pkgs.concord-mcp "concord";
   aiMemory = pkgs.llm-agents.ai-memory;
-  # Agent states for tmux-harnessd (see home-manager/devel/tmux-harnessd.nix)
-  harnessHook = "${lib.getExe' pkgs.tmux-harness "tmux-harness"} hook";
+  harness = inputs.tmux-harness.lib;
   aiMemoryDataDir = "${config.mainUser.homeDirectory}/.local/share/ai-memory";
   aiMemoryServerUrl = "https://ai-memory.${config.domains.main}";
   aiMemoryHook =
@@ -29,133 +29,94 @@ let
       pkgs.tmux-harness
     ];
   };
+  run = command: statusMessage: {
+    type = "command";
+    inherit command statusMessage;
+  };
+  # Agent states for tmux-harnessd (see home-manager/devel/tmux-harnessd.nix)
+  harnessHooks = lib.mapAttrs (
+    event:
+    map (
+      group: group // { hooks = map (h: h // { statusMessage = "tmux-harness: ${event}"; }) group.hooks; }
+    )
+  ) (harness.codexHooks { command = lib.getExe' pkgs.tmux-harness "tmux-harness"; });
+  own = {
+    SessionStart = [
+      {
+        hooks = [
+          (run (aiMemoryHook "session-start") "ai-memory: session start")
+          (run "${concord} inbox register --from-hook --provider codex" "Concord: inbox register")
+          (run (lib.getExe agentTmuxContextHook) "Naming tmux window")
+        ];
+      }
+    ];
+    UserPromptSubmit = [
+      {
+        hooks = [
+          (run (lib.getExe agentTmuxContextHook) "Checking tmux window name")
+          (run (aiMemoryHook "user-prompt-submit") "ai-memory: user prompt submit")
+        ];
+      }
+    ];
+    PreToolUse = [
+      {
+        matcher = "^Bash$";
+        hooks = [
+          (run (lib.getExe agentSecretGuard) "Checking for credential leaks")
+        ];
+      }
+      {
+        matcher = "";
+        hooks = [
+          (run (aiMemoryHook "pre-tool-use") "ai-memory: pre tool use")
+        ];
+      }
+    ];
+    PostToolUse = [
+      {
+        matcher = ".*";
+        hooks = [
+          (run (lib.getExe agentSecretScan) "Scanning tool output for credentials")
+          (run (aiMemoryHook "post-tool-use") "ai-memory: post tool use")
+          (run "${concord} inbox drain --from-hook --provider codex --format post-tool-use" "Concord: inbox drain (post-tool)")
+        ];
+      }
+    ];
+    PreCompact = [
+      {
+        hooks = [
+          (run (aiMemoryHook "pre-compact") "ai-memory: pre compact")
+        ];
+      }
+    ];
+    Stop = [
+      {
+        hooks = [
+          (run (aiMemoryHook "stop") "ai-memory: stop")
+          (run "${concord} inbox drain --from-hook --provider codex --format stop" "Concord: inbox drain")
+        ];
+      }
+    ];
+    SessionEnd = [
+      {
+        hooks = [
+          (run (aiMemoryHook "session-end") "ai-memory: session end")
+        ];
+      }
+    ];
+  };
 in
 {
-  environment.etc."codex/requirements.toml".text = ''
-    [hooks]
-    managed_dir = "${hooksDir}/bin"
-
-    [[hooks.SessionStart]]
-    [[hooks.SessionStart.hooks]]
-    type = "command"
-    command = "${aiMemoryHook "session-start"}"
-    statusMessage = "ai-memory: session start"
-
-    [[hooks.SessionStart.hooks]]
-    type = "command"
-    command = "${concord} inbox register --from-hook --provider codex"
-    statusMessage = "Concord: inbox register"
-
-
-    [[hooks.SessionStart.hooks]]
-    type = "command"
-    command = "${harnessHook}"
-    statusMessage = "tmux-harness: SessionStart"
-
-    [[hooks.SessionStart.hooks]]
-    type = "command"
-    command = "${lib.getExe agentTmuxContextHook}"
-    statusMessage = "Naming tmux window"
-
-    [[hooks.UserPromptSubmit]]
-    [[hooks.UserPromptSubmit.hooks]]
-    type = "command"
-    command = "${lib.getExe agentTmuxContextHook}"
-    statusMessage = "Checking tmux window name"
-
-    [[hooks.UserPromptSubmit.hooks]]
-    type = "command"
-    command = "${aiMemoryHook "user-prompt-submit"}"
-    statusMessage = "ai-memory: user prompt submit"
-
-
-    [[hooks.UserPromptSubmit.hooks]]
-    type = "command"
-    command = "${harnessHook}"
-    statusMessage = "tmux-harness: UserPromptSubmit"
-
-    [[hooks.PreToolUse]]
-    matcher = "^Bash$"
-    [[hooks.PreToolUse.hooks]]
-    type = "command"
-    command = "${lib.getExe agentSecretGuard}"
-    statusMessage = "Checking for credential leaks"
-
-    [[hooks.PreToolUse]]
-    matcher = ""
-    [[hooks.PreToolUse.hooks]]
-    type = "command"
-    command = "${aiMemoryHook "pre-tool-use"}"
-    statusMessage = "ai-memory: pre tool use"
-
-    [[hooks.PostToolUse]]
-    matcher = ".*"
-    [[hooks.PostToolUse.hooks]]
-    type = "command"
-    command = "${lib.getExe agentSecretScan}"
-    statusMessage = "Scanning tool output for credentials"
-
-    [[hooks.PostToolUse.hooks]]
-    type = "command"
-    command = "${aiMemoryHook "post-tool-use"}"
-    statusMessage = "ai-memory: post tool use"
-
-    [[hooks.PostToolUse.hooks]]
-    type = "command"
-    command = "${concord} inbox drain --from-hook --provider codex --format post-tool-use"
-    statusMessage = "Concord: inbox drain (post-tool)"
-
-
-    [[hooks.PostToolUse.hooks]]
-    type = "command"
-    command = "${harnessHook}"
-    statusMessage = "tmux-harness: PostToolUse"
-
-    [[hooks.PermissionRequest]]
-    [[hooks.PermissionRequest.hooks]]
-    type = "command"
-    command = "${harnessHook}"
-    statusMessage = "tmux-harness: PermissionRequest"
-
-    [[hooks.Interrupt]]
-    [[hooks.Interrupt.hooks]]
-    type = "command"
-    command = "${harnessHook}"
-    statusMessage = "tmux-harness: Interrupt"
-
-    [[hooks.PreCompact]]
-    [[hooks.PreCompact.hooks]]
-    type = "command"
-    command = "${aiMemoryHook "pre-compact"}"
-    statusMessage = "ai-memory: pre compact"
-
-    [[hooks.Stop]]
-    [[hooks.Stop.hooks]]
-    type = "command"
-    command = "${aiMemoryHook "stop"}"
-    statusMessage = "ai-memory: stop"
-
-    [[hooks.Stop.hooks]]
-    type = "command"
-    command = "${concord} inbox drain --from-hook --provider codex --format stop"
-    statusMessage = "Concord: inbox drain"
-
-
-    [[hooks.Stop.hooks]]
-    type = "command"
-    command = "${harnessHook}"
-    statusMessage = "tmux-harness: Stop"
-
-    [[hooks.SessionEnd]]
-    [[hooks.SessionEnd.hooks]]
-    type = "command"
-    command = "${aiMemoryHook "session-end"}"
-    statusMessage = "ai-memory: session end"
-
-
-    [[hooks.SessionEnd.hooks]]
-    type = "command"
-    command = "${harnessHook}"
-    statusMessage = "tmux-harness: SessionEnd"
-  '';
+  environment.etc."codex/requirements.toml".source =
+    (pkgs.formats.toml { }).generate "codex-requirements.toml"
+      {
+        hooks =
+          harness.mergeHooks [
+            own
+            harnessHooks
+          ]
+          // {
+            managed_dir = "${hooksDir}/bin";
+          };
+      };
 }

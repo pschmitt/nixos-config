@@ -10,8 +10,14 @@ let
   };
 in
 {
-  mainUser.extraAuthorizedKeys = lib.mapAttrsToList (
-    gateway: key:
-    ''from="100.64.0.0/10,fd00::/8",restrict,pty,port-forwarding ${key} tmux-harness-web@${gateway}''
-  ) (removeAttrs keys [ config.networking.hostName ]);
+  imports = [ ./tmux-harness.nix ];
+
+  services.tmux-harness.gatewayKeys = lib.mapAttrsToList (gateway: key: {
+    key = "${key} tmux-harness-web@${gateway}";
+    # NetBird and Tailscale
+    from = [
+      "100.64.0.0/10"
+      "fd00::/8"
+    ];
+  }) (removeAttrs keys [ config.networking.hostName ]);
 }

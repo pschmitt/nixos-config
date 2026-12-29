@@ -150,17 +150,6 @@ in
     };
   };
 
-  # Codex starts its shared app-server daemon from this pinned executable
-  # (daemon_auto_start). Left to Codex, the pin names whatever store path
-  # was current when it was set, which the garbage collector later
-  # removes: then every `codex` start fails with "daemon executable not
-  # found". Managed here, it follows the installed package on each
-  # switch and keeps it alive.
-  xdg.configFile."codex/packages/standalone/current/codex" = {
-    source = "${config.programs.codex.package}/bin/codex";
-    force = true;
-  };
-
   home.packages = [
     codexSol
     codexTerra
