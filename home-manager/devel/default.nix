@@ -33,8 +33,8 @@ in
     ./rworker.nix
     ./sh.nix
     ./tea.nix
-    ./tmux-agentbar.nix
     ./tmux-harnessd.nix
+    ./zellij-hooks.nix
     ./zsh.nix
   ];
 

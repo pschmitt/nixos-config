@@ -1,8 +1,8 @@
 # tmux-harnessd: the agent daemon of the default tmux server. Serves the
 # TermuxPP Chat View on a Unix socket only
 # ($XDG_RUNTIME_DIR/tmux-harness/default.sock); the phone forwards it over SSH
-# (home-manager/termuxpp). Agent states come from `tmux-harness hook`
-# (./tmux-agentbar.nix, modules/codex-managed-hooks.nix).
+# (home-manager/termuxpp). The service and what connects the agents to it are
+# tmux-harness's own module (its docs/nix.md); here is what is ours.
 #
 # ~/.config/tmux-harness/config.toml lists the agents from ../cli/agents.nix:
 # how the daemon tells variants apart (claude-work, claude-auto) and how they
@@ -18,6 +18,7 @@
 # docs/design.md, "Usage pace").
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -41,7 +42,6 @@ let
       }
       // lib.optionalAttrs (week != null) { weekly.homeassistant = week; };
     };
-  toml = pkgs.formats.toml { };
   agentConfig =
     a:
     {
@@ -61,6 +61,8 @@ let
     // usageOf a.id;
 in
 {
+  imports = [ inputs.tmux-harness.homeManagerModules.default ];
+
   options.programs.tmux-harness = {
     hosts = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -111,45 +113,54 @@ in
   };
 
   config = {
-    # tmux-harness: `hook` for the agents, `pick` for PREFIX-b (../cli/tmux),
-    # and `resume`.
-    home.packages = [ pkgs.tmux-harness ];
+    # The module's hooks start with the first prompt: this one tells of an agy
+    # that was only opened
+    programs.antigravity-cli.hooks.tmux-harness-start.SessionStart = [
+      {
+        type = "command";
+        command = "${lib.getExe' config.services.tmux-harness.package "tmux-harness"} hook";
+      }
+    ];
 
-    xdg.configFile."tmux-harness/config.toml".source = toml.generate "tmux-harness-config.toml" {
-      agents = map agentConfig agents;
-      # Enter on another host's session focuses the kitty window attached to
-      # that host's tmux (tagged by the hooks in ../cli/tmux/config/keys.conf;
-      # only when the picker itself runs in kitty; `w` opens a local window).
-      pick.enter = "kitty";
-      hosts = map (name: { inherit name; }) cfg.hosts;
-      # The same secrets the `ai` launcher reads; read by the daemon only when
-      # it asks Home Assistant, never logged.
-      homeassistant = {
-        url-file = launcher.homeAssistant.serverFile;
-        token-file = launcher.homeAssistant.tokenFile;
-      };
-    };
+    services.tmux-harness = {
+      # Also installs tmux-harness: `hook` for the agents, `pick` for PREFIX-b
+      # (../cli/tmux), and `resume`
+      enable = true;
+      package = pkgs.tmux-harness;
+      # The runtime directory, as in ../cli/tmux
+      tmuxTmpdir = null;
+      # It asks `claude` for its models, which depend on the account
+      environment.CLAUDE_CONFIG_DIR = "${config.xdg.configHome}/claude";
 
-    systemd.user.services.tmux-harnessd = {
-      Unit = {
-        Description = "tmux-harness agent daemon";
-        After = [ "network.target" ];
+      settings = {
+        agents = map agentConfig agents;
+        # Enter on another host's session focuses the kitty window attached to
+        # that host's tmux (tagged by the hooks in ../cli/tmux/config/keys.conf;
+        # only when the picker itself runs in kitty; `w` opens a local window).
+        pick.enter = "kitty";
+        hosts = map (name: { inherit name; }) cfg.hosts;
+        # The same secrets the `ai` launcher reads; read by the daemon only when
+        # it asks Home Assistant, never logged.
+        homeassistant = {
+          url-file = launcher.homeAssistant.serverFile;
+          token-file = launcher.homeAssistant.tokenFile;
+        };
       };
-      Service = {
-        Environment = [
-          "TMUX_TMPDIR=%t"
-          "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin"
-          # It asks `claude` for its models, which depend on the account.
-          "CLAUDE_CONFIG_DIR=${config.xdg.configHome}/claude"
-        ];
-        ExecStart = lib.getExe' pkgs.tmux-harness "tmux-harnessd";
-        Restart = "on-failure";
-        RestartSec = "5s";
-        # Growing pauses when it keeps ending (it exits when its registry breaks)
-        RestartSteps = 5;
-        RestartMaxDelaySec = "1min";
+
+      # Claude's and agy's hooks, Claude's status line and agy's wrapper are the
+      # module's. claude-work takes over the hooks and the status line (../work/ai.nix).
+      integrations = {
+        # Bypass mode still asks before Bash that Claude cannot parse (zsh's
+        # `${(f)x}`) or an rm it cannot analyze (`rm -f x/*`); the hook says yes,
+        # except to an rm that names an obvious wipe (/, ~).
+        claude.allowBashInBypass = true;
+        codex = {
+          # In /etc/codex/requirements.toml (modules/codex-managed-hooks.nix)
+          hooks = false;
+          # ./ai/codex.nix
+          appServer = false;
+        };
       };
-      Install.WantedBy = [ "default.target" ];
     };
   };
 }

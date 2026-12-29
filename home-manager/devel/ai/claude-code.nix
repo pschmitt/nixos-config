@@ -146,11 +146,12 @@ in
           CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "1";
         };
         teammateDefaultModel = "sonnet";
-        # tmux-harness statusline hands Claude's status line data (model,
-        # context, rate limits) to tmux-harnessd, then runs ours unchanged.
+        # tmux-harness's module (../tmux-harnessd.nix) puts `tmux-harness
+        # statusline` around it, which hands the data (model, context, rate
+        # limits) to tmux-harnessd and runs ours unchanged.
         statusLine = {
           type = "command";
-          command = "${lib.getExe' pkgs.tmux-harness "tmux-harness"} statusline -- ${lib.getExe claudeStatusline}";
+          command = lib.getExe claudeStatusline;
         };
         hooks = {
           # Placeholder tmux window name at start, nudge until the agent
