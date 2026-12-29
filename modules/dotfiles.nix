@@ -15,6 +15,18 @@
       description = "Short host name shown in the prompt and tmux status line instead of the hostname";
     };
 
+    hostIcon = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "laptop";
+      description = ''
+        What kind of machine this is, for the icon before its name in the
+        tmux-harness web UI, in the prompt color: laptop, desktop, monitor,
+        server, home, cloud, nas, board, router, phone, tablet, or a Nerd Font
+        character
+      '';
+    };
+
     desktop.enable = lib.mkEnableOption "desktop GUI environment";
 
     zsh.nixShell.enable = lib.mkEnableOption ''

@@ -97,6 +97,14 @@ let
     done
   '';
 
+  # Icon and color of each host, as set in hosts/<host>/prompt.nix
+  looks = (pkgs.formats.json { }).generate "tmux-harness-web-looks.json" (
+    lib.mapAttrs (
+      _: d:
+      { color = d.promptColor; } // lib.optionalAttrs (d.hostIcon or null != null) { icon = d.hostIcon; }
+    ) (lib.getAttrs hosts (import ../hosts/looks.nix { inherit lib; }))
+  );
+
   # As on the phones; swipes along the rows go through the tmux windows there too
   keys = (pkgs.formats.json { }).generate "tmux-harness-web-keys.json" {
     keys = import ../home-manager/termuxpp/extra-keys.nix;
@@ -169,6 +177,8 @@ in
           "groups_name"
           "--session-key"
           "%d/session-key"
+          "--host-looks"
+          "${looks}"
           "--name"
           hostName
           "--unnamed"

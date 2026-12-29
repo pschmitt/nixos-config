@@ -1,42 +1,15 @@
 { lib, pkgs, ... }:
 let
-  # dotfiles.promptColor (and alias) of every host that sets one, for the
-  # per-host tab colors in tab_bar.py. Hosts declare it in prompt.nix or
-  # host.nix; skip modules that are functions (they need module args).
-  hostsDir = ../../hosts;
-  hostDotfiles =
-    host:
-    lib.findFirst (d: d ? promptColor) null (
-      map
-        (
-          f:
-          let
-            path = hostsDir + "/${host}/${f}";
-            mod = if builtins.pathExists path then import path else { };
-          in
-          if builtins.isFunction mod then { } else mod.dotfiles or { }
-        )
-        [
-          "prompt.nix"
-          "host.nix"
-        ]
-    );
-  hostColors = lib.foldl' (
-    acc: host:
-    let
-      d = hostDotfiles host;
-    in
-    if d == null then
-      acc
-    else
-      acc
-      // {
-        ${host} = d.promptColor;
-      }
-      // lib.optionalAttrs (d.promptHostAlias or null != null) {
-        ${d.promptHostAlias} = d.promptColor;
-      }
-  ) { } (builtins.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir hostsDir)));
+  # For the per-host tab colors in tab_bar.py, by name and alias
+  hostColors = lib.concatMapAttrs (
+    host: d:
+    {
+      ${host} = d.promptColor;
+    }
+    // lib.optionalAttrs (d.promptHostAlias or null != null) {
+      ${d.promptHostAlias} = d.promptColor;
+    }
+  ) (import ../../hosts/looks.nix { inherit lib; });
 in
 {
   xdg.configFile = {
