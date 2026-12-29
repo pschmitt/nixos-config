@@ -48,6 +48,9 @@ let
   });
 in
 {
+  # home-assistant/token, for the Home Assistant MCP server
+  imports = [ ../../home-assistant-secrets.nix ];
+
   assertions = [
     {
       assertion = domainName != null;
@@ -120,12 +123,6 @@ in
     "signal/self" = {
       mode = "0600";
       sopsFile = config.host.sopsDefaultFile;
-    };
-    # MCP uses the same host-specific Philipp Schmitt PAT:
-    # `nixos-config (<HOSTNAME>)`.
-    "home-assistant/token" = {
-      mode = "0600";
-      sopsFile = config.host.sopsFile;
     };
     "home-assistant/mcp-url" = {
       mode = "0600";

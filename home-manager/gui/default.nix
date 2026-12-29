@@ -12,7 +12,7 @@
     ./dotool.nix
     ./go-hass-agent
     ./gnome-keyring.nix
-    ./home-assistant-secrets.nix
+    ../home-assistant-secrets.nix
     ./mcp-browser.nix
     ./media.nix
     ./microphone.nix

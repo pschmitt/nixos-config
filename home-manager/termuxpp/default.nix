@@ -29,7 +29,7 @@ in
     ../cli/zsh/files
     ../cli/zsh/plugins
     ../cli/zsh/tools/termux/home-assistant-cli.nix
-    ../gui/home-assistant-secrets.nix
+    ../home-assistant-secrets.nix
   ];
 
   dotfiles = {
