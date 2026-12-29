@@ -163,6 +163,25 @@ curl -fsS -H @<(printf 'Authorization: Token %s\n' "$NB_TOKEN") \
 - `contract` — Contract
 - `other` — Other
 
+## Image Attachments
+
+Photos of a unit (package, labels, damage) go on the device as image
+attachments. Unlike documents, these work over the REST API as multipart:
+
+```bash
+printf 'Authorization: Token %s\n' "$NB_TOKEN" | curl -sS -H @- \
+  -X POST "https://netbox.brkn.lol/api/extras/image-attachments/" \
+  --form-string object_type=dcim.device --form-string object_id=<DEVICE_ID> \
+  --form-string "name=<caption>" -F "image=@photo.jpg;type=image/jpeg"
+```
+
+- NetBox rejects images above 50,000,000 pixels with a misleading "Upload a
+  valid image ... corrupted image" (it sets Pillow's `MAX_IMAGE_PIXELS` to
+  25 million, and Pillow errors at twice that). 50 MP phone photos
+  (8160x6128) are just over it: downscale them first, e.g.
+  `magick in.jpg -resize 4080x4080 -quality 88 out.jpg`.
+- The stored filename is derived from `name`, not from the uploaded file.
+
 ## Product Information
 
 The following custom fields are available on `dcim.devicetype` and
