@@ -57,6 +57,17 @@ let
       ! timeout 3 nc -z "$host.${config.domains.netbird}" 22 2>/dev/null
     '';
   };
+  # Succeeds when something answers HTTP on a Unix socket, with a page or a
+  # redirect (to the sign-in). Monit itself only tests sockets of processes.
+  answers = pkgs.writeShellApplication {
+    name = "tmux-harness-answers";
+    runtimeInputs = [ pkgs.curl ];
+    text = ''
+      code="$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' --unix-socket "$1" "$2" || true)"
+      printf 'HTTP %s\n' "$code"
+      [[ "$code" == [23]?? ]]
+    '';
+  };
   sshConfig = pkgs.writeText "tmux-harness-web-ssh_config" (
     lib.concatMapStrings (name: ''
       Match originalhost ${name} exec "${lib.getExe viaTailscale} ${name}"
@@ -227,6 +238,32 @@ in
       SystemCallArchitectures = "native";
     };
   };
+
+  # A service that ends is restarted by systemd; these notice one that hangs
+  services.monit.checks =
+    let
+      conditions = ''
+        if status != 0 for 3 cycles then restart
+        if 3 restarts within 15 cycles then alert
+      '';
+    in
+    {
+      tmux-harness-web = {
+        type = "program";
+        path = "${lib.getExe answers} ${socket} http://${host}/";
+        group = "application";
+        restartUnit = "tmux-harness-web.service";
+        inherit conditions;
+      };
+      # The agents run in tmux and stay
+      tmux-harnessd = {
+        type = "program";
+        path = "${lib.getExe answers} ${runtimeDir}/tmux-harness/default.sock http://localhost/v1/health";
+        group = "application";
+        restartProgram = "${pkgs.systemd}/bin/systemctl --user --machine=${user}@.host restart tmux-harnessd.service";
+        inherit conditions;
+      };
+    };
 
   services.nginx.virtualHosts.${host} = {
     # The load-balancer backends reach it by its mesh names.
