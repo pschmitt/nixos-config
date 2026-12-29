@@ -291,6 +291,30 @@ let
         hash = "sha256-/cmlS0BE4xsJXXQlN5fXonIDRaqCjILwHgwcrjcZ1D4=";
       };
     };
+    # Home Assistant (custom integration auth_oidc). It builds the callback from
+    # the request host, so every public name is listed. Password login stays on.
+    home-assistant =
+      let
+        hosts = map (name: "${name}.${config.domains.main}") [
+          "ha"
+          "hass"
+          "homeassistant"
+          "home-assistant"
+        ];
+      in
+      {
+        displayName = "Home Assistant";
+        landing = "https://${builtins.head hosts}";
+        callback = "/auth/oidc/callback";
+        extraRedirects = map (host: "https://${host}/auth/oidc/callback") (builtins.tail hosts);
+        public = true;
+        pkce = true;
+        accessGroup = "home-assistant-users";
+        icon = {
+          url = "https://raw.githubusercontent.com/home-assistant/frontend/5aaf0cd579a7faf49d7ce169d809157e0e7f473a/public/static/icons/favicon-192x192.png";
+          hash = "sha256-VD98nYI+OJlyOgpKq0cqsY5kQ2oroVDpgL5plceuTRI=";
+        };
+      };
     jellyfin = {
       displayName = "Jellyfin";
       landing = "https://tv.${config.domains.main}";
@@ -729,6 +753,7 @@ in
               "dawarich-users"
               "grimmory-users"
               "hermes-access"
+              "home-assistant-users"
               "maoline-users"
               # Media services for the household: Seerr.
               "media"
