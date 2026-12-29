@@ -1,6 +1,6 @@
 ---
 name: yupngo
-description: Update the laptops and power them off (`yupngo`, `yup --poweroff`). Use when the user says "yupngo", "going to bed", "goodnight, shut the laptops down" or asks to update and power off ge2, gk4, x13 or another machine.
+description: Update the laptops and power them off (`yupngo`, `yup --poweroff`). Use when the user says "yupngo", "going to bed", "goodnight, shut the laptops down" or asks to update and power off ge2, gk4, x13 or another machine, and for the express variant that only powers off ("express", "just shut them down", "no rebuild").
 ---
 
 # yupngo
@@ -28,6 +28,20 @@ ssh -a HOST 'zsh -ic "yup --poweroff" </dev/null'
   Never start it a second time while that session exists.
 - If HOST is the current machine, powering off ends this agent. Do the other
   hosts and the report first.
+
+## Express: power off without updating
+
+For "express", "just shut down", "skip the rebuild". No pull, no build:
+
+```sh
+ssh -a HOST 'zsh -ic '\''eval "${YUP_POWEROFF_COMMAND:-sudo systemctl poweroff}"'\'' </dev/null'
+```
+
+This still runs the Feierabend countdown on ge2. If a `yupngo-<pid>` tmux
+session is already updating the host and the user now wants it off right away,
+check that it is not activating (`systemctl is-active` of
+`nixos-rebuild-switch-to-configuration.service`), kill that session, then
+power off. The checks below still apply, except the one on the checkout.
 
 ## Before
 
