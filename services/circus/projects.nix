@@ -80,6 +80,13 @@ in
     };
     docker-compose-bulk.jobsets.x86_64 = packages;
     Gadgetbridge.jobsets.x86_64 = job "master" "devShells.x86_64-linux";
+    fuffies = {
+      jobsets = {
+        x86_64 = hydra;
+        aarch64 = arm;
+      };
+      workers = armWorkers;
+    };
     homeassistant-ais-vessel-tracker.jobsets.x86_64 = packages;
     homeassistant-audiobookshelf.jobsets.x86_64 = packages;
     homeassistant-bunq.jobsets.x86_64 = packages;
