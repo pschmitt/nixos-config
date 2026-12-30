@@ -96,6 +96,7 @@ in
     homeassistant-delonghi-dedica.jobsets.x86_64 = packages;
     homeassistant-enablebanking.jobsets.x86_64 = packages;
     homeassistant-endurain.jobsets.x86_64 = packages;
+    homeassistant-fuffies.jobsets.x86_64 = packages;
     homeassistant-fints.jobsets.x86_64 = packages;
     homeassistant-github-copilot-usage.jobsets.x86_64 = packages;
     homeassistant-google-antigravity-usage.jobsets.x86_64 = packages;
