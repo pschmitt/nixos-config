@@ -488,6 +488,21 @@
         "type": "github"
       }
     },
+    "crane_17": {
+      "locked": {
+        "lastModified": 1798606803,
+        "narHash": "sha256-r7jU7z5o2wDXeO22PmBfFRp/z1HHUij20sVSKat+RNI=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "4686550ff7a79ed02bde8837276354f25a9a88fd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
     "crane_2": {
       "locked": {
         "lastModified": 1797626930,
@@ -3537,6 +3552,7 @@
     },
     "tmux-harness": {
       "inputs": {
+        "crane": "crane_17",
         "flake-utils": [
           "flake-utils"
         ],
@@ -3545,11 +3561,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798671121,
-        "narHash": "sha256-4mCLYyCrqHpEKrmi2JqXpfoSmtVsBqJcqAa2LDRHSYU=",
+        "lastModified": 1798673709,
+        "narHash": "sha256-089FpDGXgw36EF0/COFysQSTZTZXZF/d3LEVMRrTpII=",
         "owner": "pschmitt",
         "repo": "tmux-harness",
-        "rev": "bed3d1332bebee5e41506e25966339302e8d2e7e",
+        "rev": "6ee8ce520207c999b4b5973fa02eb029bfc89968",
         "type": "github"
       },
       "original": {
