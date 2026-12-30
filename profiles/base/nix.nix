@@ -70,6 +70,11 @@ in
         "@wheel"
       ];
 
+      # Download small derivations (units, activation scripts, /etc) as well.
+      # nixpkgs marks them as quicker to build than to fetch, but a host that
+      # offloads sends each to a build node, and hung there for minutes.
+      always-allow-substitutes = true;
+
       # Fallback quickly if substituters are not available.
       connect-timeout = 5;
 
