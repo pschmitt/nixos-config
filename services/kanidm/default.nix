@@ -778,6 +778,8 @@ in
               "browser-daemon-users"
               "circus-admin"
               "dawarich-users"
+              # Bank data (Fava and Firefly III on fnuc): only the owner.
+              "finance-users"
               "grimmory-users"
               "hermes-access"
               "home-assistant-users"
@@ -814,6 +816,7 @@ in
               [
                 "adbhub-users"
                 "browser-daemon-users"
+                "finance-users" # temporary, sign-in test
                 "grimmory-users"
                 "maoline-users"
                 "media"
@@ -856,6 +859,16 @@ in
       };
 
       portalApps = {
+        fava-fnuc = {
+          displayName = "Fava (fnuc)";
+          accessGroup = "finance-users";
+          landing = "https://fava.fnuc.${config.domains.vpn}";
+        };
+        firefly-fnuc = {
+          displayName = "Firefly III (fnuc)";
+          accessGroup = "finance-users";
+          landing = "https://firefly.fnuc.${config.domains.vpn}";
+        };
         smokeping-fnuc = {
           displayName = "Smokeping (fnuc)";
           landing = "https://smokeping.fnuc.${config.domains.vpn}";
