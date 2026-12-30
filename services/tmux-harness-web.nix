@@ -78,6 +78,8 @@ in
         group = "tmux-harness-users";
         groupScope = "groups_name";
       };
+      # The Android app signs in through the phone's browser (tmux-harness docs/android.md)
+      appSignIn = true;
       sessionKeyFile = config.sops.secrets."tmux-harness-web/session-key".path;
 
       remotes = lib.genAttrs remotes (name: {
