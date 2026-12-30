@@ -37,6 +37,9 @@ let
     "rofl-wiit-01"
   ];
   peer = lib.head (lib.remove hostName gateways);
+  # Turns speech into text for both (tmux-harness docs/speech.md): it has processors
+  # to spare. Nobody's audio goes there before choosing it in the page's settings.
+  speechHost = "rofl-wiit-01";
   health = "${lib.getExe' config.services.tmux-harness.package "tmux-harness"} health";
 
   # The terminals' font. Licensed, so it is only served behind the sign-in; as
@@ -68,8 +71,10 @@ in
   };
 
   services = {
+    tmux-harness.speech.enable = hostName == speechHost;
     tmux-harness.web = {
       enable = true;
+      speechHost = if hostName == speechHost then null else speechHost;
       hostNames = [ host ];
       nginx.enable = true;
 
