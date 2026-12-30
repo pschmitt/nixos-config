@@ -997,6 +997,29 @@
         "type": "github"
       }
     },
+    "fuffies": {
+      "inputs": {
+        "flake-utils": [
+          "flake-utils"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798669812,
+        "narHash": "sha256-szuJKwkvX5+hR5Gsj1YexloIlK8VPo64oWsW/skaFjU=",
+        "owner": "pschmitt",
+        "repo": "fuffies",
+        "rev": "2fa510271bf1bbd5bcf1a48f839f06e8367cd1f9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pschmitt",
+        "repo": "fuffies",
+        "type": "github"
+      }
+    },
     "ghostty": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -2136,11 +2159,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798667732,
-        "narHash": "sha256-j5arFKVlLTzFOCz6VNi90ZlFpcqTIHSN7f81sSmnr5s=",
+        "lastModified": 1798669845,
+        "narHash": "sha256-K8N08ugRYihtUzxr4JORGyKR7P6n6ZFuOHA2yOjMnZE=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "82a7c751e04aaa6270f852515c13da5837caed92",
+        "rev": "3b55161785e7425b2f034fb455c1340c4c008f22",
         "type": "github"
       },
       "original": {
@@ -2894,6 +2917,7 @@
         "firefox-addons": "firefox-addons",
         "flake-parts": "flake-parts",
         "flake-utils": "flake-utils",
+        "fuffies": "fuffies",
         "ghostty": "ghostty",
         "github-keys": "github-keys",
         "grim-hyprland": "grim-hyprland",

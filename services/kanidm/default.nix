@@ -158,6 +158,27 @@ let
         hash = "sha256-mXvqG5TJtApPWdRbEnEZpRs2Ttt9nWiQRdSpeHZznok=";
       };
     };
+    # Fuffies on fnuc, mesh and LAN only (private services/fuffies.nix).
+    fuffies =
+      let
+        hosts = map (mesh: "fuffies.fnuc.${mesh}") (
+          lib.unique ([ config.domains.vpn ] ++ config.domains.mesh)
+        );
+      in
+      {
+        displayName = "Fuffies";
+        landing = "https://${builtins.head hosts}";
+        callback = "/auth/callback";
+        extraRedirects = map (host: "https://${host}/auth/callback") (builtins.tail hosts);
+        # Same value as fuffies/oidc-client-secret in the fnuc host file.
+        secret = "fuffies/oidc-client-secret";
+        accessGroup = "fuffies-users";
+        pkce = true;
+        icon = {
+          url = "https://raw.githubusercontent.com/pschmitt/fuffies/2fa510271bf1bbd5bcf1a48f839f06e8367cd1f9/web/icons/logo-512.png";
+          hash = "sha256-ZrvQJFDzz26C+MxBrKpkUHSbTLsKLYHvGuTQgTaRYlo=";
+        };
+      };
     immich = {
       displayName = "Immich";
       landing = "https://img.${config.domains.main}";
@@ -659,6 +680,7 @@ in
       "browser-daemon/oidc-client-secret" = { };
       "circus/oidc-client-secret" = { };
       "forgejo/oidc-client-secret" = config.sops.mkHostSecret { };
+      "fuffies/oidc-client-secret" = config.sops.mkHostSecret { };
       "immich/oidc-client-secret" = config.sops.mkHostSecret { };
       "kanidm/endurain-client-secret" = config.sops.mkHostSecret { };
       "kanidm/jellyfin-client-secret" = config.sops.mkHostSecret { };
@@ -804,6 +826,8 @@ in
               "dawarich-users"
               # Bank data (Fava and Firefly III on fnuc): only the owner.
               "finance-users"
+              # Fuffies, the finance app on fnuc: bank data, only the owner.
+              "fuffies-users"
               "grimmory-users"
               "hermes-access"
               "home-assistant-users"
@@ -840,6 +864,8 @@ in
               [
                 "adbhub-users"
                 "browser-daemon-users"
+                # only while the sign-in is being tested
+                "fuffies-users"
                 "grimmory-users"
                 "maoline-users"
                 "media"

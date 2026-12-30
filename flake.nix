@@ -113,6 +113,15 @@
       };
     };
 
+    # The finance app on fnuc (private services/fuffies.nix).
+    fuffies = {
+      url = "github:pschmitt/fuffies";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-utils.follows = "flake-utils";
+      };
+    };
+
     # Vocalinux dictation (home-manager/gui/vocalinux.nix).
     vocalinux = {
       url = "github:VocaHQ/vocalinux";
