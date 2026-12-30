@@ -198,7 +198,9 @@
   `apiKeyBypass` as needed); every location then gets the auth_request
   directives, and a location that must stay public sets `sso = false`
   (redirect-only locations, feeds,
-  endpoints with their own auth).
+  endpoints with their own auth). Set `services.nginx.rejectUnknownHosts` on
+  every host that is public or that a public host proxies to: `allow`/`deny`
+  on mesh addresses does not stop requests that arrive through such a proxy.
 - **Monit**: declare checks with `services.monit.checks.<name>`
   (`modules/monit-checks.nix`): typed target/group/dependsOn/restartUnit/
   every, rule statements in `conditions`. Do not append raw text to

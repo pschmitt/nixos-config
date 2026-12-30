@@ -80,6 +80,7 @@ in
     };
     # Many vhosts: a restart keeps every site down for several seconds.
     nginx.enableReload = true;
+    nginx.rejectUnknownHosts = true;
     kanidm = {
       replicationPeer = {
         origin = "repl://oci-01.${config.domains.vpn}:8444";

@@ -25,6 +25,9 @@
           ];
     };
 
+    # rofl-10 and oci-01 proxy some public sites to this host.
+    nginx.rejectUnknownHosts = true;
+
     # The `luks-ssh-unlock tui` dashboard runs as the user; targets whose
     # keys, known_hosts and passphrases only root can read are checked and
     # unlocked through the privileged helper. Admin also allows a forced

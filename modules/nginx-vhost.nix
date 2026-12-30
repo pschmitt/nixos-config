@@ -8,6 +8,9 @@
 #   sso.<main domain>, nginx auth_request). It adds the internal auth
 #   endpoints to the server block and the auth_request directives to every
 #   location; a location opts out with `sso = false`.
+#
+# - rejectUnknownHosts adds a default server that refuses every name no vhost
+#   lists. Without one, nginx hands such requests to its first vhost.
 {
   config,
   lib,
@@ -193,6 +196,13 @@ in
       type = types.attrsOf (types.submodule vhostModule);
     };
 
+    rejectUnknownHosts = mkEnableOption ''
+      a default server that refuses host names no virtual host lists (TLS
+      handshake rejected, connection closed). Needed on every host that is
+      public or that a public host proxies to: the first vhost would answer
+      otherwise, and a proxy passing `Host` on would open the vhosts behind it
+    '';
+
     sso = {
       bypassMaps = mkOption {
         type = types.bool;
@@ -203,6 +213,14 @@ in
           Default for every vhost's sso.haIngressBypass.
         '';
       };
+    };
+  };
+
+  config.services.nginx.virtualHosts = mkIf config.services.nginx.rejectUnknownHosts {
+    "_" = {
+      default = true;
+      rejectSSL = true;
+      locations."/".return = "444";
     };
   };
 }

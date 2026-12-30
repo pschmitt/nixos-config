@@ -159,6 +159,7 @@ in
     # `listen` (i.e. all public vhosts; lb-* vhosts set their own backend port)
     # serves HTTP on :80 and TLS behind the stream proxy on 127.0.0.1:8443.
     defaultListen = publicListen;
+    rejectUnknownHosts = true;
 
     virtualHosts = {
       "${mailHost}" = publicProxy {
