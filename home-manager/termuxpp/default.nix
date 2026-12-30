@@ -209,6 +209,9 @@ in
         "ge2"
       ];
       chat = {
+        # The page of tmux-harness instead of the native Chat View, once the
+        # phone is connected to it (Settings of the page, Connect TermuxPP).
+        engine = "web";
         # Connecting a host from the Chat View attaches to its tmux too.
         connect-command = "ssh::tmux {host}";
         colors.accent = "#6E48AA";
