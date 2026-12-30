@@ -41,17 +41,6 @@ in
     plugin = pkgs.tmuxPlugins.extrakto;
   }
   {
-    name = "tmux-zsh-vim-titles";
-    plugin = pinned {
-      owner = "MikeDacre";
-      repo = "tmux-zsh-vim-titles";
-      rev = "3c2564ff62636aea69e0de9d268954db86e1098f";
-      hash = "sha256-awIKc8u04sBKcY5svOkt5uvK4dFWj6G3uMYPjlBJ2I8=";
-      date = "2023-09-05";
-      rtpFilePath = "unified-titles.tmux";
-    };
-  }
-  {
     name = "tmux-forsaken";
     plugin = pinned {
       owner = "pschmitt";
