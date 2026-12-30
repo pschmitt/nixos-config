@@ -864,8 +864,6 @@ in
               [
                 "adbhub-users"
                 "browser-daemon-users"
-                # only while the sign-in is being tested
-                "fuffies-users"
                 "grimmory-users"
                 "maoline-users"
                 "media"
