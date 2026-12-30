@@ -23,7 +23,11 @@ Options:
   --repo DIR           nixos-config checkout (default: \$NIXOS_CONFIG or
                        ~/devel/private/pschmitt/nixos-config.git)
   --timeout SECONDS    Give up waiting for a host after this long (default: 3600)
-  --no-deploy          Only bump, commit and push
+  --prebuild           Build the hosts' systems on an rworker and push them to
+                       the S3 cache first (prebuild.sh), so that the hosts only
+                       download and switch. For inputs that compile something;
+                       x86_64 hosts. When it fails, the hosts build themselves
+  --no-deploy          Only bump, commit and push (and prebuild)
   -h, --help           Show this help
 
 The Concord claim for each host (deploy:<host>) stays with the caller.
@@ -209,7 +213,7 @@ verify() {
 }
 
 main() {
-  local message="" unit="" text="" timeout=3600 deploy=1 sc=systemctl repo
+  local message="" unit="" text="" timeout=3600 deploy=1 prebuild="" sc=systemctl repo
   repo="${NIXOS_CONFIG:-$HOME/devel/private/pschmitt/nixos-config.git}"
 
   while [[ -n "${1:-}" ]]
@@ -243,6 +247,10 @@ main() {
         timeout="${2:?}"
         shift 2
         ;;
+      --prebuild)
+        prebuild=1
+        shift
+        ;;
       --no-deploy)
         deploy=
         shift
@@ -273,6 +281,11 @@ main() {
 
   cd "$repo" || return 1
   bump "$input" "$message" || return 1
+  if [[ -n "$prebuild" && "$#" -gt 0 ]]
+  then
+    "$(dirname "${BASH_SOURCE[0]}")/prebuild.sh" --repo "$repo" --rev HEAD "$@" ||
+      log "not prebuilt; going on"
+  fi
   if [[ -z "$deploy" ]]
   then
     return 0

@@ -131,41 +131,31 @@ such as maoline on fnuc). It mentions a pending reboot instead of rebooting. Hos
 below; deploy unrelated client hosts in parallel with separate runs. Exit 3 means a host is still
 upgrading after `--timeout`: see the next section. It does not stop a stalled upgrade for you.
 
-## Small hosts that build locally
+## Build once, then only download
 
-Some hosts are too small to build their own upgrade: small cloud VMs (for example aarch64 with
-1 vCPU and a few GB of RAM) with no remote builders (`nix config show | grep -E '^(builders|max-jobs) '`
-shows an empty `builders`). When the bump brings an uncached derivation (a fresh project commit with
-Rust or npm builds), `nixos-upgrade` there compiles it on one core for half an hour or more, or
-gets killed. Check before restarting, not after (2026-12-09, Monarch: one such upgrade was stopped
-after 15 minutes of downloading toolchains).
-
-For those hosts, build the system first on a native runner of the host's architecture and push it:
+A project commit that is in no cache yet is compiled by every host that uses it, one after
+another or at the same time, and hosts that offload can hang in copies to busy build nodes.
+[`scripts/prebuild.sh`](scripts/prebuild.sh) builds the systems of all given hosts on one
+`rworker`, pushes what is new to the S3 cache and removes the worker. The hosts then only
+download and switch:
 
 ```bash
-w=$(rworker up --profile gh-aarch64 --ttl 2h --topic "<host> system closure" --agent-id "$ID" --json | jq -r .name)
-rworker start "$w" --topic "build <host> toplevel" -- 'nix build --accept-flake-config -L --max-jobs auto -o ~/sys "github:pschmitt/nixos-config/<full commit sha>#nixosConfigurations.<host>.config.system.build.toplevel" && nix path-info -r ~/sys | niks3 push --stdin > ~/push.jsonl; echo PUSH_RC=$?'
-rworker wait "$w" JOB        # in the background
-rworker down "$w"            # after PUSH_RC=0
+scripts/prebuild.sh --agent-id "$ID" fnuc rofl-wiit-01          # the pushed origin/main
+scripts/prebuild.sh --agent-id "$ID" -o tmux-harness=github:pschmitt/tmux-harness/<sha> fnuc
 ```
 
-Then restart `nixos-upgrade` on the host: it only substitutes and switches (about a minute). Use the
-**full** commit SHA of the pushed `nixos-config` commit; a GitHub flake ref with a wrong or short
-hash fails with HTTP 422. `gh-x86_64` is the counterpart for small x86-64 hosts. Do not use
-`scripts/deploy-input.sh` for these hosts: it restarts the upgrade right after the push. Bump,
-commit and push by hand (steps 2 to 4), build as above, then restart. See the `rworker` skill for
-`gh-aarch64` leases.
+- Use it, or `deploy-input.sh --prebuild`, whenever the bump compiles something (Rust, npm, Go)
+  and the hosts are x86_64. Not for config-only bumps: the worker and the evaluation take
+  longer than the hosts need.
+- With `-o INPUT=REF` it can run before the bump, while the project's tests still run; the
+  bump to that commit then finds everything built.
+- If it fails, nothing is lost: the hosts build themselves.
 
-The full `toplevel` of the OCI hosts (oci-*) does not build on GitHub runners: the
-`oracle-cloud-agent` RPM fetch from `yum.eu-frankfurt-1.oci.oraclecloud.com` fails there, so the
-build stops at `etc` and `nixos-system-*` (2026-12-16, oci-03). That RPM is fixed-output and
-already in the host's store, so build only what the bump changed: take the `.drv` paths of the
-project's package and its unit from the failed `build.log` (for monarch `monarch-<version>.drv`
-and `unit-monarch.service.drv`), then on the worker
-`nix build --accept-flake-config --keep-going --no-link --print-out-paths <pkg.drv>^out <unit.drv>^out > ~/out`
-and `nix path-info -r $(cat ~/out) | niks3 push --stdin`. The host builds the few small
-remaining derivations itself in about a minute. Run commands on a lease with
-`rworker ssh <name> -- '<cmd>'`; `rworker exec` creates a new ad-hoc VM instead.
+## Small hosts that build locally
+
+Small cloud VMs without remote builders (aarch64 too) compile an uncached derivation on one
+core for half an hour or get killed. Before restarting `nixos-upgrade` there, build the system
+on a native runner and push it: [references/small-hosts.md](references/small-hosts.md).
 
 ## Slow or hung build nodes
 
