@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   mainDomain = config.domains.main;
   mailHost = "mail.${mainDomain}";
@@ -220,22 +225,17 @@ in
   };
 
   services.monit.checks = {
+    # By name (SNI), through the stream proxy: a bare IP is refused by
+    # rejectUnknownHosts, and Monit's own HTTPS test cannot send another name.
     oci-01-public-https = {
-      type = "host";
-      address = "127.0.0.1";
+      type = "program";
+      path = "${lib.getExe pkgs.curl} --silent --fail --output /dev/null --max-time 15 --resolve pschmitt.dev:443:127.0.0.1 https://pschmitt.dev/";
       group = [
         "nginx"
         "services"
       ];
       conditions = ''
-        if failed
-          port 8443
-          protocol https
-          with hostheader "pschmitt.dev"
-          request "/"
-          with timeout 15 seconds
-        for 3 cycles
-        then alert
+        if status > 0 for 3 cycles then alert
       '';
     };
   };
