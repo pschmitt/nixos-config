@@ -29,6 +29,29 @@ let
           hash = "sha256-M9Kvna8ew+WvOsqaely3yG76fnhI7Q3Yfe8Sp1BzX9I=";
         };
       };
+    # Actual Budget on fnuc, mesh and LAN only (private services/finance-trial.nix).
+    actual =
+      let
+        # the vpn name first: it is the one Actual is told it runs on
+        hosts = map (mesh: "actual.fnuc.${mesh}") (
+          lib.unique ([ config.domains.vpn ] ++ config.domains.mesh)
+        );
+      in
+      {
+        displayName = "Actual Budget";
+        landing = "https://${builtins.head hosts}";
+        callback = "/openid/callback";
+        extraRedirects = map (host: "https://${host}/openid/callback") (builtins.tail hosts);
+        # Same value as actual/oidc-client-secret in the fnuc host file.
+        secret = "actual/oidc-client-secret";
+        accessGroup = "finance-users";
+        pkce = true;
+        legacyCrypto = true;
+        icon = {
+          url = "https://raw.githubusercontent.com/actualbudget/actual/v26.12.0/packages/desktop-client/public/apple-touch-icon.png";
+          hash = "sha256-vk7EHp/m3a9hMRAFBg8lA4ZU7lQM2mooR3guwK2GMWQ=";
+        };
+      };
     alles = {
       displayName = "Alles";
       landing = "https://alles.${config.domains.main}";
@@ -629,6 +652,7 @@ in
   config = {
 
     sops.secrets = {
+      "actual/oidc-client-secret" = config.sops.mkHostSecret { };
       "adbhub/oidc-client-secret" = config.sops.mkHostSecret { };
       # Secrets of apps on other hosts: copies of what the app reads (monarch)
       # or the app's own value (silo). Circus' is the shared one.
@@ -816,7 +840,6 @@ in
               [
                 "adbhub-users"
                 "browser-daemon-users"
-                "finance-users" # temporary, sign-in test
                 "grimmory-users"
                 "maoline-users"
                 "media"
