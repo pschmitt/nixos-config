@@ -1022,11 +1022,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798720292,
-        "narHash": "sha256-b9tFT6zJYOHzGGQCj7EM1nmSzl8ojT9kTByPzD0baPA=",
+        "lastModified": 1798726389,
+        "narHash": "sha256-Jc0TYxrqNFa7N2PLgEAMle8wgAiXxCLL72YN/DIlnBw=",
         "owner": "pschmitt",
         "repo": "fuffies",
-        "rev": "59b56a8edd25593bc269dcd4b0537a63894fbc0d",
+        "rev": "e070190d271107b2ebcbabd0e9ad021afb181d2d",
         "type": "github"
       },
       "original": {
@@ -2174,11 +2174,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798720293,
-        "narHash": "sha256-WzWB//9vhGbWABPFC3UcfnTQWoOPfUZGl8q8UZtR5Ww=",
+        "lastModified": 1798726391,
+        "narHash": "sha256-eb85I632c2uid3xKf5LiJTKVsEeepxrTcJfLEiFXbBY=",
         "owner": "pschmitt",
         "repo": "nixos-config-private",
-        "rev": "7a1e2cf7320c2d2451e5bbd96fd2c0894a4d0033",
+        "rev": "93b38589aae6aec847e1d27de70059c829638755",
         "type": "github"
       },
       "original": {
