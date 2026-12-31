@@ -246,17 +246,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798298566,
-        "narHash": "sha256-zGZ/BFDNdjDFU/q9Ec/C73xQATK7AU51gKF8WiAjfjA=",
+        "lastModified": 1798720759,
+        "narHash": "sha256-xuWWw4xK1O8GvrQTFYClw6zo6nJ8RuqKY5hDQlt+HDM=",
         "owner": "manic-systems",
         "repo": "circus",
-        "rev": "b4147cd11a1434a97915eeb86c8df920ff67cfbb",
+        "rev": "abf480ddeab0049e9e26c84ede0660122fcd83ef",
         "type": "github"
       },
       "original": {
         "owner": "manic-systems",
         "repo": "circus",
-        "rev": "b4147cd11a1434a97915eeb86c8df920ff67cfbb",
+        "rev": "abf480ddeab0049e9e26c84ede0660122fcd83ef",
         "type": "github"
       }
     },
@@ -550,11 +550,11 @@
     },
     "crane_5": {
       "locked": {
-        "lastModified": 1794962885,
-        "narHash": "sha256-zrweT2tXbcWiJMACOhOr2eYFJKVa6g59ouRaZ3BS5Do=",
+        "lastModified": 1797626930,
+        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
         "owner": "ipetkov",
         "repo": "crane",
-        "rev": "95e62def851e9d650f0eab63cb4f59a3306e20bd",
+        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
         "type": "github"
       },
       "original": {
