@@ -10,7 +10,7 @@ let
   containerUid = 1000;
   containerGid = 1000;
   # renovate: datasource=docker depName=rustmailer/bichon
-  bichonVersion = "2.5.0";
+  bichonVersion = "2.5.1";
 in
 {
   systemd.tmpfiles.rules = [
