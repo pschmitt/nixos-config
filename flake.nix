@@ -329,7 +329,7 @@
     # Hyprland and its plugins are pinned by rev: Hyprland often renames
     # internals the plugins use. Renovate bumps the three together in one PR,
     # so they only move once they build with each other.
-    hyprland.url = "github:hyprwm/Hyprland/264cd9e680cbdf243ba23946e6e56c5574e21d93";
+    hyprland.url = "github:hyprwm/Hyprland/87679d0f2626d85a2eb361585aeaa43e21bc3e8f";
     hyprgrass = {
       # Moves together with hyprland (see above).
       url = "github:horriblename/hyprgrass/66fe70c7b0d94151b7dd24e6466189c5ce3c8e31";
