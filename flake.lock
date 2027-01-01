@@ -1022,11 +1022,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798845619,
-        "narHash": "sha256-CrQJgXtwwmv1bbJqk1mqVGpzfO0IUIXMcF5BeoX09Nk=",
+        "lastModified": 1798845870,
+        "narHash": "sha256-SYRPdR+OsqyDGYK7ivrWZDaO2N47fsrTrFgCtfRKFms=",
         "owner": "pschmitt",
         "repo": "fuffies",
-        "rev": "2c1942eebc19ee37223ee752258c8be5eb9d55a2",
+        "rev": "12d3dcd0d8bb16ec7795643fc5c15211d4ec7667",
         "type": "github"
       },
       "original": {
