@@ -11,13 +11,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "concord-mcp";
-  version = "0.29.1";
+  version = "0.30.0";
 
   src = fetchFromGitHub {
     owner = "Get-Concord-AI";
     repo = "concord-mcp";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-9Tm68lQrrT1Jd1ju3yG7F5Sz6SEkj0F1a+ZNF6Ix8xg=";
+    hash = "sha256-9BGYZ5lIP19e1A5cpCVg1imB8/aBQKVwmRuFTXxU45Q=";
   };
 
   # Concord keeps its user-level state in a hardcoded ~/.concord; move it to
