@@ -13,6 +13,12 @@ let
     sync_address = "https://atuin.${domain}";
     sync_frequency = "15m";
     search_mode = "fuzzy";
+    # Never record commands that carry a password as an argument or on the
+    # same line: history is synced to every host and readable by agents.
+    history_filter = [
+      ''\brbw\s+unlock\b.*(--stdin|<<<)''
+      ''\badb::type\s''
+    ];
     # Threads: the daemon captures coding-agent conversations (Claude Code,
     # Codex, opencode, ...) into the record store, which syncs them E2E
     # encrypted through our server like shell history. `atuin resume` picks
