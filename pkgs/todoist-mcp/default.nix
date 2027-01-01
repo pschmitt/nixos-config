@@ -11,16 +11,16 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "todoist-mcp";
-  version = "26.4.3";
+  version = "26.5.0";
 
   src = fetchFromGitHub {
     owner = "Doist";
     repo = "todoist-mcp";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-kPEdQG08If9G4yXAC4aaja1BCQSIM0VSTsD85jdZjck=";
+    hash = "sha256-RbN8TgSj4clfzRtMtaiWGaZiPBZrMX46w6uqeQYYwlg=";
   };
 
-  npmDepsHash = "sha256-T6GT/RJ/PHIINPn2QZuAAiu+NzPOe3FQjgP/9oXxv9E=";
+  npmDepsHash = "sha256-FTezar4D/3asVBnTr+8dPzS433Bq5zsFTjB69M84/mk=";
 
   npmDeps = fetchNpmDeps {
     name = "${finalAttrs.pname}-${finalAttrs.version}-npm-deps";
