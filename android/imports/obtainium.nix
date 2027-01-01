@@ -24,7 +24,7 @@
   #   }
   #   {
   #     pkg = "moe.shizuku.privileged.api";
-  #     url = "https://github.com/thedjchi/Shizuku";
+  #     url = "https://github.com/rushiranpise/Shizuku-Next";
   #   }
   # ];
 }

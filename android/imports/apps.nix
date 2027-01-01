@@ -44,9 +44,12 @@ _: {
       };
     };
     "moe.shizuku.privileged.api" = {
-      name = "Shizuku";
+      # Same package as Shizuku, but another signing key: switching from
+      # another build needs an uninstall first.
+      name = "Shizuku-Next";
       store = "github";
-      repo = "thedjchi/Shizuku";
+      repo = "rushiranpise/Shizuku-Next";
+      asset = "^shizuku-v.*-next\\.apk$";
     };
     "pl.solidexplorer2" = {
       name = "Solid Explorer";

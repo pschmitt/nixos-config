@@ -96,10 +96,10 @@
       "version": "v3.3.2"
     },
     "moe.shizuku.privileged.api": {
-      "sha256": "6ea6dee65d5ddc626b6b75b2c2f67f8cc547fa47d7b437e6892639c37eaffe43",
+      "sha256": "b626115740e689af3e67ebc61e659e6ea2b3072ba0ab46f937b5e30e03112da2",
       "store": "github",
-      "url": "https://github.com/thedjchi/Shizuku/releases/download/v13.7.0-thedjchi/shizuku-v13.7.0-thedjchi.apk",
-      "version": "v13.7.0-thedjchi"
+      "url": "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.48-next/shizuku-v14.0.48-next.apk",
+      "version": "v14.0.48-next"
     },
     "nodomain.freeyourgadget.gadgetbridge.nightly": {
       "sha256": "84b06fbcad1a5015f7280746107c00e3a315551c6f9268b6b9b14a4d611887c7",
