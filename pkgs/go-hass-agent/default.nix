@@ -11,16 +11,16 @@
 # go.mod requires Go >= 1.27.3.
 buildGo127Module rec {
   pname = "go-hass-agent";
-  version = "14.19.1";
+  version = "14.20.0";
 
   src = pkgs.fetchFromGitHub {
     owner = "joshuar";
     repo = "go-hass-agent";
     rev = "v${version}";
-    hash = "sha256-P9GBeVkxEmZmF0V38zAry/jytUGOI67GIdzGCApR6zc=";
+    hash = "sha256-1J49XGsvJKQLD6fBlWUhEppqlhbrCFiFeFSKNLzkKOY=";
   };
 
-  vendorHash = "sha256-pFpOQP9lIVtAQzcQFRJxQkT+f8EEROa1I/+/TYBjNxw=";
+  vendorHash = "sha256-sNS04EgQW8WPn1X0wRjVxNMzYozxiqxEb0nBGLk0lIE=";
 
   ldflags = [
     "-s"
