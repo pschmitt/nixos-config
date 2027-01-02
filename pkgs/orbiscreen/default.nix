@@ -26,15 +26,15 @@ let
 in
 rustPlatform.buildRustPackage rec {
   pname = "orbiscreen";
-  version = "0.53.6";
+  version = "0.54.1";
 
   src = fetchFromGitHub {
     owner = "shadow-x78";
     repo = "orbiscreen";
     tag = "v${version}";
-    hash = "sha256-oTMmgYisC4JgWzCUVbBroJHfWnQEyX2IVQzWwVAqXVk=";
+    hash = "sha256-VrfjUpjEafR9y8ben6MDsU2+oTI4V4ZWtK+peJhH84U=";
   };
-  cargoHash = "sha256-ntgFTIyY6NoNq32ToBX67n9b99V27e72D9DMbDRosCw=";
+  cargoHash = "sha256-uFcooZQwlBiOqfzmR724icEBPw7gpQYo9xa3yXpZehc=";
 
   nativeBuildInputs = [
     pkg-config
