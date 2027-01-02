@@ -10,13 +10,13 @@
 
 buildNpmPackage {
   pname = "msteams-mcp";
-  version = "0.32.1-unstable-2026-12-21";
+  version = "0.32.1-unstable-2026-12-31";
 
   src = fetchFromGitHub {
     owner = "m0nkmaster";
     repo = "msteams-mcp";
-    rev = "3f7a28054a0fe0932e7a52af4392fdab67ee7ba1";
-    hash = "sha256-ZRd7MtIINYnPviX6qlbKr4OSbzzgruI4duhsSnz2TPE=";
+    rev = "0a67542114b536a3077132966934ca9daf71bbee";
+    hash = "sha256-5Ny1H732YGnyySTLZbcupjfCJwwCKQO5PKtXS33a7lQ=";
   };
 
   npmDepsHash = "sha256-MeuymS8f5dZUxmmwng3b0ZwTeaX/+8mBBcsTwNYsR9c=";
