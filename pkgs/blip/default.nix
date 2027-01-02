@@ -11,16 +11,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "blip";
-  version = "0.11.1";
+  version = "0.12.0";
 
   src = fetchFromGitHub {
     owner = "picogeeks";
     repo = "blip";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-FWTW1iSo9Kv+q5AcFuOTalf2KgY1Q8XfV4/FvoIZIn0=";
+    hash = "sha256-FRcctUn01WKXeKzX+VUrnf3TfX0TglO8lsw9D6LqBKc=";
   };
 
-  cargoHash = "sha256-bEeCG9g9TYC2/ZVJHNvcCIakdgY6Pvu/KnmNPWUOKw0=";
+  cargoHash = "sha256-SjWf/U4ip41PNwLtF8UwFyp5TfXAyooDl1Havd5vrTs=";
 
   # The update notice suggests upstream's curl | bash installer.
   # BLIP_UPDATE_FAKE_LATEST and --check-update keep working.
